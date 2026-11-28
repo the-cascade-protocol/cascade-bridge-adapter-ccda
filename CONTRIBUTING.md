@@ -84,10 +84,11 @@ bridge convert . fixtures/in/allergies-section.xml --envelope '#envelope-documen
 The expected graph is compared as a graph, so a text diff of the output with `fixtures/expected/allergies-section.ttl`
 can differ in the order of triples and the labels of blank nodes, and `test` is the judge.
 
-A case compares notes only where it is about a note or its input breaks the source schema, and then it names a rows file
-with one line for each note, which `--finding-rows` writes: [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which cases
-and what a case with none still fails on. Read the file before committing it, because it says what the conversion writes,
-not what it should.
+A case compares notes only where it names a rows file, with one line for each note its conversion writes, which
+`--finding-rows` writes: it names one when it is about a note, when its input breaks the source schema, or when it is the
+only case that holds a note a findings query or an accounting entry writes. A mapping that gains a note changes every
+rows file whose input draws it. [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which cases and what a case with none
+still fails on. Read the file before committing it, because it says what the conversion writes, not what it should.
 
 ## Survey real documents
 
