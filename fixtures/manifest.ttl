@@ -150,7 +150,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/allergies-section.ttl> ;
-    bridge:expectedFindings <findings/allergies-section.ttl>
+    bridge:expectedFindingRows <findings/allergies-section.tsv>
   ] .
 
 <#cerner-summarization> a bridge:IsomorphicConversionTest ;
@@ -162,7 +162,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/cerner-summarization.ttl> ;
-    bridge:expectedFindings <findings/cerner-summarization.ttl>
+    bridge:expectedFindingRows <findings/cerner-summarization.tsv>
   ] .
 
 <#epic-summarization> a bridge:IsomorphicConversionTest ;
@@ -174,7 +174,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/epic-summarization.ttl> ;
-    bridge:expectedFindings <findings/epic-summarization.ttl>
+    bridge:expectedFindingRows <findings/epic-summarization.tsv>
   ] .
 
 <#full-summarization> a bridge:IsomorphicConversionTest ;
@@ -186,7 +186,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/full-summarization.ttl> ;
-    bridge:expectedFindings <findings/full-summarization.ttl>
+    bridge:expectedFindingRows <findings/full-summarization.tsv>
   ] .
 
 <#immunizations-section> a bridge:IsomorphicConversionTest ;
@@ -198,7 +198,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/immunizations-section.ttl> ;
-    bridge:expectedFindings <findings/immunizations-section.ttl>
+    bridge:expectedFindingRows <findings/immunizations-section.tsv>
   ] .
 
 <#labs-section> a bridge:IsomorphicConversionTest ;
@@ -210,7 +210,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/labs-section.ttl> ;
-    bridge:expectedFindings <findings/labs-section.ttl>
+    bridge:expectedFindingRows <findings/labs-section.tsv>
   ] .
 
 <#narrative-only-section> a bridge:IsomorphicConversionTest ;
@@ -222,7 +222,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/narrative-only-section.ttl> ;
-    bridge:expectedFindings <findings/narrative-only-section.ttl>
+    bridge:expectedFindingRows <findings/narrative-only-section.tsv>
   ] .
 
 <#custodian-and-author> a bridge:IsomorphicConversionTest ;
@@ -235,7 +235,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/custodian-and-author.ttl> ;
-    bridge:expectedFindings <findings/custodian-and-author.ttl>
+    bridge:expectedFindingRows <findings/custodian-and-author.tsv>
   ] .
 
 <#organizations-root-and-extension> a bridge:IsomorphicConversionTest ;
@@ -247,8 +247,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/organizations-root-and-extension.ttl> ;
-    bridge:expectedFindings <findings/organizations-root-and-extension.ttl>
+    bridge:expectedGraph <expected/organizations-root-and-extension.ttl> 
   ] .
 
 <#organization-ids-in-one-order> a bridge:IsomorphicConversionTest ;
@@ -260,8 +259,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/organization-ids-in-one-order.ttl> ;
-    bridge:expectedFindings <findings/organization-ids-in-one-order.ttl>
+    bridge:expectedGraph <expected/organization-ids-in-one-order.ttl> 
   ] .
 
 <#allergy-unii-allergen> a bridge:IsomorphicConversionTest ;
@@ -272,8 +270,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/allergy-unii-allergen.ttl> ;
-    bridge:expectedFindings <findings/allergy-unii-allergen.ttl>
+    bridge:expectedGraph <expected/allergy-unii-allergen.ttl> 
   ] .
 
 <#medications-ndc-translations> a bridge:IsomorphicConversionTest ;
@@ -286,7 +283,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/medications-ndc-translations.ttl> ;
-    bridge:expectedFindings <findings/medications-ndc-translations.ttl>
+    bridge:expectedFindingRows <findings/medications-ndc-translations.tsv>
   ] .
 
 <#medication-written-date> a bridge:IsomorphicConversionTest ;
@@ -299,7 +296,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/medication-written-date.ttl> ;
-    bridge:expectedFindings <findings/medication-written-date.ttl>
+    bridge:expectedFindingRows <findings/medication-written-date.tsv>
   ] .
 
 <#several-ids> a bridge:IsomorphicConversionTest ;
@@ -310,8 +307,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/several-ids.ttl> ;
-    bridge:expectedFindings <findings/several-ids.ttl>
+    bridge:expectedGraph <expected/several-ids.ttl> 
   ] .
 
 <#repeated-ids> a bridge:IsomorphicConversionTest ;
@@ -322,8 +318,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/repeated-ids.ttl> ;
-    bridge:expectedFindings <findings/repeated-ids.ttl>
+    bridge:expectedGraph <expected/repeated-ids.ttl> 
   ] .
 
 <#download-a> a bridge:IsomorphicConversionTest ;
@@ -334,8 +329,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/download-a.ttl> ;
-    bridge:expectedFindings <findings/download-a.ttl>
+    bridge:expectedGraph <expected/download-a.ttl> 
   ] .
 
 <#download-b> a bridge:IsomorphicConversionTest ;
@@ -346,8 +340,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/download-b.ttl> ;
-    bridge:expectedFindings <findings/download-b.ttl>
+    bridge:expectedGraph <expected/download-b.ttl> 
   ] .
 
 <#not-a-ccda> a bridge:IsomorphicConversionTest ;
@@ -358,8 +351,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/not-a-ccda.ttl> ;
-    bridge:expectedFindings <findings/not-a-ccda.ttl>
+    bridge:expectedGraph <expected/not-a-ccda.ttl> 
   ] .
 
 <#procedures> a bridge:IsomorphicConversionTest ;
@@ -370,8 +362,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedures.ttl> ;
-    bridge:expectedFindings <findings/procedures.ttl>
+    bridge:expectedGraph <expected/procedures.ttl> 
   ] .
 
 <#shared-id> a bridge:IsomorphicConversionTest ;
@@ -383,7 +374,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/shared-id.ttl> ;
-    bridge:expectedFindings <findings/shared-id.ttl>
+    bridge:expectedFindingRows <findings/shared-id.tsv>
   ] .
 
 <#negations> a bridge:IsomorphicConversionTest ;
@@ -394,8 +385,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/negations.ttl> ;
-    bridge:expectedFindings <findings/negations.ttl>
+    bridge:expectedGraph <expected/negations.ttl> 
   ] .
 
 <#narrative-reference-without-hash> a bridge:IsomorphicConversionTest ;
@@ -407,7 +397,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/narrative-reference-without-hash.ttl> ;
-    bridge:expectedFindings <findings/narrative-reference-without-hash.ttl>
+    bridge:expectedFindingRows <findings/narrative-reference-without-hash.tsv>
   ] .
 
 <#narrative-id-twice> a bridge:IsomorphicConversionTest ;
@@ -419,7 +409,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/narrative-id-twice.ttl> ;
-    bridge:expectedFindings <findings/narrative-id-twice.ttl>
+    bridge:expectedFindingRows <findings/narrative-id-twice.tsv>
   ] .
 
 <#download-c> a bridge:IsomorphicConversionTest ;
@@ -430,8 +420,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/download-c.ttl> ;
-    bridge:expectedFindings <findings/download-c.ttl>
+    bridge:expectedGraph <expected/download-c.ttl> 
   ] .
 
 <#download-d> a bridge:IsomorphicConversionTest ;
@@ -442,8 +431,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/download-d.ttl> ;
-    bridge:expectedFindings <findings/download-d.ttl>
+    bridge:expectedGraph <expected/download-d.ttl> 
   ] .
 
 <#medications-and-results-a> a bridge:IsomorphicConversionTest ;
@@ -455,7 +443,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/medications-and-results-a.ttl> ;
-    bridge:expectedFindings <findings/medications-and-results-a.ttl>
+    bridge:expectedFindingRows <findings/medications-and-results-a.tsv>
   ] .
 
 <#medications-and-results-edges> a bridge:IsomorphicConversionTest ;
@@ -466,8 +454,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/medications-and-results-edges.ttl> ;
-    bridge:expectedFindings <findings/medications-and-results-edges.ttl>
+    bridge:expectedGraph <expected/medications-and-results-edges.ttl> 
   ] .
 
 <#results-value-kinds> a bridge:IsomorphicConversionTest ;
@@ -480,7 +467,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/results-value-kinds.ttl> ;
-    bridge:expectedFindings <findings/results-value-kinds.ttl>
+    bridge:expectedFindingRows <findings/results-value-kinds.tsv>
   ] .
 
 <#results-identifiers> a bridge:IsomorphicConversionTest ;
@@ -492,8 +479,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/results-identifiers.ttl> ;
-    bridge:expectedFindings <findings/results-identifiers.ttl>
+    bridge:expectedGraph <expected/results-identifiers.ttl> 
   ] .
 
 <#medications-and-results-b> a bridge:IsomorphicConversionTest ;
@@ -504,8 +490,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/medications-and-results-b.ttl> ;
-    bridge:expectedFindings <findings/medications-and-results-b.ttl>
+    bridge:expectedGraph <expected/medications-and-results-b.ttl> 
   ] .
 
 <#fingerprint-keys> a bridge:IsomorphicConversionTest ;
@@ -516,8 +501,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/fingerprint-keys.ttl> ;
-    bridge:expectedFindings <findings/fingerprint-keys.ttl>
+    bridge:expectedGraph <expected/fingerprint-keys.ttl> 
   ] .
 
 <#download-twice-names-one-allergy> a bridge:IdentityRelationTest ;
@@ -786,8 +770,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/two-patients.ttl> ;
-    bridge:expectedFindings <findings/two-patients.ttl>
+    bridge:expectedGraph <expected/two-patients.ttl> 
   ] .
 
 <#no-record-target> a bridge:IsomorphicConversionTest ;
@@ -799,7 +782,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/no-record-target.ttl> ;
-    bridge:expectedFindings <findings/no-record-target.ttl>
+    bridge:expectedFindingRows <findings/no-record-target.tsv>
   ] .
 
 <#one-id-equal-keys> a bridge:IsomorphicConversionTest ;
@@ -811,7 +794,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/one-id-equal-keys.ttl> ;
-    bridge:expectedFindings <findings/one-id-equal-keys.ttl>
+    bridge:expectedFindingRows <findings/one-id-equal-keys.tsv>
   ] .
 
 <#narrative-reference-to-markup> a bridge:IsomorphicConversionTest ;
@@ -822,8 +805,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/narrative-reference-to-markup.ttl> ;
-    bridge:expectedFindings <findings/narrative-reference-to-markup.ttl>
+    bridge:expectedGraph <expected/narrative-reference-to-markup.ttl> 
   ] .
 
 <#fingerprint-repeated-and-reordered> a bridge:IsomorphicConversionTest ;
@@ -834,8 +816,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/fingerprint-repeated-and-reordered.ttl> ;
-    bridge:expectedFindings <findings/fingerprint-repeated-and-reordered.ttl>
+    bridge:expectedGraph <expected/fingerprint-repeated-and-reordered.ttl> 
   ] .
 
 <#custodian-ids-naming-no-organization> a bridge:IsomorphicConversionTest ;
@@ -848,7 +829,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/custodian-ids-naming-no-organization.ttl> ;
-    bridge:expectedFindings <findings/custodian-ids-naming-no-organization.ttl>
+    bridge:expectedFindingRows <findings/custodian-ids-naming-no-organization.tsv>
   ] .
 
 <#id-root-with-bar> a bridge:IsomorphicConversionTest ;
@@ -860,7 +841,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/id-root-with-bar.ttl> ;
-    bridge:expectedFindings <findings/id-root-with-bar.ttl>
+    bridge:expectedFindingRows <findings/id-root-with-bar.tsv>
   ] .
 
 <#fingerprint-values-reordered> a bridge:IsomorphicConversionTest ;
@@ -872,7 +853,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/fingerprint-values-reordered.ttl> ;
-    bridge:expectedFindings <findings/fingerprint-values-reordered.ttl>
+    bridge:expectedFindingRows <findings/fingerprint-values-reordered.tsv>
   ] .
 
 <#a-patient-of-two-is-not-named-by-its-id> a bridge:IdentityRelationTest ;
@@ -970,7 +951,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/times-by-precision.ttl> ;
-    bridge:expectedFindings <findings/times-by-precision.ttl>
+    bridge:expectedFindingRows <findings/times-by-precision.tsv>
   ] .
 
 <#null-flavors-not-listed> a bridge:IsomorphicConversionTest ;
@@ -983,7 +964,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/null-flavors-not-listed.ttl> ;
-    bridge:expectedFindings <findings/null-flavors-not-listed.ttl>
+    bridge:expectedFindingRows <findings/null-flavors-not-listed.tsv>
   ] .
 
 <#null-flavors> a bridge:IsomorphicConversionTest ;
@@ -996,7 +977,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/null-flavors.ttl> ;
-    bridge:expectedFindings <findings/null-flavors.ttl>
+    bridge:expectedFindingRows <findings/null-flavors.tsv>
   ] .
 
 <#concern-status-beside-a-problem-status> a bridge:IsomorphicConversionTest ;
@@ -1008,8 +989,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/concern-status-beside-a-problem-status.ttl> ;
-    bridge:expectedFindings <findings/concern-status-beside-a-problem-status.ttl>
+    bridge:expectedGraph <expected/concern-status-beside-a-problem-status.ttl> 
   ] .
 
 <#patient-deceased> a bridge:IsomorphicConversionTest ;
@@ -1021,8 +1001,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/patient-deceased.ttl> ;
-    bridge:expectedFindings <findings/patient-deceased.ttl>
+    bridge:expectedGraph <expected/patient-deceased.ttl> 
   ] .
 
 <#patient-gender-and-death-edges> a bridge:IsomorphicConversionTest ;
@@ -1035,7 +1014,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/patient-gender-and-death-edges.ttl> ;
-    bridge:expectedFindings <findings/patient-gender-and-death-edges.ttl>
+    bridge:expectedFindingRows <findings/patient-gender-and-death-edges.tsv>
   ] .
 
 <#codes-in-other-systems> a bridge:IsomorphicConversionTest ;
@@ -1047,8 +1026,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/codes-in-other-systems.ttl> ;
-    bridge:expectedFindings <findings/codes-in-other-systems.ttl>
+    bridge:expectedGraph <expected/codes-in-other-systems.ttl> 
   ] .
 
 <#result-interpretation-in-another-system> a bridge:IsomorphicConversionTest ;
@@ -1061,7 +1039,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/result-interpretation-in-another-system.ttl> ;
-    bridge:expectedFindings <findings/result-interpretation-in-another-system.ttl>
+    bridge:expectedFindingRows <findings/result-interpretation-in-another-system.tsv>
   ] .
 
 <#allergy-codes-in-other-systems> a bridge:IsomorphicConversionTest ;
@@ -1074,7 +1052,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/allergy-codes-in-other-systems.ttl> ;
-    bridge:expectedFindings <findings/allergy-codes-in-other-systems.ttl>
+    bridge:expectedFindingRows <findings/allergy-codes-in-other-systems.tsv>
   ] .
 
 <#result-test-code-in-snomed-ct> a bridge:IsomorphicConversionTest ;
@@ -1086,8 +1064,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/result-test-code-in-snomed-ct.ttl> ;
-    bridge:expectedFindings <findings/result-test-code-in-snomed-ct.ttl>
+    bridge:expectedGraph <expected/result-test-code-in-snomed-ct.ttl> 
   ] .
 
 <#result-code-system-not-an-oid> a bridge:IsomorphicConversionTest ;
@@ -1100,7 +1077,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/result-code-system-not-an-oid.ttl> ;
-    bridge:expectedFindings <findings/result-code-system-not-an-oid.ttl>
+    bridge:expectedFindingRows <findings/result-code-system-not-an-oid.tsv>
   ] .
 
 <#result-code-without-code> a bridge:IsomorphicConversionTest ;
@@ -1113,7 +1090,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/result-code-without-code.ttl> ;
-    bridge:expectedFindings <findings/result-code-without-code.ttl>
+    bridge:expectedFindingRows <findings/result-code-without-code.tsv>
   ] .
 
 <#result-code-blank> a bridge:IsomorphicConversionTest ;
@@ -1126,7 +1103,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/result-code-blank.ttl> ;
-    bridge:expectedFindings <findings/result-code-blank.ttl>
+    bridge:expectedFindingRows <findings/result-code-blank.tsv>
   ] .
 
 <#result-code-system-urn-oid-capitals> a bridge:IsomorphicConversionTest ;
@@ -1139,7 +1116,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/result-code-system-urn-oid-capitals.ttl> ;
-    bridge:expectedFindings <findings/result-code-system-urn-oid-capitals.ttl>
+    bridge:expectedFindingRows <findings/result-code-system-urn-oid-capitals.tsv>
   ] .
 
 <#condition-codes-in-nullflavor-and-data-absent-reason-systems> a bridge:IsomorphicConversionTest ;
@@ -1151,8 +1128,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/condition-codes-in-nullflavor-and-data-absent-reason-systems.ttl> ;
-    bridge:expectedFindings <findings/condition-codes-in-nullflavor-and-data-absent-reason-systems.ttl>
+    bridge:expectedGraph <expected/condition-codes-in-nullflavor-and-data-absent-reason-systems.ttl> 
   ] .
 
 <#condition-real-code-beside-absent-reason-codings> a bridge:IsomorphicConversionTest ;
@@ -1164,8 +1140,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/condition-real-code-beside-absent-reason-codings.ttl> ;
-    bridge:expectedFindings <findings/condition-real-code-beside-absent-reason-codings.ttl>
+    bridge:expectedGraph <expected/condition-real-code-beside-absent-reason-codings.ttl> 
   ] .
 
 <#condition-code-nullflavor-attribute> a bridge:IsomorphicConversionTest ;
@@ -1177,8 +1152,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/condition-code-nullflavor-attribute.ttl> ;
-    bridge:expectedFindings <findings/condition-code-nullflavor-attribute.ttl>
+    bridge:expectedGraph <expected/condition-code-nullflavor-attribute.ttl> 
   ] .
 
 <#condition-code-in-an-undefined-absent-reason> a bridge:IsomorphicConversionTest ;
@@ -1191,7 +1165,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/condition-code-in-an-undefined-absent-reason.ttl> ;
-    bridge:expectedFindings <findings/condition-code-in-an-undefined-absent-reason.ttl>
+    bridge:expectedFindingRows <findings/condition-code-in-an-undefined-absent-reason.tsv>
   ] .
 
 <#condition-code-nullflavor-not-listed> a bridge:IsomorphicConversionTest ;
@@ -1204,7 +1178,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/condition-code-nullflavor-not-listed.ttl> ;
-    bridge:expectedFindings <findings/condition-code-nullflavor-not-listed.ttl>
+    bridge:expectedFindingRows <findings/condition-code-nullflavor-not-listed.tsv>
   ] .
 
 <#result-codes-padded-with-spaces> a bridge:IsomorphicConversionTest ;
@@ -1216,8 +1190,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/result-codes-padded-with-spaces.ttl> ;
-    bridge:expectedFindings <findings/result-codes-padded-with-spaces.ttl>
+    bridge:expectedGraph <expected/result-codes-padded-with-spaces.ttl> 
   ] .
 
 <#condition-icd9-cm-under-its-other-oids> a bridge:IsomorphicConversionTest ;
@@ -1229,8 +1202,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/condition-icd9-cm-under-its-other-oids.ttl> ;
-    bridge:expectedFindings <findings/condition-icd9-cm-under-its-other-oids.ttl>
+    bridge:expectedGraph <expected/condition-icd9-cm-under-its-other-oids.ttl> 
   ] .
 
 <#procedure-icd9-cm-procedure-oid> a bridge:IsomorphicConversionTest ;
@@ -1242,8 +1214,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedure-icd9-cm-procedure-oid.ttl> ;
-    bridge:expectedFindings <findings/procedure-icd9-cm-procedure-oid.ttl>
+    bridge:expectedGraph <expected/procedure-icd9-cm-procedure-oid.ttl> 
   ] .
 
 <#procedure-two-snomed-ct-codes> a bridge:IsomorphicConversionTest ;
@@ -1255,8 +1226,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedure-two-snomed-ct-codes.ttl> ;
-    bridge:expectedFindings <findings/procedure-two-snomed-ct-codes.ttl>
+    bridge:expectedGraph <expected/procedure-two-snomed-ct-codes.ttl> 
   ] .
 
 <#procedure-real-code-beside-absent-reason-codings> a bridge:IsomorphicConversionTest ;
@@ -1268,8 +1238,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedure-real-code-beside-absent-reason-codings.ttl> ;
-    bridge:expectedFindings <findings/procedure-real-code-beside-absent-reason-codings.ttl>
+    bridge:expectedGraph <expected/procedure-real-code-beside-absent-reason-codings.ttl> 
   ] .
 
 <#procedure-code-nullflavor-attribute> a bridge:IsomorphicConversionTest ;
@@ -1281,8 +1250,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedure-code-nullflavor-attribute.ttl> ;
-    bridge:expectedFindings <findings/procedure-code-nullflavor-attribute.ttl>
+    bridge:expectedGraph <expected/procedure-code-nullflavor-attribute.ttl> 
   ] .
 
 <#procedure-code-in-nullflavor-and-data-absent-reason-systems> a bridge:IsomorphicConversionTest ;
@@ -1294,8 +1262,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedure-code-in-nullflavor-and-data-absent-reason-systems.ttl> ;
-    bridge:expectedFindings <findings/procedure-code-in-nullflavor-and-data-absent-reason-systems.ttl>
+    bridge:expectedGraph <expected/procedure-code-in-nullflavor-and-data-absent-reason-systems.ttl> 
   ] .
 
 <#procedure-code-in-an-undefined-absent-reason> a bridge:IsomorphicConversionTest ;
@@ -1308,7 +1275,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/procedure-code-in-an-undefined-absent-reason.ttl> ;
-    bridge:expectedFindings <findings/procedure-code-in-an-undefined-absent-reason.ttl>
+    bridge:expectedFindingRows <findings/procedure-code-in-an-undefined-absent-reason.tsv>
   ] .
 
 <#procedure-code-nullflavor-not-listed> a bridge:IsomorphicConversionTest ;
@@ -1321,7 +1288,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/procedure-code-nullflavor-not-listed.ttl> ;
-    bridge:expectedFindings <findings/procedure-code-nullflavor-not-listed.ttl>
+    bridge:expectedFindingRows <findings/procedure-code-nullflavor-not-listed.tsv>
   ] .
 
 <#procedure-two-cpt-codes> a bridge:IsomorphicConversionTest ;
@@ -1333,8 +1300,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedure-two-cpt-codes.ttl> ;
-    bridge:expectedFindings <findings/procedure-two-cpt-codes.ttl>
+    bridge:expectedGraph <expected/procedure-two-cpt-codes.ttl> 
   ] .
 
 <#procedures-same-cpt-a-year-apart> a bridge:IsomorphicConversionTest ;
@@ -1346,8 +1312,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedures-same-cpt-a-year-apart.ttl> ;
-    bridge:expectedFindings <findings/procedures-same-cpt-a-year-apart.ttl>
+    bridge:expectedGraph <expected/procedures-same-cpt-a-year-apart.ttl> 
   ] .
 
 <#result-interpretation-null-flavor> a bridge:IsomorphicConversionTest ;
@@ -1360,7 +1325,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/result-interpretation-null-flavor.ttl> ;
-    bridge:expectedFindings <findings/result-interpretation-null-flavor.ttl>
+    bridge:expectedFindingRows <findings/result-interpretation-null-flavor.tsv>
   ] .
 
 <#result-interpretation-not-carried> a bridge:IsomorphicConversionTest ;
@@ -1373,7 +1338,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/result-interpretation-not-carried.ttl> ;
-    bridge:expectedFindings <findings/result-interpretation-not-carried.ttl>
+    bridge:expectedFindingRows <findings/result-interpretation-not-carried.tsv>
   ] .
 
 <#note-activity> a bridge:IsomorphicConversionTest ;
@@ -1386,7 +1351,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/note-activity.ttl> ;
-    bridge:expectedFindings <findings/note-activity.ttl>
+    bridge:expectedFindingRows <findings/note-activity.tsv>
   ] .
 
 <#a-note-section-sent-again-names-the-same-record> a bridge:IdentityRelationTest ;
@@ -1453,7 +1418,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/note-edges.ttl> ;
-    bridge:expectedFindings <findings/note-edges.ttl>
+    bridge:expectedFindingRows <findings/note-edges.tsv>
   ] .
 
 <#narrative-reference-across-breaks> a bridge:IsomorphicConversionTest ;
@@ -1465,8 +1430,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/narrative-reference-across-breaks.ttl> ;
-    bridge:expectedFindings <findings/narrative-reference-across-breaks.ttl>
+    bridge:expectedGraph <expected/narrative-reference-across-breaks.ttl> 
   ] .
 
 <#report-time-null-flavor> a bridge:IsomorphicConversionTest ;
@@ -1479,7 +1443,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/report-time-null-flavor.ttl> ;
-    bridge:expectedFindings <findings/report-time-null-flavor.ttl>
+    bridge:expectedFindingRows <findings/report-time-null-flavor.tsv>
   ] .
 
 <#unstructured-document-text> a bridge:IsomorphicConversionTest ;
@@ -1491,8 +1455,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/unstructured-document-text.ttl> ;
-    bridge:expectedFindings <findings/unstructured-document-text.ttl>
+    bridge:expectedGraph <expected/unstructured-document-text.ttl> 
   ] .
 
 <#unstructured-document-pdf> a bridge:IsomorphicConversionTest ;
@@ -1505,7 +1468,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/unstructured-document-pdf.ttl> ;
-    bridge:expectedFindings <findings/unstructured-document-pdf.ttl>
+    bridge:expectedFindingRows <findings/unstructured-document-pdf.tsv>
   ] .
 
 <#unstructured-document-reference> a bridge:IsomorphicConversionTest ;
@@ -1518,7 +1481,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/unstructured-document-reference.ttl> ;
-    bridge:expectedFindings <findings/unstructured-document-reference.ttl>
+    bridge:expectedFindingRows <findings/unstructured-document-reference.tsv>
   ] .
 
 <#narrative-reference-invisible> a bridge:IsomorphicConversionTest ;
@@ -1531,7 +1494,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/narrative-reference-invisible.ttl> ;
-    bridge:expectedFindings <findings/narrative-reference-invisible.ttl>
+    bridge:expectedFindingRows <findings/narrative-reference-invisible.tsv>
   ] .
 
 <#an-amended-unstructured-document-names-the-same-note> a bridge:IdentityRelationTest ;
@@ -1562,7 +1525,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/unstructured-document-reference-untyped.ttl> ;
-    bridge:expectedFindings <findings/unstructured-document-reference-untyped.ttl>
+    bridge:expectedFindingRows <findings/unstructured-document-reference-untyped.tsv>
   ] .
 
 <#narrative-breaks-in-blocks> a bridge:IsomorphicConversionTest ;
@@ -1574,8 +1537,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/narrative-breaks-in-blocks.ttl> ;
-    bridge:expectedFindings <findings/narrative-breaks-in-blocks.ttl>
+    bridge:expectedGraph <expected/narrative-breaks-in-blocks.ttl> 
   ] .
 
 <#allergy-status-from-concern-act> a bridge:IsomorphicConversionTest ;
@@ -1588,7 +1550,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/allergy-status-from-concern-act.ttl> ;
-    bridge:expectedFindings <findings/allergy-status-from-concern-act.ttl>
+    bridge:expectedFindingRows <findings/allergy-status-from-concern-act.tsv>
   ] .
 
 <#allergy-status-observation-beside-concern-act> a bridge:IsomorphicConversionTest ;
@@ -1601,7 +1563,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/allergy-status-observation-beside-concern-act.ttl> ;
-    bridge:expectedFindings <findings/allergy-status-observation-beside-concern-act.ttl>
+    bridge:expectedFindingRows <findings/allergy-status-observation-beside-concern-act.tsv>
   ] .
 
 <#problem-status-from-concern-act> a bridge:IsomorphicConversionTest ;
@@ -1614,7 +1576,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/problem-status-from-concern-act.ttl> ;
-    bridge:expectedFindings <findings/problem-status-from-concern-act.ttl>
+    bridge:expectedFindingRows <findings/problem-status-from-concern-act.tsv>
   ] .
 
 <#status-observation-without-code> a bridge:IsomorphicConversionTest ;
@@ -1627,7 +1589,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/status-observation-without-code.ttl> ;
-    bridge:expectedFindings <findings/status-observation-without-code.ttl>
+    bridge:expectedFindingRows <findings/status-observation-without-code.tsv>
   ] .
 
 <#results-report-beside-referenced-rows> a bridge:IsomorphicConversionTest ;
@@ -1640,7 +1602,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/results-report-beside-referenced-rows.ttl> ;
-    bridge:expectedFindings <findings/results-report-beside-referenced-rows.ttl>
+    bridge:expectedFindingRows <findings/results-report-beside-referenced-rows.tsv>
   ] .
 
 <#statement-texts-referenced> a bridge:IsomorphicConversionTest ;
@@ -1652,8 +1614,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/statement-texts-referenced.ttl> ;
-    bridge:expectedFindings <findings/statement-texts-referenced.ttl>
+    bridge:expectedGraph <expected/statement-texts-referenced.ttl> 
   ] .
 
 <#statement-texts-written-inline> a bridge:IsomorphicConversionTest ;
@@ -1665,8 +1626,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/statement-texts-written-inline.ttl> ;
-    bridge:expectedFindings <findings/statement-texts-written-inline.ttl>
+    bridge:expectedGraph <expected/statement-texts-written-inline.ttl> 
   ] .
 
 <#vaccine-codes-not-carried> a bridge:IsomorphicConversionTest ;
@@ -1679,7 +1639,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/vaccine-codes-not-carried.ttl> ;
-    bridge:expectedFindings <findings/vaccine-codes-not-carried.ttl>
+    bridge:expectedFindingRows <findings/vaccine-codes-not-carried.tsv>
   ] .
 
 <#act-ids-wrapping-statements> a bridge:IsomorphicConversionTest ;
@@ -1692,7 +1652,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/act-ids-wrapping-statements.ttl> ;
-    bridge:expectedFindings <findings/act-ids-wrapping-statements.ttl>
+    bridge:expectedFindingRows <findings/act-ids-wrapping-statements.tsv>
   ] .
 
 <#allergy-status-from-a-non-concern-act> a bridge:IsomorphicConversionTest ;
@@ -1705,7 +1665,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/allergy-status-from-a-non-concern-act.ttl> ;
-    bridge:expectedFindings <findings/allergy-status-from-a-non-concern-act.ttl>
+    bridge:expectedFindingRows <findings/allergy-status-from-a-non-concern-act.tsv>
   ] .
 
 <#section-text-partly-referenced> a bridge:IsomorphicConversionTest ;
@@ -1717,8 +1677,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/section-text-partly-referenced.ttl> ;
-    bridge:expectedFindings <findings/section-text-partly-referenced.ttl>
+    bridge:expectedGraph <expected/section-text-partly-referenced.ttl> 
   ] .
 
 <#section-text-referenced-by-unmapped-entries> a bridge:IsomorphicConversionTest ;
@@ -1730,8 +1689,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/section-text-referenced-by-unmapped-entries.ttl> ;
-    bridge:expectedFindings <findings/section-text-referenced-by-unmapped-entries.ttl>
+    bridge:expectedGraph <expected/section-text-referenced-by-unmapped-entries.ttl> 
   ] .
 
 <#section-text-container-referenced> a bridge:IsomorphicConversionTest ;
@@ -1743,8 +1701,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/section-text-container-referenced.ttl> ;
-    bridge:expectedFindings <findings/section-text-container-referenced.ttl>
+    bridge:expectedGraph <expected/section-text-container-referenced.ttl> 
   ] .
 
 <#allergy-name-in-concern-act> a bridge:IsomorphicConversionTest ;
@@ -1756,8 +1713,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/allergy-name-in-concern-act.ttl> ;
-    bridge:expectedFindings <findings/allergy-name-in-concern-act.ttl>
+    bridge:expectedGraph <expected/allergy-name-in-concern-act.ttl> 
   ] .
 
 <#procedure-time-low-only> a bridge:IsomorphicConversionTest ;
@@ -1769,8 +1725,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/procedure-time-low-only.ttl> ;
-    bridge:expectedFindings <findings/procedure-time-low-only.ttl>
+    bridge:expectedGraph <expected/procedure-time-low-only.ttl> 
   ] .
 
 <#report-code-translation> a bridge:IsomorphicConversionTest ;
@@ -1782,8 +1737,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/report-code-translation.ttl> ;
-    bridge:expectedFindings <findings/report-code-translation.ttl>
+    bridge:expectedGraph <expected/report-code-translation.ttl> 
   ] .
 
 <#medication-name-in-material> a bridge:IsomorphicConversionTest ;
@@ -1795,8 +1749,7 @@
     bridge:facts <facts/portal-download.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/medication-name-in-material.ttl> ;
-    bridge:expectedFindings <findings/medication-name-in-material.ttl>
+    bridge:expectedGraph <expected/medication-name-in-material.ttl> 
   ] .
 
 <#unstructured-document-header-not-stated> a bridge:IsomorphicConversionTest ;
@@ -1809,7 +1762,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/unstructured-document-header-not-stated.ttl> ;
-    bridge:expectedFindings <findings/unstructured-document-header-not-stated.ttl>
+    bridge:expectedFindingRows <findings/unstructured-document-header-not-stated.tsv>
   ] .
 
 <#section-text-referenced-by-nested-observation> a bridge:IsomorphicConversionTest ;
@@ -1822,7 +1775,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/section-text-referenced-by-nested-observation.ttl> ;
-    bridge:expectedFindings <findings/section-text-referenced-by-nested-observation.ttl>
+    bridge:expectedFindingRows <findings/section-text-referenced-by-nested-observation.tsv>
   ] .
 
 <#section-text-referenced-by-reaction-original-text> a bridge:IsomorphicConversionTest ;
@@ -1835,7 +1788,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/section-text-referenced-by-reaction-original-text.ttl> ;
-    bridge:expectedFindings <findings/section-text-referenced-by-reaction-original-text.ttl>
+    bridge:expectedFindingRows <findings/section-text-referenced-by-reaction-original-text.tsv>
   ] .
 
 <#section-text-referenced-by-comment-activity> a bridge:IsomorphicConversionTest ;
@@ -1848,7 +1801,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/section-text-referenced-by-comment-activity.ttl> ;
-    bridge:expectedFindings <findings/section-text-referenced-by-comment-activity.ttl>
+    bridge:expectedFindingRows <findings/section-text-referenced-by-comment-activity.tsv>
   ] .
 
 <#section-text-referenced-beside-a-mapped-observation> a bridge:IsomorphicConversionTest ;
@@ -1861,7 +1814,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/section-text-referenced-beside-a-mapped-observation.ttl> ;
-    bridge:expectedFindings <findings/section-text-referenced-beside-a-mapped-observation.ttl>
+    bridge:expectedFindingRows <findings/section-text-referenced-beside-a-mapped-observation.tsv>
   ] .
 
 <#unstructured-document-header-partly-stated> a bridge:IsomorphicConversionTest ;
@@ -1874,7 +1827,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/unstructured-document-header-partly-stated.ttl> ;
-    bridge:expectedFindings <findings/unstructured-document-header-partly-stated.ttl>
+    bridge:expectedFindingRows <findings/unstructured-document-header-partly-stated.tsv>
   ] .
 
 <#section-text-referenced-by-untemplated-result> a bridge:IsomorphicConversionTest ;
@@ -1887,7 +1840,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/section-text-referenced-by-untemplated-result.ttl> ;
-    bridge:expectedFindings <findings/section-text-referenced-by-untemplated-result.ttl>
+    bridge:expectedFindingRows <findings/section-text-referenced-by-untemplated-result.tsv>
   ] .
 
 <#section-text-referenced-in-a-header-row> a bridge:IsomorphicConversionTest ;
@@ -1900,7 +1853,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/section-text-referenced-in-a-header-row.ttl> ;
-    bridge:expectedFindings <findings/section-text-referenced-in-a-header-row.ttl>
+    bridge:expectedFindingRows <findings/section-text-referenced-in-a-header-row.tsv>
   ] .
 
 <#entries-among-comments-and-stray-text> a bridge:IsomorphicConversionTest ;
@@ -1913,7 +1866,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/entries-among-comments-and-stray-text.ttl> ;
-    bridge:expectedFindings <findings/entries-among-comments-and-stray-text.ttl>
+    bridge:expectedFindingRows <findings/entries-among-comments-and-stray-text.tsv>
   ] .
 
 <#report-status-not-mapped> a bridge:IsomorphicConversionTest ;
@@ -1926,7 +1879,7 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/report-status-not-mapped.ttl> ;
-    bridge:expectedFindings <findings/report-status-not-mapped.ttl>
+    bridge:expectedFindingRows <findings/report-status-not-mapped.tsv>
   ] .
 
 <#display-names-beside-carried-codes> a bridge:IsomorphicConversionTest ;
@@ -1939,5 +1892,5 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/display-names-beside-carried-codes.ttl> ;
-    bridge:expectedFindings <findings/display-names-beside-carried-codes.ttl>
+    bridge:expectedFindingRows <findings/display-names-beside-carried-codes.tsv>
   ] .

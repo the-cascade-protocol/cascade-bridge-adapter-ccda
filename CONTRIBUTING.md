@@ -72,16 +72,22 @@ example of a run where cases fail, `3 failed, 130 passed`. It takes seconds, and
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
-`#` on), and put the result beside the entry's `bridge:expectedGraph` and `bridge:expectedFindings`:
+`#` on), and put the result beside the entry's `bridge:expectedGraph` and, where it names one, its
+`bridge:expectedFindingRows`:
 
 ```sh
 bridge convert . fixtures/in/allergies-section.xml --envelope '#envelope-document' \
   --facts fixtures/facts/portal-download.ttl --vocabularies ../cascade-vocabulary \
-  --out ../one.ttl --findings ../one-findings.ttl
+  --out ../one.ttl --finding-rows ../one-rows.tsv
 ```
 
-The expected files are compared as graphs, so a text diff of the output with `fixtures/expected/allergies-section.ttl`
+The expected graph is compared as a graph, so a text diff of the output with `fixtures/expected/allergies-section.ttl`
 can differ in the order of triples and the labels of blank nodes, and `test` is the judge.
+
+A case compares notes only where it is about a note or its input breaks the source schema, and then it names a rows file
+with one line for each note, which `--finding-rows` writes: [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which cases
+and what a case with none still fails on. Read the file before committing it, because it says what the conversion writes,
+not what it should.
 
 ## Survey real documents
 
