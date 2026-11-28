@@ -797,25 +797,25 @@
           "@id": "fixtures/expected/allergies-section.ttl"
         },
         {
-          "@id": "fixtures/findings/allergies-section.ttl"
+          "@id": "fixtures/findings/allergies-section.tsv"
         },
         {
           "@id": "fixtures/expected/cerner-summarization.ttl"
         },
         {
-          "@id": "fixtures/findings/cerner-summarization.ttl"
+          "@id": "fixtures/findings/cerner-summarization.tsv"
         },
         {
           "@id": "fixtures/expected/epic-summarization.ttl"
         },
         {
-          "@id": "fixtures/findings/epic-summarization.ttl"
+          "@id": "fixtures/findings/epic-summarization.tsv"
         },
         {
           "@id": "fixtures/expected/full-summarization.ttl"
         },
         {
-          "@id": "fixtures/findings/full-summarization.ttl"
+          "@id": "fixtures/findings/full-summarization.tsv"
         },
         {
           "@id": "fixtures/expected/immunizations-section.ttl"
@@ -824,22 +824,22 @@
           "@id": "fixtures/expected/entries-among-comments-and-stray-text.ttl"
         },
         {
-          "@id": "fixtures/findings/immunizations-section.ttl"
+          "@id": "fixtures/findings/immunizations-section.tsv"
         },
         {
-          "@id": "fixtures/findings/entries-among-comments-and-stray-text.ttl"
+          "@id": "fixtures/findings/entries-among-comments-and-stray-text.tsv"
         },
         {
           "@id": "fixtures/expected/labs-section.ttl"
         },
         {
-          "@id": "fixtures/findings/labs-section.ttl"
+          "@id": "fixtures/findings/labs-section.tsv"
         },
         {
           "@id": "fixtures/expected/narrative-only-section.ttl"
         },
         {
-          "@id": "fixtures/findings/narrative-only-section.ttl"
+          "@id": "fixtures/findings/narrative-only-section.tsv"
         },
         {
           "@id": "fixtures/expected/custodian-and-author.ttl"
@@ -851,73 +851,49 @@
           "@id": "fixtures/expected/organization-ids-in-one-order.ttl"
         },
         {
-          "@id": "fixtures/findings/custodian-and-author.ttl"
-        },
-        {
-          "@id": "fixtures/findings/organizations-root-and-extension.ttl"
-        },
-        {
-          "@id": "fixtures/findings/organization-ids-in-one-order.ttl"
+          "@id": "fixtures/findings/custodian-and-author.tsv"
         },
         {
           "@id": "fixtures/expected/allergy-unii-allergen.ttl"
         },
         {
-          "@id": "fixtures/findings/allergy-unii-allergen.ttl"
-        },
-        {
           "@id": "fixtures/expected/allergy-status-observation-beside-concern-act.ttl"
         },
         {
-          "@id": "fixtures/findings/allergy-status-observation-beside-concern-act.ttl"
+          "@id": "fixtures/findings/allergy-status-observation-beside-concern-act.tsv"
         },
         {
           "@id": "fixtures/expected/allergy-status-from-concern-act.ttl"
         },
         {
-          "@id": "fixtures/findings/allergy-status-from-concern-act.ttl"
+          "@id": "fixtures/findings/allergy-status-from-concern-act.tsv"
         },
         {
           "@id": "fixtures/expected/medications-ndc-translations.ttl"
         },
         {
-          "@id": "fixtures/findings/medications-ndc-translations.ttl"
+          "@id": "fixtures/findings/medications-ndc-translations.tsv"
         },
         {
           "@id": "fixtures/expected/medication-written-date.ttl"
         },
         {
-          "@id": "fixtures/findings/medication-written-date.ttl"
+          "@id": "fixtures/findings/medication-written-date.tsv"
         },
         {
           "@id": "fixtures/expected/several-ids.ttl"
         },
         {
-          "@id": "fixtures/findings/several-ids.ttl"
-        },
-        {
           "@id": "fixtures/expected/repeated-ids.ttl"
-        },
-        {
-          "@id": "fixtures/findings/repeated-ids.ttl"
         },
         {
           "@id": "fixtures/expected/download-a.ttl"
         },
         {
-          "@id": "fixtures/findings/download-a.ttl"
-        },
-        {
           "@id": "fixtures/expected/download-b.ttl"
         },
         {
-          "@id": "fixtures/findings/download-b.ttl"
-        },
-        {
           "@id": "fixtures/expected/not-a-ccda.ttl"
-        },
-        {
-          "@id": "fixtures/findings/not-a-ccda.ttl"
         },
         {
           "@id": "fixtures/expected/procedures.ttl"
@@ -1061,157 +1037,88 @@
           "@id": "fixtures/expected/id-root-with-bar.ttl"
         },
         {
-          "@id": "fixtures/findings/procedures.ttl"
+          "@id": "fixtures/findings/patient-gender-and-death-edges.tsv"
         },
         {
-          "@id": "fixtures/findings/fingerprint-keys.ttl"
+          "@id": "fixtures/findings/result-interpretation-in-another-system.tsv"
         },
         {
-          "@id": "fixtures/findings/two-patients.ttl"
+          "@id": "fixtures/findings/allergy-codes-in-other-systems.tsv"
         },
         {
-          "@id": "fixtures/findings/patient-deceased.ttl"
+          "@id": "fixtures/findings/note-activity.tsv"
         },
         {
-          "@id": "fixtures/findings/patient-gender-and-death-edges.ttl"
+          "@id": "fixtures/findings/note-edges.tsv"
         },
         {
-          "@id": "fixtures/findings/codes-in-other-systems.ttl"
+          "@id": "fixtures/findings/report-time-null-flavor.tsv"
         },
         {
-          "@id": "fixtures/findings/result-interpretation-in-another-system.ttl"
+          "@id": "fixtures/findings/unstructured-document-pdf.tsv"
         },
         {
-          "@id": "fixtures/findings/allergy-codes-in-other-systems.ttl"
+          "@id": "fixtures/findings/unstructured-document-reference.tsv"
         },
         {
-          "@id": "fixtures/findings/note-activity.ttl"
+          "@id": "fixtures/findings/narrative-reference-invisible.tsv"
         },
         {
-          "@id": "fixtures/findings/note-edges.ttl"
+          "@id": "fixtures/findings/unstructured-document-reference-untyped.tsv"
         },
         {
-          "@id": "fixtures/findings/narrative-reference-across-breaks.ttl"
+          "@id": "fixtures/findings/result-code-system-not-an-oid.tsv"
         },
         {
-          "@id": "fixtures/findings/report-time-null-flavor.ttl"
+          "@id": "fixtures/findings/result-code-without-code.tsv"
         },
         {
-          "@id": "fixtures/findings/unstructured-document-text.ttl"
+          "@id": "fixtures/findings/result-code-blank.tsv"
         },
         {
-          "@id": "fixtures/findings/unstructured-document-pdf.ttl"
+          "@id": "fixtures/findings/result-code-system-urn-oid-capitals.tsv"
         },
         {
-          "@id": "fixtures/findings/unstructured-document-reference.ttl"
+          "@id": "fixtures/findings/condition-code-in-an-undefined-absent-reason.tsv"
         },
         {
-          "@id": "fixtures/findings/narrative-reference-invisible.ttl"
+          "@id": "fixtures/findings/condition-code-nullflavor-not-listed.tsv"
         },
         {
-          "@id": "fixtures/findings/unstructured-document-reference-untyped.ttl"
+          "@id": "fixtures/findings/procedure-code-nullflavor-not-listed.tsv"
         },
         {
-          "@id": "fixtures/findings/narrative-breaks-in-blocks.ttl"
+          "@id": "fixtures/findings/procedure-code-in-an-undefined-absent-reason.tsv"
         },
         {
-          "@id": "fixtures/findings/result-test-code-in-snomed-ct.ttl"
+          "@id": "fixtures/findings/result-interpretation-null-flavor.tsv"
         },
         {
-          "@id": "fixtures/findings/result-code-system-not-an-oid.ttl"
+          "@id": "fixtures/findings/result-interpretation-not-carried.tsv"
         },
         {
-          "@id": "fixtures/findings/result-code-without-code.ttl"
+          "@id": "fixtures/findings/no-record-target.tsv"
         },
         {
-          "@id": "fixtures/findings/result-code-blank.ttl"
+          "@id": "fixtures/findings/one-id-equal-keys.tsv"
         },
         {
-          "@id": "fixtures/findings/result-code-system-urn-oid-capitals.ttl"
+          "@id": "fixtures/findings/fingerprint-values-reordered.tsv"
         },
         {
-          "@id": "fixtures/findings/result-codes-padded-with-spaces.ttl"
-        },
-        {
-          "@id": "fixtures/findings/condition-icd9-cm-under-its-other-oids.ttl"
-        },
-        {
-          "@id": "fixtures/findings/condition-codes-in-nullflavor-and-data-absent-reason-systems.ttl"
-        },
-        {
-          "@id": "fixtures/findings/condition-code-in-an-undefined-absent-reason.ttl"
-        },
-        {
-          "@id": "fixtures/findings/condition-real-code-beside-absent-reason-codings.ttl"
-        },
-        {
-          "@id": "fixtures/findings/condition-code-nullflavor-attribute.ttl"
-        },
-        {
-          "@id": "fixtures/findings/condition-code-nullflavor-not-listed.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedure-icd9-cm-procedure-oid.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedure-two-snomed-ct-codes.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedure-real-code-beside-absent-reason-codings.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedure-code-nullflavor-attribute.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedure-code-nullflavor-not-listed.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedure-code-in-nullflavor-and-data-absent-reason-systems.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedure-code-in-an-undefined-absent-reason.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedure-two-cpt-codes.ttl"
-        },
-        {
-          "@id": "fixtures/findings/procedures-same-cpt-a-year-apart.ttl"
-        },
-        {
-          "@id": "fixtures/findings/result-interpretation-null-flavor.ttl"
-        },
-        {
-          "@id": "fixtures/findings/result-interpretation-not-carried.ttl"
-        },
-        {
-          "@id": "fixtures/findings/no-record-target.ttl"
-        },
-        {
-          "@id": "fixtures/findings/one-id-equal-keys.ttl"
-        },
-        {
-          "@id": "fixtures/findings/narrative-reference-to-markup.ttl"
-        },
-        {
-          "@id": "fixtures/findings/fingerprint-repeated-and-reordered.ttl"
-        },
-        {
-          "@id": "fixtures/findings/fingerprint-values-reordered.ttl"
-        },
-        {
-          "@id": "fixtures/findings/id-root-with-bar.ttl"
+          "@id": "fixtures/findings/id-root-with-bar.tsv"
         },
         {
           "@id": "fixtures/expected/custodian-ids-naming-no-organization.ttl"
         },
         {
-          "@id": "fixtures/findings/custodian-ids-naming-no-organization.ttl"
+          "@id": "fixtures/findings/custodian-ids-naming-no-organization.tsv"
         },
         {
           "@id": "fixtures/expected/shared-id.ttl"
         },
         {
-          "@id": "fixtures/findings/shared-id.ttl"
+          "@id": "fixtures/findings/shared-id.tsv"
         },
         {
           "@id": "fixtures/expected/negations.ttl"
@@ -1295,103 +1202,67 @@
           "@id": "fixtures/expected/results-report-beside-referenced-rows.ttl"
         },
         {
-          "@id": "fixtures/findings/negations.ttl"
+          "@id": "fixtures/findings/problem-status-from-concern-act.tsv"
         },
         {
-          "@id": "fixtures/findings/concern-status-beside-a-problem-status.ttl"
+          "@id": "fixtures/findings/status-observation-without-code.tsv"
         },
         {
-          "@id": "fixtures/findings/problem-status-from-concern-act.ttl"
+          "@id": "fixtures/findings/unstructured-document-header-not-stated.tsv"
         },
         {
-          "@id": "fixtures/findings/status-observation-without-code.ttl"
+          "@id": "fixtures/findings/section-text-referenced-by-nested-observation.tsv"
         },
         {
-          "@id": "fixtures/findings/section-text-container-referenced.ttl"
+          "@id": "fixtures/findings/section-text-referenced-by-reaction-original-text.tsv"
         },
         {
-          "@id": "fixtures/findings/allergy-name-in-concern-act.ttl"
+          "@id": "fixtures/findings/section-text-referenced-by-comment-activity.tsv"
         },
         {
-          "@id": "fixtures/findings/procedure-time-low-only.ttl"
+          "@id": "fixtures/findings/section-text-referenced-beside-a-mapped-observation.tsv"
         },
         {
-          "@id": "fixtures/findings/report-code-translation.ttl"
+          "@id": "fixtures/findings/unstructured-document-header-partly-stated.tsv"
         },
         {
-          "@id": "fixtures/findings/medication-name-in-material.ttl"
+          "@id": "fixtures/findings/section-text-referenced-by-untemplated-result.tsv"
         },
         {
-          "@id": "fixtures/findings/unstructured-document-header-not-stated.ttl"
+          "@id": "fixtures/findings/report-status-not-mapped.tsv"
         },
         {
-          "@id": "fixtures/findings/section-text-referenced-by-nested-observation.ttl"
+          "@id": "fixtures/findings/display-names-beside-carried-codes.tsv"
         },
         {
-          "@id": "fixtures/findings/section-text-referenced-by-reaction-original-text.ttl"
+          "@id": "fixtures/findings/section-text-referenced-in-a-header-row.tsv"
         },
         {
-          "@id": "fixtures/findings/section-text-referenced-by-comment-activity.ttl"
+          "@id": "fixtures/findings/vaccine-codes-not-carried.tsv"
         },
         {
-          "@id": "fixtures/findings/section-text-referenced-beside-a-mapped-observation.ttl"
+          "@id": "fixtures/findings/act-ids-wrapping-statements.tsv"
         },
         {
-          "@id": "fixtures/findings/unstructured-document-header-partly-stated.ttl"
+          "@id": "fixtures/findings/allergy-status-from-a-non-concern-act.tsv"
         },
         {
-          "@id": "fixtures/findings/section-text-referenced-by-untemplated-result.ttl"
-        },
-        {
-          "@id": "fixtures/findings/report-status-not-mapped.ttl"
-        },
-        {
-          "@id": "fixtures/findings/display-names-beside-carried-codes.ttl"
-        },
-        {
-          "@id": "fixtures/findings/section-text-referenced-in-a-header-row.ttl"
-        },
-        {
-          "@id": "fixtures/findings/section-text-referenced-by-unmapped-entries.ttl"
-        },
-        {
-          "@id": "fixtures/findings/section-text-partly-referenced.ttl"
-        },
-        {
-          "@id": "fixtures/findings/statement-texts-referenced.ttl"
-        },
-        {
-          "@id": "fixtures/findings/statement-texts-written-inline.ttl"
-        },
-        {
-          "@id": "fixtures/findings/vaccine-codes-not-carried.ttl"
-        },
-        {
-          "@id": "fixtures/findings/act-ids-wrapping-statements.ttl"
-        },
-        {
-          "@id": "fixtures/findings/allergy-status-from-a-non-concern-act.ttl"
-        },
-        {
-          "@id": "fixtures/findings/results-report-beside-referenced-rows.ttl"
+          "@id": "fixtures/findings/results-report-beside-referenced-rows.tsv"
         },
         {
           "@id": "fixtures/expected/download-c.ttl"
         },
         {
-          "@id": "fixtures/findings/download-c.ttl"
+          "@id": "fixtures/findings/download-c.tsv"
         },
         {
           "@id": "fixtures/expected/download-d.ttl"
         },
         {
-          "@id": "fixtures/findings/download-d.ttl"
-        },
-        {
           "@id": "fixtures/expected/medications-and-results-a.ttl"
         },
         {
-          "@id": "fixtures/findings/medications-and-results-a.ttl"
+          "@id": "fixtures/findings/medications-and-results-a.tsv"
         },
         {
           "@id": "fixtures/expected/medications-and-results-edges.ttl"
@@ -1412,40 +1283,31 @@
           "@id": "fixtures/expected/times-by-precision.ttl"
         },
         {
-          "@id": "fixtures/findings/medications-and-results-edges.ttl"
+          "@id": "fixtures/findings/results-value-kinds.tsv"
         },
         {
-          "@id": "fixtures/findings/results-value-kinds.ttl"
+          "@id": "fixtures/findings/null-flavors.tsv"
         },
         {
-          "@id": "fixtures/findings/results-identifiers.ttl"
+          "@id": "fixtures/findings/null-flavors-not-listed.tsv"
         },
         {
-          "@id": "fixtures/findings/null-flavors.ttl"
-        },
-        {
-          "@id": "fixtures/findings/null-flavors-not-listed.ttl"
-        },
-        {
-          "@id": "fixtures/findings/times-by-precision.ttl"
+          "@id": "fixtures/findings/times-by-precision.tsv"
         },
         {
           "@id": "fixtures/expected/medications-and-results-b.ttl"
         },
         {
-          "@id": "fixtures/findings/medications-and-results-b.ttl"
-        },
-        {
           "@id": "fixtures/expected/narrative-reference-without-hash.ttl"
         },
         {
-          "@id": "fixtures/findings/narrative-reference-without-hash.ttl"
+          "@id": "fixtures/findings/narrative-reference-without-hash.tsv"
         },
         {
           "@id": "fixtures/expected/narrative-id-twice.ttl"
         },
         {
-          "@id": "fixtures/findings/narrative-id-twice.ttl"
+          "@id": "fixtures/findings/narrative-id-twice.tsv"
         },
         {
           "@id": "in/CLAUDE.md"
@@ -3058,18 +2920,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/custodian-ids-naming-no-organization.ttl",
+      "@id": "fixtures/findings/custodian-ids-naming-no-organization.tsv",
       "@type": "File",
-      "name": "Expected findings for custodian-ids-naming-no-organization",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for custodian-ids-naming-no-organization",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/custodian-ids-naming-no-organization.xml"
       },
-      "dateCreated": "2026-10-25",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/in/shared-id.xml",
@@ -3106,20 +2968,6 @@
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
-    },
-    {
-      "@id": "fixtures/findings/concern-status-beside-a-problem-status.ttl",
-      "@type": "File",
-      "name": "Expected findings for concern-status-beside-a-problem-status",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/concern-status-beside-a-problem-status.xml"
-      },
-      "dateCreated": "2026-10-25",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
     },
     {
       "@id": "fixtures/in/problem-status-from-concern-act.xml",
@@ -3747,354 +3595,228 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/problem-status-from-concern-act.ttl",
+      "@id": "fixtures/findings/problem-status-from-concern-act.tsv",
       "@type": "File",
-      "name": "Expected findings for problem-status-from-concern-act",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for problem-status-from-concern-act",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/problem-status-from-concern-act.xml"
       },
-      "dateCreated": "2026-10-31",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/status-observation-without-code.ttl",
+      "@id": "fixtures/findings/status-observation-without-code.tsv",
       "@type": "File",
-      "name": "Expected findings for status-observation-without-code",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for status-observation-without-code",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/status-observation-without-code.xml"
       },
-      "dateCreated": "2026-10-31",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/section-text-container-referenced.ttl",
+      "@id": "fixtures/findings/unstructured-document-header-not-stated.tsv",
       "@type": "File",
-      "name": "Expected findings for section-text-container-referenced",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/section-text-container-referenced.xml"
-      },
-      "dateCreated": "2026-11-02",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/allergy-name-in-concern-act.ttl",
-      "@type": "File",
-      "name": "Expected findings for allergy-name-in-concern-act",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/allergy-name-in-concern-act.xml"
-      },
-      "dateCreated": "2026-11-04",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/procedure-time-low-only.ttl",
-      "@type": "File",
-      "name": "Expected findings for procedure-time-low-only",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedure-time-low-only.xml"
-      },
-      "dateCreated": "2026-11-04",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/report-code-translation.ttl",
-      "@type": "File",
-      "name": "Expected findings for report-code-translation",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/report-code-translation.xml"
-      },
-      "dateCreated": "2026-11-04",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/medication-name-in-material.ttl",
-      "@type": "File",
-      "name": "Expected findings for medication-name-in-material",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/medication-name-in-material.xml"
-      },
-      "dateCreated": "2026-11-04",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/unstructured-document-header-not-stated.ttl",
-      "@type": "File",
-      "name": "Expected findings for unstructured-document-header-not-stated",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for unstructured-document-header-not-stated",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/unstructured-document-header-not-stated.xml"
       },
-      "dateCreated": "2026-11-04",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/section-text-referenced-by-nested-observation.ttl",
+      "@id": "fixtures/findings/section-text-referenced-by-nested-observation.tsv",
       "@type": "File",
-      "name": "Expected findings for section-text-referenced-by-nested-observation",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for section-text-referenced-by-nested-observation",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/section-text-referenced-by-nested-observation.xml"
       },
-      "dateCreated": "2026-11-04",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/section-text-referenced-by-reaction-original-text.ttl",
+      "@id": "fixtures/findings/section-text-referenced-by-reaction-original-text.tsv",
       "@type": "File",
-      "name": "Expected findings for section-text-referenced-by-reaction-original-text",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for section-text-referenced-by-reaction-original-text",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/section-text-referenced-by-reaction-original-text.xml"
       },
-      "dateCreated": "2026-11-04",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/section-text-referenced-by-comment-activity.ttl",
+      "@id": "fixtures/findings/section-text-referenced-by-comment-activity.tsv",
       "@type": "File",
-      "name": "Expected findings for section-text-referenced-by-comment-activity",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for section-text-referenced-by-comment-activity",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/section-text-referenced-by-comment-activity.xml"
       },
-      "dateCreated": "2026-11-04",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/section-text-referenced-beside-a-mapped-observation.ttl",
+      "@id": "fixtures/findings/section-text-referenced-beside-a-mapped-observation.tsv",
       "@type": "File",
-      "name": "Expected findings for section-text-referenced-beside-a-mapped-observation",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for section-text-referenced-beside-a-mapped-observation",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/section-text-referenced-beside-a-mapped-observation.xml"
       },
-      "dateCreated": "2026-11-04",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/unstructured-document-header-partly-stated.ttl",
+      "@id": "fixtures/findings/unstructured-document-header-partly-stated.tsv",
       "@type": "File",
-      "name": "Expected findings for unstructured-document-header-partly-stated",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for unstructured-document-header-partly-stated",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/unstructured-document-header-partly-stated.xml"
       },
-      "dateCreated": "2026-11-04",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/section-text-referenced-by-untemplated-result.ttl",
+      "@id": "fixtures/findings/section-text-referenced-by-untemplated-result.tsv",
       "@type": "File",
-      "name": "Expected findings for section-text-referenced-by-untemplated-result",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for section-text-referenced-by-untemplated-result",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/section-text-referenced-by-untemplated-result.xml"
       },
-      "dateCreated": "2026-11-04",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/report-status-not-mapped.ttl",
+      "@id": "fixtures/findings/report-status-not-mapped.tsv",
       "@type": "File",
-      "name": "Expected findings for report-status-not-mapped",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for report-status-not-mapped",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/report-status-not-mapped.xml"
       },
-      "dateCreated": "2026-11-26",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/display-names-beside-carried-codes.ttl",
+      "@id": "fixtures/findings/display-names-beside-carried-codes.tsv",
       "@type": "File",
-      "name": "Expected findings for display-names-beside-carried-codes",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for display-names-beside-carried-codes",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/display-names-beside-carried-codes.xml"
       },
-      "dateCreated": "2026-11-26",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/section-text-referenced-in-a-header-row.ttl",
+      "@id": "fixtures/findings/section-text-referenced-in-a-header-row.tsv",
       "@type": "File",
-      "name": "Expected findings for section-text-referenced-in-a-header-row",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for section-text-referenced-in-a-header-row",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/section-text-referenced-in-a-header-row.xml"
       },
-      "dateCreated": "2026-11-04",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/section-text-referenced-by-unmapped-entries.ttl",
+      "@id": "fixtures/findings/vaccine-codes-not-carried.tsv",
       "@type": "File",
-      "name": "Expected findings for section-text-referenced-by-unmapped-entries",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/section-text-referenced-by-unmapped-entries.xml"
-      },
-      "dateCreated": "2026-11-02",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/section-text-partly-referenced.ttl",
-      "@type": "File",
-      "name": "Expected findings for section-text-partly-referenced",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/section-text-partly-referenced.xml"
-      },
-      "dateCreated": "2026-11-02",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/statement-texts-referenced.ttl",
-      "@type": "File",
-      "name": "Expected findings for statement-texts-referenced",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/statement-texts-referenced.xml"
-      },
-      "dateCreated": "2026-11-02",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/statement-texts-written-inline.ttl",
-      "@type": "File",
-      "name": "Expected findings for statement-texts-written-inline",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/statement-texts-written-inline.xml"
-      },
-      "dateCreated": "2026-11-26",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/vaccine-codes-not-carried.ttl",
-      "@type": "File",
-      "name": "Expected findings for vaccine-codes-not-carried",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for vaccine-codes-not-carried",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/vaccine-codes-not-carried.xml"
       },
-      "dateCreated": "2026-11-26",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/act-ids-wrapping-statements.ttl",
+      "@id": "fixtures/findings/act-ids-wrapping-statements.tsv",
       "@type": "File",
-      "name": "Expected findings for act-ids-wrapping-statements",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for act-ids-wrapping-statements",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/act-ids-wrapping-statements.xml"
       },
-      "dateCreated": "2026-11-26",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/allergy-status-from-a-non-concern-act.ttl",
+      "@id": "fixtures/findings/allergy-status-from-a-non-concern-act.tsv",
       "@type": "File",
-      "name": "Expected findings for allergy-status-from-a-non-concern-act",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for allergy-status-from-a-non-concern-act",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/allergy-status-from-a-non-concern-act.xml"
       },
-      "dateCreated": "2026-11-27",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/results-report-beside-referenced-rows.ttl",
+      "@id": "fixtures/findings/results-report-beside-referenced-rows.tsv",
       "@type": "File",
-      "name": "Expected findings for results-report-beside-referenced-rows",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for results-report-beside-referenced-rows",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/results-report-beside-referenced-rows.xml"
       },
-      "dateCreated": "2026-11-02",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/in/negations.xml",
@@ -4337,18 +4059,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/allergies-section.ttl",
+      "@id": "fixtures/findings/allergies-section.tsv",
       "@type": "File",
-      "name": "Expected findings for allergies-section",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for allergies-section",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/allergies-section.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/cerner-summarization.ttl",
@@ -4365,18 +4087,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/cerner-summarization.ttl",
+      "@id": "fixtures/findings/cerner-summarization.tsv",
       "@type": "File",
-      "name": "Expected findings for cerner-summarization",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for cerner-summarization",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/cerner-summarization.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/epic-summarization.ttl",
@@ -4393,18 +4115,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/epic-summarization.ttl",
+      "@id": "fixtures/findings/epic-summarization.tsv",
       "@type": "File",
-      "name": "Expected findings for epic-summarization",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for epic-summarization",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/epic-summarization.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/full-summarization.ttl",
@@ -4421,18 +4143,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/full-summarization.ttl",
+      "@id": "fixtures/findings/full-summarization.tsv",
       "@type": "File",
-      "name": "Expected findings for full-summarization",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for full-summarization",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/full-summarization.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/immunizations-section.ttl",
@@ -4463,32 +4185,32 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/immunizations-section.ttl",
+      "@id": "fixtures/findings/immunizations-section.tsv",
       "@type": "File",
-      "name": "Expected findings for immunizations-section",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for immunizations-section",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/immunizations-section.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/entries-among-comments-and-stray-text.ttl",
+      "@id": "fixtures/findings/entries-among-comments-and-stray-text.tsv",
       "@type": "File",
-      "name": "Expected findings for entries-among-comments-and-stray-text",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for entries-among-comments-and-stray-text",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/entries-among-comments-and-stray-text.xml"
       },
-      "dateCreated": "2026-11-18",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/labs-section.ttl",
@@ -4505,18 +4227,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/labs-section.ttl",
+      "@id": "fixtures/findings/labs-section.tsv",
       "@type": "File",
-      "name": "Expected findings for labs-section",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for labs-section",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/labs-section.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/narrative-only-section.ttl",
@@ -4533,18 +4255,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/narrative-only-section.ttl",
+      "@id": "fixtures/findings/narrative-only-section.tsv",
       "@type": "File",
-      "name": "Expected findings for narrative-only-section",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for narrative-only-section",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/narrative-only-section.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/custodian-and-author.ttl",
@@ -4589,46 +4311,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/custodian-and-author.ttl",
+      "@id": "fixtures/findings/custodian-and-author.tsv",
       "@type": "File",
-      "name": "Expected findings for custodian-and-author",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for custodian-and-author",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/custodian-and-author.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/organizations-root-and-extension.ttl",
-      "@type": "File",
-      "name": "Expected findings for organizations-root-and-extension",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/organizations-root-and-extension.xml"
-      },
-      "dateCreated": "2026-10-24",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/organization-ids-in-one-order.ttl",
-      "@type": "File",
-      "name": "Expected findings for organization-ids-in-one-order",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/organization-ids-in-one-order.xml"
-      },
-      "dateCreated": "2026-10-24",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/in/allergy-unii-allergen.xml",
@@ -4689,20 +4383,6 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/allergy-unii-allergen.ttl",
-      "@type": "File",
-      "name": "Expected findings for allergy-unii-allergen",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/allergy-unii-allergen.xml"
-      },
-      "dateCreated": "2026-10-10",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
       "@id": "fixtures/expected/allergy-status-from-concern-act.ttl",
       "@type": "File",
       "name": "Expected graph for allergy-status-from-concern-act",
@@ -4717,18 +4397,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/allergy-status-from-concern-act.ttl",
+      "@id": "fixtures/findings/allergy-status-from-concern-act.tsv",
       "@type": "File",
-      "name": "Expected findings for allergy-status-from-concern-act",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for allergy-status-from-concern-act",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/allergy-status-from-concern-act.xml"
       },
-      "dateCreated": "2026-10-31",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/allergy-status-observation-beside-concern-act.ttl",
@@ -4745,18 +4425,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/allergy-status-observation-beside-concern-act.ttl",
+      "@id": "fixtures/findings/allergy-status-observation-beside-concern-act.tsv",
       "@type": "File",
-      "name": "Expected findings for allergy-status-observation-beside-concern-act",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for allergy-status-observation-beside-concern-act",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/allergy-status-observation-beside-concern-act.xml"
       },
-      "dateCreated": "2026-10-31",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/medications-ndc-translations.ttl",
@@ -4773,18 +4453,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/medications-ndc-translations.ttl",
+      "@id": "fixtures/findings/medications-ndc-translations.tsv",
       "@type": "File",
-      "name": "Expected findings for medications-ndc-translations",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for medications-ndc-translations",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/medications-ndc-translations.xml"
       },
-      "dateCreated": "2026-10-10",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/in/medication-written-date.xml",
@@ -4812,18 +4492,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/medication-written-date.ttl",
+      "@id": "fixtures/findings/medication-written-date.tsv",
       "@type": "File",
-      "name": "Expected findings for medication-written-date",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for medication-written-date",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/medication-written-date.xml"
       },
-      "dateCreated": "2026-11-16",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/several-ids.ttl",
@@ -4840,20 +4520,6 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/several-ids.ttl",
-      "@type": "File",
-      "name": "Expected findings for several-ids",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/several-ids.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
       "@id": "fixtures/expected/repeated-ids.ttl",
       "@type": "File",
       "name": "Expected graph for repeated-ids",
@@ -4866,20 +4532,6 @@
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
-    },
-    {
-      "@id": "fixtures/findings/repeated-ids.ttl",
-      "@type": "File",
-      "name": "Expected findings for repeated-ids",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/repeated-ids.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
     },
     {
       "@id": "fixtures/expected/download-a.ttl",
@@ -4896,20 +4548,6 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/download-a.ttl",
-      "@type": "File",
-      "name": "Expected findings for download-a",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/download-a.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
       "@id": "fixtures/expected/download-b.ttl",
       "@type": "File",
       "name": "Expected graph for download-b",
@@ -4924,20 +4562,6 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/download-b.ttl",
-      "@type": "File",
-      "name": "Expected findings for download-b",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/download-b.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
       "@id": "fixtures/expected/not-a-ccda.ttl",
       "@type": "File",
       "name": "Expected graph for not-a-ccda",
@@ -4950,20 +4574,6 @@
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
-    },
-    {
-      "@id": "fixtures/findings/not-a-ccda.ttl",
-      "@type": "File",
-      "name": "Expected findings for not-a-ccda",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/not-a-ccda.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
     },
     {
       "@id": "fixtures/expected/procedures.ttl",
@@ -5624,662 +5234,340 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/procedures.ttl",
+      "@id": "fixtures/findings/patient-gender-and-death-edges.tsv",
       "@type": "File",
-      "name": "Expected findings for procedures",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedures.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/fingerprint-keys.ttl",
-      "@type": "File",
-      "name": "Expected findings for fingerprint-keys",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/fingerprint-keys.xml"
-      },
-      "dateCreated": "2026-10-22",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/two-patients.ttl",
-      "@type": "File",
-      "name": "Expected findings for two-patients",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/two-patients.xml"
-      },
-      "dateCreated": "2026-10-23",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/patient-deceased.ttl",
-      "@type": "File",
-      "name": "Expected findings for patient-deceased",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/patient-deceased.xml"
-      },
-      "dateCreated": "2026-10-29",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/patient-gender-and-death-edges.ttl",
-      "@type": "File",
-      "name": "Expected findings for patient-gender-and-death-edges",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for patient-gender-and-death-edges",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/patient-gender-and-death-edges.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/codes-in-other-systems.ttl",
+      "@id": "fixtures/findings/result-interpretation-in-another-system.tsv",
       "@type": "File",
-      "name": "Expected findings for codes-in-other-systems",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/codes-in-other-systems.xml"
-      },
-      "dateCreated": "2026-10-29",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/result-interpretation-in-another-system.ttl",
-      "@type": "File",
-      "name": "Expected findings for result-interpretation-in-another-system",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for result-interpretation-in-another-system",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/result-interpretation-in-another-system.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/allergy-codes-in-other-systems.ttl",
+      "@id": "fixtures/findings/allergy-codes-in-other-systems.tsv",
       "@type": "File",
-      "name": "Expected findings for allergy-codes-in-other-systems",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for allergy-codes-in-other-systems",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/allergy-codes-in-other-systems.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/note-activity.ttl",
+      "@id": "fixtures/findings/note-activity.tsv",
       "@type": "File",
-      "name": "Expected findings for note-activity",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for note-activity",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/note-activity.xml"
       },
-      "dateCreated": "2026-10-30",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/note-edges.ttl",
+      "@id": "fixtures/findings/note-edges.tsv",
       "@type": "File",
-      "name": "Expected findings for note-edges",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for note-edges",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/note-edges.xml"
       },
-      "dateCreated": "2026-10-30",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/narrative-reference-across-breaks.ttl",
+      "@id": "fixtures/findings/report-time-null-flavor.tsv",
       "@type": "File",
-      "name": "Expected findings for narrative-reference-across-breaks",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/narrative-reference-across-breaks.xml"
-      },
-      "dateCreated": "2026-10-30",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/report-time-null-flavor.ttl",
-      "@type": "File",
-      "name": "Expected findings for report-time-null-flavor",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for report-time-null-flavor",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/report-time-null-flavor.xml"
       },
-      "dateCreated": "2026-10-30",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/unstructured-document-text.ttl",
+      "@id": "fixtures/findings/unstructured-document-pdf.tsv",
       "@type": "File",
-      "name": "Expected findings for unstructured-document-text",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/unstructured-document-text.xml"
-      },
-      "dateCreated": "2026-10-30",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/unstructured-document-pdf.ttl",
-      "@type": "File",
-      "name": "Expected findings for unstructured-document-pdf",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for unstructured-document-pdf",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/unstructured-document-pdf.xml"
       },
-      "dateCreated": "2026-10-30",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/unstructured-document-reference.ttl",
+      "@id": "fixtures/findings/unstructured-document-reference.tsv",
       "@type": "File",
-      "name": "Expected findings for unstructured-document-reference",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for unstructured-document-reference",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/unstructured-document-reference.xml"
       },
-      "dateCreated": "2026-10-30",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/narrative-reference-invisible.ttl",
+      "@id": "fixtures/findings/narrative-reference-invisible.tsv",
       "@type": "File",
-      "name": "Expected findings for narrative-reference-invisible",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for narrative-reference-invisible",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/narrative-reference-invisible.xml"
       },
-      "dateCreated": "2026-10-30",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/unstructured-document-reference-untyped.ttl",
+      "@id": "fixtures/findings/unstructured-document-reference-untyped.tsv",
       "@type": "File",
-      "name": "Expected findings for unstructured-document-reference-untyped",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for unstructured-document-reference-untyped",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/unstructured-document-reference-untyped.xml"
       },
-      "dateCreated": "2026-10-30",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/narrative-breaks-in-blocks.ttl",
+      "@id": "fixtures/findings/result-code-system-not-an-oid.tsv",
       "@type": "File",
-      "name": "Expected findings for narrative-breaks-in-blocks",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/narrative-breaks-in-blocks.xml"
-      },
-      "dateCreated": "2026-10-30",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/result-test-code-in-snomed-ct.ttl",
-      "@type": "File",
-      "name": "Expected findings for result-test-code-in-snomed-ct",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/result-test-code-in-snomed-ct.xml"
-      },
-      "dateCreated": "2026-10-29",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/result-code-system-not-an-oid.ttl",
-      "@type": "File",
-      "name": "Expected findings for result-code-system-not-an-oid",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for result-code-system-not-an-oid",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/result-code-system-not-an-oid.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/result-code-without-code.ttl",
+      "@id": "fixtures/findings/result-code-without-code.tsv",
       "@type": "File",
-      "name": "Expected findings for result-code-without-code",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for result-code-without-code",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/result-code-without-code.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/result-code-blank.ttl",
+      "@id": "fixtures/findings/result-code-blank.tsv",
       "@type": "File",
-      "name": "Expected findings for result-code-blank",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for result-code-blank",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/result-code-blank.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/result-code-system-urn-oid-capitals.ttl",
+      "@id": "fixtures/findings/result-code-system-urn-oid-capitals.tsv",
       "@type": "File",
-      "name": "Expected findings for result-code-system-urn-oid-capitals",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for result-code-system-urn-oid-capitals",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/result-code-system-urn-oid-capitals.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/result-codes-padded-with-spaces.ttl",
+      "@id": "fixtures/findings/condition-code-in-an-undefined-absent-reason.tsv",
       "@type": "File",
-      "name": "Expected findings for result-codes-padded-with-spaces",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/result-codes-padded-with-spaces.xml"
-      },
-      "dateCreated": "2026-10-29",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/condition-icd9-cm-under-its-other-oids.ttl",
-      "@type": "File",
-      "name": "Expected findings for condition-icd9-cm-under-its-other-oids",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/condition-icd9-cm-under-its-other-oids.xml"
-      },
-      "dateCreated": "2026-10-29",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/condition-codes-in-nullflavor-and-data-absent-reason-systems.ttl",
-      "@type": "File",
-      "name": "Expected findings for condition-codes-in-nullflavor-and-data-absent-reason-systems",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/condition-codes-in-nullflavor-and-data-absent-reason-systems.xml"
-      },
-      "dateCreated": "2026-11-15",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/condition-code-in-an-undefined-absent-reason.ttl",
-      "@type": "File",
-      "name": "Expected findings for condition-code-in-an-undefined-absent-reason",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for condition-code-in-an-undefined-absent-reason",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/condition-code-in-an-undefined-absent-reason.xml"
       },
-      "dateCreated": "2026-11-15",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/condition-real-code-beside-absent-reason-codings.ttl",
+      "@id": "fixtures/findings/condition-code-nullflavor-not-listed.tsv",
       "@type": "File",
-      "name": "Expected findings for condition-real-code-beside-absent-reason-codings",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/condition-real-code-beside-absent-reason-codings.xml"
-      },
-      "dateCreated": "2026-11-16",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/condition-code-nullflavor-attribute.ttl",
-      "@type": "File",
-      "name": "Expected findings for condition-code-nullflavor-attribute",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/condition-code-nullflavor-attribute.xml"
-      },
-      "dateCreated": "2026-11-16",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/condition-code-nullflavor-not-listed.ttl",
-      "@type": "File",
-      "name": "Expected findings for condition-code-nullflavor-not-listed",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for condition-code-nullflavor-not-listed",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/condition-code-nullflavor-not-listed.xml"
       },
-      "dateCreated": "2026-11-16",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/procedure-icd9-cm-procedure-oid.ttl",
+      "@id": "fixtures/findings/procedure-code-nullflavor-not-listed.tsv",
       "@type": "File",
-      "name": "Expected findings for procedure-icd9-cm-procedure-oid",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedure-icd9-cm-procedure-oid.xml"
-      },
-      "dateCreated": "2026-10-29",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/procedure-two-snomed-ct-codes.ttl",
-      "@type": "File",
-      "name": "Expected findings for procedure-two-snomed-ct-codes",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedure-two-snomed-ct-codes.xml"
-      },
-      "dateCreated": "2026-10-29",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/procedure-real-code-beside-absent-reason-codings.ttl",
-      "@type": "File",
-      "name": "Expected findings for procedure-real-code-beside-absent-reason-codings",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedure-real-code-beside-absent-reason-codings.xml"
-      },
-      "dateCreated": "2026-11-16",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/procedure-code-nullflavor-attribute.ttl",
-      "@type": "File",
-      "name": "Expected findings for procedure-code-nullflavor-attribute",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedure-code-nullflavor-attribute.xml"
-      },
-      "dateCreated": "2026-11-16",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/procedure-code-nullflavor-not-listed.ttl",
-      "@type": "File",
-      "name": "Expected findings for procedure-code-nullflavor-not-listed",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for procedure-code-nullflavor-not-listed",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/procedure-code-nullflavor-not-listed.xml"
       },
-      "dateCreated": "2026-11-16",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/procedure-code-in-nullflavor-and-data-absent-reason-systems.ttl",
+      "@id": "fixtures/findings/procedure-code-in-an-undefined-absent-reason.tsv",
       "@type": "File",
-      "name": "Expected findings for procedure-code-in-nullflavor-and-data-absent-reason-systems",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedure-code-in-nullflavor-and-data-absent-reason-systems.xml"
-      },
-      "dateCreated": "2026-11-16",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/procedure-code-in-an-undefined-absent-reason.ttl",
-      "@type": "File",
-      "name": "Expected findings for procedure-code-in-an-undefined-absent-reason",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for procedure-code-in-an-undefined-absent-reason",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/procedure-code-in-an-undefined-absent-reason.xml"
       },
-      "dateCreated": "2026-11-16",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/procedure-two-cpt-codes.ttl",
+      "@id": "fixtures/findings/result-interpretation-null-flavor.tsv",
       "@type": "File",
-      "name": "Expected findings for procedure-two-cpt-codes",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedure-two-cpt-codes.xml"
-      },
-      "dateCreated": "2026-10-29",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/procedures-same-cpt-a-year-apart.ttl",
-      "@type": "File",
-      "name": "Expected findings for procedures-same-cpt-a-year-apart",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/procedures-same-cpt-a-year-apart.xml"
-      },
-      "dateCreated": "2026-11-15",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/result-interpretation-null-flavor.ttl",
-      "@type": "File",
-      "name": "Expected findings for result-interpretation-null-flavor",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for result-interpretation-null-flavor",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/result-interpretation-null-flavor.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/result-interpretation-not-carried.ttl",
+      "@id": "fixtures/findings/result-interpretation-not-carried.tsv",
       "@type": "File",
-      "name": "Expected findings for result-interpretation-not-carried",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for result-interpretation-not-carried",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/result-interpretation-not-carried.xml"
       },
-      "dateCreated": "2026-10-29",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/no-record-target.ttl",
+      "@id": "fixtures/findings/no-record-target.tsv",
       "@type": "File",
-      "name": "Expected findings for no-record-target",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for no-record-target",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/no-record-target.xml"
       },
-      "dateCreated": "2026-10-23",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/one-id-equal-keys.ttl",
+      "@id": "fixtures/findings/one-id-equal-keys.tsv",
       "@type": "File",
-      "name": "Expected findings for one-id-equal-keys",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for one-id-equal-keys",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/one-id-equal-keys.xml"
       },
-      "dateCreated": "2026-10-23",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/narrative-reference-to-markup.ttl",
+      "@id": "fixtures/findings/fingerprint-values-reordered.tsv",
       "@type": "File",
-      "name": "Expected findings for narrative-reference-to-markup",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/narrative-reference-to-markup.xml"
-      },
-      "dateCreated": "2026-10-23",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/fingerprint-repeated-and-reordered.ttl",
-      "@type": "File",
-      "name": "Expected findings for fingerprint-repeated-and-reordered",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/fingerprint-repeated-and-reordered.xml"
-      },
-      "dateCreated": "2026-10-23",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/fingerprint-values-reordered.ttl",
-      "@type": "File",
-      "name": "Expected findings for fingerprint-values-reordered",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for fingerprint-values-reordered",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/fingerprint-values-reordered.xml"
       },
-      "dateCreated": "2026-10-23",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/id-root-with-bar.ttl",
+      "@id": "fixtures/findings/id-root-with-bar.tsv",
       "@type": "File",
-      "name": "Expected findings for id-root-with-bar",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for id-root-with-bar",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/id-root-with-bar.xml"
       },
-      "dateCreated": "2026-10-23",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/shared-id.ttl",
@@ -6296,18 +5584,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/shared-id.ttl",
+      "@id": "fixtures/findings/shared-id.tsv",
       "@type": "File",
-      "name": "Expected findings for shared-id",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for shared-id",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/shared-id.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/negations.ttl",
@@ -6324,20 +5612,6 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/negations.ttl",
-      "@type": "File",
-      "name": "Expected findings for negations",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/negations.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
       "@id": "fixtures/expected/download-c.ttl",
       "@type": "File",
       "name": "Expected graph for download-c",
@@ -6352,18 +5626,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/download-c.ttl",
+      "@id": "fixtures/findings/download-c.tsv",
       "@type": "File",
-      "name": "Expected findings for download-c",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for download-c",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/download-c.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/download-d.ttl",
@@ -6380,20 +5654,6 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/download-d.ttl",
-      "@type": "File",
-      "name": "Expected findings for download-d",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/download-d.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
       "@id": "fixtures/expected/medications-and-results-a.ttl",
       "@type": "File",
       "name": "Expected graph for medications-and-results-a",
@@ -6408,18 +5668,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/medications-and-results-a.ttl",
+      "@id": "fixtures/findings/medications-and-results-a.tsv",
       "@type": "File",
-      "name": "Expected findings for medications-and-results-a",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for medications-and-results-a",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/medications-and-results-a.xml"
       },
-      "dateCreated": "2026-10-07",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/medications-and-results-edges.ttl",
@@ -6506,88 +5766,60 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/medications-and-results-edges.ttl",
+      "@id": "fixtures/findings/results-value-kinds.tsv",
       "@type": "File",
-      "name": "Expected findings for medications-and-results-edges",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/medications-and-results-edges.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/results-value-kinds.ttl",
-      "@type": "File",
-      "name": "Expected findings for results-value-kinds",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for results-value-kinds",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/results-value-kinds.xml"
       },
-      "dateCreated": "2026-10-24",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/results-identifiers.ttl",
+      "@id": "fixtures/findings/null-flavors.tsv",
       "@type": "File",
-      "name": "Expected findings for results-identifiers",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/results-identifiers.xml"
-      },
-      "dateCreated": "2026-10-24",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
-      "@id": "fixtures/findings/null-flavors.ttl",
-      "@type": "File",
-      "name": "Expected findings for null-flavors",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for null-flavors",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/null-flavors.xml"
       },
-      "dateCreated": "2026-10-24",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/null-flavors-not-listed.ttl",
+      "@id": "fixtures/findings/null-flavors-not-listed.tsv",
       "@type": "File",
-      "name": "Expected findings for null-flavors-not-listed",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for null-flavors-not-listed",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/null-flavors-not-listed.xml"
       },
-      "dateCreated": "2026-10-24",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
-      "@id": "fixtures/findings/times-by-precision.ttl",
+      "@id": "fixtures/findings/times-by-precision.tsv",
       "@type": "File",
-      "name": "Expected findings for times-by-precision",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for times-by-precision",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/times-by-precision.xml"
       },
-      "dateCreated": "2026-10-24",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/medications-and-results-b.ttl",
@@ -6604,20 +5836,6 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/medications-and-results-b.ttl",
-      "@type": "File",
-      "name": "Expected findings for medications-and-results-b",
-      "encodingFormat": "text/turtle",
-      "about": {
-        "@id": "fixtures/in/medications-and-results-b.xml"
-      },
-      "dateCreated": "2026-10-07",
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
-    },
-    {
       "@id": "fixtures/expected/narrative-reference-without-hash.ttl",
       "@type": "File",
       "name": "Expected graph for narrative-reference-without-hash",
@@ -6632,18 +5850,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/narrative-reference-without-hash.ttl",
+      "@id": "fixtures/findings/narrative-reference-without-hash.tsv",
       "@type": "File",
-      "name": "Expected findings for narrative-reference-without-hash",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for narrative-reference-without-hash",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/narrative-reference-without-hash.xml"
       },
-      "dateCreated": "2026-10-11",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "fixtures/expected/narrative-id-twice.ttl",
@@ -6660,18 +5878,18 @@
       "description": "The records layer cascade-bridge-rs convert --out produces from the input it is about and the facts its test entry supplies, regenerated by the Bridge and committed unedited, never written by hand; its record names recomputed from each rule's inputs by cascade-vocabulary's tests/naming.py, and its version names checked against the hash of their own triples."
     },
     {
-      "@id": "fixtures/findings/narrative-id-twice.ttl",
+      "@id": "fixtures/findings/narrative-id-twice.tsv",
       "@type": "File",
-      "name": "Expected findings for narrative-id-twice",
-      "encodingFormat": "text/turtle",
+      "name": "Expected finding rows for narrative-id-twice",
+      "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/narrative-id-twice.xml"
       },
-      "dateCreated": "2026-10-11",
+      "dateCreated": "2026-11-28",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "cascade-bridge-rs convert --findings over the input it is about, with the facts its test entry supplies, committed unedited; each finding reviewed against in/sparql/ and the gap scheme."
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited."
     },
     {
       "@id": "in/CLAUDE.md",

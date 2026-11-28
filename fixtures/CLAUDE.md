@@ -18,7 +18,7 @@ An input is one of two kinds, and the crate says which:
   crate's `isBasedOn` names, under the same file name, with a `sameAs` to its blob and its
   checksum. An input without a `sameAs` is not copied, whatever its description says ("Copied and
   trimmed" is authored). None names a custodian or an author, so each fails the CDA schema, and
-  its findings say where.
+  its rows file says where.
 - **Authored here**: written for a case the conformance corpus does not hold,
   with the date it was written, and no checksum. Each validates against the CDA schema, bar a
   malformed value a case is about.
@@ -26,11 +26,45 @@ An input is one of two kinds, and the crate says which:
 An input is committed once. A case that needs the same bytes twice names one
 file in both of its entries.
 
-A findings file is a Bridge's own `convert --findings` output over the input
-beside it, committed unedited, and compared as a graph, never as bytes. So is an
-expected graph, its `convert` output, never written by hand; each record's name
-in it is recomputed outside SPARQL from its inputs with cascade-vocabulary's
-`tests/naming.py`.
+An expected graph is a Bridge's own `convert --out` output over the input beside it,
+committed unedited, never written by hand, and compared as a graph, never as bytes;
+each record's name in it is recomputed outside SPARQL from its inputs with
+cascade-vocabulary's `tests/naming.py`.
+
+## A case names a rows file only for a reason
+
+A conversion writes a note beside the graph for each place the document says something
+the graph cannot. A case compares notes only when it names a rows file,
+`bridge:expectedFindingRows <findings/NAME.tsv>`, and it does so in exactly these cases:
+
+- its input breaks the CDA schema on purpose, whatever else the case is about: the rows
+  list the broken rules, and `inputs.py` in the specification's profile accepts the input
+  only where they do;
+- the case is about a note, by its name and `rdfs:comment`: a gap, something reported and
+  not carried, a lookup that found nothing, a note's count or value, or that there is none;
+- it is the only case that holds a note a findings query writes (a body of one query), or a
+  note the accounting's entry for a source path writes with its gap, that no other kept case
+  holds. A new findings query, gap or accounting entry comes with a case that holds its note:
+  an input that makes it write, and a rows file. Six notes no input draws today are
+  [issue 108](https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda/issues/108).
+
+A rows file holds every note its case's conversion writes, so a mapping that gains a note
+changes each rows file whose input draws that note: many for a note every document has
+(`documentId` is in nearly all of them), a few for a note one construct draws. A case that
+names no rows file is not touched. It still fails on a census note
+(`cascade:SourcePathNotAccounted`) at a path it does not name by
+`bridge:testsUnaccountedSourcePath`, a source-schema violation, an output-validation result at
+`sh:Violation`, an undeclared predicate, an address that selects other than one node, and a
+conversion that does not write what the accounting says is carried
+(`bridge:conversionWritesWhatTheAccountingCarries`). A case about the census names its paths
+and needs no file.
+
+A rows file is a Bridge's own `convert --finding-rows` output over the input beside it,
+committed unedited, one line for each note, and compared as a multiset of rows. Write it
+as [`CONTRIBUTING.md`](../CONTRIBUTING.md) says, then read it: it says what the conversion
+writes, not what it should. The grammar is the specification's
+[`adapter/fixtures/README.md`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/fixtures/README.md).
+Each rows file is an entity of the crate with the media type `text/tab-separated-values`.
 
 An identity relation names a record by its arrival's selector, the clinical
 statement's XPath from the document element.
