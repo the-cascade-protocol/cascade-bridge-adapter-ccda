@@ -67,8 +67,10 @@ statement's XPath from the document element.
 
 ## A test shows a carried field arriving
 
-A change that makes the adapter carry a field adds its line to `../vocab/ccda-carried.txt` and a test whose expected
-result shows the value arriving: [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries) says how.
+A change that makes the adapter carry a field adds its line to `../vocab/ccda-carried.txt` and a test that shows the value
+arriving: a small test of [`../tests/`](../tests) whose name starts with the line, for a kind of record that has a file
+there (allergies), else a case whose expected result holds it.
+[`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries) says how.
 
 ## Checks CI cannot run
 
