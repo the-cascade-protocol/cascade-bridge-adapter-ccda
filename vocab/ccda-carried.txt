@@ -20,8 +20,6 @@ ResultOrganizer = 2.16.840.1.113883.10.20.22.4.1
 SeverityObservation = 2.16.840.1.113883.10.20.22.4.8
 UnstructuredDocument = 2.16.840.1.113883.10.20.22.1.10
 
-*/templateId/@extension
-*/@xsi:type
 POCD_MT000040.ClinicalDocument/effectiveTime/@value
 POCD_MT000040.ClinicalDocument/recordTarget/patientRole/id/@extension
 POCD_MT000040.ClinicalDocument/recordTarget/patientRole/patient/name/family
@@ -73,7 +71,6 @@ AllergyConcernAct/entryRelationship
 AllergyIntoleranceObservation/id/@extension
 AllergyIntoleranceObservation/id/@root
 AllergyIntoleranceObservation/text
-AllergyIntoleranceObservation/statusCode/@code
 AllergyIntoleranceObservation/effectiveTime/low/@nullFlavor
 AllergyIntoleranceObservation/effectiveTime/@nullFlavor
 AllergyIntoleranceObservation/value/@code
@@ -218,6 +215,7 @@ ResultObservation/value/@displayName
 ResultObservation/value/@nullFlavor
 ResultObservation/value/@unit
 ResultObservation/value/@value
+ResultObservation/value/@xsi:type
 ResultObservation/interpretationCode/translation/@code
 ResultObservation/interpretationCode/translation/@codeSystem
 ResultObservation/interpretationCode/@code

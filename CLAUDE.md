@@ -13,16 +13,17 @@ the layout the README's. Do not re-derive them.
 
 ## The rules
 
-- **No code.** Markdown, JSON, JSON-LD, YAML, Turtle, SPARQL, XML Schema.
-  Nothing that executes, in any directory. An adapter is data; the thing that
-  runs it is a Bridge. If something seems to need code, it is a finding for the
-  specification. The lint measures this rather than taking it on trust.
+- **No code but the small tests.** Markdown, JSON, JSON-LD, YAML, Turtle, SPARQL, XML Schema,
+  and in `tests/` one `<kind>.test.mjs` per kind of record, run by `node --test` on the Node
+  host's `small-tests.mjs`. An adapter is data; the thing that runs it is a Bridge. If
+  something else seems to need code, it is a finding for the specification.
 - **The manifest is the crate.** `ro-crate-metadata.json` has an entry for a file a Bridge
   finds by its role, a file copied from elsewhere (its source, licence and digest) and a
   dataset it declares, and for no other file. A test's files are named in
   `fixtures/manifest.ttl`.
-- **No test code lives here; `compatibility.json` names the engines and the
-  runtime that must pass it, and CI runs those.** Fixtures and how to judge them are declared as
+- **A change that carries a field adds its line to `vocab/ccda-carried.txt` and a small test whose name
+  starts with that line; `compatibility.json` names the engines and the runtime that must pass the
+  adapter, and CI runs those.** The whole-result fixtures and how to judge them are declared as
   data in `fixtures/manifest.ttl`; a Bridge's harness executes them. A change to
   what an adapter writes that a vocabulary kit's saved output no longer matches
   needs a pull request there that saves it again, named on a `Depends-On:` line.

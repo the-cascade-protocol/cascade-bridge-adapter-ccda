@@ -1,9 +1,9 @@
 # Contributing to cascade-bridge-adapter-ccda
 
 Thank you for helping. This repository is the Cascade Bridge Adapter for C-CDA R2.1 XML: the package of data a Cascade
-Bridge runs to turn a C-CDA `ClinicalDocument` into Cascade records. There is no code here, only mappings, schemas,
-fixtures and a manifest. [`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the rules a change
-here follows; read it before you change a mapping, a fixture or the manifest.
+Bridge runs to turn a C-CDA `ClinicalDocument` into Cascade records: mappings, schemas, fixtures and a manifest, and no
+code but the [small tests](#small-tests). [`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the
+rules a change here follows; read it before you change a mapping, a fixture or the manifest.
 
 The contract is the [Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec), and the terms the
 adapter writes are [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. Where either is silent or
@@ -40,18 +40,20 @@ host runs the same on Linux, macOS and Windows, with no Docker and no Rust. You 
 that holds your clone:
 
 ```sh
-mkdir bridge && cd bridge && git init -q
+mkdir cascade-bridge-rs && cd cascade-bridge-rs && git init -q
 tag=$(gh release list -R the-cascade-protocol/cascade-bridge-rs -L 1 --json tagName -q '.[0].tagName')
 git fetch -q --depth 1 https://github.com/the-cascade-protocol/cascade-bridge-rs "${tag#build-}"
 git checkout -q FETCH_HEAD
 gh release download "$tag" -R the-cascade-protocol/cascade-bridge-rs -p cascade-bridge.tgz
 mkdir -p package/dist && tar -xzf cascade-bridge.tgz --strip-components=1 -C package/dist
+(cd hosts/node && npm ci --ignore-scripts --no-audit --no-fund)
 bridge_dir=$(pwd -W 2>/dev/null || pwd)
 bridge() { node "$bridge_dir/hosts/node/cascade-bridge.mjs" "$@"; }
 cd ..
 ```
 
-The host is read from the commit the build was made from, so the two always match. `bridge` is a shell function, so it
+The host is read from the commit the build was made from, so the two always match. The folder is named as the
+repository, beside your clone, because that is where the small tests look for it. `bridge` is a shell function, so it
 lasts for the shell: define it again in a new one, and repeat the steps to take a newer build. `bridge` alone prints the
 usage. The release also holds
 `cascade-bridge-x86_64-unknown-linux-gnu`, the executable CI runs, which takes the same arguments.
@@ -67,8 +69,8 @@ cd cascade-bridge-adapter-ccda
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `133 passed`, or, as an
-example of a run where cases fail, `3 failed, 130 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `127 passed`, or, as an
+example of a run where cases fail, `3 failed, 124 passed`. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
@@ -90,12 +92,68 @@ only case that holds a note a findings query writes. A mapping that gains a note
 rows file whose input draws it. [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which cases and what a case with none
 still fails on. Read the file before committing it, because it says what the conversion writes, not what it should.
 
+## Small tests
+
+[`tests/`](tests/) holds a file for each kind of record, such as [`tests/allergy.test.mjs`](tests/allergy.test.mjs), with the
+document it reads beside it, [`tests/allergy.xml`](tests/allergy.xml). Each test names one field and says in a line or
+two what the adapter made of the document at that place. They run on the Node host of the Bridge
+[set up above](#run-a-bridge), with cascade-vocabulary beside this repository:
+
+```sh
+node --test
+```
+
+A failure names the field and shows the value expected and the value got. `node --test --test-name-pattern=criticality`
+runs the tests whose names hold `criticality`, and `grep -r CriticalityObservation/value tests/` shows what the field
+becomes.
+
+A test's name starts with the field's line of [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) and then says what it
+becomes. `convert` converts a document, `change(xml, xpath, value)` copies it with one place set (or removed, given
+`undefined`), and `add(xml, xpath, fragment)` puts a fragment of XML at the end of an element. A place is XPath 1.0 with
+the default namespace not written and `sdtc:` and `xsi:` keeping their prefix, as in the test file's `CRITICALITY` place,
+`//entry/act/entryRelationship/observation/entryRelationship[observation/templateId/@root='2.16.840.1.113883.10.20.22.4.145']`:
+
+```js
+const source = readFileSync(new URL("./allergy.xml", import.meta.url), "utf8");
+const at = "//entry/act/entryRelationship/observation";
+const { version, notes } = convert(source, { at });
+
+test("CriticalityObservation/value/@code of low is allergyCriticality low", () => {
+  const low = convert(change(source, `${CRITICALITY}/observation/value/@code`, "CRITL"), { at });
+  assert.deepEqual(low.version["cascade:allergyCriticality"], ["low"]);
+});
+test("AllergyIntoleranceObservation/value/@code that the concept map does not hold is reported, not carried", () => {
+  const unmapped = convert(change(source, `${at}/value/@code`, "1"), { at });
+  assert.deepEqual(unmapped.notes["value/@code"], { "ccda:allergyTypeNotMapped": "1" });
+});
+```
+
+`convert` gives `version` (the facts the adapter wrote, each a sorted list), `record`, `arrival`, `absent` (the values the
+source said were absent, and why) and `notes` (what it reported, by place). A C-CDA is one source record, so `at` names
+the clinical statement to read (`//` and the end of its XPath is enough where that names one) and `notes` holds every
+note of the document: a place inside that statement is written relative to it (`value/@code`), any other from the
+document element (`/ClinicalDocument/component/.../entry/act`). A name in a path is matched as the document writes it
+(`sdtc:text`, `@xsi:type`, every other name without a prefix), and `change` refuses a path that selects several places.
+The comments of
+[`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say
+the rest. The tests run from the adapter's root, from `tests/` or from any other folder.
+
+Rules for the tests of the next kind of record:
+
+1. Keep each line under 120 characters: name a value on its own line.
+2. Read one note by its place, `notes["value/@code"]`; never compare the whole of `notes`, which a new note breaks.
+3. Write the expected value out when getting it from the source takes more than a property read.
+4. A test that needs the shared document to have a shape (an order, a count) says so in an assert, or builds the shape with `change`.
+5. One `change` call a line, and never more than two nested.
+6. Remove each alternative of a query in turn: every break must fail the tests named for it, and no others.
+
 ## Say what the adapter carries
 
 [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) lists what the adapter carries
 ([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)),
 one line for each place: the type, then the path below it, as `ProblemObservation/effectiveTime/low/@value`.
-A change that makes the adapter carry a field adds its line and a test whose expected result shows the value arriving;
+A change that makes the adapter carry a field adds its line and a [small test](#small-tests) whose name starts with it, or,
+for a kind of record with no file in `tests/`, a case whose expected result shows the value arriving;
 a change that stops carrying one removes the line.
 
 - **Names.** A template is written once, at the top, as `Name = id`: HL7's name for it (the end of the address of its

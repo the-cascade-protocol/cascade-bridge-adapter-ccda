@@ -17,9 +17,6 @@
     <#custodian-and-author>
     <#organizations-root-and-extension>
     <#organization-ids-in-one-order>
-    <#allergy-unii-allergen>
-    <#allergy-status-from-concern-act>
-    <#allergy-status-observation-beside-concern-act>
     <#medications-ndc-translations>
     <#medication-written-date>
     <#several-ids>
@@ -101,7 +98,6 @@
     <#result-code-without-code>
     <#result-code-system-not-an-oid>
     <#result-test-code-in-snomed-ct>
-    <#allergy-codes-in-other-systems>
     <#note-activity>
     <#a-note-section-sent-again-names-the-same-record>
     <#a-grown-note-section-names-another-record>
@@ -121,11 +117,9 @@
     <#statement-texts-written-inline>
     <#vaccine-codes-not-carried>
     <#act-ids-wrapping-statements>
-    <#allergy-status-from-a-non-concern-act>
     <#section-text-partly-referenced>
     <#section-text-referenced-by-unmapped-entries>
     <#section-text-container-referenced>
-    <#allergy-name-in-concern-act>
     <#procedure-time-low-only>
     <#report-code-translation>
     <#medication-name-in-material>
@@ -260,17 +254,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/organization-ids-in-one-order.ttl>
-  ] .
-
-<#allergy-unii-allergen> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-unii-allergen" ;
-  mf:action [
-    bridge:input <in/allergy-unii-allergen.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-unii-allergen.ttl>
   ] .
 
 <#medications-ndc-translations> a bridge:IsomorphicConversionTest ;
@@ -1043,19 +1026,6 @@
     bridge:expectedFindingRows <findings/result-interpretation-in-another-system.tsv>
   ] .
 
-<#allergy-codes-in-other-systems> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-codes-in-other-systems" ;
-  rdfs:comment "An allergy to penicillin coded in RxNorm, with translations in HCPCS Level II, HL7 ObservationInterpretation and ICD-9-CM: only the RxNorm code is carried, as the allergenCode, as before any other code system was added to the table, and each translation is the finding ccda:codeSystemNotMapped, since an allergen is never carried in another code system." ;
-  mf:action [
-    bridge:input <in/allergy-codes-in-other-systems.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-codes-in-other-systems.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-codes-in-other-systems.tsv>
-  ] .
-
 <#result-test-code-in-snomed-ct> a bridge:IsomorphicConversionTest ;
   mf:name "result-test-code-in-snomed-ct" ;
   rdfs:comment "A result coded in SNOMED CT: the code is the IRI under SNOMED CT's stem on cascade:testCode." ;
@@ -1541,32 +1511,6 @@
     bridge:expectedGraph <expected/narrative-breaks-in-blocks.ttl>
   ] .
 
-<#allergy-status-from-concern-act> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-status-from-concern-act" ;
-  rdfs:comment "Five allergies with no Allergy Status Observation, each in a concern act of its own: active is the clinical status active, and completed, aborted and suspended are inactive, HL7's wider row for each. A status outside the map, nullified, is carried as nothing and is a finding, ccda:allergyConcernStatusNotMapped." ;
-  mf:action [
-    bridge:input <in/allergy-status-from-concern-act.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-status-from-concern-act.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-status-from-concern-act.tsv>
-  ] .
-
-<#allergy-status-observation-beside-concern-act> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-status-observation-beside-concern-act" ;
-  rdfs:comment "Four allergies whose Allergy Status Observation disagrees with their concern act: resolved beside active is resolved, active beside completed is active, and inactive beside nullified is inactive, with no finding for the concern act, since the allergy states a status of its own. A fourth states a status outside the map, recurrence, beside an active concern act: it carries no status, the act is not consulted, and the finding is ccda:allergyStatusNotMapped." ;
-  mf:action [
-    bridge:input <in/allergy-status-observation-beside-concern-act.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-status-observation-beside-concern-act.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-status-observation-beside-concern-act.tsv>
-  ] .
-
 <#problem-status-from-concern-act> a bridge:IsomorphicConversionTest ;
   mf:name "problem-status-from-concern-act" ;
   rdfs:comment "Five problems in concern acts of their own. Without a Problem Status Observation, active is the clinical status active, aborted and suspended are inactive, HL7's wider row for each, and nullified, outside the map, is carried as nothing and is a finding, ccda:concernStatusNotMapped. A problem whose Problem Status Observation is outside the map, on hold, beside an active concern act carries no status, the act is not consulted, and the finding is ccda:problemStatusNotMapped." ;
@@ -1656,19 +1600,6 @@
     bridge:expectedFindingRows <findings/act-ids-wrapping-statements.tsv>
   ] .
 
-<#allergy-status-from-a-non-concern-act> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-status-from-a-non-concern-act" ;
-  rdfs:comment "Three allergies with no Allergy Status Observation, each in an act whose statusCode is completed, which maps to inactive: an act coded PCPR with no concern template, an act coded CONC in the wrong code system (ActMood, not ActClass) with no template, and an act coded PCPR with the Allergy Concern Act template. Only the third is a concern act, so only its allergy has a clinical status; the other two have none, and ccda:allergyConcernStatusNotMapped is not reported for them, since a status read from nowhere is not a status outside the map." ;
-  mf:action [
-    bridge:input <in/allergy-status-from-a-non-concern-act.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-status-from-a-non-concern-act.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-status-from-a-non-concern-act.tsv>
-  ] .
-
 <#section-text-partly-referenced> a bridge:IsomorphicConversionTest ;
   mf:name "section-text-partly-referenced" ;
   rdfs:comment "Four sections whose text entries reference in part. Immunizations: a run of text directly in the text, a table whose first row is referenced only by its vaccine's name, so the whole row goes with its other cells, and whose second row no entry references, so it stays with the table's caption and header; a list whose one item an immunization's text references, so the item is that immunization's narrative text and the list's caption goes; and ten paragraphs, two with the same text, kept in document order past the ninth slot. Allergies, Problems and Results: an allergy, a problem and a report each carry the element their text references, a problem's concern act's own text is read by no record, so the item it references stays in the Problems section's note, and the one unreferenced paragraph is the Results section's note." ;
@@ -1703,18 +1634,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/section-text-container-referenced.ttl>
-  ] .
-
-<#allergy-name-in-concern-act> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-name-in-concern-act" ;
-  rdfs:comment "An allergy in the nesting C-CDA R2.1 defines, an Allergy Intolerance Observation inside the concern act's entryRelationship, whose allergen is a UNII code and a name: the name is the allergen's text." ;
-  mf:action [
-    bridge:input <in/allergy-name-in-concern-act.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-name-in-concern-act.ttl>
   ] .
 
 <#procedure-time-low-only> a bridge:IsomorphicConversionTest ;
