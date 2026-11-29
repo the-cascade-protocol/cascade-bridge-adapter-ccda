@@ -69,8 +69,7 @@ cd cascade-bridge-adapter-ccda
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `24 passed`, or, as an
-example of a run where cases fail, `3 failed, 21 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
@@ -163,28 +162,15 @@ a change that stops carrying one removes the line.
 
 ## What a pull request must pass
 
-CI runs on every pull request. Both of these are required status checks on `main`, so do not rename a job.
-
-- **`adapter`**: lints the package, then runs each Bridge `compatibility.json` names over it and judges the report, then
-  runs the small tests.
-- **`ready-to-merge`**: holds a pull request until every pull request it depends on can merge (see "A change that spans
-  two repositories").
-
-The workflows pick no version and judge no report, by design. A check that needs writing is a change to the specification, made
-there.
-
 By hand, [`in/CLAUDE.md`](in/CLAUDE.md), [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) and
-[`schema/CLAUDE.md`](schema/CLAUDE.md) each list what CI cannot run for that directory, such as that every naming rule
-is still the vocabulary's and every copied fixture is byte-identical to its source. Say in the commit which of them you
-ran.
+[`schema/CLAUDE.md`](schema/CLAUDE.md) each list what CI cannot run for that directory. Say in the commit which of
+them you ran.
 
 ## Commits and pull requests
 
 Use conventional commits: `feat(adapter): ...`, `docs: ...`, `fix(fixtures): ...`. A fact copied from HL7 or a sibling
 repository names its source and date. Do not put a closing keyword (`closes`, `fixes`, `resolves`) before an issue the
 pull request does not finish: GitHub closes it whatever the rest of the sentence says.
-
-A fixture input, copied or authored, is never edited; [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says what to do instead.
 
 ## A change that spans two repositories
 
