@@ -15,7 +15,6 @@ const carried = (path, value, term) => converted(path, value).version[term];
 
 // The places a test sets or removes, written once.
 const PATIENT = `${at}/patient`;
-const ID_EXTENSION = `${at}/id/@extension`;
 const FAMILY = `${PATIENT}/name/family`;
 const GIVEN = `${PATIENT}/name/given[1]`;
 const GENDER = `${PATIENT}/administrativeGenderCode`;

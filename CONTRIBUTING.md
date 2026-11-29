@@ -69,7 +69,7 @@ cd cascade-bridge-adapter-ccda
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `127 passed`, or, as an
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `82 passed`, or, as an
 example of a run where cases fail, `3 failed, 124 passed`. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in

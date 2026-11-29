@@ -14,7 +14,6 @@ const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 
 // The places a test sets or removes, written once.
-const ID_EXTENSION = `${at}/id/@extension`;
 const CODE_CODE = `${at}/code/@code`;
 const CODE_SYSTEM = `${at}/code/@codeSystem`;
 const CODE_NAME = `${at}/code/@displayName`;
@@ -48,14 +47,11 @@ test("ResultOrganizer/code/@code in LOINC is a reportCode IRI", () => {
   assert.deepEqual(version["cascade:reportCode"], ["http://loinc.org/rdf/51990-0"]);
 });
 
-test(
-  "ResultOrganizer/code/@codeSystem other than LOINC or SNOMED CT is a reportCodeInOtherSystem typed by its URI",
-  () => {
-    const other = converted(CODE_SYSTEM, CPT).version;
-    assert.deepEqual(other["cascade:reportCodeInOtherSystem"], [`1234^^${CPT_URI}`, `51990-0^^${CPT_URI}`]);
-    assert.equal(other["cascade:reportCode"], undefined);
-  },
-);
+test("ResultOrganizer/code/@codeSystem other than LOINC or SNOMED CT is a reportCodeInOtherSystem", () => {
+  const other = converted(CODE_SYSTEM, CPT).version;
+  assert.deepEqual(other["cascade:reportCodeInOtherSystem"], [`1234^^${CPT_URI}`, `51990-0^^${CPT_URI}`]);
+  assert.equal(other["cascade:reportCode"], undefined);
+});
 
 test("ResultOrganizer/code/translation/@code in another system is a reportCodeInOtherSystem", () => {
   assert.deepEqual(version["cascade:reportCodeInOtherSystem"], [`1234^^${CPT_URI}`]);
@@ -104,7 +100,7 @@ test("ResultOrganizer/effectiveTime/low/@nullFlavor is the reason the report's t
   assert.equal(timeless(TIME_LOW_FLAVOR, "NI").absent["cascade:reportEffectiveTime"], `${NULL_FLAVORS}/NI`);
 });
 
-test("ResultOrganizer/effectiveTime/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
+test("ResultOrganizer/effectiveTime/low/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
   const odd = timeless(TIME_LOW_FLAVOR, "XX");
   assert.deepEqual(odd.notes[""], { "ccda:nullFlavorNotListed": "XX" });
   assert.deepEqual(odd.absent, {});
@@ -127,7 +123,8 @@ test("IVL_TS/low/@value is the reportEffectiveTime where the time has no value",
 });
 
 test("a report's code in SNOMED CT is a reportCode IRI under SNOMED CT's stem", () => {
-  assert.ok(carried(CODE_SYSTEM, "2.16.840.1.113883.6.96", "cascade:reportCode").includes("http://snomed.info/id/51990-0"));
+  const snomed = carried(CODE_SYSTEM, "2.16.840.1.113883.6.96", "cascade:reportCode");
+  assert.ok(snomed.includes("http://snomed.info/id/51990-0"));
 });
 
 test("a report's time with no seconds is typed to the second and its written form kept", () => {

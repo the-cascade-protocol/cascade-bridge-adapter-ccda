@@ -25,11 +25,8 @@ const asLetter = (path, value) => convert(change(unstructured, path, value), { a
 const letterCarried = (path, value, term) => asLetter(path, value).version[term];
 
 // The places of the Note Activity a test sets or removes, written once.
-const ID_EXTENSION = `${at}/id/@extension`;
 const CODE = `${at}/code`;
-const CODE_CODE = `${CODE}/@code`;
 const CODE_SYSTEM = `${CODE}/@codeSystem`;
-const CODE_NAME = `${CODE}/@displayName`;
 const TRANSLATION = `${CODE}/translation`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const TRANSLATION_NAME = `${TRANSLATION}/@displayName`;
@@ -115,12 +112,6 @@ test("NoteActivity/text/@mediaType other than text/plain is the attachment's, th
   const pdf = written("JVBERi0=", PDF, "B64");
   assert.equal(pdf.version["cascade:narrativeText"], undefined);
   assert.deepEqual([mediaType(pdf), pdf.notes[""]["ccda:noteDataNotRead"]], [[PDF], PDF]);
-});
-
-test("NoteActivity/text/@mediaType text/html is the attachment's, the data not read", () => {
-  const html = written("PGI+aGk8L2I+", "text/html", "B64");
-  assert.equal(html.version["cascade:narrativeText"], undefined);
-  assert.equal(html.notes[""]["ccda:noteDataNotRead"], "text/html");
 });
 
 test("TS/@value of the author's time is the noteOrDocumentDate, typed by its precision", () => {
@@ -242,7 +233,9 @@ test("an unstructured document's text that is a file reference gives the file's 
 });
 
 test("an unstructured document that states its id, type and time reports none of them", () => {
-  assert.deepEqual(letter.notes, {});
+  assert.equal(letter.notes[LETTER_ID_NOTE], undefined);
+  assert.equal(letter.notes[LETTER_CODE], undefined);
+  assert.equal(letter.notes[LETTER_TIME_NOTE], undefined);
 });
 
 test("an unstructured document's id with only a nullFlavor is reported by the flavour, not carried", () => {

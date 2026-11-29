@@ -28,9 +28,7 @@ const CODE_CODE = `${CODE}/@code`;
 const CODE_SYSTEM = `${CODE}/@codeSystem`;
 const CODE_NAME = `${CODE}/@displayName`;
 const CODE_TEXT = `${CODE}/originalText`;
-const CODE_TEXT_REFERENCE = `${CODE_TEXT}/reference`;
 const TRANSLATION_SYSTEM = `${CODE}/translation/@codeSystem`;
-const TEXT_REFERENCE = `${TEXT}/reference`;
 const STATUS = `${at}/statusCode/@code`;
 const TIME_VALUE = `${TIME}/@value`;
 const TIME_LOW = `${TIME}/low/@value`;
@@ -42,11 +40,9 @@ const VALUE_FLAVOR = `${VALUE}/@nullFlavor`;
 const FLAG_SYSTEM = `${FLAG}/@codeSystem`;
 const FLAG_TRANSLATION = `${FLAG}/translation`;
 const RANGE_TEXT = `${RANGE}/text`;
-const RANGE_TEXT_REFERENCE = `${RANGE_TEXT}/reference`;
 const RANGE_VALUE = `${RANGE}/value`;
 const RANGE_LOW = `${RANGE_VALUE}/low`;
 const RANGE_HIGH = `${RANGE_VALUE}/high`;
-const RANGE_FLAG = `${RANGE}/interpretationCode`;
 
 // A note's place, relative to the result.
 const STATUS_NOTE = "statusCode/@code";
@@ -82,13 +78,10 @@ const twoRanges = add(source, at,
 const coded = (extra) =>
   `<value xsi:type="CD" code="260385009" codeSystem="${SNOMED}" displayName="Negative">${extra}</value>`;
 
-test(
-  "ResultObservation = 2.16.840.1.113883.10.20.22.4.2: an observation with this template is a laboratory result",
-  () => {
-    assert.deepEqual(record["rdf:type"], ["cascade:LaboratoryTestResult"]);
-    assert.throws(() => convert(change(source, `${at}/templateId/@root`, "1.2.3"), { at }), /no record/);
-  },
-);
+test("ResultObservation = 2.16.840.1.113883.10.20.22.4.2: this template makes a laboratory result", () => {
+  assert.deepEqual(record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.throws(() => convert(change(source, `${at}/templateId/@root`, "1.2.3"), { at }), /no record/);
+});
 
 test("ResultObservation/id/@extension names the result by its id, with its root as the system", () => {
   assert.deepEqual(version["dct:identifier"], [`result-1^^urn:oid:${SOURCE_ID}`]);
@@ -104,14 +97,11 @@ test("ResultObservation/code/@code in LOINC is a testCode IRI", () => {
   assert.deepEqual(version["cascade:testCode"], ["http://loinc.org/rdf/2823-3", "http://snomed.info/id/59573005"]);
 });
 
-test(
-  "ResultObservation/code/@codeSystem other than LOINC or SNOMED CT is a testCodeInOtherSystem typed by its URI",
-  () => {
-    const other = converted(CODE_SYSTEM, CPT).version;
-    assert.deepEqual(other["cascade:testCodeInOtherSystem"], ["2823-3^^http://www.ama-assn.org/go/cpt"]);
-    assert.deepEqual(other["cascade:testCode"], ["http://snomed.info/id/59573005"]);
-  },
-);
+test("ResultObservation/code/@codeSystem other than LOINC or SNOMED CT is a testCodeInOtherSystem", () => {
+  const other = converted(CODE_SYSTEM, CPT).version;
+  assert.deepEqual(other["cascade:testCodeInOtherSystem"], ["2823-3^^http://www.ama-assn.org/go/cpt"]);
+  assert.deepEqual(other["cascade:testCode"], ["http://snomed.info/id/59573005"]);
+});
 
 test("ResultObservation/code/@code and @codeSystem of a code with either missing are not carried", () => {
   assert.deepEqual(carried(CODE_SYSTEM, undefined, "cascade:testCode"), ["http://snomed.info/id/59573005"]);
@@ -321,23 +311,17 @@ test("ResultObservation/value/high/@unit is the resultValueRangeHigh's ucumUnit"
   assert.deepEqual(nodeOf(withValue(INTERVAL), "cascade:resultValueRangeHigh")["cascade:ucumUnit"], ["mg"]);
 });
 
-test(
-  "ResultObservation/value/low/@inclusive false on a two-bound IVL_PQ is a TextResultValue, the bound reported",
-  () => {
-    const open = convert(add(noValue, at, INTERVAL.replace('<low ', '<low inclusive="false" ')), { at });
-    assert.deepEqual(kindAndText(open), [AS_TEXT, ["1-5 mg"]]);
-    assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "1");
-  },
-);
+test("ResultObservation/value/low/@inclusive false, two bounds, is a TextResultValue; the bound reported", () => {
+  const open = convert(add(noValue, at, INTERVAL.replace('<low ', '<low inclusive="false" ')), { at });
+  assert.deepEqual(kindAndText(open), [AS_TEXT, ["1-5 mg"]]);
+  assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "1");
+});
 
-test(
-  "ResultObservation/value/high/@inclusive false on a two-bound IVL_PQ is a TextResultValue, the bound reported",
-  () => {
-    const open = convert(add(noValue, at, INTERVAL.replace('<high ', '<high inclusive="false" ')), { at });
-    assert.deepEqual(kindAndText(open), [AS_TEXT, ["1-5 mg"]]);
-    assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "5");
-  },
-);
+test("ResultObservation/value/high/@inclusive false, two bounds, is a TextResultValue; the bound reported", () => {
+  const open = convert(add(noValue, at, INTERVAL.replace('<high ', '<high inclusive="false" ')), { at });
+  assert.deepEqual(kindAndText(open), [AS_TEXT, ["1-5 mg"]]);
+  assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "5");
+});
 
 test("ResultObservation/value/high/@inclusive false on a one-bound IVL_PQ is a quantity with the comparator <", () => {
   const below = node(withValue('<value xsi:type="IVL_PQ"><high value="1" unit="mg" inclusive="false"/></value>'));
@@ -349,12 +333,9 @@ test("ResultObservation/value/low/@value of a one-bound IVL_PQ is a quantity wit
   assert.deepEqual(above["cascade:quantityComparator"], [">="]);
 });
 
-test(
-  "ResultObservation/interpretationCode/@code in HL7 ObservationInterpretation is a resultInterpretationCode IRI",
-  () => {
-    assert.ok(version["cascade:resultInterpretationCode"].includes(`${FLAGS}/H`));
-  },
-);
+test("ResultObservation/interpretationCode/@code in HL7 flags is a resultInterpretationCode IRI", () => {
+  assert.ok(version["cascade:resultInterpretationCode"].includes(`${FLAGS}/H`));
+});
 
 test("ResultObservation/interpretationCode/translation/@code is also a resultInterpretationCode IRI", () => {
   assert.ok(version["cascade:resultInterpretationCode"].includes(`${FLAGS}/HH`));
@@ -375,12 +356,9 @@ test(
   },
 );
 
-test(
-  "ResultObservation/referenceRange/observationRange/text that references the narrative is the referenceRangeText",
-  () => {
-    assert.deepEqual(version["cascade:referenceRangeText"], ["3.5 to 5.1"]);
-  },
-);
+test("ResultObservation/referenceRange/observationRange/text with a reference is the referenceRangeText", () => {
+  assert.deepEqual(version["cascade:referenceRangeText"], ["3.5 to 5.1"]);
+});
 
 test("ResultObservation/referenceRange/observationRange/text with its own text is the referenceRangeText", () => {
   const written = convert(inlineText(RANGE_TEXT, "normal"), { at });
@@ -412,23 +390,17 @@ test("ResultObservation/referenceRange/observationRange/value/high/@unit is the 
   assert.equal(unitless["cascade:ucumUnit"], undefined);
 });
 
-test(
-  "ResultObservation/referenceRange/observationRange/value/low/@inclusive false is no node, the bound reported",
-  () => {
-    const open = converted(`${RANGE_LOW}/@inclusive`, "false");
-    assert.equal(open.version["cascade:referenceRangeLow"], undefined);
-    assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "3.5");
-  },
-);
+test("ResultObservation/referenceRange/observationRange/value/low/@inclusive false is no node; bound reported", () => {
+  const open = converted(`${RANGE_LOW}/@inclusive`, "false");
+  assert.equal(open.version["cascade:referenceRangeLow"], undefined);
+  assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "3.5");
+});
 
-test(
-  "ResultObservation/referenceRange/observationRange/value/high/@inclusive false is no node, the bound reported",
-  () => {
-    const open = converted(`${RANGE_HIGH}/@inclusive`, "false");
-    assert.equal(open.version["cascade:referenceRangeHigh"], undefined);
-    assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "5.1");
-  },
-);
+test("ResultObservation/referenceRange/observationRange/value/high/@inclusive false is no node; bound reported", () => {
+  const open = converted(`${RANGE_HIGH}/@inclusive`, "false");
+  assert.equal(open.version["cascade:referenceRangeHigh"], undefined);
+  assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "5.1");
+});
 
 test(
   "ResultObservation/referenceRange/observationRange/interpretationCode/@code N chooses the one range of two",
@@ -503,13 +475,10 @@ test("a result interpretationCode with a nullFlavor and no code is carried as no
   assert.equal(convert(flagless, { at }).version["cascade:resultInterpretationCode"], undefined);
 });
 
-test(
-  "a result flagged A in a code system other than HL7 ObservationInterpretation alone is reported, not carried",
-  () => {
-    const alone = change(change(source, FLAG_TRANSLATION, undefined), FLAG_SYSTEM, "2.16.840.1.113883.12.78");
-    assert.equal(convert(alone, { at }).version["cascade:resultInterpretationCode"], undefined);
-  },
-);
+test("a result flag in another system, with no translation, is reported, not carried", () => {
+  const alone = change(change(source, FLAG_TRANSLATION, undefined), FLAG_SYSTEM, "2.16.840.1.113883.12.78");
+  assert.equal(convert(alone, { at }).version["cascade:resultInterpretationCode"], undefined);
+});
 
 test("ResultObservation/value/numerator/@value that is not a number is a TextResultValue", () => {
   const text = withValue(RATIO.replace('numerator value="1"', 'numerator value="abc"'));
