@@ -11,7 +11,7 @@ PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
 # A Result Organizer the document table makes a record of, a report, as C-CDA
-# on FHIR maps it to a DiagnosticReport (docs/format.md, "What a record is").
+# on FHIR maps it to a DiagnosticReport.
 # Its results are linked by record.rq, which names them.
 #
 # The report's code and each translation is carried, every one, as result.rq

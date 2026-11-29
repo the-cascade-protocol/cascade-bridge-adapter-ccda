@@ -25,8 +25,8 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # is never written as an allergen or a manifestation. A time is typed by its
 # precision: a year, a month, a day, or a date-time where it states the second;
 # one stating the hour or the minute is padded to the second, beside a node
-# <version>#padded-<property> keeping what was written (docs/format.md,
-# "Timestamps"). A null flavour where the time would be, with no time beside it,
+# <version>#padded-<property> keeping what was written.
+# A null flavour where the time would be, with no time beside it,
 # is a node <version>#absent-<property>, the reason the time is absent.
 
 CONSTRUCT {
