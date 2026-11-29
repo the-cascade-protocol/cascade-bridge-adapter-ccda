@@ -71,10 +71,8 @@ statement's XPath from the document element.
 
 ## A test shows a carried field arriving
 
-`../vocab/ccda-carried.txt` lists what the adapter carries
-([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
-A change that makes the adapter carry a field adds its line and a test whose expected result shows the value arriving;
-a change that stops carrying one removes the line.
+A change that makes the adapter carry a field adds its line to `../vocab/ccda-carried.txt` and a test whose expected
+result shows the value arriving: [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries) says how.
 
 ## Checks CI cannot run
 

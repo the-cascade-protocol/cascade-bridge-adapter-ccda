@@ -47,10 +47,8 @@ commit. A gap nothing names at all, no query and no entry, is dead, and goes.
 
 ## The list of carried fields says what the adapter carries
 
-`ccda-carried.txt` is the file the crate names as `bridge:carriedFields`, one line for each place the adapter carries
-([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
-A change that makes the adapter carry a field adds its line and a test whose expected result shows the value arriving;
-a change that stops carrying one removes the line.
+`ccda-carried.txt` is the file the crate names as `bridge:carriedFields`. How a line is written and when a change
+edits it: [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries).
 
 ## A verdict on a path is read, never inferred from its name
 
