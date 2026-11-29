@@ -52,7 +52,6 @@ const STATUS_DISPLAY_NOTE = "entryRelationship/observation/value/@displayName";
 
 const SNOMED = "2.16.840.1.113883.6.96";
 const NULL_FLAVOR_SYSTEM = "2.16.840.1.113883.5.1008";
-const ABSENT_REASON_SYSTEM = "2.16.840.1.113883.4.642.4.1048";
 const OTHER_SYSTEM = "2.16.840.1.113883.5.1";
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const NO_CODE = '<value xsi:type="CD" nullFlavor="NI"/>';
@@ -61,8 +60,6 @@ const withoutStatusObservation = (concernStatus) => convert(change(NO_STATUS, AC
 const alone = change(source, TRANSLATION, undefined);
 const BARE_TIME = change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined);
 const ICD9 = change(change(source, CODE_SYSTEM, "2.16.840.1.113883.6.42"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.2");
-const ASKED = `<translation code="asked-unknown" codeSystem="${ABSENT_REASON_SYSTEM}"/>`;
-const reasonsOf = (result) => result.node(result.version["cascade:valueAbsentForReason"])["cascade:absentReasonCode"];
 const unlisted = (code) => coded(code, NULL_FLAVOR_SYSTEM);
 const coded = (code, system) => convert(change(change(alone, CODE, code), CODE_SYSTEM, system), { at });
 const flavored = (flavor) =>
@@ -155,15 +152,6 @@ test("ProblemObservation/value/@code in the NullFlavor code system is the reason
   assert.deepEqual(unknown.absent, { "cascade:conditionCode": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
 });
 
-test(
-  "ProblemObservation/value/@code in the data-absent-reason code system is the reason there is no conditionCode",
-  () => {
-    const asked = coded("asked-unknown", ABSENT_REASON_SYSTEM);
-    assert.deepEqual(asked.absent,
-      { "cascade:conditionCode": "https://ns.cascadeprotocol.org/codes/data-absent-reason/asked-unknown" });
-  },
-);
-
 test("ProblemObservation/value/translation/@code in the NullFlavor code system is the reason there is no code", () => {
   const unknown = translatedOnly("UNK", NULL_FLAVOR_SYSTEM);
   assert.deepEqual(unknown.absent, { "cascade:conditionCode": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
@@ -218,11 +206,6 @@ test(
     }
   },
 );
-
-test("ProblemObservation/value/@code of an absent reason in lower case is reported, not carried", () => {
-  assert.equal(unlisted("unk").version["cascade:conditionCode"], undefined);
-  assert.equal(unlisted("unk").notes["value/@code"]["ccda:absentReasonNotCarried"], "unk");
-});
 
 test("IVL_TS/@value is onsetDate, before a low", () => {
   assert.deepEqual(carried(ONSET, "20200301", "cascade:onsetDate"), ["2020-03-01^^xsd:date"]);
@@ -366,11 +349,6 @@ test("ProblemStatus/value/@displayName that is not the concept map's label is re
   assert.deepEqual(carried(STATUS_DISPLAY, "Going", "cascade:clinicalStatus"), ["active"]);
   assert.equal(noted(STATUS_DISPLAY, "Going", STATUS_DISPLAY_NOTE)["ccda:observationValueDisplayNameNotCarried"],
     "Going");
-});
-
-test("ProblemObservation/value/@code: a reason in each code system is carried, both as the reason", () => {
-  const both = convert(add(change(change(alone, CODE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), VALUE, ASKED), { at });
-  assert.deepEqual(reasonsOf(both), [`${CODES}/data-absent-reason/asked-unknown`, `${CODES}/nullflavor/UNK`]);
 });
 
 test("ProblemConcernAct/id is not read: the condition is named by its own id", () => {

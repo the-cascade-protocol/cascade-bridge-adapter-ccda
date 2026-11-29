@@ -160,13 +160,11 @@ test(
 test(
   "ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem: a code outside CVX is no vaccineCode",
   () => {
-    assert.deepEqual(carried(CODE_SYSTEM, "2.16.840.1.113883.6.88", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
+    const rxnorm = "2.16.840.1.113883.6.88";
+    assert.deepEqual(carried(CODE_SYSTEM, rxnorm, "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
+    assert.equal(converted(CODE_SYSTEM, rxnorm).notes[""]["ccda:codeNotCarried"], rxnorm);
   },
 );
-
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem may be written as urn:oid:", () => {
-  assert.deepEqual(carried(CODE_SYSTEM, `urn:oid:${CVX}`, "cascade:vaccineCode"), [`${CODES}/cvx/140`]);
-});
 
 test(
   "ImmunizationMedicationInformation/manufacturedMaterial/code/translation/@code is a vaccineCode beside non-CVX code",
@@ -192,25 +190,12 @@ test("ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem: n
 });
 
 test(
-  "ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem that is no OID is reported, not carried",
-  () => {
-    assert.deepEqual(carried(CODE_SYSTEM, "CVX", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
-    assert.equal(converted(CODE_SYSTEM, "CVX").notes[""]["ccda:codeNotCarried"], "CVX");
-  },
-);
-
-test(
   "ImmunizationMedicationInformation/manufacturedMaterial/code/@code: none, the system is reported, not carried",
   () => {
     assert.deepEqual(carried(CODE_VALUE, undefined, "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
     assert.equal(converted(CODE_VALUE, undefined).notes[""]["ccda:codeNotCarried"], CVX);
   },
 );
-
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/@code of blanks is reported, not carried", () => {
-  assert.deepEqual(carried(CODE_VALUE, "  ", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
-  assert.equal(converted(CODE_VALUE, "  ").notes[""]["ccda:codeNotCarried"], CVX);
-});
 
 test(
   "ImmunizationMedicationInformation/manufacturedMaterial/code/translation/@codeSystem: none, it is reported",

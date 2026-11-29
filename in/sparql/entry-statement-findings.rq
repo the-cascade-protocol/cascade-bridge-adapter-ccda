@@ -3,7 +3,6 @@ PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
 PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
-PREFIX void:   <http://rdfs.org/ns/void#>
 PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
 PREFIX v3:     <urn:hl7-org:v3>
@@ -85,9 +84,11 @@ WHERE {
     OPTIONAL { ?coding xyz:code ?statedCode }
     OPTIONAL { ?coding xyz:codeSystem ?statedSystem }
     FILTER (BOUND(?statedCode) || BOUND(?statedSystem))
-    BIND (LCASE(REPLACE(REPLACE(?statedSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")) AS ?statedKey)
-    FILTER (!BOUND(?statedCode) || !BOUND(?statedSystem) || !REGEX(?statedKey, "^[0-2](\\.(0|[1-9][0-9]*))+$") || REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") = ""
-           || (?class = "Immunization" && REPLACE(?statedSystem, "^urn:oid:", "") != "2.16.840.1.113883.12.292"))
+    OPTIONAL {
+      ?coding xyz:code ?readCode ; xyz:codeSystem ?readSystem .
+      ?codeRow ccda:systemWritten ?readSystem ; ccda:codeWritten ?readCode ; ccda:codeRead ?read ; ccda:systemKey ?readKey .
+    }
+    FILTER (!BOUND(?read) || (?class = "Immunization" && ?readKey != "2.16.840.1.113883.12.292"))
     BIND (COALESCE(?statedSystem, ?statedCode) AS ?value)
     BIND (ccda:codeNotCarried AS ?gap)
   }
@@ -122,23 +123,13 @@ WHERE {
       { ?statement ?cS ?codeElement . ?codeElement a v3:code ; ?trS ?coding . ?coding a v3:translation }
       VALUES ?class { "Procedure" }
       ?coding xyz:code ?statedAbsentReason ; xyz:codeSystem ?absentSystem .
-      ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; void:uriSpace ?stem .
-      FILTER (?systemKey IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"))
-      FILTER (?systemKey = LCASE(REPLACE(REPLACE(?absentSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-      BIND (REPLACE(?statedAbsentReason, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?value)
-      FILTER (?value != "")
-      BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?value))) AS ?absentReason)
-      FILTER NOT EXISTS { ?known skos:inScheme ccda:nullFlavors ; skos:exactMatch ?absentReason }
-      FILTER NOT EXISTS { ?absentReason skos:inScheme ccda:dataAbsentReasons }
+      ?absentRow ccda:systemWritten ?absentSystem ; ccda:codeWritten ?statedAbsentReason ; ccda:absentReasonNotListed ?value .
       FILTER NOT EXISTS {
         { ?statement ?otherS ?otherCoding . ?otherCoding a v3:code }
         UNION
         { ?statement ?otherS ?otherCoded . ?otherCoded a v3:code ; ?otherTrS ?otherCoding . ?otherCoding a v3:translation }
         ?otherCoding xyz:code ?otherCode ; xyz:codeSystem ?otherSystem .
-        BIND (LCASE(REPLACE(REPLACE(?otherSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")) AS ?otherKey)
-        FILTER (?otherKey NOT IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"))
-        FILTER (REGEX(?otherKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"))
-        FILTER (REPLACE(?otherCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") != "")
+        ?otherRow ccda:systemWritten ?otherSystem ; ccda:codeWritten ?otherCode ; ccda:codeCarried ?otherCarried .
       }
       BIND (ccda:absentReasonNotCarried AS ?gap)
     }

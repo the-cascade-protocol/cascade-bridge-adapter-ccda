@@ -80,10 +80,11 @@ WHERE {
       FILTER NOT EXISTS { ?resultValue xyz:displayName ?displayName }
       FILTER NOT EXISTS { ?resultValue ?otS ?originalText . ?originalText a v3:originalText }
       FILTER NOT EXISTS {
-        { ?resultValue xyz:codeSystem ?carriedSystem }
+        { ?resultValue xyz:code ?carriedCode ; xyz:codeSystem ?carriedSystem }
         UNION
-        { ?resultValue ?ctS ?carriedTranslation . ?carriedTranslation a v3:translation ; xyz:codeSystem ?carriedSystem }
-        FILTER (REPLACE(?carriedSystem, "^urn:oid:", "") IN ("2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1"))
+        { ?resultValue ?ctS ?carriedTranslation . ?carriedTranslation a v3:translation ; xyz:code ?carriedCode ; xyz:codeSystem ?carriedSystem }
+        ?carriedRow ccda:systemWritten ?carriedSystem ; ccda:codeWritten ?carriedCode ; ccda:codeCarried ?carried ; ccda:systemKey ?carriedKey .
+        FILTER (?carriedKey IN ("2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1"))
       }
       BIND (REPLACE(?written, "^.*:", "") AS ?value)
       BIND (ccda:resultValueNotCarried AS ?gap)
@@ -95,7 +96,8 @@ WHERE {
       { ?resultValue xyz:code ?value ; xyz:codeSystem ?answerSystem }
       UNION
       { ?resultValue ?aS ?answerTranslation . ?answerTranslation a v3:translation ; xyz:code ?value ; xyz:codeSystem ?answerSystem }
-      FILTER (REPLACE(?answerSystem, "^urn:oid:", "") NOT IN ("2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1"))
+      ?answerRow ccda:systemWritten ?answerSystem ; ccda:codeWritten ?value ; ccda:systemKey ?answerKey .
+      FILTER (?answerKey NOT IN ("2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1"))
       BIND (ccda:resultValueCodeNotCarried AS ?gap)
     }
     UNION
@@ -197,8 +199,11 @@ WHERE {
       OPTIONAL { ?coding xyz:code ?statedCode }
       OPTIONAL { ?coding xyz:codeSystem ?statedSystem }
       FILTER (BOUND(?statedCode) || BOUND(?statedSystem))
-      BIND (LCASE(REPLACE(REPLACE(?statedSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")) AS ?statedKey)
-      FILTER (!BOUND(?statedCode) || !BOUND(?statedSystem) || !REGEX(?statedKey, "^[0-2](\\.(0|[1-9][0-9]*))+$") || REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") = "" || (BOUND(?flag) && ?statedKey != "2.16.840.1.113883.5.83"))
+      OPTIONAL {
+        ?coding xyz:code ?readCode ; xyz:codeSystem ?readSystem .
+        ?codeRow ccda:systemWritten ?readSystem ; ccda:codeWritten ?readCode ; ccda:codeRead ?read ; ccda:systemKey ?readKey .
+      }
+      FILTER (!BOUND(?read) || (BOUND(?flag) && ?readKey != "2.16.840.1.113883.5.83"))
       BIND (COALESCE(?statedSystem, ?statedCode) AS ?value)
       BIND (ccda:codeNotCarried AS ?gap)
     }

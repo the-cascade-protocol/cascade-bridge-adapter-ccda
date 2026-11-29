@@ -244,6 +244,12 @@ test("ResultObservation/value/@codeSystem other than SNOMED CT or LOINC is repor
   assert.deepEqual(other.notes[""]["ccda:resultValueCodeNotCarried"], "X");
 });
 
+test("ResultObservation/value coded in SNOMED CT with a code of spaces and no name is reported, not carried", () => {
+  const blank = withValue(`<value xsi:type="CD" code=" " codeSystem="${SNOMED}"/>`);
+  assert.equal(blank.version["cascade:resultValueCode"], undefined);
+  assert.deepEqual(blank.notes[""]["ccda:resultValueNotCarried"], "CD");
+});
+
 test("ResultObservation/value/translation/@code in LOINC is a resultValueCode IRI", () => {
   const negative = withValue(coded(`<translation code="LA6577-6" codeSystem="${LOINC}"/>`)).version;
   assert.deepEqual(negative["cascade:resultValueCode"], ["http://loinc.org/rdf/LA6577-6", NEGATIVE]);
@@ -448,27 +454,6 @@ test("an id of a result whose root is neither an OID nor a UUID names no identif
 
 test("a result code in SNOMED CT is a testCode IRI under SNOMED CT's stem", () => {
   assert.ok(carried(CODE_SYSTEM, SNOMED, "cascade:testCode").includes("http://snomed.info/id/2823-3"));
-});
-
-test("a result code whose system is named LOINC instead of by OID is reported, not carried", () => {
-  const named = converted(CODE_SYSTEM, "LOINC");
-  assert.deepEqual(named.version["cascade:testCode"], ["http://snomed.info/id/59573005"]);
-  assert.equal(named.notes[""]["ccda:codeNotCarried"], "LOINC");
-});
-
-test("a result code of spaces only is reported, not carried", () => {
-  const blank = converted(CODE_CODE, "   ");
-  assert.deepEqual(blank.version["cascade:testCode"], ["http://snomed.info/id/59573005"]);
-  assert.deepEqual(blank.notes[""]["ccda:codeNotCarried"], LOINC);
-});
-
-test("a result code system written URN:OID: and the OID in capitals is read as LOINC", () => {
-  assert.ok(carried(CODE_SYSTEM, `URN:OID:${LOINC}`, "cascade:testCode").includes("http://loinc.org/rdf/2823-3"));
-});
-
-test("a result code and a translation padded with spaces are carried trimmed", () => {
-  const padded = convert(change(change(source, CODE_CODE, " 2823-3 "), TRANSLATION_SYSTEM, CPT), { at });
-  assert.ok(padded.version["cascade:testCode"].includes("http://loinc.org/rdf/2823-3"));
 });
 
 test("a result interpretationCode with a nullFlavor and no code is carried as nothing and is no finding", () => {

@@ -42,11 +42,8 @@ WHERE {
   {
     {
       ?patient ?gS ?gender . ?gender a v3:administrativeGenderCode ; xyz:code ?value .
-      OPTIONAL { ?gender xyz:codeSystem ?codeSystem }
-      FILTER (COALESCE(REPLACE(?codeSystem, "^urn:oid:", ""), "") != "2.16.840.1.113883.5.1" || NOT EXISTS {
-        ?concept skos:inScheme ccda:administrativeGenders ; skos:notation ?key .
-        FILTER (?key = LCASE(REPLACE(?value, "^[ \t\r\n]+|[ \t\r\n]+$", "")))
-      })
+      OPTIONAL { ?gender xyz:codeSystem ?codeSystem . ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?value ; ccda:systemKey ?systemKey ; ccda:codeKey ?key }
+      FILTER (COALESCE(?systemKey, "") != "2.16.840.1.113883.5.1" || NOT EXISTS { ?concept skos:inScheme ccda:administrativeGenders ; skos:notation ?key })
       BIND (ccda:administrativeGenderNotMapped AS ?gap)
     }
     {
