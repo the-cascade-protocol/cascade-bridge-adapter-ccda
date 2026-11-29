@@ -96,7 +96,10 @@ still fails on. Read the file before committing it, because it says what the con
 
 [`tests/`](tests/) holds a file for each kind of record, such as [`tests/allergy.test.mjs`](tests/allergy.test.mjs), with the
 document it reads beside it, [`tests/allergy.xml`](tests/allergy.xml). Each test names one field and says in a line or
-two what the adapter made of the document at that place. They run on the Node host of the Bridge
+two what the adapter made of the document at that place. Three more files say what the adapter reads of the whole
+document, over [`tests/document.xml`](tests/document.xml): [`tests/document.test.mjs`](tests/document.test.mjs) for the
+header, [`tests/section.test.mjs`](tests/section.test.mjs) for a section's note, and
+[`tests/reference.test.mjs`](tests/reference.test.mjs) for the references into its text. They run on the Node host of the Bridge
 [set up above](#run-a-bridge), with cascade-vocabulary beside this repository:
 
 ```sh

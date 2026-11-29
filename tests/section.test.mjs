@@ -10,6 +10,7 @@ import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-t
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const noteSource = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
+const reportSource = readFileSync(new URL("./report.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";
 const SECTION = "//structuredBody/component/section";
 const SECOND = "//structuredBody/component[2]/section";
@@ -129,6 +130,16 @@ test(`${TEXT} that a comment under an entry references in a header row is report
 test(`${TEXT} with every item referenced loses the list's caption, reported`, () => {
   const every = add(referencing("item1"), `${at}/code`, READING_SECOND_ITEM);
   assert.deepEqual(reported(every), { "ccda:narrative": "List caption" });
+});
+
+test(`${TEXT} that an organizer's result with no template references is reported, not read`, () => {
+  const untemplated = change(reportSource, "//component/observation/templateId/@root", "1.2.3");
+  const notes = convert(untemplated, { at: "//entry/organizer" }).notes;
+  assert.deepEqual(notes[SECTION_PLACE], { "ccda:narrative": "Potassium\n3.5 to 5.1\nHemolyzed sample" });
+});
+
+test(`${TEXT} that a result and its report read through references reports nothing`, () => {
+  assert.equal(convert(reportSource, { at: "//entry/organizer" }).notes[SECTION_PLACE], undefined);
 });
 
 test(`${TEXT} of a section with a nullFlavor is no note`, () => {
