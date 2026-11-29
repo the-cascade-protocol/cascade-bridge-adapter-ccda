@@ -77,7 +77,9 @@ example of a run where cases fail, `3 failed, 21 passed`. It takes seconds, and 
 `#` on):
 
 ```sh
-bridge convert . fixtures/in/custodian-and-author.xml --envelope '#envelope-document'   --facts fixtures/facts/portal-download.ttl --vocabularies ../cascade-vocabulary   --out ../one.ttl --finding-rows ../one-rows.tsv
+bridge convert . fixtures/in/custodian-and-author.xml --envelope '#envelope-document' \
+  --facts fixtures/facts/portal-download.ttl --vocabularies ../cascade-vocabulary \
+  --out ../one.ttl
 ```
 
 ## Small tests
@@ -143,8 +145,7 @@ Rules for the tests of the next kind of record:
 [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) lists what the adapter carries
 ([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)),
 one line for each place: the type, then the path below it, as `ProblemObservation/effectiveTime/low/@value`.
-A change that makes the adapter carry a field adds its line and a [small test](#small-tests) whose name starts with it, or,
-for a kind of record with no file in `tests/`, a case whose expected result shows the value arriving;
+A change that makes the adapter carry a field adds its line and a [small test](#small-tests) whose name starts with it;
 a change that stops carrying one removes the line.
 
 - **Names.** A template is written once, at the top, as `Name = id`: HL7's name for it (the end of the address of its
