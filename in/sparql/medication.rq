@@ -19,7 +19,7 @@ PREFIX ccda:    <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #     originalText references, the originalText's own text, the material's
 #     name, the code's displayName, a translation's displayName;
 #   - the dosage, a Medication Free Text Sig's text, through its reference
-#     first. A structured dosage is a finding of medication-findings.rq;
+#     first;
 #   - the day a prescription (mood INT) was written, the time of the first
 #     author that states one, read as a start of use is. A listed medication's
 #     author time is when the entry was recorded, and medication-findings.rq
