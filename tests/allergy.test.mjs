@@ -127,7 +127,7 @@ const RASH = `<value xsi:type="CD" code="271807003" codeSystem="${SNOMED}" displ
 const UNMAPPED = `<value xsi:type="CE" code="1" codeSystem="${SNOMED}"/>`;
 
 // An allergy written as the conformance corpus writes it, an observation directly in the concern act.
-const direct = readFileSync(new URL("../fixtures/in/allergies-section.xml", import.meta.url), "utf8");
+const direct = readFileSync(new URL("./allergy-direct.xml", import.meta.url), "utf8");
 const DIRECT = "//entry/act/observation";
 const directHeld = convert(change(direct, ACT_STATUS, "held"), { at: DIRECT });
 const directNotConcern = change(change(direct, ACT_TEMPLATE, "1.2.3"), ACT_CODE, "PCPR");
@@ -890,4 +890,9 @@ test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/co
 
 test("AllergyConcernAct/id is not read: the allergy is named by its own id", () => {
   assert.equal(converted(`${ACT}/id/@extension`, "concern-2").record.id, record.id);
+});
+
+test("AllergyStatusObservation/value with no code states no status, the concern act's status is read", () => {
+  const flavored = change(change(source, STATUS_VALUE, undefined), `${STATUS}/observation/value/@nullFlavor`, "UNK");
+  assert.deepEqual(convert(change(flavored, ACT_STATUS, "completed"), { at }).version["cascade:clinicalStatus"], ["inactive"]);
 });

@@ -254,3 +254,7 @@ test("ProcedureActivityProcedure/code/@code: a reason in each code system is car
     { at });
   assert.deepEqual(reasonsOf(both), [`${CODES}/data-absent-reason/asked-unknown`, `${CODES}/nullflavor/UNK`]);
 });
+
+test("IVL_TS/@value written to the hour is padded to the second", () => {
+  assert.deepEqual(carried(ONSET, "2023053114-0500", "cascade:procedureDate"), ["2023-05-31T14:00:00-05:00^^xsd:dateTime"]);
+});
