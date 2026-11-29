@@ -239,6 +239,13 @@ test(
 );
 
 test(
+  "MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC written in 5-4-2 loses its hyphens",
+  () => {
+    assert.deepEqual(ndc("00093-3109-01"), [`${CODES}/ndc11/00093310901`]);
+  },
+);
+
+test(
   "MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC of 11 digits is carried as written",
   () => {
     assert.deepEqual(ndc("00093310901"), [`${CODES}/ndc11/00093310901`]);
