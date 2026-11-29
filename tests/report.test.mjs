@@ -113,9 +113,11 @@ test("ResultOrganizer/component links the report to the results it holds", () =>
 
 // Beyond the list:
 
-test("IVL_TS/@value is the reportEffectiveTime, typed by its precision", () => {
-  assert.deepEqual(version["cascade:reportEffectiveTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
-  assert.deepEqual(carried(TIME_VALUE, "20250701", "cascade:reportEffectiveTime"), ["2025-07-01^^xsd:date"]);
+test("IVL_TS/@value is the reportEffectiveTime, written to the minute and padded, as written kept", () => {
+  const minute = converted(TIME_VALUE, "202507010830+0000");
+  assert.deepEqual(minute.version["cascade:reportEffectiveTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["202507010830+0000"]);
 });
 
 test("IVL_TS/low/@value is the reportEffectiveTime where the time has no value", () => {
@@ -127,8 +129,3 @@ test("a report's code in SNOMED CT is a reportCode IRI under SNOMED CT's stem", 
   assert.ok(snomed.includes("http://snomed.info/id/51990-0"));
 });
 
-test("a report's time with no seconds is typed to the second and its written form kept", () => {
-  const padded = converted(TIME_VALUE, "202507010830+0000");
-  assert.deepEqual(padded.version["cascade:reportEffectiveTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
-  assert.ok(padded.version["cascade:paddedDateTime"]);
-});

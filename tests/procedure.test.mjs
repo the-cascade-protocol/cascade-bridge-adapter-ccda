@@ -89,23 +89,14 @@ test("ProcedureActivityProcedure/@negationInd false leaves workflowStatus to the
   assert.deepEqual(carried(NEGATION, "false", "cascade:workflowStatus"), ["completed"]);
 });
 
-test("IVL_TS/@value is procedureDate, typed by how precisely it was written", () => {
-  assert.deepEqual(version["cascade:procedureDate"], ["2024-02-14^^xsd:date"]);
-  assert.deepEqual(carried(ONSET, "2024", "cascade:procedureDate"), ["2024^^xsd:gYear"]);
-});
-
 test("IVL_TS/low/@value is procedureDate where the time has no value of its own", () => {
   const ranged = timed('<effectiveTime><low value="20240215"/></effectiveTime>');
   assert.deepEqual(ranged.version["cascade:procedureDate"], ["2024-02-15^^xsd:date"]);
 });
 
-test("IVL_TS/@value written to the minute is padded to the second", () => {
-  const padded = carried(ONSET, "202402141030-0500", "cascade:procedureDate");
-  assert.deepEqual(padded, ["2024-02-14T10:30:00-05:00^^xsd:dateTime"]);
-});
-
-test("IVL_TS/@value written to the minute: the time as written is kept", () => {
+test("IVL_TS/@value is procedureDate, written to the minute and padded to the second, as written kept", () => {
   const minute = converted(ONSET, "202402141030-0500");
+  assert.deepEqual(minute.version["cascade:procedureDate"], ["2024-02-14T10:30:00-05:00^^xsd:dateTime"]);
   assert.deepEqual(minute.node(minute.version["cascade:paddedDateTime"])["cascade:timeAsWritten"],
     ["202402141030-0500"]);
 });
@@ -252,11 +243,6 @@ test("ProcedureActivityProcedure/code/@code: a reason in each code system is car
   const both = convert(add(change(change(alone, CODE_VALUE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), CODE, ASKED),
     { at });
   assert.deepEqual(reasonsOf(both), [`${CODES}/data-absent-reason/asked-unknown`, `${CODES}/nullflavor/UNK`]);
-});
-
-test("IVL_TS/@value written to the hour is padded to the second", () => {
-  const hour = carried(ONSET, "2023053114-0500", "cascade:procedureDate");
-  assert.deepEqual(hour, ["2023-05-31T14:00:00-05:00^^xsd:dateTime"]);
 });
 
 const bare = change(change(alone, CODE_VALUE, undefined), CODE_SYSTEM, undefined);

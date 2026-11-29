@@ -33,7 +33,7 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # of the narrative. A note's status is current: a C-CDA states no other. A LOINC
 # type is a cascade:noteOrDocumentTypeCode IRI, any other a
 # cascade:noteOrDocumentTypeCodeInOtherSystem literal typed by its system's URI. A
-# time is typed by its precision, as result.rq types a result's.
+# time is read as time-table.rq reads it.
 
 CONSTRUCT {
   ?version ?p ?o .
@@ -189,21 +189,9 @@ WHERE {
     }
     BIND (STRAFTER(?first, "|") AS ?value)
     FILTER (STRLEN(?value) > 0)
-    BIND (IF(?p != cascade:noteOrDocumentDate, ?value,
-          IF(REGEX(?value, "^[0-9]{10}([0-9]{2}([0-9]{2}(\\.[0-9]+)?)?)?([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2),
-                          "T", SUBSTR(?value, 9, 2), ":", IF(REGEX(?value, "^[0-9]{12}"), SUBSTR(?value, 11, 2), "00"), ":",
-                          IF(REGEX(?value, "^[0-9]{14}"), REPLACE(?value, "^[0-9]{12}([0-9]{2}(\\.[0-9]+)?).*$", "$1"), "00"),
-                          IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")),
-                   xsd:dateTime),
-          IF(REGEX(?value, "^[0-9]{8}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:date),
-          IF(REGEX(?value, "^[0-9]{6}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYearMonth),
-          IF(REGEX(?value, "^[0-9]{4}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYear),
-             1/0))))) AS ?o)
-    BIND (IF(?p = cascade:noteOrDocumentDate && REGEX(?value, "^[0-9]{10}([0-9]{2})?([+-][0-9]{4})?$"),
+    OPTIONAL { ?timeRow ccda:timeWritten ?value ; ccda:timeRead ?read ; ccda:timeReadIsPadded ?padded }
+    BIND (IF(?p != cascade:noteOrDocumentDate, ?value, ?read) AS ?o)
+    BIND (IF(?p = cascade:noteOrDocumentDate && ?padded,
              "#padded-noteOrDocumentDate", 1/0) AS ?paddedFragment)
     BIND (IF(BOUND(?paddedFragment), ?value, 1/0) AS ?writtenTime)
   }

@@ -104,9 +104,14 @@
       "bridge:detectQuery": {
         "@id": "in/sparql/detect.rq"
       },
-      "bridge:documentTableQuery": {
-        "@id": "in/sparql/document-table.rq"
-      },
+      "bridge:documentTableQuery": [
+        {
+          "@id": "in/sparql/document-table.rq"
+        },
+        {
+          "@id": "in/sparql/time-table.rq"
+        }
+      ],
       "bridge:mapping": [
         {
           "@id": "in/sparql/record.rq"
@@ -282,6 +287,9 @@
         },
         {
           "@id": "in/sparql/document-table.rq"
+        },
+        {
+          "@id": "in/sparql/time-table.rq"
         },
         {
           "@id": "in/sparql/record.rq"
@@ -627,6 +635,11 @@
     },
     {
       "@id": "in/sparql/document-table.rq",
+      "@type": "File",
+      "encodingFormat": "application/sparql-query"
+    },
+    {
+      "@id": "in/sparql/time-table.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

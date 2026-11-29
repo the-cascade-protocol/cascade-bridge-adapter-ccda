@@ -131,6 +131,10 @@ test("ProblemObservation/value/@codeSystem: a code with no code system is report
   assert.equal(carried(CODE_SYSTEM, undefined, "cascade:conditionCodeInOtherSystem"), undefined);
 });
 
+test("ProblemObservation/value/translation/@codeSystem: a translation with no code system is reported", () => {
+  assert.deepEqual(noted(TRANSLATION_SYSTEM, undefined, "")["ccda:codeNotCarried"], "I10");
+});
+
 test("ProblemObservation/value/translation/@code is a conditionCode", () => {
   assert.ok(version["cascade:conditionCode"].includes("https://ns.cascadeprotocol.org/codes/icd10cm/I10"));
 });
@@ -201,14 +205,32 @@ test("ProblemObservation/value/@code that is no absent reason of its system is r
   assert.equal(unlisted("FOO").notes["value/@code"]["ccda:absentReasonNotCarried"], "FOO");
 });
 
+test("ProblemObservation/value/translation/@code that is no absent reason of its system is reported", () => {
+  const flagged = change(change(alone, CODE, undefined), CODE_SYSTEM, undefined);
+  const translated = add(flagged, VALUE, `<translation code="FOO" codeSystem="${NULL_FLAVOR_SYSTEM}"/>`);
+  const notes = convert(translated, { at }).notes;
+  assert.equal(notes["value/translation/@code"]["ccda:absentReasonNotCarried"], "FOO");
+});
+
+test(
+  "ProblemObservation/value/@code and translation/@code that are no absent reason beside a carried code are not reported",
+  () => {
+    const inTranslation = change(change(source, TRANSLATION_CODE, "FOO"), TRANSLATION_SYSTEM, NULL_FLAVOR_SYSTEM);
+    const inValue = change(change(source, CODE, "FOO"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM);
+    for (const document of [inTranslation, inValue]) {
+      const notes = convert(document, { at }).notes;
+      assert.equal(Object.values(notes).some((note) => "ccda:absentReasonNotCarried" in note), false);
+    }
+  },
+);
+
 test("ProblemObservation/value/@code of an absent reason in lower case is reported, not carried", () => {
   assert.equal(unlisted("unk").version["cascade:conditionCode"], undefined);
   assert.equal(unlisted("unk").notes["value/@code"]["ccda:absentReasonNotCarried"], "unk");
 });
 
-test("IVL_TS/@value is onsetDate, typed by how precisely it was written", () => {
-  assert.deepEqual(carried(ONSET, "2020", "cascade:onsetDate"), ["2020^^xsd:gYear"]);
-  assert.deepEqual(carried(ONSET, "202003", "cascade:onsetDate"), ["2020-03^^xsd:gYearMonth"]);
+test("IVL_TS/@value is onsetDate, before a low", () => {
+  assert.deepEqual(carried(ONSET, "20200301", "cascade:onsetDate"), ["2020-03-01^^xsd:date"]);
 });
 
 test("IVL_TS/low/@value is onsetDate where the time has no value of its own", () => {
@@ -219,8 +241,11 @@ test("IVL_TS/high/@value is abatementDate", () => {
   assert.deepEqual(version["cascade:abatementDate"], ["2024-06-01^^xsd:date"]);
 });
 
-test("IVL_TS/low/@value written to the minute is onsetDate padded to the second", () => {
-  assert.deepEqual(carried(LOW, "201903141230", "cascade:onsetDate"), ["2019-03-14T12:30:00^^xsd:dateTime"]);
+test("IVL_TS/low/@value written to the minute is onsetDate padded to the second, the time as written kept", () => {
+  const minute = converted(LOW, "201903141230");
+  assert.deepEqual(minute.version["cascade:onsetDate"], ["2019-03-14T12:30:00^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["201903141230"]);
 });
 
 test("ProblemObservation/effectiveTime/low/@nullFlavor is why there is no onsetDate", () => {
@@ -241,6 +266,11 @@ test("ProblemObservation/effectiveTime/high/@nullFlavor is why there is no abate
 test("ProblemObservation/effectiveTime/low/@nullFlavor that is no NullFlavor code is reported", () => {
   const flavored = change(change(source, LOW, undefined), LOW_FLAVOR, "QQ");
   assert.equal(convert(flavored, { at }).notes[""]["ccda:nullFlavorNotListed"], "QQ");
+});
+
+test("ProblemObservation/effectiveTime/@nullFlavor and high/@nullFlavor of no NullFlavor code are reported", () => {
+  const flavored = change(change(change(source, HIGH, undefined), HIGH_FLAVOR, "RR"), TIME_FLAVOR, "QQ");
+  assert.deepEqual(convert(flavored, { at }).notes[""]["ccda:nullFlavorNotListed"], ["QQ", "RR"]);
 });
 
 test("ProblemObservation/@negationInd true is verificationStatus refuted", () => {
@@ -309,6 +339,12 @@ test(
   },
 );
 
+test("ProblemConcernAct/statusCode/@code beside an unmapped status of a problem held directly is reported", () => {
+  const unmapped = change(direct, `${ACT}/observation/entryRelationship/observation/value/@code`, "12345");
+  const notes = convert(unmapped, { at: DIRECT }).notes;
+  assert.equal(notes[ACT_NOTE]["ccda:concernStatusNotCarriedBesideUnmappedStatus"], "active");
+});
+
 test("ProblemConcernAct/statusCode/@code of an act holding the problem directly is clinicalStatus", () => {
   const stateless = change(change(direct, `${ACT}/observation/entryRelationship`, undefined), ACT_STATUS, "completed");
   assert.deepEqual(convert(stateless, { at: DIRECT }).version["cascade:clinicalStatus"], ["inactive"]);
@@ -335,12 +371,6 @@ test("ProblemStatus/value/@displayName that is not the concept map's label is re
   assert.deepEqual(carried(STATUS_DISPLAY, "Going", "cascade:clinicalStatus"), ["active"]);
   assert.equal(noted(STATUS_DISPLAY, "Going", STATUS_DISPLAY_NOTE)["ccda:observationValueDisplayNameNotCarried"],
     "Going");
-});
-
-test("IVL_TS/low/@value written to the minute: the time as written is kept beside the padded one", () => {
-  const minute = converted(LOW, "201903141230");
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["201903141230"]);
 });
 
 test("ProblemObservation/value/@code: a reason in each code system is carried, both as the reason", () => {

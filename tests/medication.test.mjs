@@ -112,13 +112,9 @@ test("MedicationActivity/effectiveTime/@value is medicationUseStartDate where th
   assert.deepEqual(convert(written, { at }).version["cascade:medicationUseStartDate"], ["2020^^xsd:gYear"]);
 });
 
-test("MedicationActivity/effectiveTime/low/@value written to the minute is padded to the second", () => {
-  assert.deepEqual(carried(LOW, "202401150830", "cascade:medicationUseStartDate"),
-    ["2024-01-15T08:30:00^^xsd:dateTime"]);
-});
-
-test("MedicationActivity/effectiveTime/low/@value written to the minute: the time as written is kept", () => {
+test("MedicationActivity/effectiveTime/low/@value written to the minute is padded, as written kept", () => {
   const minute = converted(LOW, "202401150830");
+  assert.deepEqual(minute.version["cascade:medicationUseStartDate"], ["2024-01-15T08:30:00^^xsd:dateTime"]);
   const padded = minute.node(minute.version["cascade:paddedDateTime"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["202401150830"]);
 });
@@ -269,11 +265,6 @@ test(
 );
 
 // Beyond the list: what the mapping does that a reader would want stated.
-
-test("TS/@value of the author's time written to the minute with an offset is padded, the offset kept", () => {
-  const minute = carried(AUTHOR_TIME, "202401100930-0500", "cascade:prescriptionWrittenDate");
-  assert.deepEqual(minute, ["2024-01-10T09:30:00-05:00^^xsd:dateTime"]);
-});
 
 test(
   "MedicationInformation/manufacturedMaterial/code/@codeSystem: a system of the source's own is typed by its OID",

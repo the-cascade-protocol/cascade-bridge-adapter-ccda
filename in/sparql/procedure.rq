@@ -1,5 +1,4 @@
 PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
@@ -22,8 +21,8 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # version's #absent-procedureCode node, and beside another code it is dropped.
 # The status is not-done where
 # negationInd is true, the procedure not performed, and otherwise the
-# statusCode, where it maps to a procedure status. A time is written as
-# allergy.rq writes it.
+# statusCode, where it maps to a procedure status. A time is read as
+# time-table.rq reads it.
 
 CONSTRUCT {
   ?version ?p ?o .
@@ -245,21 +244,12 @@ WHERE {
     }
   }
   BIND (STRAFTER(?first, "|") AS ?value)
-  BIND (IF(?p != cascade:procedureDate, ?value,
-        IF(REGEX(?value, "^[0-9]{10}([0-9]{2}([0-9]{2}(\\.[0-9]+)?)?)?([+-][0-9]{4})?$"),
-           STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2),
-                        "T", SUBSTR(?value, 9, 2), ":", IF(REGEX(?value, "^[0-9]{12}"), SUBSTR(?value, 11, 2), "00"), ":",
-                        IF(REGEX(?value, "^[0-9]{14}"), REPLACE(?value, "^[0-9]{12}([0-9]{2}(\\.[0-9]+)?).*$", "$1"), "00"),
-                        IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")),
-                 xsd:dateTime),
-        IF(REGEX(?value, "^[0-9]{8}([+-][0-9]{4})?$"),
-           STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:date),
-        IF(REGEX(?value, "^[0-9]{6}([+-][0-9]{4})?$"),
-           STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYearMonth),
-        IF(REGEX(?value, "^[0-9]{4}([+-][0-9]{4})?$"),
-           STRDT(CONCAT(SUBSTR(?value, 1, 4), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYear),
-           1/0))))) AS ?o)
-  BIND (IF(?p IN (cascade:procedureDate) && REGEX(?value, "^[0-9]{10}([0-9]{2})?([+-][0-9]{4})?$"),
+  OPTIONAL {
+    ?timeRow ccda:timeWritten ?value ; ccda:timeRead ?read ; ccda:timeReadIsPadded ?padded .
+    FILTER (?p = cascade:procedureDate)
+  }
+  BIND (IF(?p != cascade:procedureDate, ?value, ?read) AS ?o)
+  BIND (IF(?p IN (cascade:procedureDate) && ?padded,
            CONCAT("#padded-", STRAFTER(STR(?p), "#")), 1/0) AS ?paddedFragment)
   BIND (IF(BOUND(?paddedFragment), ?value, 1/0) AS ?writtenTime)
   BIND (COALESCE(IF(STRSTARTS(?value, "nullFlavor "), CONCAT("#absent-", STRAFTER(STR(?p), "#")), 1/0),

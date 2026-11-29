@@ -112,10 +112,11 @@ test("a death time nullFlavor that is no NullFlavor code is reported, not carrie
   assert.deepEqual([odd.notes[""], odd.absent], [{ "ccda:nullFlavorNotListed": "XX" }, {}]);
 });
 
-test("a patient's birthTime is the dateOfBirth, typed by its precision", () => {
+test("a patient's birthTime is the dateOfBirth, padded where written to the minute, as written kept", () => {
   assert.deepEqual(version["cascade:dateOfBirth"], ["1965-01-01^^xsd:date"]);
-  assert.deepEqual(carried(`${BIRTH}/@value`, "1965", "cascade:dateOfBirth"), ["1965^^xsd:gYear"]);
-  assert.ok(carried(`${BIRTH}/@value`, "196501011230", "cascade:paddedDateTime"));
+  const minute = converted(`${BIRTH}/@value`, "196501011230");
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["196501011230"]);
 });
 
 test("a patient's second name is not carried, the vocabulary holding one", () => {

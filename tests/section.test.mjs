@@ -146,10 +146,9 @@ test(`${TEXT} of a section with a nullFlavor is no note`, () => {
   assert.throws(() => note(change(source, `${SECTION}/@nullFlavor`, "NI")), /no record/);
 });
 
-test(`${TEXT} of a section with a nullFlavor is reported but for what an entry reads`, () => {
+test(`${TEXT} of a section with a nullFlavor is reported in document order but for what an entry reads`, () => {
   const unknown = convert(change(source, `${SECTION}/@nullFlavor`, "NI"), { at });
-  const words = unknown.notes[SECTION_PLACE]["ccda:narrative"].split("\n"); // Suspected defect: not in document order
-  assert.deepEqual(words.sort(), except(...FIRST_ROW).split("\n").sort());
+  assert.deepEqual(unknown.notes[SECTION_PLACE], { "ccda:narrative": except(...FIRST_ROW) });
 });
 
 test("POCD_MT000040.Section/title of a section with a Note Activity and no note of its own is reported", () => {
