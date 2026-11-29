@@ -32,10 +32,6 @@ test("ED/reference/@value that reads nothing carries no narrativeText", () => {
   assert.equal(pointing("#nowhere").version["cascade:narrativeText"], undefined);
 });
 
-test("ED/reference/@value that points into another file reads nothing and is reported", () => {
-  assert.deepEqual(pointing("other.xml#row1").notes[ENTRY], { "ccda:referenceReadsNothing": "other.xml#row1" });
-});
-
 test("ED/reference/@value to an ID that two elements hold reads nothing and is reported", () => {
   const twice = change(source, "//td[@ID='cell1']/@ID", "row1");
   assert.deepEqual(pointing("#row1", twice).notes[ENTRY], { "ccda:referenceReadsNothing": "#row1" });

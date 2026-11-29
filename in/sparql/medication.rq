@@ -211,7 +211,6 @@ WHERE {
         {
           ?medication ?xS ?text . ?text a v3:text ; ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
           ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferenced ?value .
-          FILTER (REGEX(?value, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
           BIND (cascade:narrativeText AS ?p)
           BIND ("1" AS ?tier)
           BIND (STRAFTER(STR(?xS), "#_") AS ?at)

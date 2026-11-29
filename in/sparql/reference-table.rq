@@ -9,11 +9,12 @@ PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # '#' and an ID that one element and no other holds; the passage is that
 # element's text with a line for each element that breaks it. Its one-line form
 # is the passage with its edges trimmed of spaces of any kind, controls and
-# format characters and each run of spaces or controls inside it one space; a
-# passage with no visible character has none. A reference naming no element,
-# or one holding no text, has no row: nothing is read through it. A row is
-# named by the reference as written, so that the records of one document give
-# one row for it.
+# format characters and each run of spaces or controls inside it one space. A
+# reference naming no element, or one whose element holds no visible character
+# (only spaces of any kind, controls or format characters), has no row: nothing
+# is read through it. A row is named by the reference as written, which relies
+# on a document being one record: every reference in it is read against the
+# one set of IDs, so the same reference written twice is one row.
 
 CONSTRUCT {
   ?row ccda:referenceWritten ?pointer ;
@@ -31,7 +32,7 @@ WHERE {
       OPTIONAL { ?holder bridge:textWithElementBreaks ?text }
     } GROUP BY ?anchor HAVING (COUNT(DISTINCT ?holder) = 1 && COUNT(?text) = 1)
   }
-  BIND (REPLACE(REPLACE(?passage, "^[\\p{Z}\\p{Cc}\\p{Cf}]+|[\\p{Z}\\p{Cc}\\p{Cf}]+$", ""), "[\\p{Z}\\p{Cc}]+", " ") AS ?trimmedPassage)
-  BIND (IF(STRLEN(?trimmedPassage) > 0, ?trimmedPassage, 1/0) AS ?line)
+  FILTER (REGEX(?passage, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
+  BIND (REPLACE(REPLACE(?passage, "^[\\p{Z}\\p{Cc}\\p{Cf}]+|[\\p{Z}\\p{Cc}\\p{Cf}]+$", ""), "[\\p{Z}\\p{Cc}]+", " ") AS ?line)
   BIND (IRI(CONCAT("urn:cascade:reference-written:", SHA256(?pointer))) AS ?row)
 }

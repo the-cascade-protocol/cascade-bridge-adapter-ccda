@@ -8,9 +8,8 @@ PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
 # A reference in an entry a record is made from through which the mappings
-# read nothing: one with no row of reference-table.rq, or whose passage holds
-# no visible character (only spaces of any kind, controls or format
-# characters). What they read through a reference is
+# read nothing: one with no row in reference-table.rq (it names no element, or
+# its element holds no visible character). What they read through a reference is
 # then read from the next place it is stated, and the reference itself is lost;
 # this says so, on the entry, with the reference as written as its value.
 
@@ -39,7 +38,7 @@ WHERE {
                    STRAFTER(STR(?entrySlot), "#_"), ".") AS ?prefix)
     }
   }
-  FILTER NOT EXISTS { ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferencedOnOneLine ?line }
+  FILTER NOT EXISTS { ?referenceRow ccda:referenceWritten ?pointer }
   {
     SELECT ?prefix (MIN(?rowEntryRefinement) AS ?entryRefinement) WHERE {
       ?row ccda:statementAt ?slots ; ccda:refinement ?refinement .
