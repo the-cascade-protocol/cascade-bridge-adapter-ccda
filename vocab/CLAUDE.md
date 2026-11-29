@@ -34,8 +34,3 @@ only place a findings query may take a body from.
 - Every `skos:broader` names a concept of the specification's `bridge:gapKinds`.
 
 A gap no findings query names is dead, and goes.
-
-## The list of carried fields says what the adapter carries
-
-`ccda-carried.txt` is the file the crate names as `bridge:carriedFields`. How a line is written and when a change
-edits it: [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries).
