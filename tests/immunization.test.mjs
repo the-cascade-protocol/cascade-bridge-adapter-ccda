@@ -224,3 +224,9 @@ test("ImmunizationMedicationInformation/manufacturedMaterial/lotNumberText is va
   assert.deepEqual(version["cascade:vaccineLotNumber"], ["LOT-4471"]);
   assert.equal(convert(change(source, LOT, undefined), { at }).version["cascade:vaccineLotNumber"], undefined);
 });
+
+test("IVL_TS/@value is part of what names an immunization that has no id", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const later = change(withoutId, ONSET, "20231002");
+  assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
+});

@@ -376,3 +376,9 @@ test("ProblemObservation/value/@code: a reason in each code system is carried, b
 test("ProblemConcernAct/id is not read: the condition is named by its own id", () => {
   assert.equal(convert(change(source, `${ACT}/id/@extension`, "concern-2"), { at }).record.id, record.id);
 });
+
+test("IVL_TS/low/@value is part of what names a problem that has no id", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const later = change(withoutId, `${TIME}/low/@value`, "20190315");
+  assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
+});
