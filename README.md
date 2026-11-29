@@ -26,7 +26,7 @@ compatibility.json       the Bridges that must pass this adapter
 docs/format.md           C-CDA R2.1 as the adapter sees it
 schema/                  HL7's CDA schema with the SDTC extensions, byte for byte
 in/sparql/               the detect rule, the mappings and the findings queries
-vocab/                   this adapter's own namespace: its gap scheme, source accounting and concept maps
+vocab/                   this adapter's own namespace: its gap scheme, the list of what it carries and concept maps
 views/                   the records-layer views the comparison with cascade-cli ran
 fixtures/                the test manifest, its inputs, the expected graphs, and the rows of the notes some tests hold
 bench/                   the inputs a benchmark harness runs on, and what it measures on each

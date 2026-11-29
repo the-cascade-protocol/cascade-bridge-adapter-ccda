@@ -1,3 +1,2 @@
 ?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#documentAuthor>	"/*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']"	"*[local-name()='author' and namespace-uri()='urn:hl7-org:v3'][1]"	"/*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']/*[local-name()='author' and namespace-uri()='urn:hl7-org:v3']"
 <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#noteDataNotRead>	"/*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']"	"*[local-name()='component' and namespace-uri()='urn:hl7-org:v3'][1]/*[local-name()='nonXMLBody' and namespace-uri()='urn:hl7-org:v3'][1]"	"application/pdf"

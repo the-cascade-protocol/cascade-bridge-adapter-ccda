@@ -1,6 +1,5 @@
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
-PREFIX xsi:    <http://www.w3.org/2001/XMLSchema-instance>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
 PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
@@ -10,12 +9,9 @@ PREFIX v3:     <urn:hl7-org:v3>
 PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
-# Each element of a structured dosage a medication states, at the element,
-# valued by its name; and each NDC medication.rq makes no 11-digit code of, at
-# the medication; and each time a listed medication's (mood EVN) author states,
-# at the time's value, valued by the time as written. A periodic effectiveTime is a dosage's timing; an
-# interval one is the medication's start and end. A route and a site are the
-# accounting's ccda:codedRouteAndSite, and a status and codes
+# Each NDC medication.rq makes no 11-digit code of, at the medication; and each
+# time a listed medication's (mood EVN) author states, at the time's value,
+# valued by the time as written. A status and codes are
 # entry-statement-findings.rq's.
 
 CONSTRUCT {
@@ -43,31 +39,6 @@ WHERE {
   ?row ccda:statementAt ?slots ; ccda:refinement ?medicationAt .
   # The row at these slots, and then its class: the class first is every row of it.
   { SELECT ?row WHERE { ?row ccda:recordClass "MedicationRequest" } }
-  {
-    ?medication ?dosingSlot ?dosing . ?dosing a ?dosingType .
-    FILTER (?dosingType IN (v3:doseQuantity, v3:rateQuantity, v3:maxDoseQuantity, v3:administrationUnitCode)
-            || (?dosingType = v3:effectiveTime && EXISTS {
-                  ?dosing xsi:type ?written .
-                  FILTER (REPLACE(?written, "^.*:", "") IN ("PIVL_TS", "EIVL_TS", "SXPR_TS"))
-                }))
-    {
-      # Once for the document, joined to each row by its key; document-table.rq says why.
-      SELECT DISTINCT (?rankedDosing AS ?dosing) ?dosingAt WHERE {
-        {
-          SELECT ?rankedDosing (COUNT(?earlierDosing) AS ?dosingAt) WHERE {
-            ?dosingParent a v3:substanceAdministration ; ?dosingS ?rankedDosing . ?rankedDosing a ?type .
-            FILTER (?type IN (v3:doseQuantity, v3:rateQuantity, v3:maxDoseQuantity, v3:administrationUnitCode, v3:effectiveTime))
-            ?dosingParent ?dosingE ?earlierDosing . ?earlierDosing a ?type .
-            FILTER (xsd:integer(STRAFTER(STR(?dosingE), "#_")) <= xsd:integer(STRAFTER(STR(?dosingS), "#_")))
-          } GROUP BY ?rankedDosing
-        }
-      }
-    }
-    BIND (STRAFTER(STR(?dosingType), "urn:hl7-org:v3") AS ?value)
-    BIND (ccda:structuredDosage AS ?gap)
-    BIND (CONCAT("/*[local-name()='", ?value, "' and namespace-uri()='urn:hl7-org:v3'][", STR(?dosingAt), "]") AS ?dosingStep)
-  }
-  UNION
   {
     ?medication ?cnS ?consumable . ?consumable a v3:consumable ; ?mpS ?product .
     ?product a v3:manufacturedProduct ; ?mmS ?material . ?material a v3:manufacturedMaterial ; ?cS ?code .
