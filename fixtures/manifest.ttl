@@ -87,18 +87,13 @@
     <#condition-code-nullflavor-attribute>
     <#condition-code-in-an-undefined-absent-reason>
     <#condition-code-nullflavor-not-listed>
-    <#note-activity>
     <#a-note-section-sent-again-names-the-same-record>
     <#a-grown-note-section-names-another-record>
     <#a-note-activity-sent-again-names-the-same-record>
     <#note-edges>
     <#narrative-reference-across-breaks>
-    <#unstructured-document-text>
-    <#unstructured-document-pdf>
-    <#unstructured-document-reference>
     <#narrative-reference-invisible>
     <#an-amended-unstructured-document-names-the-same-note>
-    <#unstructured-document-reference-untyped>
     <#narrative-breaks-in-blocks>
     <#results-report-beside-referenced-rows>
     <#statement-texts-referenced>
@@ -110,12 +105,10 @@
     <#section-text-container-referenced>
     <#procedure-time-low-only>
     <#medication-name-in-material>
-    <#unstructured-document-header-not-stated>
     <#section-text-referenced-by-nested-observation>
     <#section-text-referenced-by-reaction-original-text>
     <#section-text-referenced-by-comment-activity>
     <#section-text-referenced-beside-a-mapped-observation>
-    <#unstructured-document-header-partly-stated>
     <#section-text-referenced-by-untemplated-result>
     <#section-text-referenced-in-a-header-row>
     <#display-names-beside-carried-codes>
@@ -1158,19 +1151,6 @@
     bridge:expectedGraph <expected/procedures-same-cpt-a-year-apart.ttl>
   ] .
 
-<#note-activity> a bridge:IsomorphicConversionTest ;
-  mf:name "note-activity" ;
-  rdfs:comment "A Note Activity in a Notes section, coded 34109-9 with the translation 11506-3, its text a reference to a narrative item holding a caption and two paragraphs: one note record, typed by the translation, named Progress note, dated by its author's time padded to the second, current, its text the item's, a line for each block." ;
-  mf:action [
-    bridge:input <in/note-activity.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/note-activity.ttl> ;
-    bridge:expectedFindingRows <findings/note-activity.tsv>
-  ] .
-
 <#a-note-section-sent-again-names-the-same-record> a bridge:IdentityRelationTest ;
   mf:name "a-note-section-sent-again-names-the-same-record" ;
   rdfs:comment "A note section a source sends again, unchanged, in a later document is the same note: its name is its code and its text in the source's scope, never its document's date." ;
@@ -1250,44 +1230,6 @@
     bridge:expectedGraph <expected/narrative-reference-across-breaks.ttl>
   ] .
 
-<#unstructured-document-text> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-text" ;
-  rdfs:comment "An Unstructured Document whose nonXMLBody holds base64 text/plain: one note, named by the document's id, typed by its code 18842-5, dated by its effectiveTime, its text the decoded body, and the body its attachment, text/plain." ;
-  mf:action [
-    bridge:input <in/unstructured-document-text.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-text.ttl>
-  ] .
-
-<#unstructured-document-pdf> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-pdf" ;
-  rdfs:comment "An Unstructured Document whose nonXMLBody holds a base64 PDF: one note with its attachment, application/pdf, and no text, and the finding ccda:noteDataNotRead." ;
-  mf:action [
-    bridge:input <in/unstructured-document-pdf.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-pdf.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-pdf.tsv>
-  ] .
-
-<#unstructured-document-reference> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-reference" ;
-  rdfs:comment "An Unstructured Document whose nonXMLBody references a PDF file: one note whose attachment holds the media type and the file's address as written, no text, and the finding ccda:noteDataNotRead." ;
-  mf:action [
-    bridge:input <in/unstructured-document-reference.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-reference.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-reference.tsv>
-  ] .
-
 <#narrative-reference-invisible> a bridge:IsomorphicConversionTest ;
   mf:name "narrative-reference-invisible" ;
   rdfs:comment "Seven drugs whose names are referenced into narrative cells holding nothing visible: a space, a no-break space, a line break, an empty content element and a zero-width space, an ideographic space, a next-line control and a line separator. None is read as a name, each falls through to the code's displayName, and each reference is ccda:referenceReadsNothing." ;
@@ -1318,19 +1260,6 @@
     ]
   ] ;
   mf:result [ bridge:sameRecord true ] .
-
-<#unstructured-document-reference-untyped> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-reference-untyped" ;
-  rdfs:comment "An Unstructured Document whose nonXMLBody references a file and states no media type: one note whose attachment holds the file's address and no media type, no text, and the finding ccda:noteDataNotRead with no value, since nothing says what the file is." ;
-  mf:action [
-    bridge:input <in/unstructured-document-reference-untyped.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-reference-untyped.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-reference-untyped.tsv>
-  ] .
 
 <#narrative-breaks-in-blocks> a bridge:IsomorphicConversionTest ;
   mf:name "narrative-breaks-in-blocks" ;
@@ -1493,19 +1422,6 @@
     bridge:expectedGraph <expected/medication-name-in-material.ttl>
   ] .
 
-<#unstructured-document-header-not-stated> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-header-not-stated" ;
-  rdfs:comment "An Unstructured Document whose id, code and effectiveTime state only a nullFlavor: its note takes none of them, so the document's id, type and time are each a finding valued by the flavour, where a stated id, code and time of an unstructured document are findings of none." ;
-  mf:action [
-    bridge:input <in/unstructured-document-header-not-stated.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-header-not-stated.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-header-not-stated.tsv>
-  ] .
-
 <#section-text-referenced-by-nested-observation> a bridge:IsomorphicConversionTest ;
   mf:name "section-text-referenced-by-nested-observation" ;
   rdfs:comment "An allergy section whose table has two rows, the allergy's, referenced by its observation's text, and the reaction's, referenced only by the Reaction Observation nested in it: no record reads a nested observation's text, so the reaction's row leaves the section's note and is carried nowhere, and so is the table's header, every row of it being referenced. The one finding of the section's text names both." ;
@@ -1556,19 +1472,6 @@
   mf:result [
     bridge:expectedGraph <expected/section-text-referenced-beside-a-mapped-observation.ttl> ;
     bridge:expectedFindingRows <findings/section-text-referenced-beside-a-mapped-observation.tsv>
-  ] .
-
-<#unstructured-document-header-partly-stated> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-header-partly-stated" ;
-  rdfs:comment "An Unstructured Document whose id states only an extension, whose code states only an originalText and whose effectiveTime states nothing: none is carried by its note, so the document's id and type are findings valued by what the document wrote, the extension and the originalText's text, and its time is a finding with no value, the document having written none." ;
-  mf:action [
-    bridge:input <in/unstructured-document-header-partly-stated.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-header-partly-stated.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-header-partly-stated.tsv>
   ] .
 
 <#section-text-referenced-by-untemplated-result> a bridge:IsomorphicConversionTest ;

@@ -69,6 +69,14 @@
           </entry>
         </section>
       </component>
+      <component>
+        <section>
+          <id root="2.16.840.1.113883.19.5.99999.8" extension="section-1"/>
+          <code code="51847-2" codeSystem="2.16.840.1.113883.6.1" displayName="Assessment and plan"/>
+          <title>Assessment and Plan</title>
+          <text><paragraph>Check a vitamin B12 level.</paragraph></text>
+        </section>
+      </component>
     </structuredBody>
   </component>
 </ClinicalDocument>

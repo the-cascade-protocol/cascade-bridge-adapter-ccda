@@ -14,6 +14,10 @@ const { version, record } = convert(source, { at });
 const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 
+const SECTION = "//structuredBody/component[2]/section";
+const section = convert(source, { at: SECTION });
+const asSection = (path, value) => convert(change(source, path, value), { at: SECTION });
+
 const unstructured = readFileSync(new URL("./unstructured-document.xml", import.meta.url), "utf8");
 const body = "//component/nonXMLBody";
 const letter = convert(unstructured, { at: body });
@@ -36,8 +40,11 @@ const AUTHOR_VALUE = `${AUTHOR_TIME}/@value`;
 // The places of the unstructured document a test sets or removes.
 const DOCUMENT = "/ClinicalDocument";
 const LETTER_ID = `${DOCUMENT}/id/@extension`;
+const LETTER_ID_ROOT = `${DOCUMENT}/id/@root`;
+const LETTER_ID_NOTE = `${DOCUMENT}/id`;
 const LETTER_SET = `${DOCUMENT}/setId`;
 const LETTER_CODE = `${DOCUMENT}/code`;
+const LETTER_TIME_NOTE = `${DOCUMENT}/effectiveTime`;
 const LETTER_TIME = `${DOCUMENT}/effectiveTime/@value`;
 const LETTER_TEXT = `${DOCUMENT}/component/nonXMLBody/text`;
 
@@ -45,6 +52,9 @@ const DOC_ROOT = "2.16.840.1.113883.19.5.99999.1";
 const CPT = "2.16.840.1.113883.6.12";
 const CPT_URI = "http://www.ama-assn.org/go/cpt";
 const PDF = "application/pdf";
+const UNCODED = change(
+  change(unstructured, `${LETTER_CODE}/@code`, undefined),
+  `${LETTER_CODE}/@codeSystem`, undefined);
 const NO_LETTER_TEXT = change(unstructured, LETTER_TEXT, undefined);
 const noReference = change(source, `${TEXT}/reference`, undefined);
 const written = (data, type, representation) => {
@@ -119,6 +129,7 @@ test("NoteActivity/text/@mediaType text/html is the attachment's, the data not r
 
 test("NoteActivity/author/time/@value is the noteOrDocumentDate, typed by its precision", () => {
   assert.deepEqual(version["cascade:noteOrDocumentDate"], ["2025-07-02T14:30:00-05:00^^xsd:dateTime"]);
+  assert.ok(version["cascade:paddedDateTime"]);
   assert.deepEqual(carried(AUTHOR_VALUE, "20250702", "cascade:noteOrDocumentDate"), ["2025-07-02^^xsd:date"]);
 });
 
@@ -178,7 +189,45 @@ test("UnstructuredDocument/component/nonXMLBody/text/@representation other than 
   assert.deepEqual(plain.version["cascade:narrativeText"], ["RGlzY2hhcmdlIHN1bW1hcnk="]);
 });
 
+test(
+  "POCD_MT000040.Section/id/@extension names the note of a section's text: another extension names another record",
+  () => {
+    assert.notEqual(asSection(`${SECTION}/id/@extension`, "section-2").record.id, section.record.id);
+  },
+);
+
+test("POCD_MT000040.Section/code/@code in LOINC is the noteOrDocumentTypeCode", () => {
+  assert.deepEqual(section.version["cascade:noteOrDocumentTypeCode"], ["http://loinc.org/rdf/51847-2"]);
+});
+
+test("POCD_MT000040.Section/code/@codeSystem other than LOINC is a noteOrDocumentTypeCodeInOtherSystem", () => {
+  const other = asSection(`${SECTION}/code/@codeSystem`, CPT).version;
+  assert.deepEqual(other["cascade:noteOrDocumentTypeCodeInOtherSystem"], [`51847-2^^${CPT_URI}`]);
+});
+
+test("POCD_MT000040.Section/code/@displayName is the noteOrDocumentTypeName", () => {
+  assert.deepEqual(section.version["cascade:noteOrDocumentTypeName"], ["Assessment and plan"]);
+});
+
+test("POCD_MT000040.Section/title is the noteOrDocumentTitle", () => {
+  assert.deepEqual(section.version["cascade:noteOrDocumentTitle"], ["Assessment and Plan"]);
+});
+
+test("POCD_MT000040.Section/text/** is the narrativeText, a line for each block", () => {
+  const two = convert(add(source, `${SECTION}/text`, "<paragraph>Second.</paragraph>"), { at: SECTION });
+  const lines = ["Check a vitamin B12 level.", "Second."].join(String.fromCharCode(10));
+  assert.deepEqual(two.version["cascade:narrativeText"], [lines]);
+});
+
+test("POCD_MT000040.Section/entry whose text references all of a section's text leaves no note of the section", () => {
+  assert.throws(() => convert(source, { at: "//structuredBody/component[1]/section" }), /no record/);
+});
+
 // Beyond the list:
+
+test("a section's note is dated by the document's effectiveTime", () => {
+  assert.deepEqual(section.version["cascade:noteOrDocumentDate"], ["2025-07-02T09:00:00Z^^xsd:dateTime"]);
+});
 
 test("a note whose author time states only a nullFlavor has no noteOrDocumentDate", () => {
   const untimed = change(source, AUTHOR_VALUE, undefined);
@@ -190,8 +239,46 @@ test("a note's status is current", () => {
   assert.deepEqual(version["cascade:workflowStatus"], ["current"]);
 });
 
-test("an unstructured document's text that is a file reference is the attachment's address, not read", () => {
-  const file = add(NO_LETTER_TEXT, body, `<text mediaType="${PDF}"><reference value="scan.pdf"/></text>`);
-  const referenced = convert(file, { at: body });
-  assert.deepEqual([mediaType(referenced), referenced.version["cascade:narrativeText"]], [[PDF], undefined]);
+const FILE_TEXT = `<text mediaType="${PDF}"><reference value="scan.pdf"/></text>`;
+const referencedFile = convert(add(NO_LETTER_TEXT, body, FILE_TEXT), { at: body });
+
+test("an unstructured document's text that is a file reference is an attachment, its data not read", () => {
+  assert.deepEqual(mediaType(referencedFile), [PDF]);
+  assert.equal(referencedFile.version["cascade:narrativeText"], undefined);
+});
+
+test("an unstructured document's text that is a file reference gives the file's address as the attachmentUrl", () => {
+  const attachment = referencedFile.node(referencedFile.version["cascade:attachment"]);
+  assert.deepEqual(attachment["cascade:attachmentUrl"], ["scan.pdf^^xsd:anyURI"]);
+});
+
+test("an unstructured document that states its id, type and time reports none of them", () => {
+  assert.deepEqual(letter.notes, {});
+});
+
+test("an unstructured document's id with only a nullFlavor is reported by the flavour, not carried", () => {
+  const unnamed = change(change(unstructured, LETTER_ID_ROOT, undefined), LETTER_ID, undefined);
+  const flavored = convert(change(unnamed, `${LETTER_ID_NOTE}/@nullFlavor`, "NI"), { at: body });
+  assert.equal(flavored.notes[LETTER_ID_NOTE]["ccda:documentId"], "NI");
+});
+
+test("an unstructured document's id with an extension and no root is reported by the extension, not carried", () => {
+  const rootless = convert(change(unstructured, LETTER_ID_ROOT, undefined), { at: body });
+  assert.equal(rootless.notes[LETTER_ID_NOTE]["ccda:documentId"], "doc-1");
+});
+
+test("an unstructured document's code with only a nullFlavor is reported by the flavour, not carried", () => {
+  const flavored = convert(change(UNCODED, `${LETTER_CODE}/@nullFlavor`, "UNK"), { at: body });
+  assert.equal(flavored.notes[LETTER_CODE]["ccda:documentType"], "UNK");
+});
+
+test("an unstructured document's effectiveTime with only a nullFlavor is reported by the flavour, not carried", () => {
+  const untimed = change(unstructured, LETTER_TIME, undefined);
+  const flavored = convert(change(untimed, `${LETTER_TIME_NOTE}/@nullFlavor`, "NA"), { at: body });
+  assert.equal(flavored.notes[LETTER_TIME_NOTE]["ccda:documentTime"], "NA");
+});
+
+test("an unstructured document's text that is a file reference with no media type is an attachment with none", () => {
+  const untyped = convert(add(NO_LETTER_TEXT, body, '<text><reference value="scan.pdf"/></text>'), { at: body });
+  assert.deepEqual([mediaType(untyped), untyped.version["cascade:narrativeText"]], [undefined, undefined]);
 });
