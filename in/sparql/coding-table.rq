@@ -39,8 +39,8 @@ WHERE {
     ?listed skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; cascade:codingSystemUri ?listedUri .
     OPTIONAL { ?listed void:uriSpace ?stem }
   }
-  BIND (COALESCE(STR(?listedUri),
-                 IF(REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"), CONCAT("urn:oid:", ?systemKey), 1/0)) AS ?systemRead)
+  BIND (IF(REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"), CONCAT("urn:oid:", ?systemKey), 1/0) AS ?oid)
+  BIND (COALESCE(STR(?listedUri), ?oid) AS ?systemRead)
   BIND (IF(?trimmed != "" && BOUND(?systemRead), ?trimmed, 1/0) AS ?read)
   BIND (STRDT(?read, IRI(?systemRead)) AS ?typed)
   BIND (?systemKey IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048") AS ?saysWhyAbsent)
@@ -54,9 +54,12 @@ WHERE {
         IF(REGEX(?read, "^[0-9]{11}$"), ?read,
         IF(REGEX(?read, "^[0-9]{5}-[0-9]{4}-[0-9]{2}$"), REPLACE(?read, "-", ""),
         IF(REGEX(?read, "^[0-9]{4}-[0-9]{4}-[0-9]{2}$"), CONCAT("0", REPLACE(?read, "-", "")),
-        IF(REGEX(?read, "^[0-9]{5}-[0-9]{3}-[0-9]{2}$"), CONCAT(SUBSTR(?read, 1, 5), "0", SUBSTR(?read, 7, 3), SUBSTR(?read, 11, 2)),
-        IF(REGEX(?read, "^[0-9]{5}-[0-9]{4}-[0-9]$"), CONCAT(SUBSTR(?read, 1, 5), SUBSTR(?read, 7, 4), "0", SUBSTR(?read, 12, 1)),
+        IF(REGEX(?read, "^[0-9]{5}-[0-9]{3}-[0-9]{2}$"),
+           CONCAT(SUBSTR(?read, 1, 5), "0", SUBSTR(?read, 7, 3), SUBSTR(?read, 11, 2)),
+        IF(REGEX(?read, "^[0-9]{5}-[0-9]{4}-[0-9]$"),
+           CONCAT(SUBSTR(?read, 1, 5), SUBSTR(?read, 7, 4), "0", SUBSTR(?read, 12, 1)),
            1/0)))))) AS ?digits)
   BIND (IRI(CONCAT(?stem, ?digits)) AS ?ndc)
-  BIND (IRI(CONCAT("urn:cascade:code-written:", SHA256(CONCAT(ENCODE_FOR_URI(?system), " ", ENCODE_FOR_URI(?code))))) AS ?row)
+  BIND (CONCAT(ENCODE_FOR_URI(?system), " ", ENCODE_FOR_URI(?code)) AS ?pair)
+  BIND (IRI(CONCAT("urn:cascade:code-written:", SHA256(?pair))) AS ?row)
 }
