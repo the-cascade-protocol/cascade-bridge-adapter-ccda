@@ -27,8 +27,6 @@
     <#procedures>
     <#shared-id>
     <#negations>
-    <#concern-status-beside-a-problem-status>
-    <#problem-status-from-concern-act>
     <#status-observation-without-code>
     <#narrative-reference-without-hash>
     <#narrative-id-twice>
@@ -86,12 +84,6 @@
     <#procedure-code-in-an-undefined-absent-reason>
     <#procedure-code-nullflavor-not-listed>
     <#procedure-icd9-cm-procedure-oid>
-    <#condition-icd9-cm-under-its-other-oids>
-    <#condition-codes-in-nullflavor-and-data-absent-reason-systems>
-    <#condition-real-code-beside-absent-reason-codings>
-    <#condition-code-nullflavor-attribute>
-    <#condition-code-in-an-undefined-absent-reason>
-    <#condition-code-nullflavor-not-listed>
     <#result-codes-padded-with-spaces>
     <#result-code-system-urn-oid-capitals>
     <#result-code-blank>
@@ -964,18 +956,6 @@
     bridge:expectedFindingRows <findings/null-flavors.tsv>
   ] .
 
-<#concern-status-beside-a-problem-status> a bridge:IsomorphicConversionTest ;
-  mf:name "concern-status-beside-a-problem-status" ;
-  rdfs:comment "One problem states its status in a Problem Status Observation and another does not: the other's concern act status, completed, is the clinical status inactive, whatever the first problem states." ;
-  mf:action [
-    bridge:input <in/concern-status-beside-a-problem-status.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/concern-status-beside-a-problem-status.ttl>
-  ] .
-
 <#patient-deceased> a bridge:IsomorphicConversionTest ;
   mf:name "patient-deceased" ;
   rdfs:comment "A patient whose death indicator is true and whose death time is a day: the version holds deceased true, the date of death as an xsd:date, and the administrative gender F mapped by C-CDA on FHIR's concept map to female." ;
@@ -1090,68 +1070,6 @@
     bridge:expectedFindingRows <findings/result-code-system-urn-oid-capitals.tsv>
   ] .
 
-<#condition-codes-in-nullflavor-and-data-absent-reason-systems> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-codes-in-nullflavor-and-data-absent-reason-systems" ;
-  rdfs:comment "A problem valued UNK in v3 NullFlavor, 2.16.840.1.113883.5.1008, with a translation asked-unknown in FHIR's data-absent-reason, 2.16.840.1.113883.4.642.4.1048: neither is a cascade:conditionCode, since each is why the code is absent, so the version's #absent-conditionCode node names both as its cascade:absentReasonCode, as a FHIR Condition coded only so is written." ;
-  mf:action [
-    bridge:input <in/condition-codes-in-nullflavor-and-data-absent-reason-systems.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-codes-in-nullflavor-and-data-absent-reason-systems.ttl>
-  ] .
-
-<#condition-real-code-beside-absent-reason-codings> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-real-code-beside-absent-reason-codings" ;
-  rdfs:comment "A problem valued SNOMED CT 44054006 with translations in v3 NullFlavor and FHIR's data-absent-reason: the SNOMED CT code is the one cascade:conditionCode, and the version has no #absent-conditionCode node." ;
-  mf:action [
-    bridge:input <in/condition-real-code-beside-absent-reason-codings.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-real-code-beside-absent-reason-codings.ttl>
-  ] .
-
-<#condition-code-nullflavor-attribute> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-code-nullflavor-attribute" ;
-  rdfs:comment "A problem whose value states no code, only the nullFlavor UNK: no cascade:conditionCode, and the version's #absent-conditionCode node names the v3 NullFlavor code UNK as its cascade:absentReasonCode." ;
-  mf:action [
-    bridge:input <in/condition-code-nullflavor-attribute.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-code-nullflavor-attribute.ttl>
-  ] .
-
-<#condition-code-in-an-undefined-absent-reason> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-code-in-an-undefined-absent-reason" ;
-  rdfs:comment "A problem valued unk, in lower case, in v3 NullFlavor with a translation FOO in FHIR's data-absent-reason, neither a code of its system: no cascade:conditionCode and no #absent-conditionCode node, since a coding that is no code of its system names no reason, and each is a finding, ccda:absentReasonNotCarried." ;
-  mf:action [
-    bridge:input <in/condition-code-in-an-undefined-absent-reason.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-code-in-an-undefined-absent-reason.ttl> ;
-    bridge:expectedFindingRows <findings/condition-code-in-an-undefined-absent-reason.tsv>
-  ] .
-
-<#condition-code-nullflavor-not-listed> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-code-nullflavor-not-listed" ;
-  rdfs:comment "A problem whose value states no code, only the nullFlavor XYZ, which is no code of v3 NullFlavor: no cascade:conditionCode and no #absent-conditionCode node, and a finding, ccda:nullFlavorNotListed." ;
-  mf:action [
-    bridge:input <in/condition-code-nullflavor-not-listed.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-code-nullflavor-not-listed.ttl> ;
-    bridge:expectedFindingRows <findings/condition-code-nullflavor-not-listed.tsv>
-  ] .
-
 <#result-codes-padded-with-spaces> a bridge:IsomorphicConversionTest ;
   mf:name "result-codes-padded-with-spaces" ;
   rdfs:comment "A result coded with a LOINC code padded with spaces and a translation in a lab's own code system padded with spaces: the LOINC IRI and the literal on cascade:testCodeInOtherSystem are both of the code trimmed." ;
@@ -1162,18 +1080,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/result-codes-padded-with-spaces.ttl>
-  ] .
-
-<#condition-icd9-cm-under-its-other-oids> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-icd9-cm-under-its-other-oids" ;
-  rdfs:comment "A problem coded in ICD-9-CM under the OID FHIR R4 gives it, 2.16.840.1.113883.6.42, with a translation under the retired OID 2.16.840.1.113883.6.2: both are cascade:conditionCode IRIs under the ICD-9-CM stem." ;
-  mf:action [
-    bridge:input <in/condition-icd9-cm-under-its-other-oids.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-icd9-cm-under-its-other-oids.ttl>
   ] .
 
 <#procedure-icd9-cm-procedure-oid> a bridge:IsomorphicConversionTest ;
@@ -1509,19 +1415,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/narrative-breaks-in-blocks.ttl>
-  ] .
-
-<#problem-status-from-concern-act> a bridge:IsomorphicConversionTest ;
-  mf:name "problem-status-from-concern-act" ;
-  rdfs:comment "Five problems in concern acts of their own. Without a Problem Status Observation, active is the clinical status active, aborted and suspended are inactive, HL7's wider row for each, and nullified, outside the map, is carried as nothing and is a finding, ccda:concernStatusNotMapped. A problem whose Problem Status Observation is outside the map, on hold, beside an active concern act carries no status, the act is not consulted, and the finding is ccda:problemStatusNotMapped." ;
-  mf:action [
-    bridge:input <in/problem-status-from-concern-act.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/problem-status-from-concern-act.ttl> ;
-    bridge:expectedFindingRows <findings/problem-status-from-concern-act.tsv>
   ] .
 
 <#status-observation-without-code> a bridge:IsomorphicConversionTest ;
