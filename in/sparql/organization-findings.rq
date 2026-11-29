@@ -46,7 +46,8 @@ WHERE {
               }
               {
                 SELECT ?element (MIN(?idKey) AS ?chosen) WHERE {
-                  ?element a v3:representedOrganization ; ?idSlot ?id .
+                  ?element a ?organizationType ; ?idSlot ?id .
+                  VALUES ?organizationType { v3:representedCustodianOrganization v3:representedOrganization }
                   ?id a v3:id ; xyz:root ?idRoot .
                   FILTER NOT EXISTS { ?id xyz:nullFlavor ?idNullFlavor }
                   OPTIONAL { ?id xyz:extension ?idExtension FILTER (STRLEN(?idExtension) > 0) }
