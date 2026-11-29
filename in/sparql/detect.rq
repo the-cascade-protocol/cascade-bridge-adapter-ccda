@@ -4,7 +4,7 @@ PREFIX v3:  <urn:hl7-org:v3>
 
 # A C-CDA is a CDA whose header claims the US Realm Header, by its templateId's
 # root and whatever its extension; any other CDA, Apple's export_cda.xml among
-# them, is not one. docs/format.md, "What a C-CDA is".
+# them, is not one. README.md, "The source format".
 
 ASK {
   ?root a fx:root, v3:ClinicalDocument ; ?slot ?template .
