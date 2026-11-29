@@ -46,6 +46,7 @@ git fetch -q --depth 1 https://github.com/the-cascade-protocol/cascade-bridge-rs
 git checkout -q FETCH_HEAD
 gh release download "$tag" -R the-cascade-protocol/cascade-bridge-rs -p cascade-bridge.tgz
 mkdir -p package/dist && tar -xzf cascade-bridge.tgz --strip-components=1 -C package/dist
+(cd hosts/node && npm ci --ignore-scripts --no-audit --no-fund)
 bridge_dir=$(pwd -W 2>/dev/null || pwd)
 bridge() { node "$bridge_dir/hosts/node/cascade-bridge.mjs" "$@"; }
 cd ..
@@ -107,7 +108,10 @@ runs the tests whose names hold `criticality`, and `grep -r CriticalityObservati
 becomes.
 
 A test's name starts with the field's line of [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) and then says what it
-becomes. `convert` converts a document, `change` copies it with one place set or removed (an XPath), and `add` puts XML into an element:
+becomes. `convert` converts a document, `change(xml, xpath, value)` copies it with one place set (or removed, given
+`undefined`), and `add(xml, xpath, fragment)` puts a fragment of XML at the end of an element. A place is XPath 1.0 with
+the default namespace not written and `sdtc:` and `xsi:` keeping their prefix, as in the test file's `CRITICALITY` place,
+`//entry/act/entryRelationship/observation/entryRelationship[observation/templateId/@root='2.16.840.1.113883.10.20.22.4.145']`:
 
 ```js
 const source = readFileSync(new URL("./allergy.xml", import.meta.url), "utf8");

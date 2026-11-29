@@ -22,6 +22,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: the-cascade-protocol/cascade-bridge-spec/.github/actions/start@main
+      # @xmldom/xmldom and xpath, which the Bridge's small-tests.mjs reads a C-CDA document with.
+      - name: install the Bridge's Node host
+        if: ${{ !cancelled() }}
+        working-directory: cascade-bridge-rs/hosts/node
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: the small tests, on the Bridge the check placed beside the adapter
         if: ${{ !cancelled() }}
         working-directory: ${{ github.event.repository.name }}

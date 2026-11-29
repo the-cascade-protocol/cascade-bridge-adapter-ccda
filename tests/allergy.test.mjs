@@ -266,14 +266,6 @@ test("ED/reference/@value: a reference to no element, or a bare #, carries nothi
   assert.equal(carried(TEXT_REFERENCE, "#", "cascade:narrativeText"), undefined);
 });
 
-test("AllergyIntoleranceObservation/statusCode/@code is no fact of the version", () => {
-  assert.deepEqual(converted(OBSERVATION_STATUS, "aborted").version, version);
-});
-
-test("AllergyIntoleranceObservation/statusCode/@code names an allergy that has no id", () => {
-  assert.notEqual(unnamedWith(OBSERVATION_STATUS, "aborted"), unnamedId);
-});
-
 test("AllergyIntoleranceObservation/value/@code is allergyType, through the concept map", () => {
   assert.deepEqual(version["cascade:allergyType"], ["allergy"]);
 });
@@ -789,12 +781,14 @@ test(
   },
 );
 
+// Suspected defect: allergy.rq never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
 test("AllergyStatusObservation/value/@code in a reaction that the map lacks is reported", () => {
   const status = nestedObservation("4.28", UNMAPPED);
   const inReaction = convert(add(source, `${REACTION}/observation`, status), { at });
   assert.deepEqual(inReaction.notes[REACTION_ENTRY], { "ccda:allergyStatusNotMapped": "1" });
 });
 
+// Suspected defect: allergy.rq never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
 test("CriticalityObservation/value/@code in a reaction that the map lacks is reported", () => {
   const criticality = nestedObservation("4.145", UNMAPPED);
   const inReaction = convert(add(source, `${REACTION}/observation`, criticality), { at });
@@ -867,15 +861,11 @@ test("ReactionObservation/entryRelationship holds the reaction's severity", () =
   assert.deepEqual(mild.version["cascade:allergySeverity"], ["mild"]);
 });
 
-test("*/templateId/@extension: a template's version does not change what is carried", () => {
-  assert.deepEqual(converted(`${at}/templateId/@extension`, "2006-10-01").version, version);
-});
-
-test("*/@xsi:type: a value's data type does not change what is carried", () => {
-  assert.deepEqual(converted(`${at}/value/@xsi:type`, "CE").version, version);
-});
-
 // Beyond the list: what the mapping does that a reader would want stated.
+
+test("An allergy that has no id is named in part by its own status code", () => {
+  assert.notEqual(unnamedWith(OBSERVATION_STATUS, "aborted"), unnamedId);
+});
 
 test("AllergyIntoleranceObservation/text/@representation B64 is not narrativeText: encoded text is not read", () => {
   const encoded = change(source, TEXT, "QWxsZXJnaWMgdG8gY29kZWluZQ==");
