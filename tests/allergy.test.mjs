@@ -882,3 +882,8 @@ test("An allergy in a document with two recordTargets links to no patient, and s
   assert.equal(unlinked.version["cascade:patient"], undefined);
   assert.equal(unlinked.notes[""]["ccda:patientOfStatementNotStated"], "2^^xsd:integer");
 });
+
+test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem may be urn:oid:", () => {
+  const rxnorm = carried(ENTITY_SYSTEM, "urn:oid:2.16.840.1.113883.6.88", "cascade:allergenCode");
+  assert.ok(rxnorm.includes(RXNORM_CODEINE));
+});

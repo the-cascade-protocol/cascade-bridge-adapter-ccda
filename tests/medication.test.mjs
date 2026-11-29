@@ -283,3 +283,7 @@ test(
     assert.deepEqual(own, ["308191^^urn:oid:2.16.840.1.113883.19.5.99999.9"]);
   },
 );
+
+test("MedicationInformation/manufacturedMaterial/code/@codeSystem may be written as urn:oid:", () => {
+  assert.deepEqual(carried(CODE_SYSTEM, "urn:oid:2.16.840.1.113883.6.88", "cascade:rxNormCode"), [`${CODES}/rxnorm/308191`]);
+});

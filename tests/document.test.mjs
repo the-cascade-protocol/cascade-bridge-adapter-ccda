@@ -96,3 +96,8 @@ test("a document with no recordTarget links no entry to a patient, and says ther
   const unlinked = converted(change(source, RECORD_TARGET, undefined));
   assert.deepEqual([unlinked.version["cascade:patient"], unlinked.notes[""]["ccda:patientOfStatementNotStated"]], [undefined, "0^^xsd:integer"]);
 });
+
+test("a setId inside an entry is not read: the entry is named by its id", () => {
+  const set = add(source, at, '<setId root="2.16.840.1.113883.19.5.99999.5" extension="set-1"/>');
+  assert.equal(converted(set).record.id, record.id);
+});
