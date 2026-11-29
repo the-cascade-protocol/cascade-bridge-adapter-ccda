@@ -1,0 +1,285 @@
+// How each field of a C-CDA medication is mapped: a test for each line of vocab/ccda-carried.txt that a medication
+// entry reaches, its name starting with that line. tests/medication.xml is converted once; a test that needs the
+// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// small-tests.mjs take them, and a note's place is written relative to the medication ("statusCode/@code").
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+
+const source = readFileSync(new URL("./medication.xml", import.meta.url), "utf8");
+const at = "//entry/substanceAdministration";
+const { version, record } = convert(source, { at });
+const converted = (path, value) => convert(change(source, path, value), { at });
+const carried = (path, value, term) => converted(path, value).version[term];
+
+// The elements of the sample that a test changes or removes.
+const TIME = `${at}/effectiveTime`;
+const MATERIAL = `${at}/consumable/manufacturedProduct/manufacturedMaterial`;
+const CODE = `${MATERIAL}/code`;
+const SIG = `${at}/entryRelationship/substanceAdministration`;
+
+// The places a test sets or removes, written once.
+const MOOD = `${at}/@moodCode`;
+const NEGATION = `${at}/@negationInd`;
+const TEMPLATE = `${at}/templateId/@root`;
+const STATUS = `${at}/statusCode/@code`;
+const TEXT = `${at}/text`;
+const LOW = `${TIME}/low/@value`;
+const LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
+const HIGH = `${TIME}/high/@value`;
+const HIGH_FLAVOR = `${TIME}/high/@nullFlavor`;
+const ONSET = `${TIME}/@value`;
+const TIME_FLAVOR = `${TIME}/@nullFlavor`;
+const AUTHOR_TIME = `${at}/author/time/@value`;
+const AUTHOR_FLAVOR = `${at}/author/time/@nullFlavor`;
+const CODE_VALUE = `${CODE}/@code`;
+const CODE_SYSTEM = `${CODE}/@codeSystem`;
+const DISPLAY = `${CODE}/@displayName`;
+const ORIGINAL_TEXT = `${CODE}/originalText`;
+const NAME = `${MATERIAL}/name`;
+const TRANSLATION = `${CODE}/translation`;
+const TRANSLATION_CODE = `${TRANSLATION}/@code`;
+const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
+const TRANSLATION_DISPLAY = `${TRANSLATION}/@displayName`;
+const SIG_TEXT = `${SIG}/text`;
+const SIG_TEMPLATE = `${SIG}/templateId/@root`;
+
+const CODES = "https://ns.cascadeprotocol.org/codes";
+const SNOMED = "2.16.840.1.113883.6.96";
+const NDC = "2.16.840.1.113883.6.69";
+const NULL_FLAVOR = `${CODES}/nullflavor/UNK`;
+const ndc = (written) => carried(TRANSLATION_CODE, written, "cascade:ndcCode");
+const bare = change(change(change(source, ORIGINAL_TEXT, undefined), DISPLAY, undefined), NAME, undefined);
+const nameOf = (document) => convert(document, { at }).version["cascade:drugName"];
+
+test(
+  "MedicationActivity = 2.16.840.1.113883.10.20.22.4.16: a substance administration with this template is a medication",
+  () => {
+    assert.deepEqual(record["rdf:type"], ["cascade:PrescribedOrReportedMedication"]);
+    assert.throws(() => convert(change(source, TEMPLATE, "1.2.3"), { at }), /no record/);
+  },
+);
+
+test("MedicationActivity/@moodCode INT is prescribedOrReported prescribed", () => {
+  assert.deepEqual(version["cascade:prescribedOrReported"], ["prescribed"]);
+});
+
+test("MedicationActivity/@moodCode EVN is prescribedOrReported reportedUse", () => {
+  assert.deepEqual(carried(MOOD, "EVN", "cascade:prescribedOrReported"), ["reportedUse"]);
+});
+
+test("MedicationActivity/@moodCode that is neither INT nor EVN makes no record", () => {
+  assert.throws(() => convert(change(source, MOOD, "RQO"), { at }), /no record/);
+});
+
+test("MedicationActivity/@negationInd true makes no record: the source states the medication is not taken", () => {
+  assert.throws(() => convert(change(source, NEGATION, "true"), { at }), /no record/);
+});
+
+test("MedicationActivity/text is narrativeText: the narrative the text references", () => {
+  assert.deepEqual(version["cascade:narrativeText"], ["Amoxicillin 500 mg capsule\nTake one capsule twice a day"]);
+});
+
+test("MedicationActivity/text written in the element, with no reference, is narrativeText as written", () => {
+  assert.deepEqual(carried(TEXT, "Amoxicillin", "cascade:narrativeText"), ["Amoxicillin"]);
+});
+
+test("MedicationActivity/statusCode/@code is workflowStatus, through the concept map", () => {
+  assert.deepEqual(version["cascade:workflowStatus"], ["active"]);
+  assert.deepEqual(carried(STATUS, "suspended", "cascade:workflowStatus"), ["on-hold"]);
+});
+
+test(
+  "MedicationActivity/statusCode/@code of aborted, completed and nullified is stopped, completed, entered-in-error",
+  () => {
+    const states = ["aborted", "completed",
+      "nullified"].map((code) => carried(STATUS, code, "cascade:workflowStatus")[0]);
+    assert.deepEqual(states, ["stopped", "completed", "entered-in-error"]);
+  },
+);
+
+test("MedicationActivity/statusCode/@code that the concept map does not hold is reported, not carried", () => {
+  assert.equal(carried(STATUS, "bogus", "cascade:workflowStatus"), undefined);
+  assert.equal(converted(STATUS, "bogus").notes["statusCode/@code"]["ccda:medicationStatusNotMapped"], "bogus");
+});
+
+test("MedicationActivity/effectiveTime/low/@value is medicationUseStartDate", () => {
+  assert.deepEqual(version["cascade:medicationUseStartDate"], ["2024-01-15^^xsd:date"]);
+});
+
+test("MedicationActivity/effectiveTime/@value is medicationUseStartDate where the time has no low", () => {
+  const written = change(change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined), ONSET, "2020");
+  assert.deepEqual(convert(written, { at }).version["cascade:medicationUseStartDate"], ["2020^^xsd:gYear"]);
+});
+
+test("MedicationActivity/effectiveTime/low/@value written to the minute is padded to the second", () => {
+  assert.deepEqual(carried(LOW, "202401150830", "cascade:medicationUseStartDate"),
+    ["2024-01-15T08:30:00^^xsd:dateTime"]);
+});
+
+test("MedicationActivity/effectiveTime/low/@value written to the minute: the time as written is kept", () => {
+  const minute = converted(LOW, "202401150830");
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["202401150830"]);
+});
+
+test("MedicationActivity/effectiveTime/high/@value is medicationUseEndDate", () => {
+  assert.deepEqual(version["cascade:medicationUseEndDate"], ["2024-04-15^^xsd:date"]);
+});
+
+test("MedicationActivity/effectiveTime/low/@nullFlavor is why there is no medicationUseStartDate", () => {
+  const unknown = convert(change(change(source, LOW, undefined), LOW_FLAVOR, "UNK"), { at });
+  assert.deepEqual(unknown.absent, { "cascade:medicationUseStartDate": NULL_FLAVOR });
+});
+
+test("MedicationActivity/effectiveTime/@nullFlavor is why there is no medicationUseStartDate", () => {
+  const bare = change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined);
+  const unknown = convert(change(bare, TIME_FLAVOR, "UNK"), { at });
+  assert.deepEqual(unknown.absent, { "cascade:medicationUseStartDate": NULL_FLAVOR });
+});
+
+test("MedicationActivity/effectiveTime/high/@nullFlavor is why there is no medicationUseEndDate", () => {
+  const unknown = convert(change(change(source, HIGH, undefined), HIGH_FLAVOR, "UNK"), { at });
+  assert.deepEqual(unknown.absent, { "cascade:medicationUseEndDate": NULL_FLAVOR });
+});
+
+test("TS/@value of the author's time of a prescription is prescriptionWrittenDate", () => {
+  assert.deepEqual(version["cascade:prescriptionWrittenDate"], ["2024-01-10^^xsd:date"]);
+});
+
+test("MedicationActivity/author/time/@nullFlavor of a prescription is why there is no prescriptionWrittenDate", () => {
+  const unknown = convert(change(change(source, AUTHOR_TIME, undefined), AUTHOR_FLAVOR, "UNK"), { at });
+  assert.deepEqual(unknown.absent, { "cascade:prescriptionWrittenDate": NULL_FLAVOR });
+});
+
+test(
+  "TS/@value of the author's time of a listed medication is no prescriptionWrittenDate, and is reported",
+  () => {
+    const listed = converted(MOOD, "EVN");
+    assert.equal(listed.version["cascade:prescriptionWrittenDate"], undefined);
+    assert.equal(listed.notes["author/time/@value"]["ccda:listedMedicationAuthorTime"], "20240110");
+  },
+);
+
+test("MedicationActivity/author/time/@nullFlavor of a listed medication is no reason and no report", () => {
+  const listed = convert(change(change(change(source, MOOD, "EVN"), AUTHOR_TIME, undefined), AUTHOR_FLAVOR, "UNK"),
+    { at });
+  assert.deepEqual(listed.absent, {});
+});
+
+test(
+  "MedicationFreeTextSig = 2.16.840.1.113883.10.20.22.4.147: only an entryRelationship with this template is a sig",
+  () => {
+    assert.equal(carried(SIG_TEMPLATE, "1.2.3", "cascade:dosageInstructionText"), undefined);
+  },
+);
+
+test("MedicationFreeTextSig/text is dosageInstructionText: the narrative the text references", () => {
+  assert.deepEqual(version["cascade:dosageInstructionText"], ["Take one capsule twice a day"]);
+});
+
+test("MedicationFreeTextSig/text written in the element is dosageInstructionText as written", () => {
+  assert.deepEqual(carried(SIG_TEXT, "Take daily", "cascade:dosageInstructionText"), ["Take daily"]);
+});
+
+test("MedicationInformation/manufacturedMaterial/code/originalText is drugName: the narrative it references", () => {
+  assert.deepEqual(version["cascade:drugName"], ["Amoxicillin 500 mg capsule"]);
+});
+
+test(
+  "MedicationInformation/manufacturedMaterial/code/originalText written in the element is drugName as written",
+  () => {
+    assert.deepEqual(carried(ORIGINAL_TEXT, "Amoxicillin", "cascade:drugName"), ["Amoxicillin"]);
+  },
+);
+
+test("MedicationInformation/manufacturedMaterial/name is drugName where the code has no originalText", () => {
+  assert.deepEqual(nameOf(change(change(source, ORIGINAL_TEXT, undefined), NAME, "Amoxil Forte")), ["Amoxil Forte"]);
+});
+
+test("MedicationInformation/manufacturedMaterial/code/@displayName is drugName after the material's name", () => {
+  const named = change(source, ORIGINAL_TEXT, undefined);
+  assert.deepEqual(nameOf(change(named, NAME, undefined)), ["amoxicillin 500 MG Oral Capsule"]);
+  assert.deepEqual(nameOf(named), ["Amoxil"]);
+});
+
+test("MedicationInformation/manufacturedMaterial/code/translation/@displayName is drugName last", () => {
+  assert.deepEqual(nameOf(bare), ["Amoxicillin capsule"]);
+});
+
+test("MedicationInformation/manufacturedMaterial/code/@code is an rxNormCode where the code system is RxNorm", () => {
+  assert.deepEqual(version["cascade:rxNormCode"], [`${CODES}/rxnorm/308191`]);
+});
+
+test("MedicationInformation/manufacturedMaterial/code/@codeSystem: NDC is an ndcCode", () => {
+  const coded = change(change(source, CODE_VALUE, "0093-3109-01"), CODE_SYSTEM, NDC);
+  assert.deepEqual(convert(coded, { at }).version["cascade:ndcCode"], [`${CODES}/ndc11/00093310901`]);
+});
+
+test(
+  "MedicationInformation/manufacturedMaterial/code/@codeSystem: a code in another system is medicationCodeInOtherSystem",
+  () => {
+    const other = carried(CODE_SYSTEM, SNOMED, "cascade:medicationCodeInOtherSystem");
+    assert.deepEqual(other, ["308191^^http://snomed.info/sct"]);
+  },
+);
+
+test("MedicationInformation/manufacturedMaterial/code/translation/@code is an ndcCode where its system is NDC", () => {
+  assert.deepEqual(version["cascade:ndcCode"], [`${CODES}/ndc11/00093310901`]);
+});
+
+test(
+  "MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC written in 5-3-2 gets its zero",
+  () => {
+    assert.deepEqual(ndc("00093-310-01"), [`${CODES}/ndc11/00093031001`]);
+  },
+);
+
+test(
+  "MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC written in 5-4-1 gets its zero",
+  () => {
+    assert.deepEqual(ndc("00093-3109-1"), [`${CODES}/ndc11/00093310901`]);
+  },
+);
+
+test(
+  "MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC of 11 digits is carried as written",
+  () => {
+    assert.deepEqual(ndc("00093310901"), [`${CODES}/ndc11/00093310901`]);
+  },
+);
+
+test("MedicationInformation/manufacturedMaterial/code/translation/@code of ten digits is reported, not carried", () => {
+  assert.equal(ndc("0093310901"), undefined);
+  assert.equal(converted(TRANSLATION_CODE, "0093310901").notes[""]["ccda:ndcNotNormalised"], "0093310901");
+});
+
+test("MedicationInformation/manufacturedMaterial/code/translation/@codeSystem: RxNorm is an rxNormCode", () => {
+  const rxnorm = change(change(source, TRANSLATION_CODE, "197361"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.88");
+  assert.deepEqual(convert(rxnorm, { at }).version["cascade:rxNormCode"],
+    [`${CODES}/rxnorm/197361`, `${CODES}/rxnorm/308191`]);
+});
+
+test(
+  "MedicationInformation/manufacturedMaterial/code/translation/@codeSystem: another system is medicationCodeInOtherSystem",
+  () => {
+    const other = carried(TRANSLATION_SYSTEM, SNOMED, "cascade:medicationCodeInOtherSystem");
+    assert.deepEqual(other, ["0093-3109-01^^http://snomed.info/sct"]);
+  },
+);
+
+// Beyond the list: what the mapping does that a reader would want stated.
+
+test("TS/@value of the author's time written to the minute with an offset is padded, the offset kept", () => {
+  const minute = carried(AUTHOR_TIME, "202401100930-0500", "cascade:prescriptionWrittenDate");
+  assert.deepEqual(minute, ["2024-01-10T09:30:00-05:00^^xsd:dateTime"]);
+});
+
+test(
+  "MedicationInformation/manufacturedMaterial/code/@codeSystem: a system of the source's own is typed by its OID",
+  () => {
+    const own = carried(CODE_SYSTEM, "2.16.840.1.113883.19.5.99999.9", "cascade:medicationCodeInOtherSystem");
+    assert.deepEqual(own, ["308191^^urn:oid:2.16.840.1.113883.19.5.99999.9"]);
+  },
+);
