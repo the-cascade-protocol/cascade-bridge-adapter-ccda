@@ -41,9 +41,8 @@ only place a findings query may take a body from.
 - Two sentences that differ only by a value are one gap.
 - Every `skos:broader` names a concept of the specification's `bridge:gapKinds`.
 
-A body a findings query constructs is a gap of this scheme, so a findings query,
-the `fixtures/findings/` files and `ro-crate-metadata.json` change in the same
-commit. A gap nothing names at all, no query and no entry, is dead, and goes.
+A body a findings query constructs is a gap of this scheme, so a findings query
+and the `fixtures/findings/` files change in the same commit. A gap nothing names at all, no query and no entry, is dead, and goes.
 
 ## The list of carried fields says what the adapter carries
 
