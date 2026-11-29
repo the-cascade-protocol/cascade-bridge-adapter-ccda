@@ -42,8 +42,8 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # else by urn:oid: and the OID. Every interpretation
 # flag, and each translation of one, in HL7 ObservationInterpretation is a
 # cascade:resultInterpretationCode IRI, its code as written; one in another
-# code system is a finding of result-findings.rq. A time is read as allergy.rq
-# reads an onset.
+# code system is a finding of result-findings.rq. A time is read as time-table.rq
+# reads it.
 #
 # Each template test, each narrative, each first value and range, and each set
 # of fields is a subquery joined to the rows, never a FILTER [NOT] EXISTS, a
@@ -361,21 +361,9 @@ WHERE {
       } GROUP BY ?result ?p
     }
     BIND (STRAFTER(?first, "|") AS ?value)
-    BIND (IF(?p != cascade:resultClinicallyRelevantTime, ?value,
-          IF(REGEX(?value, "^[0-9]{10}([0-9]{2}([0-9]{2}(\\.[0-9]+)?)?)?([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2),
-                          "T", SUBSTR(?value, 9, 2), ":", IF(REGEX(?value, "^[0-9]{12}"), SUBSTR(?value, 11, 2), "00"), ":",
-                          IF(REGEX(?value, "^[0-9]{14}"), REPLACE(?value, "^[0-9]{12}([0-9]{2}(\\.[0-9]+)?).*$", "$1"), "00"),
-                          IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")),
-                   xsd:dateTime),
-          IF(REGEX(?value, "^[0-9]{8}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:date),
-          IF(REGEX(?value, "^[0-9]{6}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYearMonth),
-          IF(REGEX(?value, "^[0-9]{4}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYear),
-             1/0))))) AS ?o)
-    BIND (IF(?p IN (cascade:resultClinicallyRelevantTime) && REGEX(?value, "^[0-9]{10}([0-9]{2})?([+-][0-9]{4})?$"),
+    OPTIONAL { ?timeRow ccda:timeWritten ?value ; ccda:timeRead ?read ; ccda:timeReadIsPadded ?padded }
+    BIND (IF(?p != cascade:resultClinicallyRelevantTime, ?value, ?read) AS ?o)
+    BIND (IF(?p IN (cascade:resultClinicallyRelevantTime) && ?padded,
              CONCAT("#padded-", STRAFTER(STR(?p), "#")), 1/0) AS ?paddedFragment)
     BIND (IF(BOUND(?paddedFragment), ?value, 1/0) AS ?writtenTime)
     BIND (IF(STRSTARTS(?value, "nullFlavor "), CONCAT("#absent-", STRAFTER(STR(?p), "#")), 1/0) AS ?absentFragment)

@@ -1,5 +1,4 @@
 PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
@@ -26,9 +25,8 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # A coded value is carried only through the concept map its rows were
 # transcribed into, and only in the code system that map reads; a code outside it is a finding of allergy-findings.rq. An
 # NDC names a packaged product, not the substance a person is allergic to, so it
-# is never written as an allergen or a manifestation. A time is typed by its
-# precision: a year, a month, a day, or a date-time where it states the second;
-# one stating the hour or the minute is padded to the second, beside a node
+# is never written as an allergen or a manifestation. A time is read as
+# time-table.rq reads it; one padded to the second is beside a node
 # <version>#padded-<property> keeping what was written.
 # A null flavour where the time would be, with no time beside it,
 # is a node <version>#absent-<property>, the reason the time is absent.
@@ -249,22 +247,9 @@ WHERE {
       } GROUP BY ?allergy ?p
     }
     BIND (STRAFTER(?first, "|") AS ?value)
-    BIND (IF(?p != cascade:onsetDate, ?value,
-          IF(REGEX(?value, "^[0-9]{10}([0-9]{2}([0-9]{2}(\\.[0-9]+)?)?)?([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2),
-                          "T", SUBSTR(?value, 9, 2), ":", IF(REGEX(?value, "^[0-9]{12}"), SUBSTR(?value, 11, 2), "00"), ":",
-                          IF(REGEX(?value, "^[0-9]{14}"), REPLACE(?value, "^[0-9]{12}([0-9]{2}(\\.[0-9]+)?).*$", "$1"), "00"),
-                          IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")),
-                   xsd:dateTime),
-          IF(REGEX(?value, "^[0-9]{8}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:date),
-          IF(REGEX(?value, "^[0-9]{6}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYearMonth),
-          IF(REGEX(?value, "^[0-9]{4}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYear),
-             1/0))))) AS ?o)
-    BIND (IF(?p IN (cascade:onsetDate) && REGEX(?value, "^[0-9]{10}([0-9]{2})?([+-][0-9]{4})?$"),
-             CONCAT("#padded-", STRAFTER(STR(?p), "#")), 1/0) AS ?paddedFragment)
+    OPTIONAL { ?timeRow ccda:timeWritten ?value ; ccda:timeRead ?read ; ccda:timeReadIsPadded ?padded }
+    BIND (IF(?p != cascade:onsetDate, ?value, ?read) AS ?o)
+    BIND (IF(?p IN (cascade:onsetDate) && ?padded, CONCAT("#padded-", STRAFTER(STR(?p), "#")), 1/0) AS ?paddedFragment)
     BIND (IF(BOUND(?paddedFragment), ?value, 1/0) AS ?writtenTime)
     BIND (IF(STRSTARTS(?value, "nullFlavor "), CONCAT("#absent-", STRAFTER(STR(?p), "#")), 1/0) AS ?absentFragment)
     BIND (IF(BOUND(?absentFragment), ?p, 1/0) AS ?absentProperty)

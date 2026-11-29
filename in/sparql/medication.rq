@@ -1,5 +1,4 @@
 PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
@@ -32,7 +31,7 @@ PREFIX ccda:    <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # medication-findings.rq reports them. A code in another system, SNOMED CT
 # among them, is a cascade:medicationCodeInOtherSystem literal, as result.rq
 # writes a test's; a C-CDA never marks one of the codes as the one a user chose. A time
-# is read as allergy.rq reads an onset.
+# is read as time-table.rq reads it.
 
 CONSTRUCT {
   ?version ?p ?o .
@@ -269,21 +268,10 @@ WHERE {
       } GROUP BY ?medication ?p
     }
     BIND (STRAFTER(?first, "|") AS ?value)
+    OPTIONAL { ?timeRow ccda:timeWritten ?value ; ccda:timeRead ?read ; ccda:timeReadIsPadded ?padded }
     BIND (IF(?p NOT IN (cascade:medicationUseStartDate, cascade:medicationUseEndDate, cascade:prescriptionWrittenDate), ?value,
-          IF(REGEX(?value, "^[0-9]{10}([0-9]{2}([0-9]{2}(\\.[0-9]+)?)?)?([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2),
-                          "T", SUBSTR(?value, 9, 2), ":", IF(REGEX(?value, "^[0-9]{12}"), SUBSTR(?value, 11, 2), "00"), ":",
-                          IF(REGEX(?value, "^[0-9]{14}"), REPLACE(?value, "^[0-9]{12}([0-9]{2}(\\.[0-9]+)?).*$", "$1"), "00"),
-                          IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")),
-                   xsd:dateTime),
-          IF(REGEX(?value, "^[0-9]{8}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), "-", SUBSTR(?value, 7, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:date),
-          IF(REGEX(?value, "^[0-9]{6}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), "-", SUBSTR(?value, 5, 2), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYearMonth),
-          IF(REGEX(?value, "^[0-9]{4}([+-][0-9]{4})?$"),
-             STRDT(CONCAT(SUBSTR(?value, 1, 4), IF(REGEX(?value, "[+-][0-9]{4}$"), REPLACE(?value, "^.*([+-][0-9]{2})([0-9]{2})$", "$1:$2"), "")), xsd:gYear),
-             1/0))))) AS ?o)
-    BIND (IF(?p IN (cascade:medicationUseStartDate, cascade:medicationUseEndDate, cascade:prescriptionWrittenDate) && REGEX(?value, "^[0-9]{10}([0-9]{2})?([+-][0-9]{4})?$"),
+             ?read) AS ?o)
+    BIND (IF(?p IN (cascade:medicationUseStartDate, cascade:medicationUseEndDate, cascade:prescriptionWrittenDate) && ?padded,
              CONCAT("#padded-", STRAFTER(STR(?p), "#")), 1/0) AS ?paddedFragment)
     BIND (IF(BOUND(?paddedFragment), ?value, 1/0) AS ?writtenTime)
     BIND (IF(STRSTARTS(?value, "nullFlavor "), CONCAT("#absent-", STRAFTER(STR(?p), "#")), 1/0) AS ?absentFragment)
