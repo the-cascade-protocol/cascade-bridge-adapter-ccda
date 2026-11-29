@@ -283,3 +283,9 @@ test("MedicationInformation/manufacturedMaterial/code/@codeSystem: no code syste
   const unsystemed = convert(change(source, CODE_SYSTEM, undefined), { at });
   assert.equal(unsystemed.notes[""]["ccda:codeNotCarried"], "308191");
 });
+
+test("IVL_TS/low/@value is part of what names a medication that has no id", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const later = change(withoutId, `${TIME}/low/@value`, "20240116");
+  assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
+});

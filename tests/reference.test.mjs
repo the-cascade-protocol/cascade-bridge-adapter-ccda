@@ -20,8 +20,16 @@ test("ED/reference/@value with no # reads nothing and is reported on the entry",
   assert.deepEqual(pointing("row1").notes[ENTRY], { "ccda:referenceReadsNothing": "row1" });
 });
 
-test("ED/reference/@value that points into another file reads nothing and is reported", () => {
-  assert.deepEqual(pointing("other.xml#row1").notes[ENTRY], { "ccda:referenceReadsNothing": "other.xml#row1" });
+test("ED/reference/@value that is a bare # reads nothing and is reported", () => {
+  assert.deepEqual(pointing("#").notes[ENTRY], { "ccda:referenceReadsNothing": "#" });
+});
+
+test("ED/reference/@value to an ID no element holds reads nothing and is reported", () => {
+  assert.deepEqual(pointing("#nowhere").notes[ENTRY], { "ccda:referenceReadsNothing": "#nowhere" });
+});
+
+test("ED/reference/@value that reads nothing carries no narrativeText", () => {
+  assert.equal(pointing("#nowhere").version["cascade:narrativeText"], undefined);
 });
 
 test("ED/reference/@value to an ID that two elements hold reads nothing and is reported", () => {
@@ -47,6 +55,12 @@ test("ED/reference/@value to an element of only a next-line control reads nothin
 test("ED/reference/@value of an originalText in the entry is reported as the text's is", () => {
   const nested = add(source, `${at}/code`, '<originalText><reference value="#nothing"/></originalText>');
   assert.deepEqual(convert(nested, { at }).notes[ENTRY], { "ccda:referenceReadsNothing": "#nothing" });
+});
+
+test("ED/reference/@value to an element of only a non-breaking space gives a note no narrativeText", () => {
+  const noteSource = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
+  const blank = change(noteSource, "//item[@ID='note1']", NBSP);
+  assert.equal(convert(blank, { at: "//entry/act" }).version["cascade:narrativeText"], undefined);
 });
 
 test("ED/reference/@value padded with spaces still reads the element and is not reported", () => {

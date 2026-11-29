@@ -37,7 +37,6 @@ const DISPLAY = `${VALUE}/@displayName`;
 const ORIGINAL_TEXT = `${VALUE}/originalText`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
-const TEXT_REFERENCE = `${TEXT}/reference/@value`;
 const ONSET = `${TIME}/@value`;
 const LOW = `${TIME}/low/@value`;
 const LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
@@ -97,10 +96,6 @@ test("ProblemObservation/text is narrativeText: the narrative the text reference
 test("ProblemObservation/text written in the element, with no reference, is narrativeText as written", () => {
   const written = change(source, TEXT, "Raised pressure");
   assert.deepEqual(convert(written, { at }).version["cascade:narrativeText"], ["Raised pressure"]);
-});
-
-test("ProblemObservation/text with a reference to nothing is not narrativeText", () => {
-  assert.equal(carried(TEXT_REFERENCE, "#nowhere", "cascade:narrativeText"), undefined);
 });
 
 test("ProblemObservation/value/originalText/reference/@value is conditionName: the narrative it references", () => {
@@ -380,4 +375,10 @@ test("ProblemObservation/value/@code: a reason in each code system is carried, b
 
 test("ProblemConcernAct/id is not read: the condition is named by its own id", () => {
   assert.equal(convert(change(source, `${ACT}/id/@extension`, "concern-2"), { at }).record.id, record.id);
+});
+
+test("IVL_TS/low/@value is part of what names a problem that has no id", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const later = change(withoutId, `${TIME}/low/@value`, "20190315");
+  assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });

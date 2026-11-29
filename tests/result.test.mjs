@@ -511,3 +511,9 @@ test("a reference range with a high bound only is written <= the bound with its 
   const below = convert(change(noRangeText, RANGE_LOW, undefined), { at });
   assert.deepEqual(below.version["cascade:referenceRangeText"], ["<=5.1 mmol/L"]);
 });
+
+test("a result that has no id is named in part by its effectiveTime", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const later = change(withoutId, TIME_VALUE, "20250701083100+0000");
+  assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
+});

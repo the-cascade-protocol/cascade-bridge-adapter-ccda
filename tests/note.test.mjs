@@ -263,3 +263,9 @@ test("an unstructured document's text that is a file reference with no media typ
   const untyped = convert(add(NO_LETTER_TEXT, body, '<text><reference value="scan.pdf"/></text>'), { at: body });
   assert.deepEqual([mediaType(untyped), untyped.version["cascade:narrativeText"]], [undefined, undefined]);
 });
+
+test("a note that has no id is named in part by its effectiveTime", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const later = change(withoutId, `${at}/effectiveTime/high/@value`, "20250703");
+  assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
+});

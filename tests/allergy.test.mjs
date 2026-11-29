@@ -38,7 +38,6 @@ const ID_EXTENSION = `${at}/id/@extension`;
 const OBSERVATION_STATUS = `${at}/statusCode/@code`;
 const VALUE = `${at}/value/@code`;
 const VALUE_SYSTEM = `${at}/value/@codeSystem`;
-const TEXT_REFERENCE = `${TEXT}/reference/@value`;
 const ENTITY_CODE = `${ENTITY}/code/@code`;
 const ENTITY_SYSTEM = `${ENTITY}/code/@codeSystem`;
 const ENTITY_TEXT = `${ENTITY}/code/originalText`;
@@ -252,18 +251,6 @@ test(
 
 test("AllergyIntoleranceObservation/text that is blank is not carried", () => {
   assert.equal(carried(TEXT, "  ", "cascade:narrativeText"), undefined);
-});
-
-test("AllergyIntoleranceObservation/text with a reference to a blank or missing target is not carried", () => {
-  assert.equal(carried(TEXT_REFERENCE, "#nowhere", "cascade:narrativeText"), undefined);
-});
-
-test("ED/reference/@value: a reference to no element, or a bare #, is reported on the entry", () => {
-  assert.deepEqual(converted(TEXT_REFERENCE, "#").notes[ENTRY], { "ccda:referenceReadsNothing": "#" });
-});
-
-test("ED/reference/@value: a reference to no element, or a bare #, carries nothing", () => {
-  assert.equal(carried(TEXT_REFERENCE, "#", "cascade:narrativeText"), undefined);
 });
 
 test("AllergyIntoleranceObservation/value/@code is allergyType, through the concept map", () => {

@@ -129,3 +129,8 @@ test("a report's code in SNOMED CT is a reportCode IRI under SNOMED CT's stem", 
   assert.ok(snomed.includes("http://snomed.info/id/51990-0"));
 });
 
+test("a report that has no id is named in part by its effectiveTime", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const later = change(withoutId, TIME_VALUE, "20250701083100+0000");
+  assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
+});

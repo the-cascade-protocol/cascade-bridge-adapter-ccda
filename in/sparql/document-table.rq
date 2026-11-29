@@ -589,6 +589,34 @@ WHERE {
             }
             UNION
             {
+              # The fields every entry's key holds: its effectiveTime's value, low and high, and its statusCode.
+              ?statement a ?tplElement ; ?tplS ?tpl . ?tpl a v3:templateId ; xyz:root ?tplRoot .
+              VALUES (?tplRoot ?tplElement) {
+                ("2.16.840.1.113883.10.20.22.4.7" v3:observation)
+                ("2.16.840.1.113883.10.20.22.4.4" v3:observation)
+                ("2.16.840.1.113883.10.20.22.4.52" v3:substanceAdministration)
+                ("2.16.840.1.113883.10.20.22.4.14" v3:procedure)
+                ("2.16.840.1.113883.10.20.22.4.16" v3:substanceAdministration)
+                ("2.16.840.1.113883.10.20.22.4.2" v3:observation)
+                ("2.16.840.1.113883.10.20.22.4.1" v3:organizer)
+                ("2.16.840.1.113883.10.20.22.4.202" v3:act)
+              }
+              {
+                SELECT ?statement ?field WHERE {
+                  { ?statement ?eS ?time . ?time a v3:effectiveTime ; xyz:value ?v . BIND (CONCAT("effectiveTime=", ?v) AS ?field) }
+                  UNION
+                  {
+                    ?statement ?eS ?time . ?time a v3:effectiveTime ; ?bS ?bound . ?bound a ?boundType ; xyz:value ?v .
+                    FILTER (?boundType IN (v3:low, v3:high))
+                    BIND (CONCAT("effectiveTime", STRAFTER(STR(?boundType), "urn:hl7-org:v3"), "=", ?v) AS ?field)
+                  }
+                  UNION
+                  { ?statement ?sS ?status . ?status a v3:statusCode ; xyz:code ?v . BIND (CONCAT("statusCode=", ?v) AS ?field) }
+                }
+              }
+            }
+            UNION
+            {
               ?statement a v3:observation ; ?tplS ?tpl . ?tpl a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.7" .
               {
                 SELECT ?statement ?field WHERE {
@@ -607,16 +635,6 @@ WHERE {
                   }
                   UNION
                   { ?statement ?vS ?value . ?value a v3:value ; xyz:code ?v . BIND (CONCAT("type=", ?v) AS ?field) }
-                  UNION
-                  { ?statement ?eS ?time . ?time a v3:effectiveTime ; xyz:value ?v . BIND (CONCAT("effectiveTime=", ?v) AS ?field) }
-                  UNION
-                  {
-                    ?statement ?eS ?time . ?time a v3:effectiveTime ; ?bS ?bound . ?bound a ?boundType ; xyz:value ?v .
-                    FILTER (?boundType IN (v3:low, v3:high))
-                    BIND (CONCAT("effectiveTime", STRAFTER(STR(?boundType), "urn:hl7-org:v3"), "=", ?v) AS ?field)
-                  }
-                  UNION
-                  { ?statement ?sS ?status . ?status a v3:statusCode ; xyz:code ?v . BIND (CONCAT("statusCode=", ?v) AS ?field) }
                   UNION
                   {
                     ?statement ?rS ?relationship . ?relationship a v3:entryRelationship ; ?oS ?observation .
@@ -644,16 +662,6 @@ WHERE {
                     FILTER (isLiteral(?text) && STRSTARTS(STR(?tS), STR(rdf:_)))
                     BIND (CONCAT("originalText=", ?text) AS ?field)
                   }
-                  UNION
-                  { ?statement ?eS ?time . ?time a v3:effectiveTime ; xyz:value ?v . BIND (CONCAT("effectiveTime=", ?v) AS ?field) }
-                  UNION
-                  {
-                    ?statement ?eS ?time . ?time a v3:effectiveTime ; ?bS ?bound . ?bound a ?boundType ; xyz:value ?v .
-                    FILTER (?boundType IN (v3:low, v3:high))
-                    BIND (CONCAT("effectiveTime", STRAFTER(STR(?boundType), "urn:hl7-org:v3"), "=", ?v) AS ?field)
-                  }
-                  UNION
-                  { ?statement ?sS ?status . ?status a v3:statusCode ; xyz:code ?v . BIND (CONCAT("statusCode=", ?v) AS ?field) }
                   UNION
                   { ?statement xyz:negationInd ?v . BIND (CONCAT("negationInd=", ?v) AS ?field) }
                   UNION
@@ -705,16 +713,6 @@ WHERE {
                     BIND (CONCAT("originalText=", ?text) AS ?field)
                   }
                   UNION
-                  { ?statement ?eS ?time . ?time a v3:effectiveTime ; xyz:value ?v . BIND (CONCAT("effectiveTime=", ?v) AS ?field) }
-                  UNION
-                  {
-                    ?statement ?eS ?time . ?time a v3:effectiveTime ; ?bS ?bound . ?bound a ?boundType ; xyz:value ?v .
-                    FILTER (?boundType IN (v3:low, v3:high))
-                    BIND (CONCAT("effectiveTime", STRAFTER(STR(?boundType), "urn:hl7-org:v3"), "=", ?v) AS ?field)
-                  }
-                  UNION
-                  { ?statement ?sS ?status . ?status a v3:statusCode ; xyz:code ?v . BIND (CONCAT("statusCode=", ?v) AS ?field) }
-                  UNION
                   { ?statement xyz:negationInd ?v . BIND (CONCAT("negationInd=", ?v) AS ?field) }
                   UNION
                   {
@@ -753,16 +751,6 @@ WHERE {
                     FILTER (isLiteral(?text) && STRSTARTS(STR(?tS), STR(rdf:_)))
                     BIND (CONCAT("drugName=", ?text) AS ?field)
                   }
-                  UNION
-                  { ?statement ?eS ?time . ?time a v3:effectiveTime ; xyz:value ?v . BIND (CONCAT("effectiveTime=", ?v) AS ?field) }
-                  UNION
-                  {
-                    ?statement ?eS ?time . ?time a v3:effectiveTime ; ?bS ?bound . ?bound a ?boundType ; xyz:value ?v .
-                    FILTER (?boundType IN (v3:low, v3:high))
-                    BIND (CONCAT("effectiveTime", STRAFTER(STR(?boundType), "urn:hl7-org:v3"), "=", ?v) AS ?field)
-                  }
-                  UNION
-                  { ?statement ?sS ?status . ?status a v3:statusCode ; xyz:code ?v . BIND (CONCAT("statusCode=", ?v) AS ?field) }
                 }
               }
             }
@@ -778,14 +766,6 @@ WHERE {
                     BIND (CONCAT(?name, "=", ?v) AS ?field)
                   }
                   UNION
-                  { ?statement ?eS ?time . ?time a v3:effectiveTime ; xyz:value ?v . BIND (CONCAT("effectiveTime=", ?v) AS ?field) }
-                  UNION
-                  {
-                    ?statement ?eS ?time . ?time a v3:effectiveTime ; ?bS ?bound . ?bound a ?boundType ; xyz:value ?v .
-                    FILTER (?boundType IN (v3:low, v3:high))
-                    BIND (CONCAT("effectiveTime", STRAFTER(STR(?boundType), "urn:hl7-org:v3"), "=", ?v) AS ?field)
-                  }
-                  UNION
                   {
                     ?statement ?vS ?value . ?value a v3:value ; ?attribute ?v .
                     VALUES (?attribute ?name) { (xyz:value "value") (xyz:unit "unit") (xyz:code "valueCode") }
@@ -797,8 +777,6 @@ WHERE {
                     FILTER (isLiteral(?v) && STRSTARTS(STR(?tS), STR(rdf:_)))
                     BIND (CONCAT("valueText=", ?v) AS ?field)
                   }
-                  UNION
-                  { ?statement ?sS ?status . ?status a v3:statusCode ; xyz:code ?v . BIND (CONCAT("statusCode=", ?v) AS ?field) }
                 }
               }
             }
@@ -823,20 +801,10 @@ WHERE {
                     BIND (CONCAT(?name, "=", ?v) AS ?field)
                   }
                   UNION
-                  { ?statement ?eS ?time . ?time a v3:effectiveTime ; xyz:value ?v . BIND (CONCAT("effectiveTime=", ?v) AS ?field) }
-                  UNION
-                  {
-                    ?statement ?eS ?time . ?time a v3:effectiveTime ; ?bS ?bound . ?bound a ?boundType ; xyz:value ?v .
-                    FILTER (?boundType IN (v3:low, v3:high))
-                    BIND (CONCAT("effectiveTime", STRAFTER(STR(?boundType), "urn:hl7-org:v3"), "=", ?v) AS ?field)
-                  }
-                  UNION
                   {
                     ?statement ?aS ?author . ?author a v3:author ; ?atS ?authorTime . ?authorTime a v3:time ; xyz:value ?v .
                     BIND (CONCAT("authorTime=", ?v) AS ?field)
                   }
-                  UNION
-                  { ?statement ?sS ?status . ?status a v3:statusCode ; xyz:code ?v . BIND (CONCAT("statusCode=", ?v) AS ?field) }
                 }
               }
             }
