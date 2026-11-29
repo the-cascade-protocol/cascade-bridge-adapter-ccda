@@ -134,4 +134,3 @@ test("a report that has no id is named in part by its effectiveTime", () => {
   const later = change(withoutId, TIME_VALUE, "20250701083100+0000");
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
-

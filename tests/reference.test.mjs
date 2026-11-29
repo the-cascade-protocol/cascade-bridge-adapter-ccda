@@ -61,6 +61,12 @@ test("ED/reference/@value of an originalText in the entry is reported as the tex
   assert.deepEqual(convert(nested, { at }).notes[ENTRY], { "ccda:referenceReadsNothing": "#nothing" });
 });
 
+test("ED/reference/@value to an element of only a non-breaking space gives a note no narrativeText", () => {
+  const noteSource = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
+  const blank = change(noteSource, "//item[@ID='note1']", NBSP);
+  assert.equal(convert(blank, { at: "//entry/act" }).version["cascade:narrativeText"], undefined);
+});
+
 test("ED/reference/@value padded with spaces still reads the element and is not reported", () => {
   assert.equal(pointing(" #row2 ").notes[ENTRY], undefined);
 });
