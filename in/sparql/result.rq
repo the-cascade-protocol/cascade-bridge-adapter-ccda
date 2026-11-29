@@ -85,30 +85,9 @@ WHERE {
           SELECT ?result ?p ?tier ?at ?within ?value WHERE {
             {
               ?result ?cS ?code . ?code a v3:code ; ?otS ?originalText . ?originalText a v3:originalText .
-              {
-                SELECT ?originalText ?within ?value WHERE {
-                  ?originalText a v3:originalText ; ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
-                  BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?reference_)
-                  FILTER (STRSTARTS(?reference_, "#") && STRLEN(?reference_) > 1)
-                  BIND (STRAFTER(?reference_, "#") AS ?anchor)
-                  {
-                    SELECT ?anchor ?within ?value WHERE {
-                      {
-                        SELECT ?anchor (SAMPLE(?written) AS ?value) WHERE {
-                          ?narrative xyz:ID ?anchor .
-                          OPTIONAL {
-                            ?narrative bridge:textWithElementBreaks ?text .
-                            BIND (REPLACE(REPLACE(?text, "^[\\p{Z}\\p{Cc}\\p{Cf}]+|[\\p{Z}\\p{Cc}\\p{Cf}]+$", ""), "[\\p{Z}\\p{Cc}]+", " ") AS ?written)
-                            FILTER (STRLEN(?written) > 0)
-                          }
-                        } GROUP BY ?anchor HAVING (COUNT(DISTINCT ?narrative) = 1 && COUNT(?written) = 1)
-                      }
-                      FILTER (isLiteral(?value))
-                      BIND ("" AS ?within)
-                    }
-                  }
-                }
-              }
+              ?originalText ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
+              ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferencedOnOneLine ?value .
+              BIND ("" AS ?within)
               BIND (cascade:testName AS ?p)
               BIND (STRAFTER(STR(?cS), "#_") AS ?at)
               BIND ("1" AS ?tier)
@@ -155,30 +134,9 @@ WHERE {
                   {
                     ?resultValue a v3:value ; xsi:type ?written ; ?otS ?originalText . ?originalText a v3:originalText .
                     FILTER (REPLACE(?written, "^.*:", "") IN ("CD", "CE", "CV", "CO"))
-                    {
-                      SELECT ?originalText ?within ?value WHERE {
-                        ?originalText a v3:originalText ; ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
-                        BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?reference_)
-                        FILTER (STRSTARTS(?reference_, "#") && STRLEN(?reference_) > 1)
-                        BIND (STRAFTER(?reference_, "#") AS ?anchor)
-                        {
-                          SELECT ?anchor ?within ?value WHERE {
-                            {
-                              SELECT ?anchor (SAMPLE(?written) AS ?value) WHERE {
-                                ?narrative xyz:ID ?anchor .
-                                OPTIONAL {
-                                  ?narrative bridge:textWithElementBreaks ?text .
-                                  BIND (REPLACE(REPLACE(?text, "^[\\p{Z}\\p{Cc}\\p{Cf}]+|[\\p{Z}\\p{Cc}\\p{Cf}]+$", ""), "[\\p{Z}\\p{Cc}]+", " ") AS ?written)
-                                  FILTER (STRLEN(?written) > 0)
-                                }
-                              } GROUP BY ?anchor HAVING (COUNT(DISTINCT ?narrative) = 1 && COUNT(?written) = 1)
-                            }
-                            FILTER (isLiteral(?value))
-                            BIND ("" AS ?within)
-                          }
-                        }
-                      }
-                    }
+                    ?originalText ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
+                    ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferencedOnOneLine ?value .
+                    BIND ("" AS ?within)
                     BIND (cascade:resultValueText AS ?p)
                     BIND ("1" AS ?tier)
                   }
@@ -219,30 +177,9 @@ WHERE {
                 SELECT ?range ?tier ?value ?within WHERE {
                   {
                     ?range a v3:referenceRange ; ?orS ?observationRange . ?observationRange a v3:observationRange ; ?txS ?text . ?text a v3:text .
-                    {
-                      SELECT ?text ?within ?value WHERE {
-                        ?text a v3:text ; ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
-                        BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?reference_)
-                        FILTER (STRSTARTS(?reference_, "#") && STRLEN(?reference_) > 1)
-                        BIND (STRAFTER(?reference_, "#") AS ?anchor)
-                        {
-                          SELECT ?anchor ?within ?value WHERE {
-                            {
-                              SELECT ?anchor (SAMPLE(?written) AS ?value) WHERE {
-                                ?narrative xyz:ID ?anchor .
-                                OPTIONAL {
-                                  ?narrative bridge:textWithElementBreaks ?text .
-                                  BIND (REPLACE(REPLACE(?text, "^[\\p{Z}\\p{Cc}\\p{Cf}]+|[\\p{Z}\\p{Cc}\\p{Cf}]+$", ""), "[\\p{Z}\\p{Cc}]+", " ") AS ?written)
-                                  FILTER (STRLEN(?written) > 0)
-                                }
-                              } GROUP BY ?anchor HAVING (COUNT(DISTINCT ?narrative) = 1 && COUNT(?written) = 1)
-                            }
-                            FILTER (isLiteral(?value))
-                            BIND ("" AS ?within)
-                          }
-                        }
-                      }
-                    }
+                    ?text ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
+                    ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferencedOnOneLine ?value .
+                    BIND ("" AS ?within)
                     BIND ("1" AS ?tier)
                   }
                   UNION
@@ -321,18 +258,8 @@ WHERE {
             UNION
             {
               ?result ?xS ?text . ?text a v3:text ; ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
-              BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?textPointer)
-              FILTER (STRSTARTS(?textPointer, "#") && STRLEN(?textPointer) > 1)
-              BIND (STRAFTER(?textPointer, "#") AS ?textAnchor)
-              {
-                SELECT ?textAnchor (SAMPLE(?passage) AS ?value) WHERE {
-                  ?narrative xyz:ID ?textAnchor .
-                  OPTIONAL {
-                    ?narrative bridge:textWithElementBreaks ?passage .
-                    FILTER (REGEX(?passage, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
-                  }
-                } GROUP BY ?textAnchor HAVING (COUNT(DISTINCT ?narrative) = 1 && COUNT(?passage) = 1)
-              }
+              ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferenced ?value .
+              FILTER (REGEX(?value, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
               BIND (cascade:narrativeText AS ?p)
               BIND ("1" AS ?tier)
               BIND (STRAFTER(STR(?xS), "#_") AS ?at)

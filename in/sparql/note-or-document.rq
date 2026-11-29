@@ -145,15 +145,7 @@ WHERE {
         UNION
         {
           ?statement ?xS ?text . ?text a v3:text ; ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
-          BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?trimmed)
-          FILTER (STRSTARTS(?trimmed, "#") && STRLEN(?trimmed) > 1)
-          BIND (STRAFTER(?trimmed, "#") AS ?anchor)
-          {
-            SELECT ?anchor (SAMPLE(?passage) AS ?value) WHERE {
-              ?narrative xyz:ID ?anchor .
-              OPTIONAL { ?narrative bridge:textWithElementBreaks ?passage }
-            } GROUP BY ?anchor HAVING (COUNT(DISTINCT ?narrative) = 1 && COUNT(?passage) = 1)
-          }
+          ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferenced ?value .
           BIND (cascade:narrativeText AS ?p)
           BIND ("1" AS ?tier)
           BIND (STRAFTER(STR(?xS), "#_") AS ?at)

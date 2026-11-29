@@ -1,0 +1,37 @@
+PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
+PREFIX v3:     <urn:hl7-org:v3>
+PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
+PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
+
+# One row for each reference/@value the record writes that names one narrative
+# element, and the passage it reads, so that every reference of every kind is
+# read one way. A reference names an element where, trimmed of spaces, it is
+# '#' and an ID that one element and no other holds; the passage is that
+# element's text with a line for each element that breaks it. Its one-line form
+# is the passage with its edges trimmed of spaces of any kind, controls and
+# format characters and each run of spaces or controls inside it one space; a
+# passage with no visible character has none. A reference naming no element,
+# or one holding no text, has no row: nothing is read through it. A row is
+# named by the reference as written, so that the records of one document give
+# one row for it.
+
+CONSTRUCT {
+  ?row ccda:referenceWritten ?pointer ;
+    ccda:passageReferenced ?passage ;
+    ccda:passageReferencedOnOneLine ?line .
+}
+WHERE {
+  { SELECT DISTINCT ?pointer WHERE { ?reference a v3:reference ; xyz:value ?pointer } }
+  BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?trimmed)
+  FILTER (STRSTARTS(?trimmed, "#") && STRLEN(?trimmed) > 1)
+  BIND (STRAFTER(?trimmed, "#") AS ?anchor)
+  {
+    SELECT ?anchor (SAMPLE(?text) AS ?passage) WHERE {
+      ?holder xyz:ID ?anchor .
+      OPTIONAL { ?holder bridge:textWithElementBreaks ?text }
+    } GROUP BY ?anchor HAVING (COUNT(DISTINCT ?holder) = 1 && COUNT(?text) = 1)
+  }
+  BIND (REPLACE(REPLACE(?passage, "^[\\p{Z}\\p{Cc}\\p{Cf}]+|[\\p{Z}\\p{Cc}\\p{Cf}]+$", ""), "[\\p{Z}\\p{Cc}]+", " ") AS ?trimmedPassage)
+  BIND (IF(STRLEN(?trimmedPassage) > 0, ?trimmedPassage, 1/0) AS ?line)
+  BIND (IRI(CONCAT("urn:cascade:reference-written:", SHA256(?pointer))) AS ?row)
+}

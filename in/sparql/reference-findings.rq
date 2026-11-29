@@ -8,10 +8,9 @@ PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
 # A reference in an entry a record is made from through which the mappings
-# read nothing: one naming no narrative element (no '#', nothing after it, or
-# an ID no element or two elements hold, trimmed as the mappings trim it), or
-# naming one that holds no visible character (only spaces of any kind, controls
-# or format characters), as the mappings' HAVING asks. What they read through a reference is
+# read nothing: one with no row of reference-table.rq, or whose passage holds
+# no visible character (only spaces of any kind, controls or format
+# characters). What they read through a reference is
 # then read from the next place it is stated, and the reference itself is lost;
 # this says so, on the entry, with the reference as written as its value.
 
@@ -40,24 +39,7 @@ WHERE {
                    STRAFTER(STR(?entrySlot), "#_"), ".") AS ?prefix)
     }
   }
-  BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?trimmed)
-  # false stands in for a pointer with no anchor: an ID is a string, so the boolean is no ID's, and the join below binds nothing.
-  BIND (COALESCE(STRAFTER(?trimmed, "#"), false) AS ?pointedAnchor)
-  OPTIONAL {
-    # Once for the document, joined to each row by its key; document-table.rq says why.
-    SELECT DISTINCT (?anchor AS ?pointedAnchor) ?holders ?texts WHERE {
-      {
-        SELECT ?anchor (COUNT(DISTINCT ?holder) AS ?holders) (COUNT(?text) AS ?texts) WHERE {
-          ?holder xyz:ID ?anchor .
-          OPTIONAL {
-            ?holder bridge:textWithElementBreaks ?text .
-            FILTER (REGEX(?text, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
-          }
-        } GROUP BY ?anchor
-      }
-    }
-  }
-  FILTER (!(STRSTARTS(?trimmed, "#") && STRLEN(?trimmed) > 1 && COALESCE(?holders, 0) = 1 && COALESCE(?texts, 0) = 1))
+  FILTER NOT EXISTS { ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferencedOnOneLine ?line }
   {
     SELECT ?prefix (MIN(?rowEntryRefinement) AS ?entryRefinement) WHERE {
       ?row ccda:statementAt ?slots ; ccda:refinement ?refinement .

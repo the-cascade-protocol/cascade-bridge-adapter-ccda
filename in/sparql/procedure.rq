@@ -64,20 +64,7 @@ WHERE {
           {
             ?code ?otS ?originalText . ?originalText a v3:originalText ; ?rfS ?reference .
             ?reference a v3:reference ; xyz:value ?pointer .
-            BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?reference_)
-            FILTER (STRSTARTS(?reference_, "#") && STRLEN(?reference_) > 1)
-            BIND (STRAFTER(?reference_, "#") AS ?anchor)
-            {
-              SELECT ?anchor (SAMPLE(?written) AS ?value) WHERE {
-                ?narrative xyz:ID ?anchor .
-                OPTIONAL {
-                  ?narrative bridge:textWithElementBreaks ?text .
-                  BIND (REPLACE(REPLACE(?text, "^[\\p{Z}\\p{Cc}\\p{Cf}]+|[\\p{Z}\\p{Cc}\\p{Cf}]+$", ""), "[\\p{Z}\\p{Cc}]+", " ") AS ?written)
-                  FILTER (STRLEN(?written) > 0)
-                }
-              } GROUP BY ?anchor HAVING (COUNT(DISTINCT ?narrative) = 1 && COUNT(?written) = 1)
-            }
-            FILTER (isLiteral(?value))
+            ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferencedOnOneLine ?value .
             BIND ("1" AS ?tier)
             BIND ("" AS ?within)
           }
@@ -137,18 +124,8 @@ WHERE {
       UNION
       {
         ?procedure ?xS ?text . ?text a v3:text ; ?rfS ?reference . ?reference a v3:reference ; xyz:value ?pointer .
-        BIND (REPLACE(?pointer, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?textPointer)
-        FILTER (STRSTARTS(?textPointer, "#") && STRLEN(?textPointer) > 1)
-        BIND (STRAFTER(?textPointer, "#") AS ?textAnchor)
-        {
-          SELECT ?textAnchor (SAMPLE(?passage) AS ?value) WHERE {
-            ?narrative xyz:ID ?textAnchor .
-            OPTIONAL {
-              ?narrative bridge:textWithElementBreaks ?passage .
-              FILTER (REGEX(?passage, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
-            }
-          } GROUP BY ?textAnchor HAVING (COUNT(DISTINCT ?narrative) = 1 && COUNT(?passage) = 1)
-        }
+        ?referenceRow ccda:referenceWritten ?pointer ; ccda:passageReferenced ?value .
+        FILTER (REGEX(?value, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
         BIND (cascade:narrativeText AS ?p)
         BIND ("1" AS ?tier)
         BIND (STRAFTER(STR(?xS), "#_") AS ?at)
