@@ -1381,7 +1381,7 @@
 
 <#note-edges> a bridge:IsomorphicConversionTest ;
   mf:name "note-edges" ;
-  rdfs:comment "Note sections and notes at their edges: an Assessment holding an entry, an Assessment and Plan with a null flavour and an empty History of Present Illness make no note and are sectionNotMapped; two identical Plan of Treatment sections are one note, the second's version not kept (bridge:versionNotKept), so its title is dropped; a Note Activity in base64 text/plain is decoded into its text and is its attachment; one in base64 application/pdf and one in base64 text/html each have an attachment with its media type, no text (decoded HTML would be markup), and the finding ccda:noteDataNotRead; and a Notes section entry that is no Note Activity is entryNotMapped." ;
+  rdfs:comment "Note sections and notes at their edges: an Assessment holding an entry, an Assessment and Plan with a null flavour and an empty History of Present Illness make no note; two identical Plan of Treatment sections are one note, the second's version not kept (bridge:versionNotKept), so its title is dropped; a Note Activity in base64 text/plain is decoded into its text and is its attachment; one in base64 application/pdf and one in base64 text/html each have an attachment with its media type, no text (decoded HTML would be markup), and the finding ccda:noteDataNotRead; and a Notes section entry that is no Note Activity makes no record." ;
   mf:action [
     bridge:input <in/note-edges.xml> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
@@ -1589,7 +1589,7 @@
 
 <#act-ids-wrapping-statements> a bridge:IsomorphicConversionTest ;
   mf:name "act-ids-wrapping-statements" ;
-  rdfs:comment "Two acts that wrap the statement of a record, each with ids the record does not take: an allergy in an act with no concern template, and a Problem Concern Act of two problems with an id of a root and an extension, a root alone, an extension alone, and one that is a nullFlavor. Each id but the last is the finding ccda:concernActId, once, at its act and not for each problem." ;
+  rdfs:comment "Two acts that wrap the statement of a record, each with ids the record does not take: an allergy in an act with no concern template, and a Problem Concern Act of two problems with an id of a root and an extension, a root alone, an extension alone, and one that is a nullFlavor." ;
   mf:action [
     bridge:input <in/act-ids-wrapping-statements.xml> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
@@ -1638,7 +1638,7 @@
 
 <#procedure-time-low-only> a bridge:IsomorphicConversionTest ;
   mf:name "procedure-time-low-only" ;
-  rdfs:comment "A procedure whose effectiveTime states only its low, no value: the low is the procedure's date and no source path is left unaccounted." ;
+  rdfs:comment "A procedure whose effectiveTime states only its low, no value: the low is the procedure's date." ;
   mf:action [
     bridge:input <in/procedure-time-low-only.xml> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
@@ -1650,7 +1650,7 @@
 
 <#report-code-translation> a bridge:IsomorphicConversionTest ;
   mf:name "report-code-translation" ;
-  rdfs:comment "A Result Organizer whose LOINC code has a translation in a laboratory's own code system: the translation is the report's code in another system and no source path is left unaccounted." ;
+  rdfs:comment "A Result Organizer whose LOINC code has a translation in a laboratory's own code system: the translation is the report's code in another system." ;
   mf:action [
     bridge:input <in/report-code-translation.xml> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
@@ -1662,7 +1662,7 @@
 
 <#medication-name-in-material> a bridge:IsomorphicConversionTest ;
   mf:name "medication-name-in-material" ;
-  rdfs:comment "A prescribed medication whose manufactured material has an RxNorm code and a name, and no display name or original text: the material's name is the drug's name and no source path is left unaccounted." ;
+  rdfs:comment "A prescribed medication whose manufactured material has an RxNorm code and a name, and no display name or original text: the material's name is the drug's name." ;
   mf:action [
     bridge:input <in/medication-name-in-material.xml> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-document> ;

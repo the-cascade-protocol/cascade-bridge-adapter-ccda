@@ -6,22 +6,10 @@
 ccda:gaps a skos:ConceptScheme ;
   skos:prefLabel "C-CDA R2.1 XML gaps"@en .
 
-ccda:sectionNotMapped a skos:Concept ;
-  skos:prefLabel "A section is of a kind this release of the adapter does not map, and nothing in it is carried."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:elementNotCarried ;
-  sh:resultSeverity sh:Warning .
-
 ccda:sectionTitleNotCarried a skos:Concept ;
   skos:prefLabel "A section's title is carried only as the title of the note the section makes. A section that holds a Note Activity and makes no note itself, because its entries reference all of its text or it states none, carries its title nowhere, and this says so; a Note Activity's title is its own. A section that holds no Note Activity and makes no note is not reported: its title repeats what the classes of its records say, as its code does, and is left out."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
-
-ccda:entryNotMapped a skos:Concept ;
-  skos:prefLabel "An entry of a mapped section holds no statement this release of the adapter reads, where it reads one, and nothing in it is carried."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:elementNotCarried ;
-  sh:resultSeverity sh:Warning .
 
 ccda:entryIdRepeated a skos:Concept ;
   skos:prefLabel "A statement shares its id with another statement of its document that differs in content, in its record class, its key, or, where neither states a key field, its members, so neither is named by its id: each is named by the document and its selector."@en ;
@@ -136,75 +124,15 @@ ccda:documentTime a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-ccda:documentAuthor a skos:Concept ;
-  skos:prefLabel "A document names the person, device or organisation that wrote it, with their address and telecom, and when, and no Cascade predicate carries them; the organization an author represents is carried as an organization record, without its telecom."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:patientContact a skos:Concept ;
-  skos:prefLabel "A patient carries an address or a telecom, and no Cascade predicate carries it."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:patientRace a skos:Concept ;
-  skos:prefLabel "A patient states a race, and no Cascade predicate carries it."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:patientEthnicity a skos:Concept ;
-  skos:prefLabel "A patient states an ethnicity, and no Cascade predicate carries it."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:patientLanguage a skos:Concept ;
-  skos:prefLabel "A patient states a language they communicate in, and whether it is the one they prefer, and no Cascade predicate carries them."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:documentServiceEvent a skos:Concept ;
-  skos:prefLabel "A document names the service event it documents, with its kind and when it began and ended, and no Cascade predicate carries it."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:organizationTelecom a skos:Concept ;
-  skos:prefLabel "An organization states a telecom, and no Cascade predicate carries it."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
 ccda:narrative a skos:Concept ;
   skos:prefLabel "A section's text is its note's text, and a section with a nullFlavor makes no note, so its text is carried nowhere but where a record reads it; bar that, the note leaves out the blocks a statement this release makes a record of references, and that record reads whole only the element its own text or one of its names, a coded result or a reference range's text points to; what a block holds beside the element read, a row's other cells for one cell, a table's or list's header, footer and caption when every row or item is left out, and the text any other reference in the statement points to, a nested reaction's or a comment's, is carried nowhere."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-ccda:concernTime a skos:Concept ;
-  skos:prefLabel "A concern act states when the concern began or ended, or a Note Activity the time its note is about, and no Cascade predicate carries it; the statement's own times, and when a note was written, are carried."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:concernActId a skos:Concept ;
-  skos:prefLabel "An act that wraps the statement a record is made from, an Allergy Concern Act or a Problem Concern Act, states an id, and no Cascade term carries it: the record takes the wrapped statement's id; a Note Activity's own id is carried."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:carriedWithLoss .
-
-ccda:codedRouteAndSite a skos:Concept ;
-  skos:prefLabel "A route or site is coded, and no Cascade predicate carries the code; an immunization's display name is carried, and a medication's is not."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:statementCode a skos:Concept ;
-  skos:prefLabel "A statement states its kind by a code (a problem as a diagnosis, symptom, finding or complaint; an allergy as an assertion), and no Cascade predicate carries it."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
 ccda:medicationStatusNotMapped a skos:Concept ;
   skos:prefLabel "A medication states a status outside the concept map of medication statuses, and it is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
-
-ccda:structuredDosage a skos:Concept ;
-  skos:prefLabel "A medication states its dose, rate, route, site or timing as structured elements, and no Cascade predicate carries them."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
 
 ccda:resultStatusNotMapped a skos:Concept ;
   skos:prefLabel "A result states a status outside the concept map of result statuses, and it is not carried."@en ;
@@ -238,12 +166,6 @@ ccda:resultNumberRefused a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-ccda:resultComponentNotMapped a skos:Concept ;
-  skos:prefLabel "A result organizer holds a component that is no result observation, and nothing in it is carried."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:elementNotCarried ;
-  sh:resultSeverity sh:Warning .
-
 ccda:onlyFirstCarried a skos:Concept ;
   skos:prefLabel "A record states a second value where the vocabulary holds one, and only the first is carried."@en ;
   skos:inScheme ccda:gaps ;
@@ -253,11 +175,6 @@ ccda:ndcNotNormalised a skos:Concept ;
   skos:prefLabel "An NDC not in the 10-digit hyphenated forms 4-4-2, 5-3-2 or 5-4-1, nor 11 digits, so no 11-digit form can be made of it."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:noPredicate .
-
-ccda:medicationRouteAndSite a skos:Concept ;
-  skos:prefLabel "A medication's route or site is named, and no Cascade predicate of a medication carries it; an immunization's is carried."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:carriedWithLoss .
 
 ccda:nullFlavorNotListed a skos:Concept ;
   skos:prefLabel "A value or a time states a nullFlavor that is no code of HL7 v3 NullFlavor, so no reason for its absence is carried."@en ;
@@ -274,16 +191,6 @@ ccda:duplicateOrganizationNotCarried a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-ccda:noteAuthor a skos:Concept ;
-  skos:prefLabel "A note names the person or device that wrote it, and no Cascade predicate carries them; when it was written is carried as the note's date."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
-ccda:medicationAuthor a skos:Concept ;
-  skos:prefLabel "A medication names the person or device that wrote it, and no Cascade predicate carries them; the time a prescription's author states is carried as the day it was written."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate .
-
 ccda:listedMedicationAuthorTime a skos:Concept ;
   skos:prefLabel "The time the author of a listed medication, one of what the person takes, states is when the entry was recorded, not when a prescription was written, and no Cascade predicate carries it."@en ;
   skos:inScheme ccda:gaps ;
@@ -293,28 +200,4 @@ ccda:noteDataNotRead a skos:Concept ;
   skos:prefLabel "A note's text, a Note Activity's or an unstructured document's body, is base64 data that is not plain text, a PDF, RTF or HTML among them, or that cannot be decoded, or a file the document only references, so no narrative text is carried for it; its media type, and a referenced file's address, are carried as its attachment's, and its bytes stay in the kept document or at that address."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
-  sh:resultSeverity sh:Warning .
-
-ccda:commentActivity a skos:Concept ;
-  skos:prefLabel "A statement holds a Comment Activity, whose free text no mapping of this release reads, so the comment is carried nowhere."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate ;
-  sh:resultSeverity sh:Warning .
-
-ccda:reactionOriginalText a skos:Concept ;
-  skos:prefLabel "A reaction states, beside its coded name, the text it was written as, and the mapping reads the name alone, so that text is not carried."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate ;
-  sh:resultSeverity sh:Warning .
-
-ccda:concernActObservationQuantity a skos:Concept ;
-  skos:prefLabel "An observation of a concern act states its value as a number with a unit, and no mapping reads either, so a measurement there is carried nowhere."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate ;
-  sh:resultSeverity sh:Warning .
-
-ccda:procedureTargetSite a skos:Concept ;
-  skos:prefLabel "A procedure states the body site it was done at, and the vocabulary has no body-site term, so it is carried nowhere."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:noPredicate ;
   sh:resultSeverity sh:Warning .

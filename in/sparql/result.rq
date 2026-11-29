@@ -34,13 +34,12 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #     result-quantities.rq's.
 # A narrative element is read whole, its text with element breaks, each break
 # and run of whitespace one space; one holding no text falls through to the next of these, as does a
-# reference to an ID two elements hold or one with no '#' (docs/format.md,
-# "Narrative references").
+# reference to an ID two elements hold or one with no '#'.
 # The test's code and each translation is carried, every one: one in LOINC or
 # SNOMED CT as a cascade:testCode IRI, in the IRI space the vocabulary names;
 # one in another code system as a cascade:testCodeInOtherSystem literal typed by
 # the system's FHIR URI where ../../vocab/ccda-code-systems.ttl lists its OID,
-# else by urn:oid: and the OID (docs/format.md, "Codes"). Every interpretation
+# else by urn:oid: and the OID. Every interpretation
 # flag, and each translation of one, in HL7 ObservationInterpretation is a
 # cascade:resultInterpretationCode IRI, its code as written; one in another
 # code system is a finding of result-findings.rq. A time is read as allergy.rq

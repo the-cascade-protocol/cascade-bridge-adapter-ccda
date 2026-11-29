@@ -12,7 +12,7 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
 # A note the document table makes a record of: a Note Activity, an entry's own
 # act, as C-CDA on FHIR maps it to a DocumentReference, or a section whose text
-# holds what no entry references (docs/format.md, "What a record is").
+# holds what no entry references.
 #
 # A Note Activity's type is its code's translations where it has one, else its
 # code, as C-CDA on FHIR's notes page maps the root code 34109-9 and a more
@@ -21,7 +21,7 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # the narrative element its text references, else its text's own, else the
 # decoded text of its text in base64 where that is plain text (no media type, or
 # text/plain): HTML or RTF decoded would be markup, not the note's words, and is
-# left out, as a PDF is; note-findings.rq names that loss. A text in base64 is
+# left out, as a PDF is; report-and-note-findings.rq names that loss. A text in base64 is
 # also the note's one attachment, with its media type. An unstructured
 # document's nonXMLBody is a note too, typed by its document's code, dated by
 # its effectiveTime, its text read as a Note Activity's base64 is, and its text

@@ -19,11 +19,7 @@ PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # value's at the nullFlavor and a status's at its code, a
 # second value or range, a code of the test with no code system, or a code
 # system that is no OID, or no code, and an interpretation flag in a code
-# system other than HL7 ObservationInterpretation, at the result; and
-# a component of an organizer some result of which is a record, that is no
-# record itself, a vital sign among them, at the component, valued by the least
-# templateId root its statement claims. An organizer no result of which is a
-# record is entry-findings.rq's.
+# system other than HL7 ObservationInterpretation, at the result.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -210,39 +206,6 @@ WHERE {
   UNION
   {
     {
-      SELECT DISTINCT ?organizerSlots ?organizerAt WHERE {
-        ?sibling ccda:recordClass "Observation" ; ccda:statementAt ?siblingSlots ; ccda:refinement ?siblingAt .
-        BIND (REPLACE(?siblingSlots, "\\.[0-9]+\\.[0-9]+$", "") AS ?organizerSlots)
-        BIND (CONCAT(STRBEFORE(?siblingAt, "/*[local-name()='organizer'"),
-                     "/*[local-name()='organizer' and namespace-uri()='urn:hl7-org:v3'][1]") AS ?organizerAt)
-      }
-    }
-    {
-      # Once for the document, joined to each row by its key; document-table.rq says why.
-      SELECT DISTINCT (?rankedMember AS ?member) ?memberAt WHERE {
-        {
-          SELECT ?rankedMember (COUNT(?earlierMember) AS ?memberAt) WHERE {
-            ?memberParent a v3:organizer ; ?memberS ?rankedMember . ?rankedMember a v3:component .
-            ?memberParent ?memberE ?earlierMember . ?earlierMember a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?memberE), "#_")) <= xsd:integer(STRAFTER(STR(?memberS), "#_")))
-          } GROUP BY ?rankedMember
-        }
-      }
-    }
-    OPTIONAL {
-      {
-        SELECT ?member (MIN(?claimed) AS ?value) WHERE {
-          ?member a v3:component ; ?statementS ?statement .
-          ?statement ?tS ?t . ?t a v3:templateId ; xyz:root ?claimed .
-        } GROUP BY ?member
-      }
-    }
-    BIND (ccda:resultComponentNotMapped AS ?gap)
-    BIND (CONCAT(?organizerAt, "/*[local-name()='component' and namespace-uri()='urn:hl7-org:v3'][", STR(?memberAt), "]") AS ?componentRefinement)
-  }
-  UNION
-  {
-    {
       ?organizer ?organizerStatusSlot ?organizerStatus . ?organizerStatus a v3:statusCode ; xyz:code ?value .
       FILTER NOT EXISTS {
         ?concept skos:inScheme ccda:reportStatuses ; skos:notation ?key .
@@ -274,18 +237,10 @@ WHERE {
     { SELECT ?row ?rowRefinement WHERE { ?row ccda:recordClass "Observation" ; ccda:refinement ?rowRefinement } }
   }
   BIND (CONCAT(COALESCE(?rowRefinement, ?componentRefinement), COALESCE(?codedStep, "")) AS ?refinement)
-  OPTIONAL {
-    # Once for the document, joined to each row by its key; document-table.rq says why.
-    SELECT DISTINCT (?ownMemberSlots AS ?memberSlots) (true AS ?memberHoldsRow) WHERE {
-      ?own ccda:statementAt ?ownSlots .
-      BIND (REPLACE(?ownSlots, "^([^.]*[.][^.]*[.][^.]*[.][^.]*[.][^.]*[.][^.]*[.][^.]*[.]).*$", "$1") AS ?ownMemberSlots)
-    }
-  }
-  FILTER (IF(?gap = ccda:resultComponentNotMapped, !BOUND(?memberHoldsRow),
-          IF(?gap = ccda:reportStatusNotMapped,
-             NOT EXISTS {
-               ?organizer ?earlierMemberSlot ?earlierMember . ?earlierMember a v3:component .
-               FILTER (xsd:integer(STRAFTER(STR(?earlierMemberSlot), "#_")) < xsd:integer(STRAFTER(STR(?memberSlot), "#_")))
-             },
-             BOUND(?row))))
+  FILTER (IF(?gap = ccda:reportStatusNotMapped,
+           NOT EXISTS {
+             ?organizer ?earlierMemberSlot ?earlierMember . ?earlierMember a v3:component .
+             FILTER (xsd:integer(STRAFTER(STR(?earlierMemberSlot), "#_")) < xsd:integer(STRAFTER(STR(?memberSlot), "#_")))
+           },
+           BOUND(?row)))
 }

@@ -24,10 +24,6 @@ to say, and a failing run prints it.
   what a code maps to changes what this adapter carries; the crate's
   `schema:isBasedOn` for the file says where the rows came from, HL7's C-CDA on
   FHIR concept maps for the statuses and HL7 Terminology for the code systems.
-- **No accounting entry names a map.** A C-CDA path holds the values of every
-  observation nested at that depth, a status, a severity and a reaction alike,
-  so a `bridge:lookupIn` on it would report each as outside the others' maps. A
-  findings query names the map instead, by the nested observation's template.
 
 ## A gap is a kind of problem, never an instance of one
 
@@ -42,31 +38,9 @@ only place a findings query may take a body from.
 - Every `skos:broader` names a concept of the specification's `bridge:gapKinds`.
 
 A body a findings query constructs is a gap of this scheme, so a findings query
-and the `fixtures/findings/` files change in the same commit. A gap nothing names at all, no query and no entry, is dead, and goes.
+and the `fixtures/findings/` files change in the same commit. A gap no query names is dead, and goes.
 
 ## The list of carried fields says what the adapter carries
 
 `ccda-carried.txt` is the file the crate names as `bridge:carriedFields`. How a line is written and when a change
 edits it: [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries).
-
-## A verdict on a path is read, never inferred from its name
-
-The source accounting holds one `bridge:PathEntry` for each path a mapping
-reads and each path the judged inputs carry. A path runs from the
-`ClinicalDocument` down, each step in its namespace, and carries no position and
-no section: one path holds an allergy's value and a problem's alike, so a
-verdict is settled against `../in/sparql/`, and a section this release does not
-map is a finding of `section-findings.rq`, not of the accounting.
-
-- **A loss is reported where it happened.** An element whose content no predicate carries
-  (`/author`, an `addr`, a `telecom`) is `bridge:noHome` and names its gap, and every path under it is
-  `bridge:ignored`, held under it, unless a mapping reads it for some record. An element a note carries in
-  part (the document's `id`, `code` and `effectiveTime`, a section's `text`) is `bridge:carriedInPart`; it
-  names a `bridge:carriedWithLoss` gap, which an entry cannot report, so a findings query does, only where a
-  loss happened. Only `effectiveTime/@value` reaches a section's note; `id` and `code` reach only the
-  unstructured document's note.
-- **A path a later release maps is left to it**, not given a verdict ahead of the mapping.
-- **The narrative is open-ended.** A section's `text` holds any tree of
-  NarrativeBlock elements, and only those the inputs carry have an entry; a
-  new one is a `cascade:SourcePathNotAccounted` until it is added, as no verdict covers
-  a path and all below it.

@@ -36,7 +36,7 @@ the layout the README's. Do not re-derive them.
   finding; a missing term is added in that repository.
 - **A record is a clinical statement, never the act wrapping it,** and its
   name is one of the vocabulary's naming rules, picked as
-  [`docs/format.md`](docs/format.md#names) says; the fingerprints are this
+  [`in/sparql/record.rq`](in/sparql/record.rq) says; the fingerprints are this
   adapter's, defined there. The key fields and member exclusions of each class are declared once, in
   `in/sparql/document-table.rq`.
 

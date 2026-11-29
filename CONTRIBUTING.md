@@ -33,7 +33,7 @@ The naming rules in `in/sparql/` are copied from cascade-vocabulary, so some che
 
 ## Run a Bridge
 
-A Bridge converts a document, judges the fixtures and surveys a folder. [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs)
+A Bridge converts a document and judges the fixtures. [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs)
 is the first `compatibility.json` names, and every merge to it publishes a build as a `build-<commit>` release. Its Node
 host runs the same on Linux, macOS and Windows, with no Docker and no Rust. You need Node 24 or newer and the
 [GitHub CLI](https://cli.github.com/) signed in (`gh auth login`). In a POSIX shell (Git Bash on Windows), in the folder
@@ -87,7 +87,7 @@ can differ in the order of triples and the labels of blank nodes, and `test` is 
 
 A case compares notes only where it names a rows file, with one line for each note its conversion writes, which
 `--finding-rows` writes: it names one when it is about a note, when its input breaks the source schema, or when it is the
-only case that holds a note a findings query or an accounting entry writes. A mapping that gains a note changes every
+only case that holds a note a findings query writes. A mapping that gains a note changes every
 rows file whose input draws it. [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which cases and what a case with none
 still fails on. Read the file before committing it, because it says what the conversion writes, not what it should.
 
@@ -107,8 +107,7 @@ runs the tests whose names hold `criticality`, and `grep -r CriticalityObservati
 becomes.
 
 A test's name starts with the field's line of [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) and then says what it
-becomes. `convert` converts a document, `change` copies it with one place set or removed (an XPath, `read` gives what a
-place holds), and `add` puts XML into an element:
+becomes. `convert` converts a document, `change` copies it with one place set or removed (an XPath), and `add` puts XML into an element:
 
 ```js
 const source = readFileSync(new URL("./allergy.xml", import.meta.url), "utf8");
@@ -144,57 +143,6 @@ Rules for the tests of the next kind of record:
 5. One `change` call a line, and never more than two nested.
 6. Remove each alternative of a query in turn: every break must fail the tests named for it, and no others.
 
-## Survey real documents
-
-`survey` reads a folder of real documents against [`vocab/ccda-accounting.ttl`](vocab/ccda-accounting.ttl) and lists what
-the documents hold that the accounting has not settled, most common first. It converts nothing and needs no vocabulary.
-The specification's [`survey`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/engine/command.md#survey)
-section says what it reads and the columns of `--tsv`.
-
-**Never commit real exports, and never paste their contents into an issue.** Use exports of your own, or documents you
-may read.
-
-```sh
-bridge survey . ~/my-exports --tsv ../survey.tsv
-```
-
-A row of the survey is paths and counts, which can be quoted. Only the files directly in the folder are read. A C-CDA
-adapter has no record kinds, so each list is one group, and a path is an XPath, long enough that the `--tsv` file is
-easier to read than the screen. `--under <path>` keeps a place and the places below it. At the time of writing, over
-this repository's own `fixtures/in` it prints something like this (counts will differ; cut):
-
-```
-Documents  115 read, 0 not read, 115 record(s)
-
-Never decided: 0 path(s) no entry of the accounting covers
-
-No term yet: 82 path(s) whose entry says no Cascade term carries them
-       115       115  /*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']/*[local-name()='code' and namespace-uri()='urn:hl7-org:v3']  gap ccda:documentType (carried in part)
-       115       115  /*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']/*[local-name()='effectiveTime' and namespace-uri()='urn:hl7-org:v3']  gap ccda:documentTime (carried in part)
-...
-Left out on purpose: 302 path(s) whose entry says they are not carried
-  because The document's CDA type, realm, language and confidentiality, which describe the document, not the patient.
-         115       115  /*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']/*[local-name()='confidentialityCode' and namespace-uri()='urn:hl7-org:v3']
-         115       115  /*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']/*[local-name()='confidentialityCode' and namespace-uri()='urn:hl7-org:v3']/@code
-...
-Not read: 0 document(s)
-```
-
-The first number of a row is how many documents hold the place, the second how many times it occurs. A file that cannot
-be read is listed under `Not read` with its reason, such as `the file is empty`. What to do with a row:
-
-- **Never decided**: no entry stands for the place. Add one to `vocab/ccda-accounting.ttl` beside its neighbours, with the
-  verdict the documents call for.
-- **No term yet**: the entry says no Cascade term carries the place, and names the gap. The top row is the next candidate
-  for a term. Open an issue in [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary/issues)
-  naming the gap, the place and a made-up example value, with the row.
-- **Left out on purpose**: read its reason against what your documents hold. If they show the reason is wrong, say so in
-  an issue here.
-
-When the vocabulary has the term, write the mapping in `in/sparql/`, change the entry to `bridge:carried` with its
-`bridge:carriedAs`, and add a test input that holds the place
-([`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says how an input is added). Survey again: the place is no longer listed.
-
 ## Say what the adapter carries
 
 [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) lists what the adapter carries
@@ -202,8 +150,7 @@ When the vocabulary has the term, write the mapping in `in/sparql/`, change the 
 one line for each place: the type, then the path below it, as `ProblemObservation/effectiveTime/low/@value`.
 A change that makes the adapter carry a field adds its line and a [small test](#small-tests) whose name starts with it, or,
 for a kind of record with no file in `tests/`, a case whose expected result shows the value arriving;
-a change that stops carrying one removes the line. Until the accounting is deleted, the same change also edits the
-field's entry in `vocab/ccda-accounting.ttl`, as above.
+a change that stops carrying one removes the line.
 
 - **Names.** A template is written once, at the top, as `Name = id`: HL7's name for it (the end of the address of its
   page in the C-CDA implementation guide) and its id. A name stays only if a line is written on it. An element none of

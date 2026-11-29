@@ -21,10 +21,8 @@
       "bridge:findingsQuery": "bridge:findingsQuery",
       "bridge:documentTableQuery": "bridge:documentTableQuery",
       "bridge:table": "bridge:table",
-      "bridge:sourceAccounting": "bridge:sourceAccounting",
       "bridge:carriedFields": "bridge:carriedFields",
-      "bridge:pathOfTypeIdBelowNode": "bridge:pathOfTypeIdBelowNode",
-      "bridge:sourceRecordTypesAreIdentifiers": "bridge:sourceRecordTypesAreIdentifiers"
+      "bridge:pathOfTypeIdBelowNode": "bridge:pathOfTypeIdBelowNode"
     }
   ],
   "@graph": [
@@ -47,7 +45,7 @@
       "identifier": "ccda",
       "name": "C-CDA R2.1 XML",
       "version": "0.1.0",
-      "description": "The Cascade Bridge Adapter for C-CDA R2.1 XML: the package of data a Cascade Bridge runs to turn a C-CDA ClinicalDocument, as a patient portal hands one out, into Cascade records. Import-only. This crate is the adapter's manifest: a Bridge reads the root entity first, for the format id, the source media type, the source schema, the envelope, the detect rule, the document table query, the mappings and the findings queries, the concept maps, the profile the Bridge must offer, the vocabulary repository and the paths, in it, of the ontology and shapes files the adapter is read against, the gap scheme every finding takes its body from, each gap declaring the sh:resultSeverity its findings carry where that is not sh:Info, the source accounting, the list of the fields it carries, and the test manifest.",
+      "description": "The Cascade Bridge Adapter for C-CDA R2.1 XML: the package of data a Cascade Bridge runs to turn a C-CDA ClinicalDocument, as a patient portal hands one out, into Cascade records. Import-only. This crate is the adapter's manifest: a Bridge reads the root entity first, for the format id, the source media type, the source schema, the envelope, the detect rule, the document table query, the mappings and the findings queries, the concept maps, the profile the Bridge must offer, the vocabulary repository and the paths, in it, of the ontology and shapes files the adapter is read against, the gap scheme every finding takes its body from, each gap declaring the sh:resultSeverity its findings carry where that is not sh:Info, the list of the fields it carries, and the test manifest.",
       "datePublished": "2026-10-07",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
@@ -155,12 +153,6 @@
           "@id": "in/sparql/section-findings.rq"
         },
         {
-          "@id": "in/sparql/entry-findings.rq"
-        },
-        {
-          "@id": "in/sparql/concern-act-findings.rq"
-        },
-        {
           "@id": "in/sparql/allergy-findings.rq"
         },
         {
@@ -253,14 +245,10 @@
       "bridge:gapScheme": {
         "@id": "vocab/ccda-gaps.ttl"
       },
-      "bridge:sourceAccounting": {
-        "@id": "vocab/ccda-accounting.ttl"
-      },
       "bridge:carriedFields": {
         "@id": "vocab/ccda-carried.txt"
       },
       "bridge:pathOfTypeIdBelowNode": "*/templateId/@root",
-      "bridge:sourceRecordTypesAreIdentifiers": true,
       "bridge:testManifest": {
         "@id": "fixtures/manifest.ttl"
       },
@@ -309,12 +297,6 @@
         },
         {
           "@id": "in/sparql/section-findings.rq"
-        },
-        {
-          "@id": "in/sparql/entry-findings.rq"
-        },
-        {
-          "@id": "in/sparql/concern-act-findings.rq"
         },
         {
           "@id": "in/sparql/allergy-findings.rq"
@@ -381,9 +363,6 @@
         },
         {
           "@id": "vocab/ccda-gaps.ttl"
-        },
-        {
-          "@id": "vocab/ccda-accounting.ttl"
         },
         {
           "@id": "vocab/ccda-carried.txt"
@@ -494,7 +473,7 @@
       "@type": "bridge:Envelope",
       "name": "document",
       "bridge:docRootElementName": "ClinicalDocument",
-      "description": "A C-CDA as a portal hands it out: the ClinicalDocument is the document element and the one source record, and the mappings make a record of each clinical statement in it; docs/format.md, \"The envelope\"."
+      "description": "A C-CDA as a portal hands it out: the ClinicalDocument is the document element and the one source record, and the mappings make a record of each clinical statement in it; README.md, \"The source format\"."
     },
     {
       "@id": "bridge:sparql-1.1",
@@ -698,16 +677,6 @@
       "encodingFormat": "application/sparql-query"
     },
     {
-      "@id": "in/sparql/entry-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/concern-act-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
       "@id": "in/sparql/allergy-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
@@ -794,11 +763,6 @@
     },
     {
       "@id": "vocab/ccda-gaps.ttl",
-      "@type": "File",
-      "encodingFormat": "text/turtle"
-    },
-    {
-      "@id": "vocab/ccda-accounting.ttl",
       "@type": "File",
       "encodingFormat": "text/turtle"
     },
