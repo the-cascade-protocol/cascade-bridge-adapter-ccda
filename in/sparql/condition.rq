@@ -15,10 +15,9 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #   - the status, from its Problem Status Observation, else, where it states
 #     none, from its concern act's statusCode where that maps to a clinical status.
 # The category is the section's, by its code. Every code of the value and its
-# translations is carried: one in a code system ../../vocab/ccda-code-systems.ttl
-# gives an IRI stem is a cascade:conditionCode IRI, one in another code system a
-# cascade:conditionCodeInOtherSystem literal, as result.rq writes a test's.
-# A code in v3 NullFlavor or FHIR's data-absent-reason, or a nullFlavor on the
+# translations is carried as coding-table.rq carries it: an IRI is a
+# cascade:conditionCode, a literal a cascade:conditionCodeInOtherSystem.
+# An absent reason the table reads, or a nullFlavor on the
 # value, is why the code is absent, not a code: with no other code it is a
 # cascade:absentReasonCode of the version's #absent-conditionCode node, and
 # beside another code it is dropped.
@@ -116,10 +115,9 @@ WHERE {
               ?observation a v3:observation ; ?otS ?ot ; ?ovS ?coded .
               ?ot a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.6" .
               ?coded a v3:value ; xyz:code ?code ; xyz:codeSystem ?codeSystem .
-              FILTER (REPLACE(?codeSystem, "^urn:oid:", "") = "2.16.840.1.113883.6.96")
+              ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?code ; ccda:systemKey "2.16.840.1.113883.6.96" ; ccda:codeKey ?key .
               ?concept skos:inScheme ccda:problemStatuses ; skos:notation ?key ; skos:exactMatch|skos:broadMatch ?match .
               ?match skos:notation ?value .
-              FILTER (?key = LCASE(REPLACE(?code, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
               BIND (cascade:clinicalStatus AS ?p)
               BIND (STRAFTER(STR(?rS), "#_") AS ?at)
               BIND ("1" AS ?tier)
@@ -252,42 +250,27 @@ WHERE {
   }
   UNION
   {
-    {
-      SELECT ?condition ?codeValue ?codeSystem WHERE {
-        { ?condition ?vS ?coded . ?coded a v3:value ; xyz:code ?codeValue ; xyz:codeSystem ?codeSystem . }
-        UNION
-        { ?condition ?vS ?coded . ?coded a v3:value ; ?trS ?translation . ?translation a v3:translation ; xyz:code ?codeValue ; xyz:codeSystem ?codeSystem . }
-      }
-    }
-    ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; void:uriSpace ?stem .
-    FILTER (?systemKey = LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-    FILTER (?systemKey NOT IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"))
-    BIND (cascade:conditionCode AS ?p)
-    BIND (REPLACE(?codeValue, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?trimmedCode)
-    FILTER (?trimmedCode != "")
-    BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?trimmedCode))) AS ?o)
+    { ?condition ?vS ?coding . ?coding a v3:value }
+    UNION
+    { ?condition ?vS ?coded . ?coded a v3:value ; ?trS ?coding . ?coding a v3:translation }
+    ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+    ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:codeCarried ?o .
+    BIND (IF(isIRI(?o), cascade:conditionCode, cascade:conditionCodeInOtherSystem) AS ?p)
   }
   UNION
   {
     {
       SELECT ?condition ?absentReason WHERE {
+        { ?condition ?vS ?coding . ?coding a v3:value }
+        UNION
+        { ?condition ?vS ?coded . ?coded a v3:value ; ?trS ?coding . ?coding a v3:translation }
         {
-          { ?condition ?vS ?coding . ?coding a v3:value }
-          UNION
-          { ?condition ?vS ?coded . ?coded a v3:value ; ?trS ?coding . ?coding a v3:translation }
-          ?coding xyz:code ?stated ; xyz:codeSystem ?codeSystem .
-          ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; void:uriSpace ?stem .
-          FILTER (?systemKey IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"))
-          FILTER (?systemKey = LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-          BIND (REPLACE(?stated, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?trimmed)
-          FILTER (?trimmed != "")
-          BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?trimmed))) AS ?absentReason)
-          FILTER (EXISTS { ?known skos:inScheme ccda:nullFlavors ; skos:exactMatch ?absentReason }
-                  || EXISTS { ?absentReason skos:inScheme ccda:dataAbsentReasons })
+          ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+          ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:absentReason ?absentReason .
         }
         UNION
         {
-          ?condition ?vS ?coded . ?coded a v3:value ; xyz:nullFlavor ?flavour .
+          ?coding a v3:value ; xyz:nullFlavor ?flavour .
           ?flavourConcept skos:inScheme ccda:nullFlavors ; skos:notation ?flavourKey ; skos:exactMatch ?absentReason .
           FILTER (?flavourKey = LCASE(REPLACE(?flavour, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
         }
@@ -298,31 +281,13 @@ WHERE {
         { ?condition ?vS ?coding . ?coding a v3:value }
         UNION
         { ?condition ?vS ?coded . ?coded a v3:value ; ?trS ?coding . ?coding a v3:translation }
-        ?coding xyz:code ?stated ; xyz:codeSystem ?codeSystem .
-        BIND (LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")) AS ?realKey)
-        FILTER (?realKey NOT IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"))
-        FILTER (REGEX(?realKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"))
-        FILTER (REPLACE(?stated, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") != "")
+        ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+        ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:codeCarried ?carried .
       }
     }
     FILTER (!BOUND(?realCode))
     BIND ("#absent-conditionCode" AS ?absentFragment)
     BIND (cascade:conditionCode AS ?absentProperty)
-  }
-  UNION
-  {
-    { ?condition ?vS ?coding . ?coding a v3:value }
-    UNION
-    { ?condition ?vS ?coded . ?coded a v3:value ; ?trS ?coding . ?coding a v3:translation }
-    ?coding xyz:code ?codeValue ; xyz:codeSystem ?codeSystem .
-    BIND (COALESCE(LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")), "") AS ?systemKey)
-    OPTIONAL { ?listed skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; cascade:codingSystemUri ?listedUri . OPTIONAL { ?listed void:uriSpace ?listedStem } }
-    FILTER (!BOUND(?listedStem))
-    BIND (COALESCE(STR(?listedUri), IF(REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"), CONCAT("urn:oid:", ?systemKey), 1/0)) AS ?datatype)
-    BIND (REPLACE(?codeValue, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?otherCode)
-    FILTER (?otherCode != "")
-    BIND (cascade:conditionCodeInOtherSystem AS ?p)
-    BIND (STRDT(?otherCode, IRI(?datatype)) AS ?o)
   }
   BIND (IF(BOUND(?paddedFragment), IRI(CONCAT(STR(?version), ?paddedFragment)), 1/0) AS ?paddedNode)
   BIND (IF(BOUND(?absentFragment), IRI(CONCAT(STR(?version), ?absentFragment)), 1/0) AS ?absentNode)

@@ -113,6 +113,9 @@
         },
         {
           "@id": "in/sparql/reference-table.rq"
+        },
+        {
+          "@id": "in/sparql/coding-table.rq"
         }
       ],
       "bridge:mapping": [
@@ -296,6 +299,9 @@
         },
         {
           "@id": "in/sparql/reference-table.rq"
+        },
+        {
+          "@id": "in/sparql/coding-table.rq"
         },
         {
           "@id": "in/sparql/record.rq"
@@ -651,6 +657,11 @@
     },
     {
       "@id": "in/sparql/reference-table.rq",
+      "@type": "File",
+      "encodingFormat": "application/sparql-query"
+    },
+    {
+      "@id": "in/sparql/coding-table.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

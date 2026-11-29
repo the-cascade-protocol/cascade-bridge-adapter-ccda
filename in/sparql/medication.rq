@@ -24,7 +24,8 @@ PREFIX ccda:    <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #     author time is when the entry was recorded, and medication-findings.rq
 #     reports it.
 # Every RxNorm code, and every NDC, of the drug's code and its translations is
-# carried, whichever comes first, so codes are a branch of their own. An NDC is
+# carried, whichever comes first, so codes are a branch of their own, read as
+# coding-table.rq reads them. An NDC is
 # Cascade's 11-digit code: a C-CDA writes the 10-digit label code with its
 # hyphens, in one of three segmentings the missing digit tells apart, or 11
 # digits. Ten digits with no hyphens, or any other value, are no code, and
@@ -249,43 +250,17 @@ WHERE {
     { ?material ?cS ?coding . ?coding a v3:code }
     UNION
     { ?material ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-    ?coding xyz:code ?statedCode ; xyz:codeSystem ?codeSystem .
-    BIND (REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?codeValue)
-    FILTER (?codeValue != "")
-    VALUES (?systemKey ?p) {
-      ("2.16.840.1.113883.6.88" cascade:rxNormCode)
-      ("2.16.840.1.113883.6.69" cascade:ndcCode)
-    }
-    ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; void:uriSpace ?stem .
-    FILTER (?systemKey = LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-    BIND (IF(?p = cascade:rxNormCode, ?codeValue,
-          IF(REGEX(?codeValue, "^[0-9]{11}$"), ?codeValue,
-          IF(REGEX(?codeValue, "^[0-9]{5}-[0-9]{4}-[0-9]{2}$"), REPLACE(?codeValue, "-", ""),
-          IF(REGEX(?codeValue, "^[0-9]{4}-[0-9]{4}-[0-9]{2}$"), CONCAT("0", REPLACE(?codeValue, "-", "")),
-          IF(REGEX(?codeValue, "^[0-9]{5}-[0-9]{3}-[0-9]{2}$"),
-             CONCAT(SUBSTR(?codeValue, 1, 5), "0", SUBSTR(?codeValue, 7, 3), SUBSTR(?codeValue, 11, 2)),
-          IF(REGEX(?codeValue, "^[0-9]{5}-[0-9]{4}-[0-9]$"),
-             CONCAT(SUBSTR(?codeValue, 1, 5), SUBSTR(?codeValue, 7, 4), "0", SUBSTR(?codeValue, 12, 1)),
-             1/0)))))) AS ?digits)
-    BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?digits))) AS ?o)
-  }
-  UNION
-  {
-    ?medication ?tS ?t . ?t a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.16" .
-    ?medication ?cnS ?consumable . ?consumable a v3:consumable ; ?mpS ?product .
-    ?product a v3:manufacturedProduct ; ?mmS ?material . ?material a v3:manufacturedMaterial .
-    { ?material ?cS ?coding . ?coding a v3:code }
+    ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+    ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten .
+    { ?codeRow ccda:codeCarried ?o ; ccda:systemKey "2.16.840.1.113883.6.88" . BIND (cascade:rxNormCode AS ?p) }
     UNION
-    { ?material ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-    ?coding xyz:code ?codeValue ; xyz:codeSystem ?codeSystem .
-    BIND (COALESCE(LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")), "") AS ?systemKey)
-    OPTIONAL { ?listed skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; cascade:codingSystemUri ?listedUri }
-    BIND (COALESCE(STR(?listedUri), IF(REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"), CONCAT("urn:oid:", ?systemKey), 1/0)) AS ?datatype)
-    FILTER (?datatype NOT IN ("http://www.nlm.nih.gov/research/umls/rxnorm", "http://hl7.org/fhir/sid/ndc"))
-    BIND (REPLACE(?codeValue, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?otherCode)
-    FILTER (?otherCode != "")
-    BIND (cascade:medicationCodeInOtherSystem AS ?p)
-    BIND (STRDT(?otherCode, IRI(?datatype)) AS ?o)
+    { ?codeRow ccda:ndcCarried ?o . BIND (cascade:ndcCode AS ?p) }
+    UNION
+    {
+      ?codeRow ccda:codeTyped ?o ; ccda:systemKey ?systemKey .
+      FILTER (?systemKey NOT IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.69"))
+      BIND (cascade:medicationCodeInOtherSystem AS ?p)
+    }
   }
   BIND (IF(BOUND(?paddedFragment), IRI(CONCAT(STR(?version), ?paddedFragment)), 1/0) AS ?paddedNode)
   BIND (IF(BOUND(?absentFragment), IRI(CONCAT(STR(?version), ?absentFragment)), 1/0) AS ?absentNode)

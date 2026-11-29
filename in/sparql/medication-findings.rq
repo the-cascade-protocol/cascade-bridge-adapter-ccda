@@ -46,8 +46,9 @@ WHERE {
     { ?code xyz:code ?value ; xyz:codeSystem ?codeSystem . }
     UNION
     { ?code ?trS ?translation . ?translation a v3:translation ; xyz:code ?value ; xyz:codeSystem ?codeSystem . }
-    FILTER (REPLACE(?codeSystem, "^urn:oid:", "") = "2.16.840.1.113883.6.69"
-            && !REGEX(?value, "^([0-9]{11}|[0-9]{5}-[0-9]{4}-[0-9]{2}|[0-9]{4}-[0-9]{4}-[0-9]{2}|[0-9]{5}-[0-9]{3}-[0-9]{2}|[0-9]{5}-[0-9]{4}-[0-9])$"))
+    ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?value ; ccda:systemKey "2.16.840.1.113883.6.69" .
+    OPTIONAL { ?codeRow ccda:ndcCarried ?ndc }
+    FILTER (!BOUND(?ndc))
     BIND (ccda:ndcNotNormalised AS ?gap)
     BIND ("" AS ?dosingStep)
   }

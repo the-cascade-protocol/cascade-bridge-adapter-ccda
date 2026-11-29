@@ -12,11 +12,9 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # source states several, the first in document order is carried: the name, read
 # in this order: the narrative its code's originalText references, the
 # originalText's own text, the code's displayName. Every code of the code and its
-# translations is carried: one in a code system
-# ../../vocab/ccda-code-systems.ttl gives an IRI stem is a cascade:procedureCode
-# IRI, one in another code system a cascade:procedureCodeInOtherSystem
-# literal, as result.rq writes a test's. A code in v3 NullFlavor or FHIR's
-# data-absent-reason, or a nullFlavor on the code, is why the code is absent,
+# translations is carried as coding-table.rq carries it: an IRI is a
+# cascade:procedureCode, a literal a cascade:procedureCodeInOtherSystem. An
+# absent reason the table reads, or a nullFlavor on the code, is why the code is absent,
 # not a code: with no other code it is a cascade:absentReasonCode of the
 # version's #absent-procedureCode node, and beside another code it is dropped.
 # The status is not-done where
@@ -146,35 +144,15 @@ WHERE {
   }
   UNION
   {
-    SELECT ?procedure ?otherSystemCode WHERE {
+    SELECT ?procedure ?otherSystemCode ?procedureIri WHERE {
       ?procedure a v3:procedure .
       { ?procedure ?cS ?coding . ?coding a v3:code }
       UNION
       { ?procedure ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-      ?coding xyz:code ?codeValue ; xyz:codeSystem ?codeSystem .
-      BIND (COALESCE(LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")), "") AS ?systemKey)
-      OPTIONAL { ?listed skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; cascade:codingSystemUri ?listedUri . OPTIONAL { ?listed void:uriSpace ?listedStem } }
-      FILTER (!BOUND(?listedStem))
-      BIND (COALESCE(STR(?listedUri), IF(REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"), CONCAT("urn:oid:", ?systemKey), 1/0)) AS ?datatype)
-      BIND (REPLACE(?codeValue, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?otherCode)
-      FILTER (?otherCode != "")
-      BIND (STRDT(?otherCode, IRI(?datatype)) AS ?otherSystemCode)
-    }
-  }
-  UNION
-  {
-    SELECT ?procedure ?procedureIri WHERE {
-      ?procedure a v3:procedure .
-      { ?procedure ?cS ?coding . ?coding a v3:code }
-      UNION
-      { ?procedure ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-      ?coding xyz:code ?statedCode ; xyz:codeSystem ?codeSystem .
-      ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; void:uriSpace ?stem .
-      FILTER (?systemKey = LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-      FILTER (?systemKey NOT IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"))
-      BIND (REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?code_)
-      FILTER (?code_ != "")
-      BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?code_))) AS ?procedureIri)
+      ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+      ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:codeCarried ?carried .
+      BIND (IF(isIRI(?carried), ?carried, 1/0) AS ?procedureIri)
+      BIND (IF(isIRI(?carried), 1/0, ?carried) AS ?otherSystemCode)
     }
   }
   UNION
@@ -182,23 +160,16 @@ WHERE {
     SELECT ?procedure ?codeAbsentReason WHERE {
       {
         SELECT ?procedure ?codeAbsentReason WHERE {
+          { ?procedure ?cS ?coding . ?coding a v3:code }
+          UNION
+          { ?procedure ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
           {
-            { ?procedure ?cS ?coding . ?coding a v3:code }
-            UNION
-            { ?procedure ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-            ?coding xyz:code ?stated ; xyz:codeSystem ?codeSystem .
-            ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; void:uriSpace ?stem .
-            FILTER (?systemKey IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"))
-            FILTER (?systemKey = LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-            BIND (REPLACE(?stated, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?trimmed)
-            FILTER (?trimmed != "")
-            BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?trimmed))) AS ?codeAbsentReason)
-            FILTER (EXISTS { ?known skos:inScheme ccda:nullFlavors ; skos:exactMatch ?codeAbsentReason }
-                    || EXISTS { ?codeAbsentReason skos:inScheme ccda:dataAbsentReasons })
+            ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+            ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:absentReason ?codeAbsentReason .
           }
           UNION
           {
-            ?procedure ?cS ?coded . ?coded a v3:code ; xyz:nullFlavor ?flavour .
+            ?coding a v3:code ; xyz:nullFlavor ?flavour .
             ?flavourConcept skos:inScheme ccda:nullFlavors ; skos:notation ?flavourKey ; skos:exactMatch ?codeAbsentReason .
             FILTER (?flavourKey = LCASE(REPLACE(?flavour, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
           }
@@ -209,11 +180,8 @@ WHERE {
           { ?procedure ?cS ?coding . ?coding a v3:code }
           UNION
           { ?procedure ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-          ?coding xyz:code ?stated ; xyz:codeSystem ?codeSystem .
-          BIND (LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")) AS ?realKey)
-          FILTER (?realKey NOT IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"))
-          FILTER (REGEX(?realKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"))
-          FILTER (REPLACE(?stated, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") != "")
+          ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+          ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:codeCarried ?carried .
         }
       }
       FILTER (!BOUND(?realCode))
