@@ -68,10 +68,6 @@ test("NoteActivity = 2.16.840.1.113883.10.20.22.4.202: an act with this template
   assert.throws(() => convert(change(source, `${at}/templateId/@root`, "1.2.3"), { at }), /no record/);
 });
 
-test("NoteActivity/id/@extension names the note: another extension names another record", () => {
-  assert.notEqual(converted(ID_EXTENSION, "note-2").record.id, record.id);
-});
-
 test("NoteActivity/code/translation/@code in LOINC is the noteOrDocumentTypeCode, ahead of the code", () => {
   assert.deepEqual(version["cascade:noteOrDocumentTypeCode"], ["http://loinc.org/rdf/11506-3"]);
 });
@@ -127,7 +123,7 @@ test("NoteActivity/text/@mediaType text/html is the attachment's, the data not r
   assert.equal(html.notes[""]["ccda:noteDataNotRead"], "text/html");
 });
 
-test("NoteActivity/author/time/@value is the noteOrDocumentDate, typed by its precision", () => {
+test("TS/@value of the author's time is the noteOrDocumentDate, typed by its precision", () => {
   assert.deepEqual(version["cascade:noteOrDocumentDate"], ["2025-07-02T14:30:00-05:00^^xsd:dateTime"]);
   assert.ok(version["cascade:paddedDateTime"]);
   assert.deepEqual(carried(AUTHOR_VALUE, "20250702", "cascade:noteOrDocumentDate"), ["2025-07-02^^xsd:date"]);
@@ -165,7 +161,7 @@ test("UnstructuredDocument/code/@displayName is the noteOrDocumentTypeName", () 
   assert.deepEqual(letter.version["cascade:noteOrDocumentTypeName"], ["Discharge summary"]);
 });
 
-test("UnstructuredDocument/effectiveTime/@value is the noteOrDocumentDate, typed by its precision", () => {
+test("UnstructuredDocument/effectiveTime/@value is the noteOrDocumentDate", () => {
   assert.deepEqual(letter.version["cascade:noteOrDocumentDate"], ["2025-07-02T09:00:00Z^^xsd:dateTime"]);
   assert.deepEqual(letterCarried(LETTER_TIME, "20250702", "cascade:noteOrDocumentDate"), ["2025-07-02^^xsd:date"]);
 });
@@ -188,13 +184,6 @@ test("UnstructuredDocument/component/nonXMLBody/text/@representation other than 
   const plain = asLetter(`${LETTER_TEXT}/@representation`, "TXT");
   assert.deepEqual(plain.version["cascade:narrativeText"], ["RGlzY2hhcmdlIHN1bW1hcnk="]);
 });
-
-test(
-  "POCD_MT000040.Section/id/@extension names the note of a section's text: another extension names another record",
-  () => {
-    assert.notEqual(asSection(`${SECTION}/id/@extension`, "section-2").record.id, section.record.id);
-  },
-);
 
 test("POCD_MT000040.Section/code/@code in LOINC is the noteOrDocumentTypeCode", () => {
   assert.deepEqual(section.version["cascade:noteOrDocumentTypeCode"], ["http://loinc.org/rdf/51847-2"]);

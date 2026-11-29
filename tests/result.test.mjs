@@ -160,12 +160,12 @@ test("ResultObservation/statusCode/@code that the concept map does not hold is r
   assert.deepEqual(unmapped.notes[STATUS_NOTE], { "ccda:resultStatusNotMapped": "weird" });
 });
 
-test("ResultObservation/effectiveTime/@value is the resultClinicallyRelevantTime, typed by its precision", () => {
+test("IVL_TS/@value is the resultClinicallyRelevantTime, typed by its precision", () => {
   assert.deepEqual(version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
   assert.deepEqual(carried(TIME_VALUE, "20250701", "cascade:resultClinicallyRelevantTime"), ["2025-07-01^^xsd:date"]);
 });
 
-test("ResultObservation/effectiveTime/low/@value is the time where the effectiveTime has no value", () => {
+test("IVL_TS/low/@value is the time where the effectiveTime has no value", () => {
   const low = change(noTime, TIME_LOW, "20250101");
   assert.deepEqual(convert(low, { at }).version["cascade:resultClinicallyRelevantTime"], ["2025-01-01^^xsd:date"]);
 });

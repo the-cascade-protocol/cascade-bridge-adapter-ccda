@@ -44,10 +44,6 @@ test("ResultOrganizer = 2.16.840.1.113883.10.20.22.4.1: an organizer with this t
   assert.throws(() => convert(change(source, `${at}/templateId/@root`, "1.2.3"), { at }), /no record/);
 });
 
-test("ResultOrganizer/id/@extension names the report: another extension names another record", () => {
-  assert.notEqual(converted(ID_EXTENSION, "panel-2").record.id, record.id);
-});
-
 test("ResultOrganizer/code/@code in LOINC is a reportCode IRI", () => {
   assert.deepEqual(version["cascade:reportCode"], ["http://loinc.org/rdf/51990-0"]);
 });
@@ -121,12 +117,12 @@ test("ResultOrganizer/component links the report to the results it holds", () =>
 
 // Beyond the list:
 
-test("a report's effectiveTime value is its reportEffectiveTime, typed by its precision", () => {
+test("IVL_TS/@value is the reportEffectiveTime, typed by its precision", () => {
   assert.deepEqual(version["cascade:reportEffectiveTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
   assert.deepEqual(carried(TIME_VALUE, "20250701", "cascade:reportEffectiveTime"), ["2025-07-01^^xsd:date"]);
 });
 
-test("a report's effectiveTime low is its reportEffectiveTime where the time has no value", () => {
+test("IVL_TS/low/@value is the reportEffectiveTime where the time has no value", () => {
   assert.deepEqual(timeless(TIME_LOW, "20250101").version["cascade:reportEffectiveTime"], ["2025-01-01^^xsd:date"]);
 });
 

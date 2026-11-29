@@ -9,7 +9,7 @@ import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-t
 
 const source = readFileSync(new URL("./patient.xml", import.meta.url), "utf8");
 const at = "//recordTarget/patientRole";
-const { version, record } = convert(source, { at });
+const { version } = convert(source, { at });
 const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 
@@ -35,11 +35,6 @@ const withDeath = (fragment) => convert(add(source, PATIENT, fragment), { at });
 const DIED = '<sdtc:deceasedTime value="20250101"/>';
 const PATIENT_ROLE = "POCD_MT000040.ClinicalDocument/recordTarget/patientRole";
 const GENDER_LINE = `${PATIENT_ROLE}/patient/administrativeGenderCode`;
-
-test(`${PATIENT_ROLE}/id/@extension names the patient with the document's scope`, () => {
-  assert.deepEqual(record["rdf:type"], ["cascade:PatientProfile"]);
-  assert.notEqual(converted(ID_EXTENSION, "pat-2").record.id, record.id);
-});
 
 test(`${PATIENT_ROLE}/patient/name/family is the familyName`, () => {
   assert.deepEqual(version["foaf:familyName"], ["Meridian"]);

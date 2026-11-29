@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:sdtc="urn:hl7-org:sdtc">
+  <realmCode code="US"/>
+  <typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/>
+  <templateId root="2.16.840.1.113883.10.20.22.1.1" extension="2015-08-01"/>
+  <id root="2.16.840.1.113883.19.5.99999.1" extension="doc-1"/>
+  <code code="34133-9" codeSystem="2.16.840.1.113883.6.1" displayName="Summarization of Episode Note"/>
+  <title>Organizations</title>
+  <effectiveTime value="20250702090000+0000"/>
+  <confidentialityCode code="N" codeSystem="2.16.840.1.113883.5.25"/>
+  <languageCode code="en-US"/>
+  <recordTarget>
+    <patientRole>
+      <id root="2.16.840.1.113883.19.5.99999.2" extension="pat-1"/>
+      <patient>
+        <name use="L"><given>Ada</given><given>B</given><family>Meridian</family></name>
+        <administrativeGenderCode code="F" codeSystem="2.16.840.1.113883.5.1"/>
+        <birthTime value="19650101"/>
+        <sdtc:deceasedInd value="false"/>
+      </patient>
+    </patientRole>
+  </recordTarget>
+  <author>
+    <time value="20250702090000+0000"/>
+    <assignedAuthor>
+      <id root="2.16.840.1.113883.19.5.99999.7" extension="author-1"/>
+      <representedOrganization>
+        <id root="2.16.840.1.113883.19.5.99999.4" extension="author-org-1"/>
+        <name>Meridian Clinic</name>
+        <addr><streetAddressLine>1 Main St</streetAddressLine><streetAddressLine>Suite 2</streetAddressLine><city>Springfield</city><state>IL</state><postalCode>62701</postalCode><country>US</country></addr>
+      </representedOrganization>
+    </assignedAuthor>
+  </author>
+  <custodian>
+    <assignedCustodian>
+      <representedCustodianOrganization>
+        <id root="2.16.840.1.113883.19.5.99999.3" extension="org-1"/>
+        <name>Meridian Health</name>
+        <addr><streetAddressLine>1 Main St</streetAddressLine><streetAddressLine>Suite 2</streetAddressLine><city>Springfield</city><state>IL</state><postalCode>62701</postalCode><country>US</country></addr>
+      </representedCustodianOrganization>
+    </assignedCustodian>
+  </custodian>
+  <component>
+    <structuredBody>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.6.1"/>
+          <code code="48765-2" codeSystem="2.16.840.1.113883.6.1"/>
+          <title>Allergies</title>
+          <text>None recorded.</text>
+        </section>
+      </component>
+    </structuredBody>
+  </component>
+</ClinicalDocument>
