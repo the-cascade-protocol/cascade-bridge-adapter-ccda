@@ -9,7 +9,7 @@ import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-t
 
 const source = readFileSync(new URL("./patient.xml", import.meta.url), "utf8");
 const at = "//recordTarget/patientRole";
-const { version } = convert(source, { at });
+const { version, notes } = convert(source, { at });
 const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 
@@ -47,6 +47,7 @@ test(`${PATIENT_ROLE}/patient/name/given is the first givenName only`, () => {
 
 test(`${GENDER_LINE}/@code F is female, M male`, () => {
   assert.deepEqual(version["cascade:administrativeGender"], ["female"]);
+  assert.equal(notes[GENDER_NOTE], undefined);
   assert.deepEqual(carried(GENDER_CODE, "M", "cascade:administrativeGender"), ["male"]);
 });
 

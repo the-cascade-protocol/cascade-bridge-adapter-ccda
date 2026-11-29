@@ -345,9 +345,9 @@ WHERE {
       ?coding a v3:value .
     }
     ?coding xyz:code ?codeValue ; xyz:codeSystem ?value .
-    ?codeRow ccda:systemWritten ?value ; ccda:codeWritten ?codeValue ; ccda:systemKey ?systemKey .
-    FILTER (?systemKey NOT IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1", "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12", "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"))
-    BIND (ccda:codeSystemNotMapped AS ?gap)
+    ?codeRow ccda:systemWritten ?value ; ccda:codeWritten ?codeValue ; ccda:codeKey ?codeKey .
+    FILTER NOT EXISTS { ?codeRow ccda:allergenCarried ?allergenCarried }
+    BIND (IF(?codeKey = "", ccda:codeNotCarried, ccda:codeSystemNotMapped) AS ?gap)
   }
   UNION
   {

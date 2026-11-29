@@ -9,7 +9,7 @@ import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-t
 
 const source = readFileSync(new URL("./condition.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
-const { version, record } = convert(source, { at });
+const { version, record, notes } = convert(source, { at });
 const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 const noted = (path, value, place) => converted(path, value).notes[place];
@@ -261,9 +261,10 @@ test("ProblemObservation/@negationInd false is no verificationStatus", () => {
 
 test("ProblemObservation/entryRelationship holds the Problem Status Observation", () => {
   assert.deepEqual(version["cascade:clinicalStatus"], ["active"]);
+  assert.equal(notes[STATUS_NOTE], undefined);
 });
 
-test("ProblemStatus = 2.16.840.1.113883.10.20.22.4.6: its value is clinicalStatus", () => {
+test("ProblemStatus =2.16.840.1.113883.10.20.22.4.6: its value is clinicalStatus", () => {
   assert.deepEqual(carried(STATUS_VALUE, "413322009", "cascade:clinicalStatus"), ["resolved"]);
 });
 

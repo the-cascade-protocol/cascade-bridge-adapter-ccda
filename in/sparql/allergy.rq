@@ -235,8 +235,7 @@ WHERE {
     UNION
     { ?entity ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
     ?coding xyz:code ?codeValue ; xyz:codeSystem ?codeSystem .
-    ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?codeValue ; ccda:systemKey ?systemKey ; ccda:codeCarried ?o .
-    FILTER (?systemKey IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1", "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12", "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"))
+    ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?codeValue ; ccda:allergenCarried ?o .
     BIND (cascade:allergenCode AS ?p)
   }
   UNION
@@ -252,8 +251,7 @@ WHERE {
     UNION
     {
       ?coded xyz:code ?codeValue ; xyz:codeSystem ?codeSystem .
-      ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?codeValue ; ccda:systemKey ?systemKey ; ccda:codeCarried ?o .
-      FILTER (?systemKey IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1", "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12", "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"))
+      ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?codeValue ; ccda:allergenCarried ?o .
       BIND (cascade:reactionManifestationCode AS ?p)
     }
   }

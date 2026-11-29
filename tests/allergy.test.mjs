@@ -255,6 +255,7 @@ test("AllergyIntoleranceObservation/text that is blank is not carried", () => {
 
 test("AllergyIntoleranceObservation/value/@code is allergyType, through the concept map", () => {
   assert.deepEqual(version["cascade:allergyType"], ["allergy"]);
+  assert.equal(notes[TYPE_NOTE], undefined);
 });
 
 test("AllergyIntoleranceObservation/value/@code is allergyCategory, through the concept map", () => {
@@ -362,6 +363,12 @@ test(
     assert.deepEqual(ndc.notes[""]["ccda:codeSystemNotMapped"], NDC);
   },
 );
+
+test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@code of spaces is reported", () => {
+  const blank = allergenCoded("  ", "2.16.840.1.113883.6.88");
+  assert.equal(blank.version["cascade:allergenCode"], undefined);
+  assert.equal(blank.notes[""]["ccda:codeNotCarried"], "2.16.840.1.113883.6.88");
+});
 
 test(
   "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: UNII is carried",
@@ -812,6 +819,12 @@ test("ReactionObservation/value/@codeSystem: an NDC is not carried as a manifest
   const ndc = converted(REACTION_SYSTEM, NDC);
   assert.equal(ndc.version["cascade:reactionManifestationCode"], undefined);
   assert.deepEqual(ndc.notes[""]["ccda:codeSystemNotMapped"], NDC);
+});
+
+test("ReactionObservation/value/@code of spaces is not carried, and is reported", () => {
+  const blank = reactionCoded("  ", SNOMED);
+  assert.equal(blank.version["cascade:reactionManifestationCode"], undefined);
+  assert.equal(blank.notes[""]["ccda:codeNotCarried"], SNOMED);
 });
 
 test("ReactionObservation/value/@codeSystem: RxNorm is carried", () => {

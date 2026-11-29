@@ -15,8 +15,10 @@ PREFIX ccda:    <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # code is absent: it is an absent reason where a list holds it, and otherwise
 # one no list holds. Any other code read is carried as its system's IRI stem and
 # the code, or typed where the system has no stem. An NDC is also carried as
-# its 11 digits, where it is in one of the segmentings medication.rq names. A
-# row is named by the system and the code as written.
+# its 11 digits, where it is in one of the segmentings medication.rq names, and
+# as an allergy's allergen or reaction manifestation where its system is one of
+# the eight an allergy carries. A row is named by the system and the code as
+# written.
 
 CONSTRUCT {
   ?row ccda:systemWritten ?system ;
@@ -27,6 +29,7 @@ CONSTRUCT {
     ccda:codeTyped ?typed ;
     ccda:codeCarried ?carried ;
     ccda:ndcCarried ?ndc ;
+    ccda:allergenCarried ?allergen ;
     ccda:absentReason ?absentReason ;
     ccda:absentReasonNotListed ?notListed .
 }
@@ -46,8 +49,11 @@ WHERE {
   BIND (?systemKey IN ("2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048") AS ?saysWhyAbsent)
   BIND (IF(?saysWhyAbsent, 1/0, IF(BOUND(?stem), IRI(CONCAT(?stem, ENCODE_FOR_URI(?read))), ?typed)) AS ?carried)
   BIND (IF(?saysWhyAbsent, IRI(CONCAT(?stem, ENCODE_FOR_URI(?read))), 1/0) AS ?stated)
-  BIND (EXISTS { ?known skos:inScheme ccda:nullFlavors ; skos:exactMatch ?stated }
-        || EXISTS { ?stated skos:inScheme ccda:dataAbsentReasons } AS ?listedReason)
+  BIND (BOUND(?stated) && (EXISTS { ?known skos:inScheme ccda:nullFlavors ; skos:exactMatch ?stated }
+        || EXISTS { ?stated skos:inScheme ccda:dataAbsentReasons }) AS ?listedReason)
+  BIND (IF(?systemKey IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1",
+                          "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12",
+                          "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"), ?carried, 1/0) AS ?allergen)
   BIND (IF(?listedReason, ?stated, 1/0) AS ?absentReason)
   BIND (IF(BOUND(?stated) && !?listedReason, ?read, 1/0) AS ?notListed)
   BIND (IF(?systemKey != "2.16.840.1.113883.6.69", 1/0,
