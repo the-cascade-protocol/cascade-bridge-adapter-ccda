@@ -159,3 +159,30 @@ test("a second author's organization naming the first's with a name the record l
   const reported = convert(twice, { at: AUTHOR }).notes[SECOND_AUTHOR_PLACE];
   assert.deepEqual(reported, { "ccda:duplicateOrganizationNotCarried": `author-org-1^^urn:oid:${ROLES[1].root}` });
 });
+
+const attribution = (document) => convert(document, { at: CUSTODIAN }).document;
+const roleOf = ({ associations }, role) => associations.filter((one) => one.role === role).map((one) => one.agent);
+const custodied = convert(custodianAuthor, { at: CUSTODIAN });
+
+test("a document whose author's organization is its custodian is attributed to that one organization", () => {
+  assert.deepEqual(custodied.document.attributedTo, [custodied.record.id]);
+});
+
+test("a document whose author's organization is its custodian names it in the custodian's role", () => {
+  assert.deepEqual(roleOf(custodied.document, "cascade:CustodianRole"), [custodied.record.id]);
+});
+
+test("a document whose author's organization is its custodian names it in the author's role", () => {
+  assert.deepEqual(roleOf(custodied.document, "cascade:AuthorRole"), [custodied.record.id]);
+});
+
+test("a document with two organizations is attributed to both, each in its own role", () => {
+  const both = attribution(source);
+  assert.equal(new Set(both.attributedTo).size, 2);
+  assert.notDeepEqual(roleOf(both, "cascade:CustodianRole"), roleOf(both, "cascade:AuthorRole"));
+});
+
+test("a document with no author organization is attributed to its custodian alone", () => {
+  const custodianOnly = change(source, "/ClinicalDocument/author/assignedAuthor/representedOrganization", undefined);
+  assert.deepEqual(attribution(custodianOnly).associations.map((one) => one.role), ["cascade:CustodianRole"]);
+});

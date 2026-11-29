@@ -6,7 +6,5 @@
 # ro-crate-metadata.json, so git must never normalise them.
 schema/**             -text
 fixtures/in/**        -text
-fixtures/expected/**  -text
-fixtures/findings/**  -text
 fixtures/facts/**     -text
 bench/*.gz            -text

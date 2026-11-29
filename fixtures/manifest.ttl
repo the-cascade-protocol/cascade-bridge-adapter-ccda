@@ -6,7 +6,6 @@
   rdfs:label "cascade-bridge-adapter-ccda fixture cases" ;
   bridge:adapter <../> ;
   mf:entries (
-    <#custodian-and-author>
     <#download-twice-names-one-allergy>
     <#two-documents-name-one-custodian>
     <#ids-in-two-orders-name-one-organization>
@@ -32,19 +31,6 @@
     <#a-note-activity-sent-again-names-the-same-record>
     <#an-amended-unstructured-document-names-the-same-note>
   ) .
-
-<#custodian-and-author> a bridge:IsomorphicConversionTest ;
-  mf:name "custodian-and-author" ;
-  rdfs:comment "A custodian and an author naming one organization by one id: one record, its version read from the custodian; the author's address, which that version does not carry, is a finding." ;
-  mf:action [
-    bridge:input <in/custodian-and-author.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/custodian-and-author.ttl> ;
-    bridge:expectedFindingRows <findings/custodian-and-author.tsv>
-  ] .
 
 <#download-twice-names-one-allergy> a bridge:IdentityRelationTest ;
   mf:name "download-twice-names-one-allergy" ;

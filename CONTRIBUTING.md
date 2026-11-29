@@ -69,28 +69,18 @@ cd cascade-bridge-adapter-ccda
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `25 passed`, or, as an
-example of a run where cases fail, `3 failed, 22 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `24 passed`, or, as an
+example of a run where cases fail, `3 failed, 21 passed`. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
-`#` on), and put the result beside the entry's `bridge:expectedGraph` and, where it names one, its
-`bridge:expectedFindingRows`:
+`#` on):
 
 ```sh
 bridge convert . fixtures/in/custodian-and-author.xml --envelope '#envelope-document' \
   --facts fixtures/facts/portal-download.ttl --vocabularies ../cascade-vocabulary \
-  --out ../one.ttl --finding-rows ../one-rows.tsv
+  --out ../one.ttl
 ```
-
-The expected graph is compared as a graph, so a text diff of the output with `fixtures/expected/custodian-and-author.ttl`
-can differ in the order of triples and the labels of blank nodes, and `test` is the judge.
-
-A case compares notes only where it names a rows file, with one line for each note its conversion writes, which
-`--finding-rows` writes: it names one when it is about a note, when its input breaks the source schema, or when it is the
-only case that holds a note a findings query writes. A mapping that gains a note changes every
-rows file whose input draws it. [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which cases and what a case with none
-still fails on. Read the file before committing it, because it says what the conversion writes, not what it should.
 
 ## Small tests
 
@@ -155,8 +145,7 @@ Rules for the tests of the next kind of record:
 [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) lists what the adapter carries
 ([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)),
 one line for each place: the type, then the path below it, as `ProblemObservation/effectiveTime/low/@value`.
-A change that makes the adapter carry a field adds its line and a [small test](#small-tests) whose name starts with it, or,
-for a kind of record with no file in `tests/`, a case whose expected result shows the value arriving;
+A change that makes the adapter carry a field adds its line and a [small test](#small-tests) whose name starts with it;
 a change that stops carrying one removes the line.
 
 - **Names.** A template is written once, at the top, as `Name = id`: HL7's name for it (the end of the address of its

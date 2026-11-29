@@ -62,7 +62,7 @@ schema/                  HL7's CDA schema with the SDTC extensions, byte for byt
 in/sparql/               the detect rule, the mappings and the findings queries
 vocab/                   this adapter's own namespace: its gap scheme, the list of what it carries and concept maps
 views/                   the records-layer views the comparison with cascade-cli ran
-fixtures/                the test manifest, its inputs, the expected graphs, and the rows of the notes some tests hold
+fixtures/                the test manifest and its inputs
 bench/                   the inputs a benchmark harness runs on, and what it measures on each
 .github/workflows/       runs the specification's checks; no logic of its own
 ```
