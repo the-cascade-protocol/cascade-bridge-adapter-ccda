@@ -190,6 +190,26 @@ test("ImmunizationMedicationInformation/manufacturedMaterial/code with no code s
   assert.equal(convert(unsystemed, { at }).notes[""]["ccda:codeNotCarried"], "140");
 });
 
+test("ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem that is no OID is reported, not carried", () => {
+  assert.deepEqual(carried(CODE_SYSTEM, "CVX", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
+  assert.equal(converted(CODE_SYSTEM, "CVX").notes[""]["ccda:codeNotCarried"], "CVX");
+});
+
+test("ImmunizationMedicationInformation/manufacturedMaterial/code with a system and no code is reported, not carried", () => {
+  assert.deepEqual(carried(CODE_VALUE, undefined, "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
+  assert.equal(converted(CODE_VALUE, undefined).notes[""]["ccda:codeNotCarried"], CVX);
+});
+
+test("ImmunizationMedicationInformation/manufacturedMaterial/code/@code of blanks is reported, not carried", () => {
+  assert.deepEqual(carried(CODE_VALUE, "  ", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
+  assert.equal(converted(CODE_VALUE, "  ").notes[""]["ccda:codeNotCarried"], CVX);
+});
+
+test("ImmunizationMedicationInformation/manufacturedMaterial/code/translation with no code system is reported, not carried", () => {
+  assert.deepEqual(carried(TRANSLATION_SYSTEM, undefined, "cascade:vaccineCode"), [`${CODES}/cvx/140`]);
+  assert.equal(converted(TRANSLATION_SYSTEM, undefined).notes[""]["ccda:codeNotCarried"], "141");
+});
+
 test("ImmunizationMedicationInformation/manufacturedMaterial/lotNumberText is vaccineLotNumber", () => {
   assert.deepEqual(version["cascade:vaccineLotNumber"], ["LOT-4471"]);
   assert.equal(convert(change(source, LOT, undefined), { at }).version["cascade:vaccineLotNumber"], undefined);
