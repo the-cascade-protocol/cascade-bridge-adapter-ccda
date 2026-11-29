@@ -20,6 +20,18 @@ test("ED/reference/@value with no # reads nothing and is reported on the entry",
   assert.deepEqual(pointing("row1").notes[ENTRY], { "ccda:referenceReadsNothing": "row1" });
 });
 
+test("ED/reference/@value that is a bare # reads nothing and is reported", () => {
+  assert.deepEqual(pointing("#").notes[ENTRY], { "ccda:referenceReadsNothing": "#" });
+});
+
+test("ED/reference/@value to an ID no element holds reads nothing and is reported", () => {
+  assert.deepEqual(pointing("#nowhere").notes[ENTRY], { "ccda:referenceReadsNothing": "#nowhere" });
+});
+
+test("ED/reference/@value that reads nothing carries no narrativeText", () => {
+  assert.equal(pointing("#nowhere").version["cascade:narrativeText"], undefined);
+});
+
 test("ED/reference/@value that points into another file reads nothing and is reported", () => {
   assert.deepEqual(pointing("other.xml#row1").notes[ENTRY], { "ccda:referenceReadsNothing": "other.xml#row1" });
 });
