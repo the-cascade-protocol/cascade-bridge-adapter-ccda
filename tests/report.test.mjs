@@ -1,0 +1,141 @@
+// How each field of a C-CDA result organizer, a report, is mapped: a test for each line of vocab/ccda-carried.txt that
+// a result organizer reaches, its name starting with that line. tests/report.xml is converted once; a test that needs
+// the document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the
+// Bridge's small-tests.mjs take them, and a note's place is written relative to the report ("statusCode/@code").
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+
+const source = readFileSync(new URL("./report.xml", import.meta.url), "utf8");
+const at = "//entry/organizer";
+const { version, record, notes } = convert(source, { at });
+const converted = (path, value) => convert(change(source, path, value), { at });
+const carried = (path, value, term) => converted(path, value).version[term];
+
+// The places a test sets or removes, written once.
+const ID_EXTENSION = `${at}/id/@extension`;
+const CODE_CODE = `${at}/code/@code`;
+const CODE_SYSTEM = `${at}/code/@codeSystem`;
+const CODE_NAME = `${at}/code/@displayName`;
+const TRANSLATION_SYSTEM = `${at}/code/translation/@codeSystem`;
+const TEXT = `${at}/sdtc:text`;
+const STATUS = `${at}/statusCode/@code`;
+const TIME = `${at}/effectiveTime`;
+const TIME_VALUE = `${TIME}/@value`;
+const TIME_LOW = `${TIME}/low/@value`;
+const TIME_FLAVOR = `${TIME}/@nullFlavor`;
+const TIME_LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
+
+// A note's place, relative to the report.
+const STATUS_NOTE = "statusCode/@code";
+
+const LOINC = "2.16.840.1.113883.6.1";
+const CPT = "2.16.840.1.113883.6.12";
+const CPT_URI = "http://www.ama-assn.org/go/cpt";
+const NULL_FLAVORS = "https://ns.cascadeprotocol.org/codes/nullflavor";
+
+// Documents with one thing changed, used by several tests.
+const noTime = change(source, TIME_VALUE, undefined);
+const timeless = (path, value) => convert(change(noTime, path, value), { at });
+
+test("ResultOrganizer = 2.16.840.1.113883.10.20.22.4.1: an organizer with this template is a diagnostic report", () => {
+  assert.deepEqual(record["rdf:type"], ["cascade:DiagnosticReport"]);
+  assert.throws(() => convert(change(source, `${at}/templateId/@root`, "1.2.3"), { at }), /no record/);
+});
+
+test("ResultOrganizer/id/@extension names the report: another extension names another record", () => {
+  assert.notEqual(converted(ID_EXTENSION, "panel-2").record.id, record.id);
+});
+
+test("ResultOrganizer/code/@code in LOINC is a reportCode IRI", () => {
+  assert.deepEqual(version["cascade:reportCode"], ["http://loinc.org/rdf/51990-0"]);
+});
+
+test(
+  "ResultOrganizer/code/@codeSystem other than LOINC or SNOMED CT is a reportCodeInOtherSystem typed by its URI",
+  () => {
+    const other = converted(CODE_SYSTEM, CPT).version;
+    assert.deepEqual(other["cascade:reportCodeInOtherSystem"], [`1234^^${CPT_URI}`, `51990-0^^${CPT_URI}`]);
+    assert.equal(other["cascade:reportCode"], undefined);
+  },
+);
+
+test("ResultOrganizer/code/translation/@code in another system is a reportCodeInOtherSystem", () => {
+  assert.deepEqual(version["cascade:reportCodeInOtherSystem"], [`1234^^${CPT_URI}`]);
+});
+
+test("ResultOrganizer/code/translation/@codeSystem in LOINC is a reportCode IRI", () => {
+  const both = carried(TRANSLATION_SYSTEM, LOINC, "cascade:reportCode");
+  assert.deepEqual(both, ["http://loinc.org/rdf/1234", "http://loinc.org/rdf/51990-0"]);
+});
+
+test("ResultOrganizer/code/@displayName is the reportName", () => {
+  assert.deepEqual(version["cascade:reportName"], ["Basic metabolic panel"]);
+  assert.equal(carried(CODE_NAME, undefined, "cascade:reportName"), undefined);
+});
+
+test("ResultOrganizer/code/@code removed leaves no reportCode", () => {
+  assert.equal(carried(CODE_CODE, undefined, "cascade:reportCode"), undefined);
+});
+
+test("ResultOrganizer/sdtc:text that references the narrative is the narrativeText", () => {
+  assert.deepEqual(version["cascade:narrativeText"], ["Basic panel"]);
+});
+
+test("ResultOrganizer/sdtc:text with its own text and no reference is the narrativeText", () => {
+  const inline = change(change(source, `${TEXT}/reference`, undefined), TEXT, "Inline panel");
+  assert.deepEqual(convert(inline, { at }).version["cascade:narrativeText"], ["Inline panel"]);
+});
+
+test("ResultOrganizer/statusCode/@code completed is the workflowStatus final", () => {
+  assert.deepEqual(version["cascade:workflowStatus"], ["final"]);
+});
+
+test("ResultOrganizer/statusCode/@code that the concept map does not hold is reported, not carried", () => {
+  const aborted = converted(STATUS, "aborted");
+  assert.equal(aborted.version["cascade:workflowStatus"], undefined);
+  assert.deepEqual(aborted.notes[STATUS_NOTE], { "ccda:reportStatusNotMapped": "aborted" });
+});
+
+test("ResultOrganizer/effectiveTime/@nullFlavor is the reason the report's time is absent", () => {
+  const unknown = timeless(TIME_FLAVOR, "UNK");
+  assert.equal(unknown.absent["cascade:reportEffectiveTime"], `${NULL_FLAVORS}/UNK`);
+  assert.equal(unknown.version["cascade:reportEffectiveTime"], undefined);
+});
+
+test("ResultOrganizer/effectiveTime/low/@nullFlavor is the reason the report's time is absent", () => {
+  assert.equal(timeless(TIME_LOW_FLAVOR, "NI").absent["cascade:reportEffectiveTime"], `${NULL_FLAVORS}/NI`);
+});
+
+test("ResultOrganizer/effectiveTime/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
+  const odd = timeless(TIME_LOW_FLAVOR, "XX");
+  assert.deepEqual(odd.notes[""], { "ccda:nullFlavorNotListed": "XX" });
+  assert.deepEqual(odd.absent, {});
+});
+
+test("ResultOrganizer/component links the report to the results it holds", () => {
+  assert.equal(version["obo:RO_0002351"].length, 1);
+  assert.equal(convert(change(source, `${at}/component`, undefined), { at }).version["obo:RO_0002351"], undefined);
+});
+
+// Beyond the list:
+
+test("a report's effectiveTime value is its reportEffectiveTime, typed by its precision", () => {
+  assert.deepEqual(version["cascade:reportEffectiveTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
+  assert.deepEqual(carried(TIME_VALUE, "20250701", "cascade:reportEffectiveTime"), ["2025-07-01^^xsd:date"]);
+});
+
+test("a report's effectiveTime low is its reportEffectiveTime where the time has no value", () => {
+  assert.deepEqual(timeless(TIME_LOW, "20250101").version["cascade:reportEffectiveTime"], ["2025-01-01^^xsd:date"]);
+});
+
+test("a report's code in SNOMED CT is a reportCode IRI under SNOMED CT's stem", () => {
+  assert.ok(carried(CODE_SYSTEM, "2.16.840.1.113883.6.96", "cascade:reportCode").includes("http://snomed.info/id/51990-0"));
+});
+
+test("a report's time with no seconds is typed to the second and its written form kept", () => {
+  const padded = converted(TIME_VALUE, "202507010830+0000");
+  assert.deepEqual(padded.version["cascade:reportEffectiveTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
+  assert.ok(padded.version["cascade:paddedDateTime"]);
+});

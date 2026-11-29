@@ -536,3 +536,13 @@ test("a result time with no seconds is typed to the second and its written form 
   assert.deepEqual(padded.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
   assert.ok(padded.version["cascade:paddedDateTime"]);
 });
+
+test("a reference range with a low bound only is written >= the bound with its unit", () => {
+  const above = convert(change(noRangeText, RANGE_HIGH, undefined), { at });
+  assert.deepEqual(above.version["cascade:referenceRangeText"], [">=3.5 mmol/L"]);
+});
+
+test("a reference range with a high bound only is written <= the bound with its unit", () => {
+  const below = convert(change(noRangeText, RANGE_LOW, undefined), { at });
+  assert.deepEqual(below.version["cascade:referenceRangeText"], ["<=5.1 mmol/L"]);
+});

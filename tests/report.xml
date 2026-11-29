@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:sdtc="urn:hl7-org:sdtc">
+  <realmCode code="US"/>
+  <typeId root="2.16.840.1.113883.1.3" extension="POCD_HD000040"/>
+  <templateId root="2.16.840.1.113883.10.20.22.1.1" extension="2015-08-01"/>
+  <id root="2.16.840.1.113883.19.5.99999.1" extension="doc-1"/>
+  <code code="34133-9" codeSystem="2.16.840.1.113883.6.1" displayName="Summarization of Episode Note"/>
+  <title>Report</title>
+  <effectiveTime value="20250702090000+0000"/>
+  <confidentialityCode code="N" codeSystem="2.16.840.1.113883.5.25"/>
+  <languageCode code="en-US"/>
+  <recordTarget>
+    <patientRole>
+      <id root="2.16.840.1.113883.19.5.99999.2" extension="pat-1"/>
+      <patient>
+        <name><given>Ada</given><family>Meridian</family></name>
+        <administrativeGenderCode code="F" codeSystem="2.16.840.1.113883.5.1"/>
+        <birthTime value="19650101"/>
+      </patient>
+    </patientRole>
+  </recordTarget>
+  <author>
+    <time value="20250702090000+0000"/>
+    <assignedAuthor>
+      <id root="2.16.840.1.113883.19.5.99999.7" extension="author-1"/>
+    </assignedAuthor>
+  </author>
+  <custodian>
+    <assignedCustodian>
+      <representedCustodianOrganization>
+        <id root="2.16.840.1.113883.19.5.99999.3" extension="org-1"/>
+        <name>Meridian Health</name>
+      </representedCustodianOrganization>
+    </assignedCustodian>
+  </custodian>
+  <component>
+    <structuredBody>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.3.1" extension="2015-08-01"/>
+          <code code="30954-2" codeSystem="2.16.840.1.113883.6.1" displayName="Relevant diagnostic tests/laboratory data"/>
+          <title>Report</title>
+          <text>
+            <table>
+              <tbody>
+                <tr ID="panel1"><td ID="panelName1">Basic panel</td></tr>
+                <tr ID="result1"><td ID="testName1">Potassium</td><td ID="range1">3.5 to 5.1</td><td ID="comment1">Hemolyzed sample</td></tr>
+              </tbody>
+            </table>
+          </text>
+          <entry typeCode="DRIV">
+            <organizer classCode="BATTERY" moodCode="EVN">
+              <templateId root="2.16.840.1.113883.10.20.22.4.1" extension="2015-08-01"/>
+              <id root="2.16.840.1.113883.19.5.99999.6" extension="panel-1"/>
+              <code code="51990-0" codeSystem="2.16.840.1.113883.6.1" displayName="Basic metabolic panel">
+                <translation code="1234" codeSystem="2.16.840.1.113883.6.12" displayName="Panel by CPT"/>
+              </code>
+              <statusCode code="completed"/>
+              <effectiveTime value="20250701083000+0000"/>
+              <sdtc:text><reference value="#panelName1"/></sdtc:text>
+              <component>
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.22.4.2" extension="2015-08-01"/>
+                  <id root="2.16.840.1.113883.19.5.99999.5" extension="result-1"/>
+                  <code code="2823-3" codeSystem="2.16.840.1.113883.6.1" displayName="Potassium [Moles/volume] in Serum or Plasma">
+                    <originalText><reference value="#testName1"/></originalText>
+                    <translation code="59573005" codeSystem="2.16.840.1.113883.6.96" displayName="Potassium"/>
+                  </code>
+                  <text><reference value="#comment1"/></text>
+                  <statusCode code="completed"/>
+                  <effectiveTime value="20250701083000+0000"/>
+                  <value xsi:type="PQ" value="5.4" unit="mmol/L"/>
+                  <interpretationCode code="H" codeSystem="2.16.840.1.113883.5.83">
+                    <translation code="HH" codeSystem="2.16.840.1.113883.5.83"/>
+                  </interpretationCode>
+                  <referenceRange>
+                    <observationRange>
+                      <text><reference value="#range1"/></text>
+                      <value xsi:type="IVL_PQ">
+                        <low value="3.5" unit="mmol/L"/>
+                        <high value="5.1" unit="mmol/L"/>
+                      </value>
+                      <interpretationCode code="N" codeSystem="2.16.840.1.113883.5.83"/>
+                    </observationRange>
+                  </referenceRange>
+                </observation>
+              </component>
+            </organizer>
+          </entry>
+        </section>
+      </component>
+    </structuredBody>
+  </component>
+</ClinicalDocument>
