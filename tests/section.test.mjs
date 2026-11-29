@@ -26,6 +26,9 @@ const COMMENT = `<entryRelationship typeCode="SUBJ"><act classCode="ACT" moodCod
   <text><reference value="#row2"/></text></act></entryRelationship>`;
 const SOCIAL_HISTORY = `<entry><observation classCode="OBS" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.38"/><text><reference value="#row2"/></text></observation></entry>`;
+const SECOND_PLACE = "/ClinicalDocument/component/structuredBody/component[2]/section";
+const SAME_WORDS = `<component><section><code code="47519-4" codeSystem="2.16.840.1.113883.6.1"/>
+  <text>Lead-in.</text></section></component>`;
 const SECOND_SECTION = `<component><section><code code="51847-2" codeSystem="2.16.840.1.113883.6.1"/>
   <text>Second section.</text></section></component>`;
 const SECOND_PROCEDURE = `<entry><procedure classCode="PROC" moodCode="EVN">
@@ -118,6 +121,15 @@ test("POCD_MT000040.Section/title of a section that makes a note is the note's, 
 });
 
 // Beyond the list:
+
+test("two sections of one code and one kept text are one note, the second's version not kept", () => {
+  const same = add(change(change(source, `${SECTION}/id`, undefined), "//text[@ID='text1']", "Lead-in."), "//structuredBody", SAME_WORDS);
+  assert.match(note(same).notes[SECOND_PLACE]["bridge:versionNotKept"], /^ni:/);
+});
+
+test("a section with an empty text makes no note", () => {
+  assert.throws(() => note(add(change(source, `${SECTION}/text`, undefined), SECTION, "<text/>")), /no record/);
+});
 
 test("a section with no text makes no note", () => {
   assert.throws(() => note(change(source, `${SECTION}/text`, undefined)), /no record/);

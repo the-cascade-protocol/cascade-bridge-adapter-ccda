@@ -348,3 +348,7 @@ test("ProblemObservation/value/@code: a reason in each code system is carried, b
   const both = convert(add(change(change(alone, CODE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), VALUE, ASKED), { at });
   assert.deepEqual(reasonsOf(both), [`${CODES}/data-absent-reason/asked-unknown`, `${CODES}/nullflavor/UNK`]);
 });
+
+test("ProblemConcernAct/id is not read: the condition is named by its own id", () => {
+  assert.equal(convert(change(source, `${ACT}/id/@extension`, "concern-2"), { at }).record.id, record.id);
+});

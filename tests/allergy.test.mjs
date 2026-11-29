@@ -887,3 +887,7 @@ test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/co
   const rxnorm = carried(ENTITY_SYSTEM, "urn:oid:2.16.840.1.113883.6.88", "cascade:allergenCode");
   assert.ok(rxnorm.includes(RXNORM_CODEINE));
 });
+
+test("AllergyConcernAct/id is not read: the allergy is named by its own id", () => {
+  assert.equal(converted(`${ACT}/id/@extension`, "concern-2").record.id, record.id);
+});
