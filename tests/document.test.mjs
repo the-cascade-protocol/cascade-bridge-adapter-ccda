@@ -115,3 +115,11 @@ test("a document with no recordTarget links no entry to a patient, and says ther
   assert.equal(unlinked.version["cascade:patient"], undefined);
   assert.equal(unlinked.notes[""]["ccda:patientOfStatementNotStated"], "0^^xsd:integer");
 });
+
+test("a document whose header claims the US Realm Header is detected as a C-CDA", () => {
+  assert.equal(converted(source).detected, true);
+});
+
+test("a CDA whose header does not claim the US Realm Header is not detected, though it is converted", () => {
+  assert.equal(converted(change(source, `${DOCUMENT}/templateId/@root`, "1.2.3")).detected, false);
+});
