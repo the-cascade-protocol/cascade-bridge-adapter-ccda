@@ -200,7 +200,7 @@ test("POCD_MT000040.Section/text/** is the narrativeText, a line for each block"
 });
 
 test("POCD_MT000040.Section/entry whose text references all of a section's text leaves no note of the section", () => {
-  assert.throws(() => convert(source, { at: "//structuredBody/component[1]/section" }), /no record/);
+  assert.throws(() => convert(source, { at: "//structuredBody/component/section" }), /no record/);
 });
 
 // Beyond the list:
