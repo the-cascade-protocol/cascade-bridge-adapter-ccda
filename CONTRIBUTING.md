@@ -141,6 +141,32 @@ When the vocabulary has the term, write the mapping in `in/sparql/`, change the 
 `bridge:carriedAs`, and add a test input that holds the place
 ([`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says how an input is added). Survey again: the place is no longer listed.
 
+## Say what the adapter carries
+
+[`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) lists what the adapter carries
+([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)),
+one line for each place: the type, then the path below it, as `ProblemObservation/effectiveTime/low/@value`.
+A change that makes the adapter carry a field adds its line and a test whose expected result shows the value arriving;
+a change that stops carrying one removes the line. Until the accounting is deleted, the same change also edits the
+field's entry in `vocab/ccda-accounting.ttl`, as above.
+
+- **Names.** A template is written once, at the top, as `Name = id`: HL7's name for it (the end of the address of its
+  page in the C-CDA implementation guide) and its id. A name stays only if a line is written on it. An element none of
+  whose template ids the list names is judged by the lines of its schema type (`POCD_MT000040.Section/...` for any
+  section), and is one row only when none of them reaches anything in it. Lines of a schema type are for what every
+  element of that type carries; the list has them only for `ClinicalDocument` and `Section`.
+- **A new template a mapping reads through** needs its `Name = id` line and a line that reaches it, the holder above it
+  (`AllergyConcernAct/entryRelationship`); without the second, its fields count wherever they appear.
+- **Steps** take the schema's prefix (`sdtc:deceasedInd`); an attribute is `@name`.
+- **The two `*` lines** carry every template's version (`*/templateId/@extension`) and every `xsi:type`
+  (`*/@xsi:type`), once, instead of a line for each place.
+- **The data-type lines** (`II/@root`, `II/@nullFlavor`, `IVL_TS/@value`, `ED/reference/@value`) apply inside every
+  field the list reaches whose declared type is that type. A line is written on a type only where every place the list
+  reaches it carries the field. `II/@nullFlavor` is there because every id the adapter reads is read for whether it is
+  used.
+- **`/**`** is on `POCD_MT000040.Section/text` alone: a section's narrative is carried whole, and its markup attributes
+  (`styleCode`, `border`, `width`) are not listed.
+
 ## What a pull request must pass
 
 CI runs on every pull request. Both of these are required status checks on `main`, so do not rename a job.

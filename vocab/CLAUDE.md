@@ -45,6 +45,11 @@ A body a findings query constructs is a gap of this scheme, so a findings query,
 the `fixtures/findings/` files and `ro-crate-metadata.json` change in the same
 commit. A gap nothing names at all, no query and no entry, is dead, and goes.
 
+## The list of carried fields says what the adapter carries
+
+`ccda-carried.txt` is the file the crate names as `bridge:carriedFields`. How a line is written and when a change
+edits it: [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries).
+
 ## A verdict on a path is read, never inferred from its name
 
 The source accounting holds one `bridge:PathEntry` for each path a mapping

@@ -69,6 +69,11 @@ Each rows file is an entity of the crate with the media type `text/tab-separated
 An identity relation names a record by its arrival's selector, the clinical
 statement's XPath from the document element.
 
+## A test shows a carried field arriving
+
+A change that makes the adapter carry a field adds its line to `../vocab/ccda-carried.txt` and a test whose expected
+result shows the value arriving: [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries) says how.
+
 ## Checks CI cannot run
 
 - Each `sameAs` copy is byte-identical to conformance. Compare against the
