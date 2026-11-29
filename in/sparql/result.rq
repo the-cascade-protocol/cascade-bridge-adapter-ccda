@@ -2,7 +2,6 @@ PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX xsi:      <http://www.w3.org/2001/XMLSchema-instance>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
-PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -35,13 +34,11 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # A narrative element is read whole, its text with element breaks, each break
 # and run of whitespace one space; one holding no text falls through to the next of these, as does a
 # reference to an ID two elements hold or one with no '#'.
-# The test's code and each translation is carried, every one: one in LOINC or
-# SNOMED CT as a cascade:testCode IRI, in the IRI space the vocabulary names;
-# one in another code system as a cascade:testCodeInOtherSystem literal typed by
-# the system's FHIR URI where ../../vocab/ccda-code-systems.ttl lists its OID,
-# else by urn:oid: and the OID. Every interpretation
-# flag, and each translation of one, in HL7 ObservationInterpretation is a
-# cascade:resultInterpretationCode IRI, its code as written; one in another
+# The test's code and each translation is carried, every one, read as
+# coding-table.rq reads it: one in LOINC or SNOMED CT as a cascade:testCode
+# IRI; one in another code system as a cascade:testCodeInOtherSystem literal.
+# Every interpretation flag, and each translation of one, in HL7
+# ObservationInterpretation is a cascade:resultInterpretationCode IRI; one in another
 # code system is a finding of result-findings.rq. A time is read as time-table.rq
 # reads it.
 #
@@ -303,29 +300,12 @@ WHERE {
         { ?result ?cS ?coding . ?coding a v3:code }
         UNION
         { ?result ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-        ?coding xyz:code ?statedTestCode ; xyz:codeSystem ?codeSystem .
-        ?system skos:notation ?systemKey ; void:uriSpace ?stem .
-        VALUES ?system { ccda:codeSystemLoinc ccda:codeSystemSnomedCt }
-        FILTER (?systemKey = LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-        BIND (REPLACE(?statedTestCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?testCode)
-        FILTER (?testCode != "")
-        BIND (cascade:testCode AS ?p)
-        BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?testCode))) AS ?o)
-      }
-      UNION
-      {
-        { ?result ?cS ?coding . ?coding a v3:code }
-        UNION
-        { ?result ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-        ?coding xyz:code ?testCode ; xyz:codeSystem ?codeSystem .
-        BIND (COALESCE(LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")), "") AS ?systemKey)
-        OPTIONAL { ?listed skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; cascade:codingSystemUri ?listedUri }
-        BIND (COALESCE(STR(?listedUri), IF(REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"), CONCAT("urn:oid:", ?systemKey), 1/0)) AS ?datatype)
-        FILTER (?datatype NOT IN ("http://loinc.org", "http://snomed.info/sct"))
-        BIND (REPLACE(?testCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?otherCode)
-        FILTER (?otherCode != "")
-        BIND (cascade:testCodeInOtherSystem AS ?p)
-        BIND (STRDT(?otherCode, IRI(?datatype)) AS ?o)
+        ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+        ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:systemKey ?systemKey ; ccda:codeTyped ?typed .
+        OPTIONAL { ?codeRow ccda:codeCarried ?carried }
+        BIND (?systemKey IN ("2.16.840.1.113883.6.1", "2.16.840.1.113883.6.96") AS ?named)
+        BIND (IF(?named, cascade:testCode, cascade:testCodeInOtherSystem) AS ?p)
+        BIND (IF(?named, ?carried, ?typed) AS ?o)
       }
       UNION
       {
@@ -333,12 +313,8 @@ WHERE {
         UNION
         { ?result ?iS ?flagged . ?flagged a v3:interpretationCode ; ?ftS ?flagCoding . ?flagCoding a v3:translation }
         ?flagCoding xyz:code ?flag ; xyz:codeSystem ?flagSystem .
-        ccda:codeSystemObservationInterpretation skos:notation ?flagKey ; void:uriSpace ?flagStem .
-        FILTER (?flagKey = LCASE(REPLACE(REPLACE(?flagSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-        BIND (REPLACE(?flag, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?flagCode)
-        FILTER (?flagCode != "")
+        ?flagRow ccda:systemWritten ?flagSystem ; ccda:codeWritten ?flag ; ccda:systemKey "2.16.840.1.113883.5.83" ; ccda:codeCarried ?o .
         BIND (cascade:resultInterpretationCode AS ?p)
-        BIND (IRI(CONCAT(?flagStem, ENCODE_FOR_URI(?flagCode))) AS ?o)
       }
       UNION
       {
@@ -512,11 +488,9 @@ WHERE {
             { ?resultValue a v3:value ; ?atS ?answerCoding . ?answerCoding a v3:translation ; xyz:code ?answer ; xyz:codeSystem ?answerSystem . }
           }
         }
-        ?answerScheme skos:notation ?answerOid ; void:uriSpace ?answerStem .
-        VALUES ?answerScheme { ccda:codeSystemSnomedCt ccda:codeSystemLoinc }
-        FILTER (?type IN ("CD", "CE", "CV", "CO") && REPLACE(?answerSystem, "^urn:oid:", "") = ?answerOid)
+        ?answerRow ccda:systemWritten ?answerSystem ; ccda:codeWritten ?answer ; ccda:systemKey ?answerKey ; ccda:codeCarried ?o .
+        FILTER (?type IN ("CD", "CE", "CV", "CO") && ?answerKey IN ("2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1"))
         BIND (cascade:resultValueCode AS ?p)
-        BIND (IRI(CONCAT(?answerStem, ENCODE_FOR_URI(?answer))) AS ?o)
       }
     }
   }

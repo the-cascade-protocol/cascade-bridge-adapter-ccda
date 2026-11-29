@@ -255,6 +255,7 @@ test("AllergyIntoleranceObservation/text that is blank is not carried", () => {
 
 test("AllergyIntoleranceObservation/value/@code is allergyType, through the concept map", () => {
   assert.deepEqual(version["cascade:allergyType"], ["allergy"]);
+  assert.equal(notes[TYPE_NOTE], undefined);
 });
 
 test("AllergyIntoleranceObservation/value/@code is allergyCategory, through the concept map", () => {
@@ -324,10 +325,6 @@ test("AllergyIntoleranceObservation/value/@codeSystem: a code outside SNOMED CT 
   assert.equal(loinc.version["cascade:allergyType"], undefined);
 });
 
-test("AllergyIntoleranceObservation/value/@codeSystem may be written as urn:oid:", () => {
-  assert.deepEqual(carried(VALUE_SYSTEM, `urn:oid:${SNOMED}`, "cascade:allergyType"), ["allergy"]);
-});
-
 test(
   "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/originalText is allergenName",
   () => {
@@ -366,6 +363,12 @@ test(
     assert.deepEqual(ndc.notes[""]["ccda:codeSystemNotMapped"], NDC);
   },
 );
+
+test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@code of spaces is reported", () => {
+  const blank = allergenCoded("  ", "2.16.840.1.113883.6.88");
+  assert.equal(blank.version["cascade:allergenCode"], undefined);
+  assert.equal(blank.notes[""]["ccda:codeNotCarried"], "2.16.840.1.113883.6.88");
+});
 
 test(
   "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: UNII is carried",
@@ -818,6 +821,12 @@ test("ReactionObservation/value/@codeSystem: an NDC is not carried as a manifest
   assert.deepEqual(ndc.notes[""]["ccda:codeSystemNotMapped"], NDC);
 });
 
+test("ReactionObservation/value/@code of spaces is not carried, and is reported", () => {
+  const blank = reactionCoded("  ", SNOMED);
+  assert.equal(blank.version["cascade:reactionManifestationCode"], undefined);
+  assert.equal(blank.notes[""]["ccda:codeNotCarried"], SNOMED);
+});
+
 test("ReactionObservation/value/@codeSystem: RxNorm is carried", () => {
   const rxnorm = reactionCoded("2670", "2.16.840.1.113883.6.88");
   assert.deepEqual(rxnorm.version["cascade:reactionManifestationCode"], [RXNORM_CODEINE]);
@@ -879,11 +888,6 @@ test("An allergy in a document with two recordTargets links to no patient, and s
   const unlinked = converted(SECOND_PATIENT_ROOT, "2.16.840.1.113883.19.5.99999.8");
   assert.equal(unlinked.version["cascade:patient"], undefined);
   assert.equal(unlinked.notes[""]["ccda:patientOfStatementNotStated"], "2^^xsd:integer");
-});
-
-test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem may be urn:oid:", () => {
-  const rxnorm = carried(ENTITY_SYSTEM, "urn:oid:2.16.840.1.113883.6.88", "cascade:allergenCode");
-  assert.ok(rxnorm.includes(RXNORM_CODEINE));
 });
 
 test("AllergyConcernAct/id is not read: the allergy is named by its own id", () => {

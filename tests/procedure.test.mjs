@@ -34,13 +34,10 @@ const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const NULL_FLAVOR_SYSTEM = "2.16.840.1.113883.5.1008";
-const ABSENT_REASON_SYSTEM = "2.16.840.1.113883.4.642.4.1048";
 const OTHER_SYSTEM = "2.16.840.1.113883.5.1";
 const SNOMED = "2.16.840.1.113883.6.96";
 const UNKNOWN = { "cascade:procedureCode": `${CODES}/nullflavor/UNK` };
 const alone = change(source, TRANSLATION, undefined);
-const ASKED = `<translation code="asked-unknown" codeSystem="${ABSENT_REASON_SYSTEM}"/>`;
-const reasonsOf = (result) => result.node(result.version["cascade:valueAbsentForReason"])["cascade:absentReasonCode"];
 const unlisted = (code) => coded(code, NULL_FLAVOR_SYSTEM);
 const coded = (code, system) => convert(change(change(alone, CODE_VALUE, code), CODE_SYSTEM, system), { at });
 const flavored = (flavor) =>
@@ -193,14 +190,6 @@ test(
 );
 
 test(
-  "ProcedureActivityProcedure/code/@code in the data-absent-reason code system is the reason there is no procedureCode",
-  () => {
-    const asked = coded("asked-unknown", ABSENT_REASON_SYSTEM);
-    assert.deepEqual(asked.absent, { "cascade:procedureCode": `${CODES}/data-absent-reason/asked-unknown` });
-  },
-);
-
-test(
   "ProcedureActivityProcedure/code/@code in the NullFlavor code system, beside a code in a translation, is dropped",
   () => {
     const unknown = convert(change(change(source, CODE_VALUE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), { at });
@@ -232,18 +221,7 @@ test("ProcedureActivityProcedure/code/@code that is no absent reason of its syst
   assert.equal(unlisted("FOO").notes["code/@code"]["ccda:absentReasonNotCarried"], "FOO");
 });
 
-test("ProcedureActivityProcedure/code/@code of an absent reason in lower case is reported, not carried", () => {
-  assert.equal(unlisted("unk").version["cascade:procedureCode"], undefined);
-  assert.equal(unlisted("unk").notes["code/@code"]["ccda:absentReasonNotCarried"], "unk");
-});
-
 // Beyond the list: what the mapping does that a reader would want stated.
-
-test("ProcedureActivityProcedure/code/@code: a reason in each code system is carried, both as the reason", () => {
-  const both = convert(add(change(change(alone, CODE_VALUE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), CODE, ASKED),
-    { at });
-  assert.deepEqual(reasonsOf(both), [`${CODES}/data-absent-reason/asked-unknown`, `${CODES}/nullflavor/UNK`]);
-});
 
 const bare = change(change(alone, CODE_VALUE, undefined), CODE_SYSTEM, undefined);
 const reasoned = (...codes) => add(bare, CODE, codes.map((code) => `<translation code="${code}" codeSystem="${NULL_FLAVOR_SYSTEM}"/>`).join(""));

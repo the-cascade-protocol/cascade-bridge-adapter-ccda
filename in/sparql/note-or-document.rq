@@ -1,7 +1,4 @@
-PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
-PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
-PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX dom:      <https://dom.spec.whatwg.org/#dom-node->
@@ -30,7 +27,8 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # section's type is its code, its type name the code's displayName, its title
 # its title's text, its date the document's effectiveTime and its text the kept
 # text document-table.rq gives its row. A text is the lift's text with element breaks, a line for each block
-# of the narrative. A note's status is current: a C-CDA states no other. A LOINC
+# of the narrative. A note's status is current: a C-CDA states no other. A type
+# is read as coding-table.rq reads a code: a LOINC
 # type is a cascade:noteOrDocumentTypeCode IRI, any other a
 # cascade:noteOrDocumentTypeCodeInOtherSystem literal typed by its system's URI. A
 # time is read as time-table.rq reads it.
@@ -211,15 +209,12 @@ WHERE {
           }
         }
       }
-      ?coding xyz:code ?statedCode ; xyz:codeSystem ?codeSystem .
-      BIND (REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?typeCode)
-      FILTER (?typeCode != "")
-      BIND (COALESCE(LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")), "") AS ?systemKey)
-      OPTIONAL { ccda:codeSystemLoinc skos:notation ?systemKey ; void:uriSpace ?loincStem }
-      OPTIONAL { ?listed skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; cascade:codingSystemUri ?listedUri }
-      BIND (COALESCE(STR(?listedUri), IF(REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"), CONCAT("urn:oid:", ?systemKey), 1/0)) AS ?datatype)
-      BIND (IF(BOUND(?loincStem), cascade:noteOrDocumentTypeCode, cascade:noteOrDocumentTypeCodeInOtherSystem) AS ?p)
-      BIND (IF(BOUND(?loincStem), IRI(CONCAT(STR(?loincStem), ENCODE_FOR_URI(?typeCode))), STRDT(?typeCode, IRI(?datatype))) AS ?o)
+      ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+      ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:systemKey ?systemKey ; ccda:codeTyped ?typed .
+      OPTIONAL { ?codeRow ccda:codeCarried ?carried }
+      BIND (?systemKey = "2.16.840.1.113883.6.1" AS ?loinc)
+      BIND (IF(?loinc, cascade:noteOrDocumentTypeCode, cascade:noteOrDocumentTypeCodeInOtherSystem) AS ?p)
+      BIND (IF(?loinc, ?carried, ?typed) AS ?o)
     }
   }
   UNION

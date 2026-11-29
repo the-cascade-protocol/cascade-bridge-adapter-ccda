@@ -73,11 +73,10 @@ WHERE {
   {
     ?patientRole ?pS ?patient . ?patient a v3:patient ; ?gS ?gender .
     ?gender a v3:administrativeGenderCode ; xyz:code ?code ; xyz:codeSystem ?genderSystem .
-    FILTER (REPLACE(?genderSystem, "^urn:oid:", "") = "2.16.840.1.113883.5.1")
+    ?genderRow ccda:systemWritten ?genderSystem ; ccda:codeWritten ?code ; ccda:systemKey "2.16.840.1.113883.5.1" ; ccda:codeKey ?genderKey .
     ?genderConcept skos:inScheme ccda:administrativeGenders ; skos:notation ?genderKey ;
       skos:exactMatch|skos:broadMatch ?genderTarget .
     ?genderTarget skos:notation ?o .
-    FILTER (?genderKey = LCASE(REPLACE(?code, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
     BIND (cascade:administrativeGender AS ?p)
   }
   UNION

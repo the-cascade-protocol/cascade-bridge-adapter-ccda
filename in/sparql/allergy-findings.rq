@@ -62,11 +62,10 @@ WHERE {
   {
     {
       ?allergy ?vS ?coded . ?coded a v3:value ; xyz:code ?value .
-      OPTIONAL { ?coded xyz:codeSystem ?codeSystem }
-      FILTER (COALESCE(REPLACE(?codeSystem, "^urn:oid:", ""), "") != "2.16.840.1.113883.6.96" || NOT EXISTS {
+      OPTIONAL { ?coded xyz:codeSystem ?codeSystem . ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?value ; ccda:systemKey ?systemKey ; ccda:codeKey ?key }
+      FILTER (COALESCE(?systemKey, "") != "2.16.840.1.113883.6.96" || NOT EXISTS {
         ?concept skos:inScheme ?scheme ; skos:notation ?key .
         FILTER (?scheme IN (ccda:allergyIntoleranceTypes, ccda:allergyIntoleranceCategories))
-        FILTER (?key = LCASE(REPLACE(?value, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
       })
       BIND (ccda:allergyTypeNotMapped AS ?gap)
     }
@@ -87,16 +86,13 @@ WHERE {
       ?observation a v3:observation ; ?otS ?ot ; ?ovS ?coded .
       ?ot a v3:templateId ; xyz:root ?nested .
       ?coded a v3:value ; xyz:code ?value .
-      OPTIONAL { ?coded xyz:codeSystem ?codeSystem }
+      OPTIONAL { ?coded xyz:codeSystem ?codeSystem . ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?value ; ccda:systemKey ?systemKey ; ccda:codeKey ?key }
       VALUES (?nested ?scheme ?gap ?system) {
         ("2.16.840.1.113883.10.20.22.4.28"  ccda:allergyStatuses ccda:allergyStatusNotMapped "2.16.840.1.113883.6.96")
         ("2.16.840.1.113883.10.20.22.4.145" ccda:criticalities   ccda:criticalityNotMapped   "2.16.840.1.113883.5.1063")
         ("2.16.840.1.113883.10.20.22.4.8"   ccda:severities      ccda:severityNotMapped      "2.16.840.1.113883.6.96")
       }
-      FILTER (COALESCE(REPLACE(?codeSystem, "^urn:oid:", ""), "") != ?system || NOT EXISTS {
-        ?concept skos:inScheme ?scheme ; skos:notation ?key .
-        FILTER (?key = LCASE(REPLACE(?value, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
-      })
+      FILTER (COALESCE(?systemKey, "") != ?system || NOT EXISTS { ?concept skos:inScheme ?scheme ; skos:notation ?key })
     }
     {
       SELECT (?innerRankedRelationship AS ?innerRelationship) (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?innerEarlierRelationship)), "]") AS ?innerRelationshipStep) WHERE {
@@ -130,16 +126,13 @@ WHERE {
       ?observation a v3:observation ; ?otS ?ot ; ?ovS ?coded .
       ?ot a v3:templateId ; xyz:root ?nested .
       ?coded a v3:value ; xyz:code ?value .
-      OPTIONAL { ?coded xyz:codeSystem ?codeSystem }
+      OPTIONAL { ?coded xyz:codeSystem ?codeSystem . ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?value ; ccda:systemKey ?systemKey ; ccda:codeKey ?key }
       VALUES (?nested ?scheme ?gap ?system) {
         ("2.16.840.1.113883.10.20.22.4.28"  ccda:allergyStatuses ccda:allergyStatusNotMapped "2.16.840.1.113883.6.96")
         ("2.16.840.1.113883.10.20.22.4.145" ccda:criticalities   ccda:criticalityNotMapped   "2.16.840.1.113883.5.1063")
         ("2.16.840.1.113883.10.20.22.4.8"   ccda:severities      ccda:severityNotMapped      "2.16.840.1.113883.6.96")
       }
-      FILTER (COALESCE(REPLACE(?codeSystem, "^urn:oid:", ""), "") != ?system || NOT EXISTS {
-        ?concept skos:inScheme ?scheme ; skos:notation ?key .
-        FILTER (?key = LCASE(REPLACE(?value, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
-      })
+      FILTER (COALESCE(?systemKey, "") != ?system || NOT EXISTS { ?concept skos:inScheme ?scheme ; skos:notation ?key })
     }
     {
       SELECT (?rankedOuterRelationship AS ?outerRelationship) (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierOuterRelationship)), "]") AS ?outerRelationshipStep) WHERE {
@@ -190,12 +183,10 @@ WHERE {
         ("2.16.840.1.113883.10.20.22.4.8"   ccda:severities      "2.16.840.1.113883.6.96")
       }
       ?coded a v3:value ; xyz:displayName ?value .
-      OPTIONAL { ?coded xyz:code ?statedCode }
-      OPTIONAL { ?coded xyz:codeSystem ?codeSystem }
       FILTER NOT EXISTS {
+        ?coded xyz:code ?statedCode ; xyz:codeSystem ?codeSystem .
+        ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?statedCode ; ccda:systemKey ?system ; ccda:codeKey ?key .
         ?concept skos:inScheme ?scheme ; skos:notation ?key ; skos:prefLabel|skos:altLabel ?label .
-        FILTER (?key = LCASE(REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
-        FILTER (REPLACE(?codeSystem, "^urn:oid:", "") = ?system)
         FILTER (LCASE(REPLACE(STR(?label), "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")) = LCASE(REPLACE(?value, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
       }
       BIND (ccda:observationValueDisplayNameNotCarried AS ?gap)
@@ -240,7 +231,7 @@ WHERE {
         { ?act ?cnTS ?concernTemplate . ?concernTemplate a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.30" }
         UNION
         { ?act ?cnCS ?concernCode . ?concernCode a v3:code ; xyz:code "CONC" ; xyz:codeSystem ?concernSystem .
-          FILTER (REPLACE(?concernSystem, "^urn:oid:", "") = "2.16.840.1.113883.5.6") }
+          ?concernRow ccda:systemWritten ?concernSystem ; ccda:codeWritten "CONC" ; ccda:systemKey "2.16.840.1.113883.5.6" }
       }
       BIND (true AS ?atAct)
       FILTER NOT EXISTS {
@@ -280,7 +271,7 @@ WHERE {
         { ?act ?cnTS ?concernTemplate . ?concernTemplate a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.30" }
         UNION
         { ?act ?cnCS ?concernCode . ?concernCode a v3:code ; xyz:code "CONC" ; xyz:codeSystem ?concernSystem .
-          FILTER (REPLACE(?concernSystem, "^urn:oid:", "") = "2.16.840.1.113883.5.6") }
+          ?concernRow ccda:systemWritten ?concernSystem ; ccda:codeWritten "CONC" ; ccda:systemKey "2.16.840.1.113883.5.6" }
       }
       BIND (true AS ?atAct)
       FILTER EXISTS {
@@ -294,9 +285,8 @@ WHERE {
         ?stated a v3:observation ; ?statedT ?statedTemplate ; ?statedVS ?statedValue .
         ?statedTemplate a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.28" .
         ?statedValue a v3:value ; xyz:code ?statedCode ; xyz:codeSystem ?statedSystem .
-        FILTER (REPLACE(?statedSystem, "^urn:oid:", "") = "2.16.840.1.113883.6.96")
+        ?statedRow ccda:systemWritten ?statedSystem ; ccda:codeWritten ?statedCode ; ccda:systemKey "2.16.840.1.113883.6.96" ; ccda:codeKey ?statedKey .
         ?statedConcept skos:inScheme ccda:allergyStatuses ; skos:notation ?statedKey .
-        FILTER (?statedKey = LCASE(REPLACE(?statedCode, "^[ \t\r\n]+|[ \t\r\n]+$", "")))
       }
       BIND (ccda:concernStatusNotCarriedBesideUnmappedStatus AS ?gap)
     }
@@ -325,7 +315,7 @@ WHERE {
         { ?act ?cnTS ?concernTemplate . ?concernTemplate a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.30" }
         UNION
         { ?act ?cnCS ?concernCode . ?concernCode a v3:code ; xyz:code "CONC" ; xyz:codeSystem ?concernSystem .
-          FILTER (REPLACE(?concernSystem, "^urn:oid:", "") = "2.16.840.1.113883.5.6") }
+          ?concernRow ccda:systemWritten ?concernSystem ; ccda:codeWritten "CONC" ; ccda:systemKey "2.16.840.1.113883.5.6" }
       }
       BIND (true AS ?atAct)
       BIND (ccda:actStatusNotCarried AS ?gap)
@@ -355,11 +345,9 @@ WHERE {
       ?coding a v3:value .
     }
     ?coding xyz:code ?codeValue ; xyz:codeSystem ?value .
-    FILTER NOT EXISTS {
-      ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey .
-      FILTER (?systemKey = LCASE(REPLACE(?value, "^urn:oid:", "")) && ?systemKey IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1", "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12", "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"))
-    }
-    BIND (ccda:codeSystemNotMapped AS ?gap)
+    ?codeRow ccda:systemWritten ?value ; ccda:codeWritten ?codeValue ; ccda:codeKey ?codeKey .
+    FILTER NOT EXISTS { ?codeRow ccda:allergenCarried ?allergenCarried }
+    BIND (IF(?codeKey = "", ccda:codeNotCarried, ccda:codeSystemNotMapped) AS ?gap)
   }
   UNION
   {

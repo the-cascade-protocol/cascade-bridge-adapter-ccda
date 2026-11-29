@@ -1,12 +1,10 @@
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
-PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
 PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
 PREFIX v3:     <urn:hl7-org:v3>
 PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
-PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
 # The document's own id, type and time, where no note carries them. Only the
@@ -24,8 +22,8 @@ PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #
 # The id is carried where the body's note is named by it, whose source record id
 # document-table.rq reads from the id, or where a master identifier can be made
-# of it; the type where its code has a code system an IRI or a datatype can be
-# made of; the time where it is a date and some note takes it.
+# of it; the type where coding-table.rq reads its code; the time where it is a
+# date and some note takes it.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -84,12 +82,9 @@ WHERE {
         }
       } GROUP BY ?code
     }
-    BIND (LCASE(REPLACE(REPLACE(?statedSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")) AS ?systemKey)
+    OPTIONAL { ?code xyz:code ?readCode ; xyz:codeSystem ?readSystem . ?codeRow ccda:systemWritten ?readSystem ; ccda:codeWritten ?readCode ; ccda:codeRead ?read }
     BIND (EXISTS { ?root ?outerSlot ?outer . ?outer a v3:component ; ?bodySlot ?body . ?body a v3:nonXMLBody } AS ?unstructured)
-    BIND (BOUND(?systemKey) && COALESCE(REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "") != ""
-          && (REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$")
-              || EXISTS { ?listed skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; cascade:codingSystemUri ?listedUri }) AS ?typed)
-    FILTER (!(?unstructured && ?typed))
+    FILTER (!(?unstructured && BOUND(?read)))
     BIND ("*[local-name()='code' and namespace-uri()='urn:hl7-org:v3'][1]" AS ?refinement)
     BIND (COALESCE(?statedCode, ?codeNullFlavor, ?codeDisplayName, ?codeOriginalText, ?codeOriginalReference) AS ?value)
     BIND (ccda:documentType AS ?gap)

@@ -1,6 +1,4 @@
-PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
-PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX v3:       <urn:hl7-org:v3>
@@ -14,8 +12,9 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # Its results are linked by record.rq, which names them.
 #
 # The report's code and each translation is carried, every one, as result.rq
-# carries a test's: LOINC or SNOMED CT as a cascade:reportCode IRI, any other
-# system as a cascade:reportCodeInOtherSystem literal typed by its system's URI.
+# carries a test's, read as coding-table.rq reads it: LOINC or SNOMED CT as a
+# cascade:reportCode IRI, any other system as a cascade:reportCodeInOtherSystem
+# literal typed by its system's URI.
 # Its name is its code's displayName. Its time is its effectiveTime's value,
 # else its low, read as time-table.rq reads a time, a null
 # flavour in its place being the reason it is absent. Its status is read through
@@ -126,34 +125,15 @@ WHERE {
   UNION
   {
     SELECT ?organizer ?p ?o WHERE {
-      {
-        { ?organizer a v3:organizer ; ?cS ?coding . ?coding a v3:code }
-        UNION
-        { ?organizer a v3:organizer ; ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-        ?coding xyz:code ?statedCode ; xyz:codeSystem ?codeSystem .
-        ?system skos:notation ?systemKey ; void:uriSpace ?stem .
-        VALUES ?system { ccda:codeSystemLoinc ccda:codeSystemSnomedCt }
-        FILTER (?systemKey = LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")))
-        BIND (REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?reportCode)
-        FILTER (?reportCode != "")
-        BIND (cascade:reportCode AS ?p)
-        BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?reportCode))) AS ?o)
-      }
+      { ?organizer a v3:organizer ; ?cS ?coding . ?coding a v3:code }
       UNION
-      {
-        { ?organizer a v3:organizer ; ?cS ?coding . ?coding a v3:code }
-        UNION
-        { ?organizer a v3:organizer ; ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-        ?coding xyz:code ?statedCode ; xyz:codeSystem ?codeSystem .
-        BIND (COALESCE(LCASE(REPLACE(REPLACE(?codeSystem, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "^urn:oid:", "", "i")), "") AS ?systemKey)
-        OPTIONAL { ?listed skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; cascade:codingSystemUri ?listedUri }
-        BIND (COALESCE(STR(?listedUri), IF(REGEX(?systemKey, "^[0-2](\\.(0|[1-9][0-9]*))+$"), CONCAT("urn:oid:", ?systemKey), 1/0)) AS ?datatype)
-        FILTER (?datatype NOT IN ("http://loinc.org", "http://snomed.info/sct"))
-        BIND (REPLACE(?statedCode, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?otherCode)
-        FILTER (?otherCode != "")
-        BIND (cascade:reportCodeInOtherSystem AS ?p)
-        BIND (STRDT(?otherCode, IRI(?datatype)) AS ?o)
-      }
+      { ?organizer a v3:organizer ; ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
+      ?coding xyz:code ?codeWritten ; xyz:codeSystem ?systemWritten .
+      ?codeRow ccda:systemWritten ?systemWritten ; ccda:codeWritten ?codeWritten ; ccda:systemKey ?systemKey ; ccda:codeTyped ?typed .
+      OPTIONAL { ?codeRow ccda:codeCarried ?carried }
+      BIND (?systemKey IN ("2.16.840.1.113883.6.1", "2.16.840.1.113883.6.96") AS ?named)
+      BIND (IF(?named, cascade:reportCode, cascade:reportCodeInOtherSystem) AS ?p)
+      BIND (IF(?named, ?carried, ?typed) AS ?o)
     }
   }
   BIND (IF(BOUND(?paddedFragment), IRI(CONCAT(STR(?version), ?paddedFragment)), 1/0) AS ?paddedNode)
