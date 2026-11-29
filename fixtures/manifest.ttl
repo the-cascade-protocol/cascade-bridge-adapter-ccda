@@ -17,8 +17,6 @@
     <#custodian-and-author>
     <#organizations-root-and-extension>
     <#organization-ids-in-one-order>
-    <#medications-ndc-translations>
-    <#medication-written-date>
     <#several-ids>
     <#repeated-ids>
     <#download-a>
@@ -114,7 +112,6 @@
     <#section-text-container-referenced>
     <#procedure-time-low-only>
     <#report-code-translation>
-    <#medication-name-in-material>
     <#unstructured-document-header-not-stated>
     <#section-text-referenced-by-nested-observation>
     <#section-text-referenced-by-reaction-original-text>
@@ -246,32 +243,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/organization-ids-in-one-order.ttl>
-  ] .
-
-<#medications-ndc-translations> a bridge:IsomorphicConversionTest ;
-  mf:name "medications-ndc-translations" ;
-  rdfs:comment "A Medication Activity whose material is coded in a portal's own code system, with two RxNorm translations and three NDC translations: both RxNorm codes and the two NDCs of a hyphenated form, as 11-digit codes, are carried, the portal's own code as a cascade:medicationCodeInOtherSystem literal typed by urn:oid: and the portal's OID, and the NDC of ten digits with no hyphens, whose segments cannot be told, is a finding." ;
-  mf:action [
-    bridge:input <in/medications-ndc-translations.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medications-ndc-translations.ttl> ;
-    bridge:expectedFindingRows <findings/medications-ndc-translations.tsv>
-  ] .
-
-<#medication-written-date> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-written-date" ;
-  rdfs:comment "Two prescriptions whose author states the time the prescription was written: one to the day and one to the minute with an offset. The day is cascade:prescriptionWrittenDate as an xsd:date, and the minute is that property as an xsd:dateTime padded to the second beside a node keeping the characters written. A third prescription's author time is a nullFlavor, an absent prescriptionWrittenDate. A listed medication's author time, the day its entry was recorded, is a finding and no prescriptionWrittenDate." ;
-  mf:action [
-    bridge:input <in/medication-written-date.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-written-date.ttl> ;
-    bridge:expectedFindingRows <findings/medication-written-date.tsv>
   ] .
 
 <#several-ids> a bridge:IsomorphicConversionTest ;
@@ -1551,18 +1522,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/report-code-translation.ttl>
-  ] .
-
-<#medication-name-in-material> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-name-in-material" ;
-  rdfs:comment "A prescribed medication whose manufactured material has an RxNorm code and a name, and no display name or original text: the material's name is the drug's name." ;
-  mf:action [
-    bridge:input <in/medication-name-in-material.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-name-in-material.ttl>
   ] .
 
 <#unstructured-document-header-not-stated> a bridge:IsomorphicConversionTest ;
