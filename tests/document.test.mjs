@@ -63,6 +63,11 @@ test("a document's code with only an originalText is reported by its text", () =
   assert.deepEqual(noted(written, "code"), { "ccda:documentType": "Written" });
 });
 
+test("a document's code with only an originalText reference is reported by the reference as written", () => {
+  const pointed = add(without(noCode, `${CODE}/@displayName`), CODE, `<originalText><reference value="#text1"/></originalText>`);
+  assert.deepEqual(noted(pointed, "code"), { "ccda:documentType": "#text1" });
+});
+
 test("a document's effectiveTime that a section's note is dated by is not reported", () => {
   assert.equal(noted(source, "effectiveTime"), undefined);
 });

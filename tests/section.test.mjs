@@ -34,9 +34,10 @@ const SECOND_PLACE = "/ClinicalDocument/component/structuredBody/component[2]/se
 const REFERENCE = `${at}/text/reference/@value`;
 const referencing = (id, document = source) => change(document, REFERENCE, `#${id}`);
 const READING_SECOND_ROW = '<originalText><reference value="#row2"/></originalText>';
-const COMMENT = `<entryRelationship typeCode="SUBJ"><act classCode="ACT" moodCode="EVN">
+const commenting = (id) => `<entryRelationship typeCode="SUBJ"><act classCode="ACT" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.64"/><code code="48767-8" codeSystem="2.16.840.1.113883.6.1"/>
-  <text><reference value="#row2"/></text></act></entryRelationship>`;
+  <text><reference value="#${id}"/></text></act></entryRelationship>`;
+const READING_SECOND_ITEM = '<originalText><reference value="#item2"/></originalText>';
 const SOCIAL_HISTORY = `<entry><observation classCode="OBS" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.38"/><text><reference value="#row2"/></text></observation></entry>`;
 const SAME_WORDS = `<component><section><code code="47519-4" codeSystem="2.16.840.1.113883.6.1"/>
@@ -107,11 +108,27 @@ test(`${TEXT} that only an entry with no record references stays in the note`, (
 });
 
 test(`${TEXT} that a comment under an entry references is not in the note`, () => {
-  assert.ok(!kept(add(referencing("paragraph1"), at, COMMENT)).includes("Second row"));
+  assert.ok(!kept(add(referencing("paragraph1"), at, commenting("row2"))).includes("Second row"));
 });
 
 test(`${TEXT} that a comment under an entry references is reported`, () => {
-  assert.deepEqual(reported(add(referencing("paragraph1"), at, COMMENT)), { "ccda:narrative": "Second row" });
+  const commented = add(referencing("paragraph1"), at, commenting("row2"));
+  assert.deepEqual(reported(commented), { "ccda:narrative": "Second row" });
+});
+
+test(`${TEXT} that a comment under an entry references as a paragraph is reported`, () => {
+  const commented = add(referencing("row1"), at, commenting("paragraph1"));
+  assert.deepEqual(reported(commented), { "ccda:narrative": "Closing words." });
+});
+
+test(`${TEXT} that a comment under an entry references in a header row is reported`, () => {
+  const commented = add(referencing("row1"), at, commenting("head1"));
+  assert.deepEqual(reported(commented), { "ccda:narrative": "Table head" });
+});
+
+test(`${TEXT} with every item referenced loses the list's caption, reported`, () => {
+  const every = add(referencing("item1"), `${at}/code`, READING_SECOND_ITEM);
+  assert.deepEqual(reported(every), { "ccda:narrative": "List caption" });
 });
 
 test(`${TEXT} of a section with a nullFlavor is no note`, () => {
