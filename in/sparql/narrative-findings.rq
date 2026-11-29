@@ -87,13 +87,20 @@ WHERE {
           FILTER (BOUND(?sectionFlavor) = (?role = "nullFlavored"))
           ?unit (!rdf:type)* ?element . ?element ?runSlot ?run .
           FILTER (isLiteral(?run) && STRSTARTS(STR(?runSlot), STR(rdf:_)) && REGEX(?run, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
+          # A run's place in its block: the slots from the block down to it, of up to five levels, a cell's depth
+          # in a section's text; a run deeper still is placed by its lowest five.
           OPTIONAL {
-            ?parent ?elementSlot ?element .
-            OPTIONAL { ?grandparent ?parentSlot ?parent }
+            ?up1 ?slot1 ?element .
+            OPTIONAL { ?up2 ?slot2 ?up1 . OPTIONAL { ?up3 ?slot3 ?up2 . OPTIONAL { ?up4 ?slot4 ?up3 . OPTIONAL { ?up5 ?slot5 ?up4 } } } }
           }
-          BIND (CONCAT(COALESCE(IF(?element != ?unit && ?parent != ?unit, CONCAT(SUBSTR("00000", STRLEN(STRAFTER(STR(?parentSlot), "#_")) + 1), STRAFTER(STR(?parentSlot), "#_")), 1/0), "00000"),
-                       COALESCE(IF(?element != ?unit, CONCAT(SUBSTR("00000", STRLEN(STRAFTER(STR(?elementSlot), "#_")) + 1), STRAFTER(STR(?elementSlot), "#_")), 1/0), "00000"),
-                       SUBSTR("00000", STRLEN(STRAFTER(STR(?runSlot), "#_")) + 1), STRAFTER(STR(?runSlot), "#_")) AS ?inKey)
+          BIND (IF(?element = ?unit, 0, IF(COALESCE(?up1 = ?unit, false), 1, IF(COALESCE(?up2 = ?unit, false), 2,
+                IF(COALESCE(?up3 = ?unit, false), 3, IF(COALESCE(?up4 = ?unit, false), 4, 5))))) AS ?depth)
+          BIND (CONCAT(IF(?depth > 4, STR(100000 + xsd:integer(STRAFTER(STR(?slot5), "#_"))), ""),
+                       IF(?depth > 3, STR(100000 + xsd:integer(STRAFTER(STR(?slot4), "#_"))), ""),
+                       IF(?depth > 2, STR(100000 + xsd:integer(STRAFTER(STR(?slot3), "#_"))), ""),
+                       IF(?depth > 1, STR(100000 + xsd:integer(STRAFTER(STR(?slot2), "#_"))), ""),
+                       IF(?depth > 0, STR(100000 + xsd:integer(STRAFTER(STR(?slot1), "#_"))), ""),
+                       STR(100000 + xsd:integer(STRAFTER(STR(?runSlot), "#_")))) AS ?inKey)
           OPTIONAL {
             SELECT DISTINCT (?node AS ?unit) (true AS ?related) WHERE {
               ?referrer ccda:referencedAnchor ?anchor .
