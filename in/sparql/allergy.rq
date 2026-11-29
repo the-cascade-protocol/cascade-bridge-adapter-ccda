@@ -19,6 +19,10 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #   - the clinical status, from its Allergy Status Observation, else, where it
 #     states none, from the statusCode of the concern act that wraps it, one with
 #     the concern template or coded CONC, where that maps to a clinical status.
+#     C-CDA on FHIR publishes no map for an allergy's concern act, so the rows
+#     are the one it publishes for a problem's; a closed act is inactive even
+#     where the allergy is still real, so an allergy a source closes by its act
+#     alone is absent from a view of the active ones.
 # A coded value is carried only through the concept map its rows were
 # transcribed into, and only in the code system that map reads; a code outside it is a finding of allergy-findings.rq. An
 # NDC names a packaged product, not the substance a person is allergic to, so it
