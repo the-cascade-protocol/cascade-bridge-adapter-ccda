@@ -1,5 +1,3 @@
-# No logic here on purpose: the checks live in cascade-bridge-spec, at the
-# version the run picks. Why: CLAUDE.md here.
 name: validate
 
 on:
