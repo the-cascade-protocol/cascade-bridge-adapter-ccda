@@ -257,16 +257,22 @@ test("MedicationInformation/manufacturedMaterial/code/translation/@code of ten d
   assert.equal(converted(TRANSLATION_CODE, "0093310901").notes[""]["ccda:ndcNotNormalised"], "0093310901");
 });
 
-test("MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC written in URN:OID: is reported", () => {
-  const capitals = change(change(source, TRANSLATION_SYSTEM, `URN:OID:${NDC}`), TRANSLATION_CODE, "12345");
-  assert.equal(convert(capitals, { at }).notes[""]["ccda:ndcNotNormalised"], "12345");
-});
+test(
+  "MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC written in URN:OID: is reported",
+  () => {
+    const capitals = change(change(source, TRANSLATION_SYSTEM, `URN:OID:${NDC}`), TRANSLATION_CODE, "12345");
+    assert.equal(convert(capitals, { at }).notes[""]["ccda:ndcNotNormalised"], "12345");
+  },
+);
 
-test("MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC with spaces around is not reported", () => {
-  const padded = converted(TRANSLATION_CODE, " 0093-3109-01 ");
-  assert.deepEqual(padded.version["cascade:ndcCode"], [`${CODES}/ndc11/00093310901`]);
-  assert.equal(padded.notes[""]?.["ccda:ndcNotNormalised"], undefined);
-});
+test(
+  "MedicationInformation/manufacturedMaterial/code/translation/@code of an NDC with spaces around is not reported",
+  () => {
+    const padded = converted(TRANSLATION_CODE, " 0093-3109-01 ");
+    assert.deepEqual(padded.version["cascade:ndcCode"], [`${CODES}/ndc11/00093310901`]);
+    assert.equal(padded.notes[""]?.["ccda:ndcNotNormalised"], undefined);
+  },
+);
 
 test("MedicationInformation/manufacturedMaterial/code/translation/@codeSystem: RxNorm is an rxNormCode", () => {
   const rxnorm = change(change(source, TRANSLATION_CODE, "197361"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.88");
