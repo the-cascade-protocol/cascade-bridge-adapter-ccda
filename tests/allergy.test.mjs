@@ -699,6 +699,14 @@ test("*/@xsi:type: a value's data type does not change what is carried", () => {
 
 // Beyond the list: what the mapping does that a reader would want stated.
 
+test("No place of tests/allergy.xml is left unaccounted; one the adapter has no entry for is reported", () => {
+  const bodies = (result) => Object.values(result.notes).flatMap(Object.keys);
+  const unaccounted = (result) => bodies(result).filter((body) => body.endsWith("NotAccounted"));
+  assert.deepEqual(unaccounted(convert(source, { at })), []);
+  const odd = convert(add(source, at, '<priorityCode code="R"/>'), { at });
+  assert.deepEqual(unaccounted(odd), ["cascade:SourcePathNotAccounted"]);
+});
+
 test("AllergyIntoleranceObservation/text/@representation B64 is not narrativeText: encoded text is not read", () => {
   const encoded = change(source, `${at}/text`, "QWxsZXJnaWMgdG8gY29kZWluZQ==");
   const b64 = convert(change(encoded, `${at}/text/@representation`, "B64"), { at });
