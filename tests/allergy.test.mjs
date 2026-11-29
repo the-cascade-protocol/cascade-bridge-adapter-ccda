@@ -466,9 +466,16 @@ test("IVL_TS/@value is onsetDate, before a low", () => {
   assert.deepEqual(carried(ONSET, "20180101", "cascade:onsetDate"), ["2018-01-01^^xsd:date"]);
 });
 
-test("IVL_TS/low/@value written to the minute is onsetDate padded to the second", () => {
-  const minute = carried(LOW, "201903140930", "cascade:onsetDate");
-  assert.deepEqual(minute, ["2019-03-14T09:30:00^^xsd:dateTime"]);
+test("IVL_TS/low/@value written to the minute is onsetDate padded to the second, the time as written kept", () => {
+  const minute = converted(LOW, "201903140930");
+  assert.deepEqual(minute.version["cascade:onsetDate"], ["2019-03-14T09:30:00^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["201903140930"]);
+});
+
+test("IVL_TS/low/@value written to the hour is onsetDate padded to the second", () => {
+  const hour = carried(LOW, "2019031409-0500", "cascade:onsetDate");
+  assert.deepEqual(hour, ["2019-03-14T09:00:00-05:00^^xsd:dateTime"]);
 });
 
 test("IVL_TS/low/@value written to the second, with an offset, is onsetDate with its offset", () => {

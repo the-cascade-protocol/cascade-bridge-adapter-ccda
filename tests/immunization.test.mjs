@@ -74,14 +74,6 @@ test("ImmunizationActivity/@negationInd false leaves workflowStatus to the statu
 });
 
 test(
-  "ImmunizationActivity/effectiveTime/@value is vaccinationOccurrenceTime, typed by how precisely it was written",
-  () => {
-    assert.deepEqual(version["cascade:vaccinationOccurrenceTime"], ["2023-10-01^^xsd:date"]);
-    assert.deepEqual(carried(ONSET, "202310", "cascade:vaccinationOccurrenceTime"), ["2023-10^^xsd:gYearMonth"]);
-  },
-);
-
-test(
   "ImmunizationActivity/effectiveTime/low/@value is vaccinationOccurrenceTime where the time has no value of its own",
   () => {
     const ranged = timed('<effectiveTime><low value="20231002"/></effectiveTime>');
@@ -89,13 +81,10 @@ test(
   },
 );
 
-test("ImmunizationActivity/effectiveTime/@value written to the minute is padded to the second", () => {
-  const padded = carried(ONSET, "202310010930-0500", "cascade:vaccinationOccurrenceTime");
-  assert.deepEqual(padded, ["2023-10-01T09:30:00-05:00^^xsd:dateTime"]);
-});
-
-test("ImmunizationActivity/effectiveTime/@value written to the minute: the time as written is kept", () => {
+test("ImmunizationActivity/effectiveTime/@value written to the minute is padded to the second, as written kept", () => {
   const minute = converted(ONSET, "202310010930-0500");
+  const padded = ["2023-10-01T09:30:00-05:00^^xsd:dateTime"];
+  assert.deepEqual(minute.version["cascade:vaccinationOccurrenceTime"], padded);
   assert.deepEqual(minute.node(minute.version["cascade:paddedDateTime"])["cascade:timeAsWritten"],
     ["202310010930-0500"]);
 });

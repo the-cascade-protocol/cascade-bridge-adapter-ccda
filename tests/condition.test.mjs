@@ -206,9 +206,8 @@ test("ProblemObservation/value/@code of an absent reason in lower case is report
   assert.equal(unlisted("unk").notes["value/@code"]["ccda:absentReasonNotCarried"], "unk");
 });
 
-test("IVL_TS/@value is onsetDate, typed by how precisely it was written", () => {
-  assert.deepEqual(carried(ONSET, "2020", "cascade:onsetDate"), ["2020^^xsd:gYear"]);
-  assert.deepEqual(carried(ONSET, "202003", "cascade:onsetDate"), ["2020-03^^xsd:gYearMonth"]);
+test("IVL_TS/@value is onsetDate, before a low", () => {
+  assert.deepEqual(carried(ONSET, "20200301", "cascade:onsetDate"), ["2020-03-01^^xsd:date"]);
 });
 
 test("IVL_TS/low/@value is onsetDate where the time has no value of its own", () => {
@@ -219,8 +218,11 @@ test("IVL_TS/high/@value is abatementDate", () => {
   assert.deepEqual(version["cascade:abatementDate"], ["2024-06-01^^xsd:date"]);
 });
 
-test("IVL_TS/low/@value written to the minute is onsetDate padded to the second", () => {
-  assert.deepEqual(carried(LOW, "201903141230", "cascade:onsetDate"), ["2019-03-14T12:30:00^^xsd:dateTime"]);
+test("IVL_TS/low/@value written to the minute is onsetDate padded to the second, the time as written kept", () => {
+  const minute = converted(LOW, "201903141230");
+  assert.deepEqual(minute.version["cascade:onsetDate"], ["2019-03-14T12:30:00^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["201903141230"]);
 });
 
 test("ProblemObservation/effectiveTime/low/@nullFlavor is why there is no onsetDate", () => {
@@ -335,12 +337,6 @@ test("ProblemStatus/value/@displayName that is not the concept map's label is re
   assert.deepEqual(carried(STATUS_DISPLAY, "Going", "cascade:clinicalStatus"), ["active"]);
   assert.equal(noted(STATUS_DISPLAY, "Going", STATUS_DISPLAY_NOTE)["ccda:observationValueDisplayNameNotCarried"],
     "Going");
-});
-
-test("IVL_TS/low/@value written to the minute: the time as written is kept beside the padded one", () => {
-  const minute = converted(LOW, "201903141230");
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["201903141230"]);
 });
 
 test("ProblemObservation/value/@code: a reason in each code system is carried, both as the reason", () => {

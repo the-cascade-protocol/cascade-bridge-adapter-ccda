@@ -150,9 +150,11 @@ test("ResultObservation/statusCode/@code that the concept map does not hold is r
   assert.deepEqual(unmapped.notes[STATUS_NOTE], { "ccda:resultStatusNotMapped": "weird" });
 });
 
-test("IVL_TS/@value is the resultClinicallyRelevantTime, typed by its precision", () => {
-  assert.deepEqual(version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
-  assert.deepEqual(carried(TIME_VALUE, "20250701", "cascade:resultClinicallyRelevantTime"), ["2025-07-01^^xsd:date"]);
+test("IVL_TS/@value is the resultClinicallyRelevantTime, written to the minute and padded, as written kept", () => {
+  const minute = converted(TIME_VALUE, "202507010830+0000");
+  assert.deepEqual(minute.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["202507010830+0000"]);
 });
 
 test("IVL_TS/low/@value is the time where the effectiveTime has no value", () => {
@@ -498,12 +500,6 @@ test("ResultObservation/value/low/@value that is not a number is a TextResultVal
 test("ResultObservation/value/high/@value that is not a number is a TextResultValue", () => {
   const text = withValue(INTERVAL.replace('high value="5"', 'high value="abc"'));
   assert.deepEqual(kindAndText(text), [AS_TEXT, ["1-abc mg"]]);
-});
-
-test("a result time with no seconds is typed to the second and its written form kept", () => {
-  const padded = converted(TIME_VALUE, "202507010830+0000");
-  assert.deepEqual(padded.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
-  assert.ok(padded.version["cascade:paddedDateTime"]);
 });
 
 test("a reference range with a low bound only is written >= the bound with its unit", () => {

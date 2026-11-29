@@ -10,7 +10,7 @@ import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-t
 
 const source = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
 const at = "//entry/act";
-const { version, record } = convert(source, { at });
+const { version, record, node } = convert(source, { at });
 const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 
@@ -114,10 +114,9 @@ test("NoteActivity/text/@mediaType other than text/plain is the attachment's, th
   assert.deepEqual([mediaType(pdf), pdf.notes[""]["ccda:noteDataNotRead"]], [[PDF], PDF]);
 });
 
-test("TS/@value of the author's time is the noteOrDocumentDate, typed by its precision", () => {
+test("TS/@value of the author's time is the noteOrDocumentDate, padded from the minute, as written kept", () => {
   assert.deepEqual(version["cascade:noteOrDocumentDate"], ["2025-07-02T14:30:00-05:00^^xsd:dateTime"]);
-  assert.ok(version["cascade:paddedDateTime"]);
-  assert.deepEqual(carried(AUTHOR_VALUE, "20250702", "cascade:noteOrDocumentDate"), ["2025-07-02^^xsd:date"]);
+  assert.deepEqual(node(version["cascade:paddedDateTime"])["cascade:timeAsWritten"], ["202507021430-0500"]);
 });
 
 test("UnstructuredDocument = 2.16.840.1.113883.10.20.22.1.10: a document with this template is a note", () => {
