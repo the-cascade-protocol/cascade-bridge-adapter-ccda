@@ -41,7 +41,6 @@ const NAME = `${MATERIAL}/name`;
 const TRANSLATION = `${CODE}/translation`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
-const TRANSLATION_DISPLAY = `${TRANSLATION}/@displayName`;
 const SIG_TEXT = `${SIG}/text`;
 const SIG_TEMPLATE = `${SIG}/templateId/@root`;
 

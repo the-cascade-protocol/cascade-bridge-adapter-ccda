@@ -1,7 +1,8 @@
 // How a section of a C-CDA is read: the note a section makes of the text no entry references, what of its text stays
-// in the note, and what is reported of the rest. tests/document.xml holds one section of procedures, its text a lead-in,
-// a table, a list and a paragraph, and one procedure whose text references the first row; each test converts a copy
-// with one place changed. Places are XPath, as `change` and `add` of the Bridge's small-tests.mjs take them.
+// in the note, and what is reported of the rest. tests/document.xml holds one section of procedures, its text a
+// lead-in, a table, a list and a paragraph, and one procedure whose text references the first row; each test
+// converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's small-tests.mjs
+// take them.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -11,13 +12,25 @@ const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const noteSource = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";
 const SECTION = "//structuredBody/component/section";
+const SECOND = "//structuredBody/component[2]/section";
 const { version, record } = convert(source, { at: SECTION });
 const note = (document) => convert(document, { at: SECTION });
 const kept = (document) => note(document).version["cascade:narrativeText"][0];
 const reported = (document) => note(document).notes[""];
 
-// The places a test sets or removes, written once.
+// The words of the section's text, in order, and what the note keeps where the entries leave some out.
+const WORDS = [
+  "Lead-in.", "Table caption", "Table head", "First row", "Beside it", "Second row",
+  "List caption", "First item", "Second item", "Closing words.",
+];
+const except = (...left) => WORDS.filter((word) => !left.includes(word)).join("\n");
+const FIRST_ROW = ["First row", "Beside it"];
+const LIST = ["List caption", "First item", "Second item"];
+const TABLE = ["Table caption", "Table head", ...FIRST_ROW, "Second row"];
+
+// The places and fragments a test sets, adds or removes, written once.
 const SECTION_PLACE = "/ClinicalDocument/component/structuredBody/component/section";
+const SECOND_PLACE = "/ClinicalDocument/component/structuredBody/component[2]/section";
 const REFERENCE = `${at}/text/reference/@value`;
 const referencing = (id, document = source) => change(document, REFERENCE, `#${id}`);
 const READING_SECOND_ROW = '<originalText><reference value="#row2"/></originalText>';
@@ -26,7 +39,6 @@ const COMMENT = `<entryRelationship typeCode="SUBJ"><act classCode="ACT" moodCod
   <text><reference value="#row2"/></text></act></entryRelationship>`;
 const SOCIAL_HISTORY = `<entry><observation classCode="OBS" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.38"/><text><reference value="#row2"/></text></observation></entry>`;
-const SECOND_PLACE = "/ClinicalDocument/component/structuredBody/component[2]/section";
 const SAME_WORDS = `<component><section><code code="47519-4" codeSystem="2.16.840.1.113883.6.1"/>
   <text>Lead-in.</text></section></component>`;
 const SECOND_SECTION = `<component><section><code code="51847-2" codeSystem="2.16.840.1.113883.6.1"/>
@@ -34,81 +46,82 @@ const SECOND_SECTION = `<component><section><code code="51847-2" codeSystem="2.1
 const SECOND_PROCEDURE = `<entry><procedure classCode="PROC" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.14"/><id root="2.16.840.1.113883.19.5.99999.5" extension="proc-2"/>
   <statusCode code="completed"/></procedure></entry>`;
-const WHOLE = "Lead-in.\nTable caption\nTable head\nFirst row\nBeside it\nSecond row\nList caption\nFirst item\nSecond item\nClosing words.";
+const COMPONENT = "POCD_MT000040.ClinicalDocument/component/structuredBody/component";
+const TEXT = "POCD_MT000040.Section/text/**";
 
-test("POCD_MT000040.ClinicalDocument/component/structuredBody/component is a note of its text no entry references", () => {
+test(`${COMPONENT} is a note of the text no entry references`, () => {
   assert.deepEqual(record["rdf:type"], ["cascade:ClinicalNoteOrDocument"]);
-  assert.ok(version["cascade:narrativeText"][0].startsWith("Lead-in.\nTable caption"));
+  assert.deepEqual(version["cascade:narrativeText"], [except(...FIRST_ROW)]);
 });
 
-test("POCD_MT000040.ClinicalDocument/component/structuredBody/component is a note of its own for each section", () => {
-  const two = add(source, "//structuredBody", SECOND_SECTION);
-  const second = convert(two, { at: "//structuredBody/component[2]/section" });
+test(`${COMPONENT} is a note of its own for each section`, () => {
+  const second = convert(add(source, "//structuredBody", SECOND_SECTION), { at: SECOND });
   assert.deepEqual(second.version["cascade:narrativeText"], ["Second section."]);
-  assert.notEqual(second.record.id, note(two).record.id);
+  assert.notEqual(second.record.id, record.id);
 });
 
 test("POCD_MT000040.Section/id/@extension is the note's sourceRecordId, with the root as its scope", () => {
   assert.deepEqual(record["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.8:section-1"]);
 });
 
-test("POCD_MT000040.Section/text/** an entry references is not in the note, nor the cells beside it", () => {
-  assert.equal(kept(referencing("cell1")), WHOLE.replace("First row\nBeside it\n", ""));
+test(`${TEXT} an entry references is not in the note, nor the cells beside it`, () => {
+  assert.equal(kept(referencing("cell1")), except(...FIRST_ROW));
 });
 
-test("POCD_MT000040.Section/text/** an entry references in a row is reported with the cells it does not read", () => {
+test(`${TEXT} an entry references in a row is reported with the cells it does not read`, () => {
   assert.deepEqual(reported(referencing("cell1")), { "ccda:narrative": "Beside it" });
 });
 
-test("POCD_MT000040.Section/text/** an entry references in a list leaves that item out", () => {
-  assert.equal(kept(referencing("item2")), WHOLE.replace("Second item\n", ""));
+test(`${TEXT} an entry references in a list leaves that item out`, () => {
+  assert.equal(kept(referencing("item2")), except("Second item"));
 });
 
-test("POCD_MT000040.Section/text/** an entry references as a paragraph leaves that paragraph out", () => {
-  assert.equal(kept(referencing("paragraph1")), WHOLE.replace("\nClosing words.", ""));
+test(`${TEXT} an entry references as a paragraph leaves that paragraph out`, () => {
+  assert.equal(kept(referencing("paragraph1")), except("Closing words."));
 });
 
-test("POCD_MT000040.Section/text/** an entry references as a table leaves out its caption, header and rows", () => {
-  assert.equal(kept(referencing("table1")), "Lead-in.\nList caption\nFirst item\nSecond item\nClosing words.");
+test(`${TEXT} an entry references as a table leaves out its caption, header and rows`, () => {
+  assert.equal(kept(referencing("table1")), except(...TABLE));
 });
 
-test("POCD_MT000040.Section/text/** an entry references as a list leaves out its caption and items", () => {
-  assert.equal(kept(referencing("list1")), "Lead-in.\nTable caption\nTable head\nFirst row\nBeside it\nSecond row\nClosing words.");
+test(`${TEXT} an entry references as a list leaves out its caption and items`, () => {
+  assert.equal(kept(referencing("list1")), except(...LIST));
 });
 
-test("POCD_MT000040.Section/text/** an entry references as a whole leaves no note of the section", () => {
+test(`${TEXT} an entry references as a whole leaves no note of the section`, () => {
   assert.throws(() => note(referencing("text1")), /no record/);
 });
 
-test("POCD_MT000040.Section/text/** with every row referenced loses the table's caption and header, reported", () => {
-  assert.deepEqual(reported(add(source, `${at}/code`, READING_SECOND_ROW)), { "ccda:narrative": "Table caption\nTable head" });
+test(`${TEXT} with every row referenced loses the table's caption and header, reported`, () => {
+  const every = add(source, `${at}/code`, READING_SECOND_ROW);
+  assert.deepEqual(reported(every), { "ccda:narrative": "Table caption\nTable head" });
 });
 
-test("POCD_MT000040.Section/text/** with a header row referenced keeps the other header rows", () => {
+test(`${TEXT} with a header row referenced keeps the other header rows`, () => {
   const headed = referencing("head1", add(source, "//thead", "<tr><th>Second head</th></tr>"));
   assert.ok(kept(headed).includes("Table caption\nSecond head\nFirst row"));
 });
 
-test("POCD_MT000040.Section/text/** that only an entry with no record references stays in the note", () => {
+test(`${TEXT} that only an entry with no record references stays in the note`, () => {
   assert.ok(kept(add(referencing("cell1"), SECTION_PLACE, SOCIAL_HISTORY)).includes("Second row"));
 });
 
-test("POCD_MT000040.Section/text/** that a comment under an entry references is not in the note", () => {
+test(`${TEXT} that a comment under an entry references is not in the note`, () => {
   assert.ok(!kept(add(referencing("paragraph1"), at, COMMENT)).includes("Second row"));
 });
 
-test("POCD_MT000040.Section/text/** that a comment under an entry references is reported", () => {
+test(`${TEXT} that a comment under an entry references is reported`, () => {
   assert.deepEqual(reported(add(referencing("paragraph1"), at, COMMENT)), { "ccda:narrative": "Second row" });
 });
 
-test("POCD_MT000040.Section/text/** of a section with a nullFlavor is no note", () => {
+test(`${TEXT} of a section with a nullFlavor is no note`, () => {
   assert.throws(() => note(change(source, `${SECTION}/@nullFlavor`, "NI")), /no record/);
 });
 
-test("POCD_MT000040.Section/text/** of a section with a nullFlavor is reported but for what an entry reads", () => {
+test(`${TEXT} of a section with a nullFlavor is reported but for what an entry reads`, () => {
   const unknown = convert(change(source, `${SECTION}/@nullFlavor`, "NI"), { at });
   const words = unknown.notes[SECTION_PLACE]["ccda:narrative"].split("\n"); // Suspected defect: not in document order
-  assert.deepEqual(words.sort(), WHOLE.replace("First row\nBeside it\n", "").split("\n").sort());
+  assert.deepEqual(words.sort(), except(...FIRST_ROW).split("\n").sort());
 });
 
 test("POCD_MT000040.Section/title of a section with a Note Activity and no note of its own is reported", () => {
@@ -123,7 +136,8 @@ test("POCD_MT000040.Section/title of a section that makes a note is the note's, 
 // Beyond the list:
 
 test("two sections of one code and one kept text are one note, the second's version not kept", () => {
-  const same = add(change(change(source, `${SECTION}/id`, undefined), "//text[@ID='text1']", "Lead-in."), "//structuredBody", SAME_WORDS);
+  const first = change(change(source, `${SECTION}/id`, undefined), "//text[@ID='text1']", "Lead-in.");
+  const same = add(first, "//structuredBody", SAME_WORDS);
   assert.match(note(same).notes[SECOND_PLACE]["bridge:versionNotKept"], /^ni:/);
 });
 
@@ -139,7 +153,7 @@ test("a section whose entries reference all its text reports no title", () => {
   assert.equal(convert(referencing("text1"), { at }).notes[`${SECTION_PLACE}/title`], undefined);
 });
 
-test("an entry after a comment and stray text is at its own place among the entries", () => {
+test("an entry after a comment is at its own place among the entries", () => {
   const among = add(add(source, SECTION_PLACE, "<!-- between -->"), SECTION_PLACE, SECOND_PROCEDURE);
   const second = convert(among, { at: "//entry[2]/procedure" });
   assert.deepEqual(second.record["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.5:proc-2"]);

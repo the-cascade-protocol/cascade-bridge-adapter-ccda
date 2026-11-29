@@ -82,50 +82,53 @@ test("an organization's second name is not carried", () => {
 
 const CUSTODIAN = ROLES[0].at;
 const AUTHOR = ROLES[1].at;
+const OID = `urn:oid:${ROLES[0].root}`;
 const NPI_ROOT = "2.16.840.1.113883.4.6";
 const NPI_SYSTEM = "http://hl7.org/fhir/sid/us-npi";
 const CUSTODIAN_ID = `${CUSTODIAN}/id`;
-const AUTHOR_ID = `${AUTHOR}/id`;
 const AUTHOR_PLACE = "/ClinicalDocument/author/assignedAuthor/representedOrganization";
-const npiOnly = change(change(source, `${CUSTODIAN_ID}/@root`, NPI_ROOT), `${CUSTODIAN_ID}/@extension`, "1234567893");
+const UUID = "5B0E7A0C-1F2D-4E3B-9A8C-7D6E5F4A3B2C";
+const withId = (document, at, root, extension) =>
+  change(change(document, `${at}/id/@root`, root), `${at}/id/@extension`, extension);
+const identifiers = (document) => convert(document, { at: CUSTODIAN }).version["org:identifier"];
+const npiOnly = withId(source, CUSTODIAN, NPI_ROOT, "1234567893");
 const alsoNpi = add(source, CUSTODIAN, `<id root="${NPI_ROOT}" extension="1234567893"/>`);
-const custodianAuthor = change(change(source, `${AUTHOR_ID}/@root`, ROLES[0].root), `${AUTHOR_ID}/@extension`, "org-1");
+const custodianAuthor = withId(source, AUTHOR, ROLES[0].root, "org-1");
 const duplicateOf = (document) => convert(document, { at: CUSTODIAN }).notes[AUTHOR_PLACE];
 
 test("an organization's id with the NPI's root and an extension is an org:identifier of the NPI's system", () => {
-  assert.deepEqual(convert(npiOnly, { at: CUSTODIAN }).version["org:identifier"], [`1234567893^^${NPI_SYSTEM}`]);
+  assert.deepEqual(identifiers(npiOnly), [`1234567893^^${NPI_SYSTEM}`]);
 });
 
 test("an organization whose only id is the NPI's root, with no extension, is no record", () => {
-  assert.throws(() => convert(change(npiOnly, `${CUSTODIAN_ID}/@extension`, undefined), { at: CUSTODIAN }), /no record/);
+  const bare = change(npiOnly, `${CUSTODIAN_ID}/@extension`, undefined);
+  assert.throws(() => convert(bare, { at: CUSTODIAN }), /no record/);
 });
 
-test("an organization whose only id is a UUID root is the urn:uuid: IRI in lower case, typed urn:ietf:rfc:3986", () => {
-  const uuid = change(change(source, `${CUSTODIAN_ID}/@root`, "5B0E7A0C-1F2D-4E3B-9A8C-7D6E5F4A3B2C"), `${CUSTODIAN_ID}/@extension`, undefined);
-  assert.deepEqual(convert(uuid, { at: CUSTODIAN }).version["org:identifier"],
-    ["urn:uuid:5b0e7a0c-1f2d-4e3b-9a8c-7d6e5f4a3b2c^^urn:ietf:rfc:3986"]);
+test("an organization whose only id is a UUID root is its urn:uuid: IRI, typed urn:ietf:rfc:3986", () => {
+  const uuid = withId(source, CUSTODIAN, UUID, undefined);
+  assert.deepEqual(identifiers(uuid), [`urn:uuid:${UUID.toLowerCase()}^^urn:ietf:rfc:3986`]);
 });
 
 test("an organization with several ids that map carries each as an org:identifier", () => {
-  assert.deepEqual(convert(alsoNpi, { at: CUSTODIAN }).version["org:identifier"],
-    [`1234567893^^${NPI_SYSTEM}`, `org-1^^urn:oid:${ROLES[0].root}`]);
+  assert.deepEqual(identifiers(alsoNpi), [`1234567893^^${NPI_SYSTEM}`, `org-1^^${OID}`]);
 });
 
 test("an organization with an NPI among its ids is named by it, whatever its other ids", () => {
   assert.equal(convert(alsoNpi, { at: CUSTODIAN }).record.id, convert(npiOnly, { at: CUSTODIAN }).record.id);
 });
 
-test("an organization's id with only a nullFlavor is not carried", () => {
-  const flavored = add(change(source, CUSTODIAN_ID, undefined), CUSTODIAN, `<id nullFlavor="NI"/><id root="${ROLES[0].root}" extension="org-1"/>`);
-  assert.deepEqual(convert(flavored, { at: CUSTODIAN }).version["org:identifier"], [`org-1^^urn:oid:${ROLES[0].root}`]);
+test("an organization's id with only a nullFlavor is not carried beside one that maps", () => {
+  const flavored = add(source, CUSTODIAN, `<id nullFlavor="NI"/>`);
+  assert.deepEqual(identifiers(flavored), [`org-1^^${OID}`]);
 });
 
 test("an author's organization naming the custodian's is one record, made at the custodian's", () => {
   assert.throws(() => convert(custodianAuthor, { at: AUTHOR }), /no record/);
 });
 
-test("an author's organization naming the custodian's with a name the record lacks is reported by the identifier", () => {
-  assert.deepEqual(duplicateOf(custodianAuthor), { "ccda:duplicateOrganizationNotCarried": `org-1^^urn:oid:${ROLES[0].root}` });
+test("an author's organization naming the custodian's with a name the record lacks is reported", () => {
+  assert.deepEqual(duplicateOf(custodianAuthor), { "ccda:duplicateOrganizationNotCarried": `org-1^^${OID}` });
 });
 
 test("an author's organization naming the custodian's with nothing the record lacks is not reported", () => {

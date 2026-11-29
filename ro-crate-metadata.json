@@ -419,27 +419,6 @@
           "@id": "vocab/ccda-null-flavors.ttl"
         },
         {
-          "@id": "fixtures/in/allergies-section.xml"
-        },
-        {
-          "@id": "fixtures/in/cerner-summarization.xml"
-        },
-        {
-          "@id": "fixtures/in/epic-summarization.xml"
-        },
-        {
-          "@id": "fixtures/in/full-summarization.xml"
-        },
-        {
-          "@id": "fixtures/in/immunizations-section.xml"
-        },
-        {
-          "@id": "fixtures/in/labs-section.xml"
-        },
-        {
-          "@id": "fixtures/in/narrative-only-section.xml"
-        },
-        {
           "@id": "fixtures/manifest.ttl"
         },
         {
@@ -932,111 +911,6 @@
       "isBasedOn": {
         "@id": "https://terminology.hl7.org/CodeSystem-v3-NullFlavor.html"
       }
-    },
-    {
-      "@id": "fixtures/in/allergies-section.xml",
-      "@type": "File",
-      "name": "C-CDA: allergies-section",
-      "encodingFormat": "application/cda+xml",
-      "contentSize": "3335",
-      "sha256": "67b1bce6d308ab7c8eaec8e37fa4d2da93bfe5a94d79dbd00757f703d2bfac1f",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/6c332fdd4f5e92548e37edcde2c6df7667932eac/fixtures/ccda/allergies-section.xml"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "An Allergies section alone, holding one penicillin allergy whose observation sits directly in its concern act, with a severity. Copied byte for byte from the conformance repository at 6c332fd (the file was added there at that commit, 2026-03-27). Written by hand for that corpus, not captured from a portal. It names no custodian and no author, which the CDA schema requires, so it fails the schema."
-    },
-    {
-      "@id": "fixtures/in/cerner-summarization.xml",
-      "@type": "File",
-      "name": "C-CDA: cerner-summarization",
-      "encodingFormat": "application/cda+xml",
-      "contentSize": "6094",
-      "sha256": "36a0b8ae6b64ba8ca36a536c128a6ce191bf96e4e4dd43a42885f0ab3bf585d2",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/6c332fdd4f5e92548e37edcde2c6df7667932eac/fixtures/ccda/cerner-summarization.xml"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A summary written as Cerner writes one, a setId beside each id: a chronic kidney disease problem and an aspirin allergy whose observation sits directly in its concern act. Copied byte for byte from the conformance repository at 6c332fd (the file was added there at that commit, 2026-03-27). Written by hand for that corpus, not captured from a portal. It names no custodian and no author, which the CDA schema requires, so it fails the schema."
-    },
-    {
-      "@id": "fixtures/in/epic-summarization.xml",
-      "@type": "File",
-      "name": "C-CDA: epic-summarization",
-      "encodingFormat": "application/cda+xml",
-      "contentSize": "10381",
-      "sha256": "e6e498ee4c8c1e6198c668f957706f939580faa26c8cb6e1b26770b3e3ea47a2",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/6c332fdd4f5e92548e37edcde2c6df7667932eac/fixtures/ccda/epic-summarization.xml"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A summary written as Epic writes one, code systems prefixed urn:oid:: a sulfa allergy, an influenza immunization, a metformin medication, a diabetes problem and an HbA1c result. Copied byte for byte from the conformance repository at 6c332fd (the file was added there at that commit, 2026-03-27). Written by hand for that corpus, not captured from a portal. It names no custodian and no author, which the CDA schema requires, so it fails the schema."
-    },
-    {
-      "@id": "fixtures/in/full-summarization.xml",
-      "@type": "File",
-      "name": "C-CDA: full-summarization",
-      "encodingFormat": "application/cda+xml",
-      "contentSize": "9383",
-      "sha256": "91e9e2aadd457b040582ad8b8fd4a680fb2fe4742c015755c8cb6611d8e54289",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/6c332fdd4f5e92548e37edcde2c6df7667932eac/fixtures/ccda/full-summarization.xml"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A summary of five sections: a penicillin allergy, an influenza immunization, a lisinopril medication, a hypertension problem and a glucose result. Copied byte for byte from the conformance repository at 6c332fd (the file was added there at that commit, 2026-03-27). Written by hand for that corpus, not captured from a portal. It names no custodian and no author, which the CDA schema requires, so it fails the schema."
-    },
-    {
-      "@id": "fixtures/in/immunizations-section.xml",
-      "@type": "File",
-      "name": "C-CDA: immunizations-section",
-      "encodingFormat": "application/cda+xml",
-      "contentSize": "2403",
-      "sha256": "bc6c2d9b603f0dcbba34a168494cbd9f075a1313fe8d7cbdee81162a01f10d0a",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/6c332fdd4f5e92548e37edcde2c6df7667932eac/fixtures/ccda/immunizations-section.xml"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "An Immunizations section alone, holding one influenza immunization. Copied byte for byte from the conformance repository at 6c332fd (the file was added there at that commit, 2026-03-27). Written by hand for that corpus, not captured from a portal. It names no custodian and no author, which the CDA schema requires, so it fails the schema."
-    },
-    {
-      "@id": "fixtures/in/labs-section.xml",
-      "@type": "File",
-      "name": "C-CDA: labs-section",
-      "encodingFormat": "application/cda+xml",
-      "contentSize": "2819",
-      "sha256": "2fd607d402a15bae83560ce2f1472070e1373c901de6c794b14038d2d5268f1b",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/6c332fdd4f5e92548e37edcde2c6df7667932eac/fixtures/ccda/labs-section.xml"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A Results section alone, holding one glucose result in a panel. Copied byte for byte from the conformance repository at 6c332fd (the file was added there at that commit, 2026-03-27). Written by hand for that corpus, not captured from a portal. It names no custodian and no author, which the CDA schema requires, so it fails the schema."
-    },
-    {
-      "@id": "fixtures/in/narrative-only-section.xml",
-      "@type": "File",
-      "name": "C-CDA: narrative-only-section",
-      "encodingFormat": "application/cda+xml",
-      "contentSize": "3545",
-      "sha256": "c26c277a741f9842d2424640ff31b01d8b671b7aba98b45a69edb935422a8681",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/6c332fdd4f5e92548e37edcde2c6df7667932eac/fixtures/ccda/narrative-only-section.xml"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A no-known-allergy entry, and a Plan of Treatment section holding narrative and no entry. Copied byte for byte from the conformance repository at 6c332fd (the file was added there at that commit, 2026-03-27). Written by hand for that corpus, not captured from a portal. It names no custodian and no author, which the CDA schema requires, so it fails the schema."
     },
     {
       "@id": "in/sparql/organization-findings.rq",

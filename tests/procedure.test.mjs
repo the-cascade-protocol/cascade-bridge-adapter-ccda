@@ -27,7 +27,6 @@ const ONSET = `${TIME}/@value`;
 const CODE_VALUE = `${CODE}/@code`;
 const CODE_SYSTEM = `${CODE}/@codeSystem`;
 const CODE_FLAVOR = `${CODE}/@nullFlavor`;
-const DISPLAY = `${CODE}/@displayName`;
 const ORIGINAL_TEXT = `${CODE}/originalText`;
 const TRANSLATION = `${CODE}/translation`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;

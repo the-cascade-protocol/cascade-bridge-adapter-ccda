@@ -35,7 +35,6 @@ const CODE_SYSTEM = `${VALUE}/@codeSystem`;
 const CODE_FLAVOR = `${VALUE}/@nullFlavor`;
 const DISPLAY = `${VALUE}/@displayName`;
 const ORIGINAL_TEXT = `${VALUE}/originalText`;
-const ORIGINAL_REFERENCE = `${ORIGINAL_TEXT}/reference/@value`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const TEXT_REFERENCE = `${TEXT}/reference/@value`;
