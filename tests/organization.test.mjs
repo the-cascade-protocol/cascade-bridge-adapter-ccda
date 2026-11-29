@@ -134,3 +134,27 @@ test("an author's organization naming the custodian's with a name the record lac
 test("an author's organization naming the custodian's with nothing the record lacks is not reported", () => {
   assert.equal(duplicateOf(change(custodianAuthor, `${AUTHOR}/name`, "Meridian Health")), undefined);
 });
+
+const SECOND_AUTHOR = (name) => `<author><time value="20250702090000+0000"/><assignedAuthor>
+  <id root="${ROLES[1].root}" extension="author-2"/><representedOrganization>
+  <id root="${ROLES[1].root}" extension="author-org-1"/><name>${name}</name>
+  </representedOrganization></assignedAuthor></author>`;
+const SECOND_AUTHOR_PLACE = "/ClinicalDocument/author[2]/assignedAuthor/representedOrganization";
+const ADDRESS_LINE = `${AUTHOR}/addr/city`;
+const sameName = change(custodianAuthor, `${AUTHOR}/name`, "Meridian Health");
+
+test("an author's organization naming the custodian's with an identifier the record lacks is reported", () => {
+  const extra = add(sameName, AUTHOR, `<id root="${ROLES[1].root}" extension="extra"/>`);
+  assert.deepEqual(duplicateOf(extra), { "ccda:duplicateOrganizationNotCarried": `org-1^^${OID}` });
+});
+
+test("an author's organization naming the custodian's with an address the record lacks is reported", () => {
+  const peoria = change(sameName, ADDRESS_LINE, "Peoria");
+  assert.deepEqual(duplicateOf(peoria), { "ccda:duplicateOrganizationNotCarried": `org-1^^${OID}` });
+});
+
+test("a second author's organization naming the first's with a name the record lacks is reported", () => {
+  const twice = add(source, "/ClinicalDocument", SECOND_AUTHOR("Other clinic"));
+  const reported = convert(twice, { at: AUTHOR }).notes[SECOND_AUTHOR_PLACE];
+  assert.deepEqual(reported, { "ccda:duplicateOrganizationNotCarried": `author-org-1^^urn:oid:${ROLES[1].root}` });
+});
