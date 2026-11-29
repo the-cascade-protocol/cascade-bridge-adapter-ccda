@@ -64,7 +64,8 @@ test("a document's code with only an originalText is reported by its text", () =
 });
 
 test("a document's code with only an originalText reference is reported by the reference as written", () => {
-  const pointed = add(without(noCode, `${CODE}/@displayName`), CODE, `<originalText><reference value="#text1"/></originalText>`);
+  const unnamed = without(noCode, `${CODE}/@displayName`);
+  const pointed = add(unnamed, CODE, '<originalText><reference value="#text1"/></originalText>');
   assert.deepEqual(noted(pointed, "code"), { "ccda:documentType": "#text1" });
 });
 
