@@ -69,28 +69,16 @@ cd cascade-bridge-adapter-ccda
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `25 passed`, or, as an
-example of a run where cases fail, `3 failed, 22 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `24 passed`, or, as an
+example of a run where cases fail, `3 failed, 21 passed`. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
-`#` on), and put the result beside the entry's `bridge:expectedGraph` and, where it names one, its
-`bridge:expectedFindingRows`:
+`#` on):
 
 ```sh
-bridge convert . fixtures/in/custodian-and-author.xml --envelope '#envelope-document' \
-  --facts fixtures/facts/portal-download.ttl --vocabularies ../cascade-vocabulary \
-  --out ../one.ttl --finding-rows ../one-rows.tsv
+bridge convert . fixtures/in/custodian-and-author.xml --envelope '#envelope-document'   --facts fixtures/facts/portal-download.ttl --vocabularies ../cascade-vocabulary   --out ../one.ttl --finding-rows ../one-rows.tsv
 ```
-
-The expected graph is compared as a graph, so a text diff of the output with `fixtures/expected/custodian-and-author.ttl`
-can differ in the order of triples and the labels of blank nodes, and `test` is the judge.
-
-A case compares notes only where it names a rows file, with one line for each note its conversion writes, which
-`--finding-rows` writes: it names one when it is about a note, when its input breaks the source schema, or when it is the
-only case that holds a note a findings query writes. A mapping that gains a note changes every
-rows file whose input draws it. [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which cases and what a case with none
-still fails on. Read the file before committing it, because it says what the conversion writes, not what it should.
 
 ## Small tests
 

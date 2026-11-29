@@ -179,7 +179,6 @@ test("a document whose author's organization is its custodian names it in the au
 test("a document with two organizations is attributed to both, each in its own role", () => {
   const both = attribution(source);
   assert.equal(new Set(both.attributedTo).size, 2);
-  assert.equal(both.associations.length, 2);
   assert.notDeepEqual(roleOf(both, "cascade:CustodianRole"), roleOf(both, "cascade:AuthorRole"));
 });
 

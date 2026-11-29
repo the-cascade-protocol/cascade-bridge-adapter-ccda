@@ -14,6 +14,6 @@ trim_trailing_whitespace = false
 
 # An editor must not touch a byte of these, or a copied file's checksum in
 # ro-crate-metadata.json stops being true.
-[{schema/**,in/sparql/*,fixtures/in/*,fixtures/facts/*,fixtures/expected/*,fixtures/findings/*}]
+[{schema/**,in/sparql/*,fixtures/in/*,fixtures/facts/*}]
 insert_final_newline = false
 trim_trailing_whitespace = false
