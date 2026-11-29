@@ -87,15 +87,19 @@ WHERE {
           FILTER (BOUND(?sectionFlavor) = (?role = "nullFlavored"))
           ?unit (!rdf:type)* ?element . ?element ?runSlot ?run .
           FILTER (isLiteral(?run) && STRSTARTS(STR(?runSlot), STR(rdf:_)) && REGEX(?run, "[^\\p{Z}\\p{Cc}\\p{Cf}]"))
-          # A run's place in its block: the slots from the block down to it, of up to five levels, a cell's depth
-          # in a section's text; a run deeper still is placed by its lowest five.
+          # A run's place in its block: the slots from the block down to it. The order holds for a run whose element
+          # is seven levels or fewer below the block; a deeper run may be out of order.
           OPTIONAL {
             ?up1 ?slot1 ?element .
-            OPTIONAL { ?up2 ?slot2 ?up1 . OPTIONAL { ?up3 ?slot3 ?up2 . OPTIONAL { ?up4 ?slot4 ?up3 . OPTIONAL { ?up5 ?slot5 ?up4 } } } }
+            OPTIONAL { ?up2 ?slot2 ?up1 . OPTIONAL { ?up3 ?slot3 ?up2 . OPTIONAL { ?up4 ?slot4 ?up3 . OPTIONAL { ?up5 ?slot5 ?up4 .
+              OPTIONAL { ?up6 ?slot6 ?up5 . OPTIONAL { ?up7 ?slot7 ?up6 } } } } } }
           }
           BIND (IF(?element = ?unit, 0, IF(COALESCE(?up1 = ?unit, false), 1, IF(COALESCE(?up2 = ?unit, false), 2,
-                IF(COALESCE(?up3 = ?unit, false), 3, IF(COALESCE(?up4 = ?unit, false), 4, 5))))) AS ?depth)
-          BIND (CONCAT(IF(?depth > 4, STR(100000 + xsd:integer(STRAFTER(STR(?slot5), "#_"))), ""),
+                IF(COALESCE(?up3 = ?unit, false), 3, IF(COALESCE(?up4 = ?unit, false), 4,
+                IF(COALESCE(?up5 = ?unit, false), 5, IF(COALESCE(?up6 = ?unit, false), 6, 7))))))) AS ?depth)
+          BIND (CONCAT(IF(?depth > 6, STR(100000 + xsd:integer(STRAFTER(STR(?slot7), "#_"))), ""),
+                       IF(?depth > 5, STR(100000 + xsd:integer(STRAFTER(STR(?slot6), "#_"))), ""),
+                       IF(?depth > 4, STR(100000 + xsd:integer(STRAFTER(STR(?slot5), "#_"))), ""),
                        IF(?depth > 3, STR(100000 + xsd:integer(STRAFTER(STR(?slot4), "#_"))), ""),
                        IF(?depth > 2, STR(100000 + xsd:integer(STRAFTER(STR(?slot3), "#_"))), ""),
                        IF(?depth > 1, STR(100000 + xsd:integer(STRAFTER(STR(?slot2), "#_"))), ""),

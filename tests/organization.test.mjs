@@ -142,7 +142,8 @@ test("a second custodian's organization naming the first's with a name the recor
     </representedCustodianOrganization></assignedCustodian></custodian>`;
   const twice = add(source, "/ClinicalDocument", second);
   const place = "/ClinicalDocument/custodian[2]/assignedCustodian/representedCustodianOrganization";
-  assert.deepEqual(convert(twice, { at: CUSTODIAN }).notes[place], { "ccda:duplicateOrganizationNotCarried": `org-1^^${OID}` });
+  const reported = convert(twice, { at: CUSTODIAN }).notes[place];
+  assert.deepEqual(reported, { "ccda:duplicateOrganizationNotCarried": `org-1^^${OID}` });
 });
 
 const SECOND_AUTHOR = (name) => `<author><time value="20250702090000+0000"/><assignedAuthor>

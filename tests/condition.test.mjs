@@ -212,14 +212,17 @@ test("ProblemObservation/value/translation/@code that is no absent reason of its
   assert.equal(notes["value/translation/@code"]["ccda:absentReasonNotCarried"], "FOO");
 });
 
-test("ProblemObservation/value/@code that is no absent reason beside a carried code is not reported", () => {
-  const inTranslation = change(change(source, TRANSLATION_CODE, "FOO"), TRANSLATION_SYSTEM, NULL_FLAVOR_SYSTEM);
-  const inValue = change(change(source, CODE, "FOO"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM);
-  for (const document of [inTranslation, inValue]) {
-    const notes = convert(document, { at }).notes;
-    assert.equal(Object.values(notes).some((note) => "ccda:absentReasonNotCarried" in note), false);
-  }
-});
+test(
+  "ProblemObservation/value/@code and translation/@code that are no absent reason beside a carried code are not reported",
+  () => {
+    const inTranslation = change(change(source, TRANSLATION_CODE, "FOO"), TRANSLATION_SYSTEM, NULL_FLAVOR_SYSTEM);
+    const inValue = change(change(source, CODE, "FOO"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM);
+    for (const document of [inTranslation, inValue]) {
+      const notes = convert(document, { at }).notes;
+      assert.equal(Object.values(notes).some((note) => "ccda:absentReasonNotCarried" in note), false);
+    }
+  },
+);
 
 test("ProblemObservation/value/@code of an absent reason in lower case is reported, not carried", () => {
   assert.equal(unlisted("unk").version["cascade:conditionCode"], undefined);

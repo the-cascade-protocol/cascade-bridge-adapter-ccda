@@ -483,6 +483,10 @@ test("IVL_TS/low/@value written to the second, with an offset, is onsetDate with
   assert.deepEqual(second, ["2019-03-14T09:30:15-05:00^^xsd:dateTime"]);
 });
 
+test("IVL_TS/low/@value written in no time form of the table is no onsetDate", () => {
+  assert.equal(carried(LOW, "2019-03-14", "cascade:onsetDate"), undefined);
+});
+
 test("IVL_TS/high/@value is not an onset", () => {
   assert.deepEqual(carried(HIGH, "20200101", "cascade:onsetDate"), ["2019-03-14^^xsd:date"]);
 });
