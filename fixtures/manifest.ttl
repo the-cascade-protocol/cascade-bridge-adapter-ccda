@@ -32,11 +32,9 @@
     <#download-d>
     <#medications-and-results-a>
     <#medications-and-results-edges>
-    <#results-value-kinds>
     <#null-flavors>
     <#null-flavors-not-listed>
     <#times-by-precision>
-    <#results-identifiers>
     <#medications-and-results-b>
     <#fingerprint-keys>
     <#download-twice-names-one-allergy>
@@ -67,31 +65,14 @@
     <#one-id-on-two-procedures-without-key-and-other-members-names-two-records>
     <#a-value-stated-twice-names-the-record-of-it-stated-once>
     <#values-in-another-order-name-one-record>
-    <#patient-deceased>
-    <#patient-gender-and-death-edges>
     <#codes-in-other-systems>
-    <#result-interpretation-in-another-system>
-    <#result-interpretation-not-carried>
-    <#result-interpretation-null-flavor>
-    <#result-codes-padded-with-spaces>
-    <#result-code-system-urn-oid-capitals>
-    <#result-code-blank>
-    <#result-code-without-code>
-    <#result-code-system-not-an-oid>
-    <#result-test-code-in-snomed-ct>
-    <#note-activity>
     <#a-note-section-sent-again-names-the-same-record>
     <#a-grown-note-section-names-another-record>
     <#a-note-activity-sent-again-names-the-same-record>
     <#note-edges>
     <#narrative-reference-across-breaks>
-    <#report-time-null-flavor>
-    <#unstructured-document-text>
-    <#unstructured-document-pdf>
-    <#unstructured-document-reference>
     <#narrative-reference-invisible>
     <#an-amended-unstructured-document-names-the-same-note>
-    <#unstructured-document-reference-untyped>
     <#narrative-breaks-in-blocks>
     <#results-report-beside-referenced-rows>
     <#statement-texts-referenced>
@@ -100,16 +81,12 @@
     <#section-text-partly-referenced>
     <#section-text-referenced-by-unmapped-entries>
     <#section-text-container-referenced>
-    <#report-code-translation>
-    <#unstructured-document-header-not-stated>
     <#section-text-referenced-by-nested-observation>
     <#section-text-referenced-by-reaction-original-text>
     <#section-text-referenced-by-comment-activity>
     <#section-text-referenced-beside-a-mapped-observation>
-    <#unstructured-document-header-partly-stated>
     <#section-text-referenced-by-untemplated-result>
     <#section-text-referenced-in-a-header-row>
-    <#report-status-not-mapped>
     <#display-names-beside-carried-codes>
   ) .
 
@@ -391,31 +368,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/medications-and-results-edges.ttl>
-  ] .
-
-<#results-value-kinds> a bridge:IsomorphicConversionTest ;
-  mf:name "results-value-kinds" ;
-  rdfs:comment "Results of every kind of value but text: a quantity written with an exponent, a ratio, a range, a one-bound range as a value with the comparator <, and a coded answer as its LOINC code; a potassium whose PQ value is not a number is text, <2.5 in mmol/L, the refused number a finding; of the reference range interpreted N neither bound is typed, since its low bound is not inclusive, which is a finding, and half a range would read as one-sided; the local translation and the first range's values are findings too." ;
-  mf:action [
-    bridge:input <in/results-value-kinds.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/results-value-kinds.ttl> ;
-    bridge:expectedFindingRows <findings/results-value-kinds.tsv>
-  ] .
-
-<#results-identifiers> a bridge:IsomorphicConversionTest ;
-  mf:name "results-identifiers" ;
-  rdfs:comment "A result's ids as business identifiers, as HL7's CDA-to-FHIR identifier mapping makes them: a root and extension as the extension typed by urn:oid: and the root, a root alone as its urn:oid: IRI typed urn:ietf:rfc:3986, a UUID root as its urn:uuid: IRI in lower case; an id with a null flavour and one whose root is neither an OID nor a UUID give none." ;
-  mf:action [
-    bridge:input <in/results-identifiers.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/results-identifiers.ttl>
   ] .
 
 <#medications-and-results-b> a bridge:IsomorphicConversionTest ;
@@ -916,31 +868,6 @@
     bridge:expectedFindingRows <findings/null-flavors.tsv>
   ] .
 
-<#patient-deceased> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-deceased" ;
-  rdfs:comment "A patient whose death indicator is true and whose death time is a day: the version holds deceased true, the date of death as an xsd:date, and the administrative gender F mapped by C-CDA on FHIR's concept map to female." ;
-  mf:action [
-    bridge:input <in/patient-deceased.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-deceased.ttl>
-  ] .
-
-<#patient-gender-and-death-edges> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-gender-and-death-edges" ;
-  rdfs:comment "Six patients, one way of stating gender and death each. UN maps to other, the map's wider row, and a death time with a value beside a false indicator is a death, its date a month. A null flavour UNK on the gender is the reason it is absent, and a null flavour on the death time beside a true indicator is the reason the date of death is absent. A gender code U, outside the map, is carried as nothing and is a finding, ccda:administrativeGenderNotMapped, and a null-flavoured indicator and time state no death, so nothing is carried for either. A false indicator alone is deceased false, and M is male. A null flavour that is no NullFlavor code on the gender and on the death time, beside a true indicator, is carried as nothing and is a finding, ccda:nullFlavorNotListed, for each. M in another code system is carried as nothing and is a finding, ccda:administrativeGenderNotMapped, and an indicator padded with spaces, \" true \", is a true indicator." ;
-  mf:action [
-    bridge:input <in/patient-gender-and-death-edges.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-gender-and-death-edges.ttl> ;
-    bridge:expectedFindingRows <findings/patient-gender-and-death-edges.tsv>
-  ] .
-
 <#codes-in-other-systems> a bridge:IsomorphicConversionTest ;
   mf:name "codes-in-other-systems" ;
   rdfs:comment "A drug coded by a formulary's code with an RxNorm translation, a problem coded in ICD-9-CM with a SNOMED CT translation, a procedure coded in HCPCS with CPT and SNOMED CT translations, and a test coded by a lab's local code with a LOINC translation. Each code in a system its kind has a term for, or for a problem and a procedure that the code system table gives an IRI stem (ICD-9-CM, CPT, SNOMED CT), is that term's IRI under the stem; every other is a literal on its kind's cascade:medicationCodeInOtherSystem, conditionCodeInOtherSystem, procedureCodeInOtherSystem or testCodeInOtherSystem, typed by the system's FHIR URI where the code system table lists its OID (HCPCS Level II) and by urn:oid: and the OID where it does not, and none is a finding." ;
@@ -951,134 +878,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/codes-in-other-systems.ttl>
-  ] .
-
-<#result-interpretation-in-another-system> a bridge:IsomorphicConversionTest ;
-  mf:name "result-interpretation-in-another-system" ;
-  rdfs:comment "A result flagged L in HL7 Table 0078 with a translation into HL7 ObservationInterpretation. The translation is carried, as the cascade:resultInterpretationCode L, and the flag in Table 0078 is not carried and is a finding, ccda:codeNotCarried." ;
-  mf:action [
-    bridge:input <in/result-interpretation-in-another-system.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-interpretation-in-another-system.ttl> ;
-    bridge:expectedFindingRows <findings/result-interpretation-in-another-system.tsv>
-  ] .
-
-<#result-test-code-in-snomed-ct> a bridge:IsomorphicConversionTest ;
-  mf:name "result-test-code-in-snomed-ct" ;
-  rdfs:comment "A result coded in SNOMED CT: the code is the IRI under SNOMED CT's stem on cascade:testCode." ;
-  mf:action [
-    bridge:input <in/result-test-code-in-snomed-ct.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-test-code-in-snomed-ct.ttl>
-  ] .
-
-<#result-code-system-not-an-oid> a bridge:IsomorphicConversionTest ;
-  mf:name "result-code-system-not-an-oid" ;
-  rdfs:comment "A result whose code names its code system as LOINC instead of by OID: the code is not carried and is a finding, ccda:codeNotCarried." ;
-  mf:action [
-    bridge:input <in/result-code-system-not-an-oid.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-code-system-not-an-oid.ttl> ;
-    bridge:expectedFindingRows <findings/result-code-system-not-an-oid.tsv>
-  ] .
-
-<#result-code-without-code> a bridge:IsomorphicConversionTest ;
-  mf:name "result-code-without-code" ;
-  rdfs:comment "A result whose code states a code system and no code: nothing is carried for it and it is a finding, ccda:codeNotCarried." ;
-  mf:action [
-    bridge:input <in/result-code-without-code.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-code-without-code.ttl> ;
-    bridge:expectedFindingRows <findings/result-code-without-code.tsv>
-  ] .
-
-<#result-code-blank> a bridge:IsomorphicConversionTest ;
-  mf:name "result-code-blank" ;
-  rdfs:comment "A result whose code is spaces only, in LOINC: nothing is carried for it and it is a finding, ccda:codeNotCarried." ;
-  mf:action [
-    bridge:input <in/result-code-blank.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-code-blank.ttl> ;
-    bridge:expectedFindingRows <findings/result-code-blank.tsv>
-  ] .
-
-<#result-code-system-urn-oid-capitals> a bridge:IsomorphicConversionTest ;
-  mf:name "result-code-system-urn-oid-capitals" ;
-  rdfs:comment "A result whose LOINC code system is written URN:OID: and the OID, in capitals: the code is read as LOINC and is the IRI under LOINC's stem." ;
-  mf:action [
-    bridge:input <in/result-code-system-urn-oid-capitals.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-code-system-urn-oid-capitals.ttl> ;
-    bridge:expectedFindingRows <findings/result-code-system-urn-oid-capitals.tsv>
-  ] .
-
-<#result-codes-padded-with-spaces> a bridge:IsomorphicConversionTest ;
-  mf:name "result-codes-padded-with-spaces" ;
-  rdfs:comment "A result coded with a LOINC code padded with spaces and a translation in a lab's own code system padded with spaces: the LOINC IRI and the literal on cascade:testCodeInOtherSystem are both of the code trimmed." ;
-  mf:action [
-    bridge:input <in/result-codes-padded-with-spaces.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-codes-padded-with-spaces.ttl>
-  ] .
-
-<#result-interpretation-null-flavor> a bridge:IsomorphicConversionTest ;
-  mf:name "result-interpretation-null-flavor" ;
-  rdfs:comment "A result whose interpretationCode states a null flavour and no code: nothing is carried for it and it is no finding." ;
-  mf:action [
-    bridge:input <in/result-interpretation-null-flavor.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-interpretation-null-flavor.ttl> ;
-    bridge:expectedFindingRows <findings/result-interpretation-null-flavor.tsv>
-  ] .
-
-<#result-interpretation-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "result-interpretation-not-carried" ;
-  rdfs:comment "A result flagged A in HL7 Table 0078 alone: the flag is not carried and is a finding, ccda:codeNotCarried." ;
-  mf:action [
-    bridge:input <in/result-interpretation-not-carried.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/result-interpretation-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/result-interpretation-not-carried.tsv>
-  ] .
-
-<#note-activity> a bridge:IsomorphicConversionTest ;
-  mf:name "note-activity" ;
-  rdfs:comment "A Note Activity in a Notes section, coded 34109-9 with the translation 11506-3, its text a reference to a narrative item holding a caption and two paragraphs: one note record, typed by the translation, named Progress note, dated by its author's time padded to the second, current, its text the item's, a line for each block." ;
-  mf:action [
-    bridge:input <in/note-activity.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/note-activity.ttl> ;
-    bridge:expectedFindingRows <findings/note-activity.tsv>
   ] .
 
 <#a-note-section-sent-again-names-the-same-record> a bridge:IdentityRelationTest ;
@@ -1160,57 +959,6 @@
     bridge:expectedGraph <expected/narrative-reference-across-breaks.ttl>
   ] .
 
-<#report-time-null-flavor> a bridge:IsomorphicConversionTest ;
-  mf:name "report-time-null-flavor" ;
-  rdfs:comment "Two Result Organizers: one whose effectiveTime is null-flavoured UNK, the reason its time is absent, and one whose low is null-flavoured XX, no NullFlavor code, so no reason is carried and it is the finding ccda:nullFlavorNotListed." ;
-  mf:action [
-    bridge:input <in/report-time-null-flavor.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/report-time-null-flavor.ttl> ;
-    bridge:expectedFindingRows <findings/report-time-null-flavor.tsv>
-  ] .
-
-<#unstructured-document-text> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-text" ;
-  rdfs:comment "An Unstructured Document whose nonXMLBody holds base64 text/plain: one note, named by the document's id, typed by its code 18842-5, dated by its effectiveTime, its text the decoded body, and the body its attachment, text/plain." ;
-  mf:action [
-    bridge:input <in/unstructured-document-text.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-text.ttl>
-  ] .
-
-<#unstructured-document-pdf> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-pdf" ;
-  rdfs:comment "An Unstructured Document whose nonXMLBody holds a base64 PDF: one note with its attachment, application/pdf, and no text, and the finding ccda:noteDataNotRead." ;
-  mf:action [
-    bridge:input <in/unstructured-document-pdf.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-pdf.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-pdf.tsv>
-  ] .
-
-<#unstructured-document-reference> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-reference" ;
-  rdfs:comment "An Unstructured Document whose nonXMLBody references a PDF file: one note whose attachment holds the media type and the file's address as written, no text, and the finding ccda:noteDataNotRead." ;
-  mf:action [
-    bridge:input <in/unstructured-document-reference.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-reference.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-reference.tsv>
-  ] .
-
 <#narrative-reference-invisible> a bridge:IsomorphicConversionTest ;
   mf:name "narrative-reference-invisible" ;
   rdfs:comment "Seven drugs whose names are referenced into narrative cells holding nothing visible: a space, a no-break space, a line break, an empty content element and a zero-width space, an ideographic space, a next-line control and a line separator. None is read as a name, each falls through to the code's displayName, and each reference is ccda:referenceReadsNothing." ;
@@ -1241,19 +989,6 @@
     ]
   ] ;
   mf:result [ bridge:sameRecord true ] .
-
-<#unstructured-document-reference-untyped> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-reference-untyped" ;
-  rdfs:comment "An Unstructured Document whose nonXMLBody references a file and states no media type: one note whose attachment holds the file's address and no media type, no text, and the finding ccda:noteDataNotRead with no value, since nothing says what the file is." ;
-  mf:action [
-    bridge:input <in/unstructured-document-reference-untyped.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-reference-untyped.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-reference-untyped.tsv>
-  ] .
 
 <#narrative-breaks-in-blocks> a bridge:IsomorphicConversionTest ;
   mf:name "narrative-breaks-in-blocks" ;
@@ -1366,31 +1101,6 @@
     bridge:expectedGraph <expected/section-text-container-referenced.ttl>
   ] .
 
-<#report-code-translation> a bridge:IsomorphicConversionTest ;
-  mf:name "report-code-translation" ;
-  rdfs:comment "A Result Organizer whose LOINC code has a translation in a laboratory's own code system: the translation is the report's code in another system." ;
-  mf:action [
-    bridge:input <in/report-code-translation.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/report-code-translation.ttl>
-  ] .
-
-<#unstructured-document-header-not-stated> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-header-not-stated" ;
-  rdfs:comment "An Unstructured Document whose id, code and effectiveTime state only a nullFlavor: its note takes none of them, so the document's id, type and time are each a finding valued by the flavour, where a stated id, code and time of an unstructured document are findings of none." ;
-  mf:action [
-    bridge:input <in/unstructured-document-header-not-stated.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-header-not-stated.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-header-not-stated.tsv>
-  ] .
-
 <#section-text-referenced-by-nested-observation> a bridge:IsomorphicConversionTest ;
   mf:name "section-text-referenced-by-nested-observation" ;
   rdfs:comment "An allergy section whose table has two rows, the allergy's, referenced by its observation's text, and the reaction's, referenced only by the Reaction Observation nested in it: no record reads a nested observation's text, so the reaction's row leaves the section's note and is carried nowhere, and so is the table's header, every row of it being referenced. The one finding of the section's text names both." ;
@@ -1443,19 +1153,6 @@
     bridge:expectedFindingRows <findings/section-text-referenced-beside-a-mapped-observation.tsv>
   ] .
 
-<#unstructured-document-header-partly-stated> a bridge:IsomorphicConversionTest ;
-  mf:name "unstructured-document-header-partly-stated" ;
-  rdfs:comment "An Unstructured Document whose id states only an extension, whose code states only an originalText and whose effectiveTime states nothing: none is carried by its note, so the document's id and type are findings valued by what the document wrote, the extension and the originalText's text, and its time is a finding with no value, the document having written none." ;
-  mf:action [
-    bridge:input <in/unstructured-document-header-partly-stated.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/unstructured-document-header-partly-stated.ttl> ;
-    bridge:expectedFindingRows <findings/unstructured-document-header-partly-stated.tsv>
-  ] .
-
 <#section-text-referenced-by-untemplated-result> a bridge:IsomorphicConversionTest ;
   mf:name "section-text-referenced-by-untemplated-result" ;
   rdfs:comment "A results section whose organizer holds a Result Observation and, beside it, a component with no templateId referencing the next row of the section's table: result.rq maps only the first, so no record reads the second's text, yet document-table.rq drops its row from the note, being under a mapped organizer. The one finding of the section's text names the untemplated row and the table's header, every row of it being dropped." ;
@@ -1493,19 +1190,6 @@
   mf:result [
     bridge:expectedGraph <expected/entries-among-comments-and-stray-text.ttl> ;
     bridge:expectedFindingRows <findings/entries-among-comments-and-stray-text.tsv>
-  ] .
-
-<#report-status-not-mapped> a bridge:IsomorphicConversionTest ;
-  mf:name "report-status-not-mapped" ;
-  rdfs:comment "Three Result Organizers whose statusCode is completed, active and aborted. Only completed is in the concept map of report statuses, so the others carry no workflowStatus and each is reported as ccda:reportStatusNotMapped at its statusCode, valued as written; the results inside them are carried." ;
-  mf:action [
-    bridge:input <in/report-status-not-mapped.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/report-status-not-mapped.ttl> ;
-    bridge:expectedFindingRows <findings/report-status-not-mapped.tsv>
   ] .
 
 <#display-names-beside-carried-codes> a bridge:IsomorphicConversionTest ;

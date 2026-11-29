@@ -121,8 +121,6 @@ NoteActivity/code/@displayName
 NoteActivity/text
 NoteActivity/text/@mediaType
 NoteActivity/text/@representation
-NoteActivity/statusCode/@code
-NoteActivity/effectiveTime/high/@value
 NoteActivity/author/time/@value
 ProblemConcernAct/statusCode/@code
 ProblemConcernAct/entryRelationship

@@ -1,0 +1,517 @@
+// How each field of a C-CDA result is mapped: a test for each line of vocab/ccda-carried.txt that a result
+// observation reaches, its name starting with that line. tests/result.xml is converted once; a test that needs the
+// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// small-tests.mjs take them, and a note's place is written relative to the result ("statusCode/@code").
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+
+const source = readFileSync(new URL("./result.xml", import.meta.url), "utf8");
+const at = "//entry/organizer/component/observation";
+const { version, record, notes } = convert(source, { at });
+const converted = (path, value) => convert(change(source, path, value), { at });
+const carried = (path, value, term) => converted(path, value).version[term];
+
+// The elements of the sample that a test changes or removes.
+const CODE = `${at}/code`;
+const TEXT = `${at}/text`;
+const TIME = `${at}/effectiveTime`;
+const VALUE = `${at}/value`;
+const FLAG = `${at}/interpretationCode`;
+const RANGE = `${at}/referenceRange/observationRange`;
+
+// The places a test sets or removes, written once.
+const ID_ROOT = `${at}/id/@root`;
+const ID_EXTENSION = `${at}/id/@extension`;
+const CODE_CODE = `${CODE}/@code`;
+const CODE_SYSTEM = `${CODE}/@codeSystem`;
+const CODE_NAME = `${CODE}/@displayName`;
+const CODE_TEXT = `${CODE}/originalText`;
+const TRANSLATION_SYSTEM = `${CODE}/translation/@codeSystem`;
+const STATUS = `${at}/statusCode/@code`;
+const TIME_VALUE = `${TIME}/@value`;
+const TIME_LOW = `${TIME}/low/@value`;
+const TIME_FLAVOR = `${TIME}/@nullFlavor`;
+const TIME_LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
+const VALUE_AMOUNT = `${VALUE}/@value`;
+const VALUE_UNIT = `${VALUE}/@unit`;
+const VALUE_FLAVOR = `${VALUE}/@nullFlavor`;
+const FLAG_SYSTEM = `${FLAG}/@codeSystem`;
+const FLAG_TRANSLATION = `${FLAG}/translation`;
+const RANGE_TEXT = `${RANGE}/text`;
+const RANGE_VALUE = `${RANGE}/value`;
+const RANGE_LOW = `${RANGE_VALUE}/low`;
+const RANGE_HIGH = `${RANGE_VALUE}/high`;
+
+// A note's place, relative to the result.
+const STATUS_NOTE = "statusCode/@code";
+const VALUE_FLAVOR_NOTE = "value/@nullFlavor";
+
+const SOURCE_ID = "2.16.840.1.113883.19.5.99999.5";
+const UUID = "0F8FAD5B-D9CB-469F-A165-70867728950E";
+const DISPLAY_NAME = "Potassium [Moles/volume] in Serum or Plasma";
+const NEGATIVE = "http://snomed.info/id/260385009";
+const SNOMED = "2.16.840.1.113883.6.96";
+const LOINC = "2.16.840.1.113883.6.1";
+const CPT = "2.16.840.1.113883.6.12";
+const FLAGS = "https://ns.cascadeprotocol.org/codes/observationinterpretation";
+const CODES = "https://ns.cascadeprotocol.org/codes";
+const NULL_FLAVORS = `${CODES}/nullflavor`;
+
+// Documents with one thing changed, used by several tests.
+const noValue = change(source, VALUE, undefined);
+const noTime = change(source, TIME_VALUE, undefined);
+const noRangeText = change(source, RANGE_TEXT, undefined);
+const withValue = (fragment) => convert(add(noValue, at, fragment), { at });
+const inlineText = (path, text) => change(change(source, `${path}/reference`, undefined), path, text);
+const kindAndText = (r) => [r.version["cascade:resultValueKind"], r.version["cascade:resultValueText"]];
+const AS_TEXT = ["cascade:TextResultValue"];
+const nodeOf = (result, term) => result.node(result.version[term]);
+const node = (result) => nodeOf(result, "cascade:resultQuantity");
+const RATIO = '<value xsi:type="RTO_PQ_PQ"><numerator value="1" unit="mg"/><denominator value="64" unit="L"/></value>';
+const INTERVAL = '<value xsi:type="IVL_PQ"><low value="1" unit="mg"/><high value="5" unit="mg"/></value>';
+const RANGE_SECOND = `<value xsi:type="IVL_PQ"><low value="1" unit="x"/><high value="2" unit="x"/></value>
+  <interpretationCode code="N" codeSystem="2.16.840.1.113883.5.83"/>`;
+const twoRanges = add(source, at,
+  `<referenceRange><observationRange>${RANGE_SECOND}</observationRange></referenceRange>`);
+const coded = (extra) =>
+  `<value xsi:type="CD" code="260385009" codeSystem="${SNOMED}" displayName="Negative">${extra}</value>`;
+
+test("ResultObservation = 2.16.840.1.113883.10.20.22.4.2: this template makes a laboratory result", () => {
+  assert.deepEqual(record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.throws(() => convert(change(source, `${at}/templateId/@root`, "1.2.3"), { at }), /no record/);
+});
+
+test("ResultObservation/id/@extension names the result by its id, with its root as the system", () => {
+  assert.deepEqual(version["dct:identifier"], [`result-1^^urn:oid:${SOURCE_ID}`]);
+  assert.deepEqual(carried(ID_EXTENSION, undefined, "dct:identifier"), [`urn:oid:${SOURCE_ID}^^urn:ietf:rfc:3986`]);
+});
+
+test("ResultObservation/id/@extension of an id with a nullFlavor names no identifier", () => {
+  const flavored = change(change(source, ID_ROOT, undefined), `${at}/id/@nullFlavor`, "NI");
+  assert.equal(convert(flavored, { at }).version["dct:identifier"], undefined);
+});
+
+test("ResultObservation/code/@code in LOINC is a testCode IRI", () => {
+  assert.deepEqual(version["cascade:testCode"], ["http://loinc.org/rdf/2823-3", "http://snomed.info/id/59573005"]);
+});
+
+test("ResultObservation/code/@codeSystem other than LOINC or SNOMED CT is a testCodeInOtherSystem", () => {
+  const other = converted(CODE_SYSTEM, CPT).version;
+  assert.deepEqual(other["cascade:testCodeInOtherSystem"], ["2823-3^^http://www.ama-assn.org/go/cpt"]);
+  assert.deepEqual(other["cascade:testCode"], ["http://snomed.info/id/59573005"]);
+});
+
+test("ResultObservation/code/@code and @codeSystem of a code with either missing are not carried", () => {
+  assert.deepEqual(carried(CODE_SYSTEM, undefined, "cascade:testCode"), ["http://snomed.info/id/59573005"]);
+  assert.deepEqual(carried(CODE_CODE, undefined, "cascade:testCode"), ["http://snomed.info/id/59573005"]);
+});
+
+test("ResultObservation/code/translation/@code in SNOMED CT is a testCode IRI", () => {
+  assert.ok(version["cascade:testCode"].includes("http://snomed.info/id/59573005"));
+});
+
+test("ResultObservation/code/translation/@codeSystem other than LOINC or SNOMED CT is a testCodeInOtherSystem", () => {
+  const other = converted(TRANSLATION_SYSTEM, CPT).version;
+  assert.deepEqual(other["cascade:testCodeInOtherSystem"], ["59573005^^http://www.ama-assn.org/go/cpt"]);
+});
+
+test("ResultObservation/code/originalText that references the narrative is the testName", () => {
+  assert.deepEqual(version["cascade:testName"], ["Potassium"]);
+});
+
+test("ResultObservation/code/originalText with its own text and no reference is the testName", () => {
+  assert.deepEqual(convert(inlineText(CODE_TEXT, "Own text"), { at }).version["cascade:testName"], ["Own text"]);
+});
+
+test("ResultObservation/code/@displayName is the testName where originalText names none", () => {
+  const unnamed = change(source, CODE_TEXT, undefined);
+  assert.deepEqual(convert(unnamed, { at }).version["cascade:testName"], [DISPLAY_NAME]);
+  assert.equal(convert(change(unnamed, CODE_NAME, undefined), { at }).version["cascade:testName"], undefined);
+});
+
+test("ResultObservation/text that references the narrative is the narrativeText", () => {
+  assert.deepEqual(version["cascade:narrativeText"], ["Hemolyzed sample"]);
+});
+
+test("ResultObservation/text with its own text and no reference is the narrativeText", () => {
+  const inline = convert(inlineText(TEXT, "Inline remark"), { at });
+  assert.deepEqual(inline.version["cascade:narrativeText"], ["Inline remark"]);
+});
+
+test("ResultObservation/statusCode/@code completed is the workflowStatus final", () => {
+  assert.deepEqual(version["cascade:workflowStatus"], ["final"]);
+});
+
+test("ResultObservation/statusCode/@code that the concept map does not hold is reported, not carried", () => {
+  const unmapped = converted(STATUS, "weird");
+  assert.equal(unmapped.version["cascade:workflowStatus"], undefined);
+  assert.deepEqual(unmapped.notes[STATUS_NOTE], { "ccda:resultStatusNotMapped": "weird" });
+});
+
+test("IVL_TS/@value is the resultClinicallyRelevantTime, typed by its precision", () => {
+  assert.deepEqual(version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
+  assert.deepEqual(carried(TIME_VALUE, "20250701", "cascade:resultClinicallyRelevantTime"), ["2025-07-01^^xsd:date"]);
+});
+
+test("IVL_TS/low/@value is the time where the effectiveTime has no value", () => {
+  const low = change(noTime, TIME_LOW, "20250101");
+  assert.deepEqual(convert(low, { at }).version["cascade:resultClinicallyRelevantTime"], ["2025-01-01^^xsd:date"]);
+});
+
+test("ResultObservation/effectiveTime/@nullFlavor is the reason the time is absent", () => {
+  const unknown = convert(change(noTime, TIME_FLAVOR, "UNK"), { at });
+  assert.equal(unknown.absent["cascade:resultClinicallyRelevantTime"], `${NULL_FLAVORS}/UNK`);
+  assert.equal(unknown.version["cascade:resultClinicallyRelevantTime"], undefined);
+});
+
+test("ResultObservation/effectiveTime/low/@nullFlavor is the reason the time is absent", () => {
+  const unknown = convert(change(noTime, TIME_LOW_FLAVOR, "NI"), { at });
+  assert.equal(unknown.absent["cascade:resultClinicallyRelevantTime"], `${NULL_FLAVORS}/NI`);
+});
+
+test("ResultObservation/value/@xsi:type PQ is a QuantityResultValue", () => {
+  assert.deepEqual(version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
+});
+
+test("ResultObservation/value/@xsi:type INT is a QuantityResultValue", () => {
+  assert.deepEqual(carried(`${VALUE}/@xsi:type`, "INT", "cascade:resultValueKind"), ["cascade:QuantityResultValue"]);
+});
+
+test("ResultObservation/value/@value is the quantity's writtenValue and its decimalValue", () => {
+  const quantity = nodeOf(convert(source, { at }), "cascade:resultQuantity");
+  assert.deepEqual(quantity["cascade:writtenValue"], ["5.4"]);
+  assert.deepEqual(quantity["cascade:decimalValue"], ["5.4^^xsd:decimal"]);
+});
+
+test("ResultObservation/value/@value in exponent form is written out as the decimalValue", () => {
+  const quantity = nodeOf(converted(VALUE_AMOUNT, "6.2E3"), "cascade:resultQuantity");
+  assert.deepEqual(quantity["cascade:decimalValue"], ["6200^^xsd:decimal"]);
+});
+
+test("ResultObservation/value/@unit is the quantity's ucumUnit", () => {
+  assert.deepEqual(nodeOf(convert(source, { at }), "cascade:resultQuantity")["cascade:ucumUnit"], ["mmol/L"]);
+  assert.equal(nodeOf(converted(VALUE_UNIT, undefined), "cascade:resultQuantity")["cascade:ucumUnit"], undefined);
+});
+
+test("ResultObservation/value/@value that is not a number is a TextResultValue, its unit text kept", () => {
+  const text = converted(VALUE_AMOUNT, "abc").version;
+  assert.deepEqual(text["cascade:resultValueKind"], ["cascade:TextResultValue"]);
+  assert.deepEqual([text["cascade:resultValueText"], text["cascade:resultUnitText"]], [["abc"], ["mmol/L"]]);
+});
+
+test("ResultObservation/value/@value of a number beyond twenty digits of the point is a TextResultValue", () => {
+  assert.deepEqual(carried(VALUE_AMOUNT, "1E50", "cascade:resultValueKind"), ["cascade:TextResultValue"]);
+  assert.deepEqual(carried(VALUE_AMOUNT, "1E-50", "cascade:resultValueKind"), ["cascade:TextResultValue"]);
+});
+
+test("ResultObservation/value/@nullFlavor is the reason the value kind is absent", () => {
+  const unknown = converted(VALUE_FLAVOR, "NI");
+  assert.equal(unknown.absent["cascade:resultValueKind"], `${NULL_FLAVORS}/NI`);
+  assert.equal(unknown.version["cascade:resultValueKind"], undefined);
+});
+
+test("ResultObservation/value/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
+  const odd = converted(VALUE_FLAVOR, "XX");
+  assert.deepEqual(odd.notes[VALUE_FLAVOR_NOTE], { "ccda:nullFlavorNotListed": "XX" });
+  assert.equal(odd.version["cascade:resultValueKind"], undefined);
+});
+
+test("ResultObservation/value of type ST is a TextResultValue with its text", () => {
+  const text = withValue('<value xsi:type="ST">positive</value>').version;
+  assert.deepEqual(text["cascade:resultValueKind"], ["cascade:TextResultValue"]);
+  assert.deepEqual(text["cascade:resultValueText"], ["positive"]);
+});
+
+test("ResultObservation/value of a type no kind takes is reported, not carried", () => {
+  const stamp = withValue('<value xsi:type="TS" value="20250701"/>');
+  assert.equal(stamp.version["cascade:resultValueKind"], undefined);
+  assert.deepEqual(stamp.notes[""]["ccda:resultValueNotCarried"], "TS");
+});
+
+test("ResultObservation/value/@code in SNOMED CT is a resultValueCode IRI of a CodedResultValue", () => {
+  const negative = withValue(coded("")).version;
+  assert.deepEqual(negative["cascade:resultValueKind"], ["cascade:CodedResultValue"]);
+  assert.deepEqual(negative["cascade:resultValueCode"], [NEGATIVE]);
+});
+
+test("ResultObservation/value/@codeSystem other than SNOMED CT or LOINC is reported, not carried", () => {
+  const other = withValue(`<value xsi:type="CD" code="X" codeSystem="${CPT}"/>`);
+  assert.equal(other.version["cascade:resultValueCode"], undefined);
+  assert.deepEqual(other.notes[""]["ccda:resultValueCodeNotCarried"], "X");
+});
+
+test("ResultObservation/value/translation/@code in LOINC is a resultValueCode IRI", () => {
+  const negative = withValue(coded(`<translation code="LA6577-6" codeSystem="${LOINC}"/>`)).version;
+  assert.deepEqual(negative["cascade:resultValueCode"], ["http://loinc.org/rdf/LA6577-6", NEGATIVE]);
+});
+
+test("ResultObservation/value/translation/@codeSystem other than SNOMED CT or LOINC is not carried", () => {
+  const other = withValue(coded(`<translation code="Z" codeSystem="${CPT}"/>`));
+  assert.deepEqual(other.version["cascade:resultValueCode"], [NEGATIVE]);
+  assert.deepEqual(other.notes[""]["ccda:resultValueCodeNotCarried"], "Z");
+});
+
+test("ResultObservation/value/@displayName is the resultValueText of a coded value", () => {
+  assert.deepEqual(withValue(coded("")).version["cascade:resultValueText"], ["Negative"]);
+});
+
+test("ResultObservation/value/originalText that references the narrative is the resultValueText", () => {
+  const referenced = withValue(coded('<originalText><reference value="#testName1"/></originalText>'));
+  assert.deepEqual(referenced.version["cascade:resultValueText"], ["Potassium"]);
+});
+
+test(
+  "ResultObservation/value/originalText/reference/@value naming no narrative falls through to the displayName",
+  () => {
+    const missing = withValue(coded('<originalText><reference value="#nowhere"/></originalText>'));
+    assert.deepEqual(missing.version["cascade:resultValueText"], ["Negative"]);
+  },
+);
+
+test("ResultObservation/value/originalText with its own text is the resultValueText", () => {
+  const written = withValue(coded("<originalText>Detected</originalText>"));
+  assert.deepEqual(written.version["cascade:resultValueText"], ["Detected"]);
+});
+
+test("ResultObservation/value/numerator/@value is the resultRatioNumerator's writtenValue", () => {
+  const ratio = withValue(RATIO);
+  assert.deepEqual(ratio.version["cascade:resultValueKind"], ["cascade:RatioResultValue"]);
+  assert.deepEqual(nodeOf(ratio, "cascade:resultRatioNumerator")["cascade:writtenValue"], ["1"]);
+});
+
+test("ResultObservation/value/numerator/@unit is the resultRatioNumerator's ucumUnit", () => {
+  assert.deepEqual(nodeOf(withValue(RATIO), "cascade:resultRatioNumerator")["cascade:ucumUnit"], ["mg"]);
+});
+
+test("ResultObservation/value/denominator/@value is the resultRatioDenominator's writtenValue", () => {
+  assert.deepEqual(nodeOf(withValue(RATIO), "cascade:resultRatioDenominator")["cascade:writtenValue"], ["64"]);
+});
+
+test("ResultObservation/value/denominator/@unit is the resultRatioDenominator's ucumUnit", () => {
+  assert.deepEqual(nodeOf(withValue(RATIO), "cascade:resultRatioDenominator")["cascade:ucumUnit"], ["L"]);
+});
+
+test("ResultObservation/value/low/@value of a two-bound IVL_PQ is a RangeResultValue's resultValueRangeLow", () => {
+  const range = withValue(INTERVAL);
+  assert.deepEqual(range.version["cascade:resultValueKind"], ["cascade:RangeResultValue"]);
+  assert.deepEqual(nodeOf(range, "cascade:resultValueRangeLow")["cascade:writtenValue"], ["1"]);
+});
+
+test("ResultObservation/value/low/@unit is the resultValueRangeLow's ucumUnit", () => {
+  assert.deepEqual(nodeOf(withValue(INTERVAL), "cascade:resultValueRangeLow")["cascade:ucumUnit"], ["mg"]);
+});
+
+test("ResultObservation/value/high/@value of a two-bound IVL_PQ is the resultValueRangeHigh", () => {
+  assert.deepEqual(nodeOf(withValue(INTERVAL), "cascade:resultValueRangeHigh")["cascade:writtenValue"], ["5"]);
+});
+
+test("ResultObservation/value/high/@unit is the resultValueRangeHigh's ucumUnit", () => {
+  assert.deepEqual(nodeOf(withValue(INTERVAL), "cascade:resultValueRangeHigh")["cascade:ucumUnit"], ["mg"]);
+});
+
+test("ResultObservation/value/low/@inclusive false, two bounds, is a TextResultValue; the bound reported", () => {
+  const open = convert(add(noValue, at, INTERVAL.replace('<low ', '<low inclusive="false" ')), { at });
+  assert.deepEqual(kindAndText(open), [AS_TEXT, ["1-5 mg"]]);
+  assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "1");
+});
+
+test("ResultObservation/value/high/@inclusive false, two bounds, is a TextResultValue; the bound reported", () => {
+  const open = convert(add(noValue, at, INTERVAL.replace('<high ', '<high inclusive="false" ')), { at });
+  assert.deepEqual(kindAndText(open), [AS_TEXT, ["1-5 mg"]]);
+  assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "5");
+});
+
+test("ResultObservation/value/high/@inclusive false on a one-bound IVL_PQ is a quantity with the comparator <", () => {
+  const below = node(withValue('<value xsi:type="IVL_PQ"><high value="1" unit="mg" inclusive="false"/></value>'));
+  assert.deepEqual(below["cascade:quantityComparator"], ["<"]);
+});
+
+test("ResultObservation/value/low/@value of a one-bound IVL_PQ is a quantity with the comparator >=", () => {
+  const above = node(withValue('<value xsi:type="IVL_PQ"><low value="1" unit="mg"/></value>'));
+  assert.deepEqual(above["cascade:quantityComparator"], [">="]);
+});
+
+test("ResultObservation/interpretationCode/@code in HL7 flags is a resultInterpretationCode IRI", () => {
+  assert.ok(version["cascade:resultInterpretationCode"].includes(`${FLAGS}/H`));
+});
+
+test("ResultObservation/interpretationCode/translation/@code is also a resultInterpretationCode IRI", () => {
+  assert.ok(version["cascade:resultInterpretationCode"].includes(`${FLAGS}/HH`));
+  assert.deepEqual(carried(FLAG_TRANSLATION, undefined, "cascade:resultInterpretationCode"), [`${FLAGS}/H`]);
+});
+
+test("ResultObservation/interpretationCode/@codeSystem other than HL7 ObservationInterpretation is not carried", () => {
+  const other = converted(FLAG_SYSTEM, LOINC);
+  assert.deepEqual(other.version["cascade:resultInterpretationCode"], [`${FLAGS}/HH`]);
+  assert.deepEqual(other.notes[""]["ccda:codeNotCarried"], LOINC);
+});
+
+test(
+  "ResultObservation/interpretationCode/translation/@codeSystem other than HL7 flags is not carried",
+  () => {
+    const other = converted(`${FLAG_TRANSLATION}/@codeSystem`, LOINC);
+    assert.deepEqual(other.version["cascade:resultInterpretationCode"], [`${FLAGS}/H`]);
+  },
+);
+
+test("ResultObservation/referenceRange/observationRange/text with a reference is the referenceRangeText", () => {
+  assert.deepEqual(version["cascade:referenceRangeText"], ["3.5 to 5.1"]);
+});
+
+test("ResultObservation/referenceRange/observationRange/text with its own text is the referenceRangeText", () => {
+  const written = convert(inlineText(RANGE_TEXT, "normal"), { at });
+  assert.deepEqual(written.version["cascade:referenceRangeText"], ["normal"]);
+});
+
+test("ResultObservation/referenceRange/observationRange/value with no text is written as its bounds", () => {
+  const bounds = convert(noRangeText, { at }).version["cascade:referenceRangeText"];
+  assert.deepEqual(bounds, ["3.5-5.1 mmol/L"]);
+});
+
+test("ResultObservation/referenceRange/observationRange/value/low/@value is the referenceRangeLow", () => {
+  const low = nodeOf(convert(source, { at }), "cascade:referenceRangeLow");
+  assert.deepEqual([low["cascade:writtenValue"], low["cascade:ucumUnit"]], [["3.5"], ["mmol/L"]]);
+});
+
+test("ResultObservation/referenceRange/observationRange/value/high/@value is the referenceRangeHigh", () => {
+  const high = nodeOf(convert(source, { at }), "cascade:referenceRangeHigh");
+  assert.deepEqual([high["cascade:writtenValue"], high["cascade:ucumUnit"]], [["5.1"], ["mmol/L"]]);
+});
+
+test("ResultObservation/referenceRange/observationRange/value/low/@unit is the referenceRangeLow's ucumUnit", () => {
+  const unitless = nodeOf(converted(`${RANGE_LOW}/@unit`, undefined), "cascade:referenceRangeLow");
+  assert.equal(unitless["cascade:ucumUnit"], undefined);
+});
+
+test("ResultObservation/referenceRange/observationRange/value/high/@unit is the referenceRangeHigh's ucumUnit", () => {
+  const unitless = nodeOf(converted(`${RANGE_HIGH}/@unit`, undefined), "cascade:referenceRangeHigh");
+  assert.equal(unitless["cascade:ucumUnit"], undefined);
+});
+
+test("ResultObservation/referenceRange/observationRange/value/low/@inclusive false is no node; bound reported", () => {
+  const open = converted(`${RANGE_LOW}/@inclusive`, "false");
+  assert.equal(open.version["cascade:referenceRangeLow"], undefined);
+  assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "3.5");
+});
+
+test("ResultObservation/referenceRange/observationRange/value/high/@inclusive false is no node; bound reported", () => {
+  const open = converted(`${RANGE_HIGH}/@inclusive`, "false");
+  assert.equal(open.version["cascade:referenceRangeHigh"], undefined);
+  assert.deepEqual(open.notes[""]["ccda:resultBoundNotInclusive"], "5.1");
+});
+
+test(
+  "ResultObservation/referenceRange/observationRange/interpretationCode/@code N chooses the one range of two",
+  () => {
+    const plain = change(twoRanges, `${at}/referenceRange[1]/observationRange/interpretationCode`, undefined);
+    assert.deepEqual(nodeOf(convert(plain, { at }), "cascade:referenceRangeHigh")["cascade:writtenValue"], ["2"]);
+  },
+);
+
+test(
+  "ResultObservation/referenceRange/observationRange/interpretationCode/@code N on two ranges chooses neither",
+  () => {
+    assert.equal(convert(twoRanges, { at }).version["cascade:referenceRangeHigh"], undefined);
+  },
+);
+
+
+// Beyond the list:
+
+test("a second value of a result is reported, not carried", () => {
+  const twice = convert(add(source, at, '<value xsi:type="ST">second</value>'), { at });
+  assert.deepEqual(twice.notes[""]["ccda:onlyFirstCarried"], "value");
+});
+
+test("a second reference range of a result is reported, not carried", () => {
+  assert.deepEqual(convert(twoRanges, { at }).notes[""]["ccda:onlyFirstCarried"], "referenceRange");
+});
+
+test("an id of a result with a root and no extension is the root's urn:oid: IRI typed urn:ietf:rfc:3986", () => {
+  const rooted = convert(add(source, at, '<id root="2.16.840.1.113883.19.5.99999.7"/>'), { at });
+  assert.ok(rooted.version["dct:identifier"].includes("urn:oid:2.16.840.1.113883.19.5.99999.7^^urn:ietf:rfc:3986"));
+});
+
+test("an id of a result with a UUID root is its urn:uuid: IRI in lower case", () => {
+  const uuid = convert(add(source, at, `<id root="${UUID}"/>`), { at });
+  assert.ok(uuid.version["dct:identifier"].includes(`urn:uuid:${UUID.toLowerCase()}^^urn:ietf:rfc:3986`));
+});
+
+test("an id of a result whose root is neither an OID nor a UUID names no identifier", () => {
+  const odd = convert(add(source, at, '<id root="not-an-oid" extension="X-1"/>'), { at });
+  assert.deepEqual(odd.version["dct:identifier"], [`result-1^^urn:oid:${SOURCE_ID}`]);
+});
+
+test("a result code in SNOMED CT is a testCode IRI under SNOMED CT's stem", () => {
+  assert.ok(carried(CODE_SYSTEM, SNOMED, "cascade:testCode").includes("http://snomed.info/id/2823-3"));
+});
+
+test("a result code whose system is named LOINC instead of by OID is reported, not carried", () => {
+  const named = converted(CODE_SYSTEM, "LOINC");
+  assert.deepEqual(named.version["cascade:testCode"], ["http://snomed.info/id/59573005"]);
+  assert.equal(named.notes[""]["ccda:codeNotCarried"], "LOINC");
+});
+
+test("a result code of spaces only is reported, not carried", () => {
+  const blank = converted(CODE_CODE, "   ");
+  assert.deepEqual(blank.version["cascade:testCode"], ["http://snomed.info/id/59573005"]);
+  assert.deepEqual(blank.notes[""]["ccda:codeNotCarried"], LOINC);
+});
+
+test("a result code system written URN:OID: and the OID in capitals is read as LOINC", () => {
+  assert.ok(carried(CODE_SYSTEM, `URN:OID:${LOINC}`, "cascade:testCode").includes("http://loinc.org/rdf/2823-3"));
+});
+
+test("a result code and a translation padded with spaces are carried trimmed", () => {
+  const padded = convert(change(change(source, CODE_CODE, " 2823-3 "), TRANSLATION_SYSTEM, CPT), { at });
+  assert.ok(padded.version["cascade:testCode"].includes("http://loinc.org/rdf/2823-3"));
+});
+
+test("a result interpretationCode with a nullFlavor and no code is carried as nothing and is no finding", () => {
+  const noCode = change(change(source, FLAG_TRANSLATION, undefined), `${FLAG}/@code`, undefined);
+  const flagless = change(noCode, `${FLAG}/@nullFlavor`, "NI");
+  assert.equal(convert(flagless, { at }).version["cascade:resultInterpretationCode"], undefined);
+});
+
+test("a result flag in another system, with no translation, is reported, not carried", () => {
+  const alone = change(change(source, FLAG_TRANSLATION, undefined), FLAG_SYSTEM, "2.16.840.1.113883.12.78");
+  assert.equal(convert(alone, { at }).version["cascade:resultInterpretationCode"], undefined);
+});
+
+test("ResultObservation/value/numerator/@value that is not a number is a TextResultValue", () => {
+  const text = withValue(RATIO.replace('numerator value="1"', 'numerator value="abc"'));
+  assert.deepEqual(kindAndText(text), [AS_TEXT, ["abc:64"]]);
+});
+
+test("ResultObservation/value/denominator/@value that is not a number is a TextResultValue", () => {
+  const text = withValue(RATIO.replace('denominator value="64"', 'denominator value="abc"'));
+  assert.deepEqual(kindAndText(text), [AS_TEXT, ["1:abc"]]);
+});
+
+test("ResultObservation/value/low/@value that is not a number is a TextResultValue", () => {
+  const text = withValue(INTERVAL.replace('low value="1"', 'low value="abc"'));
+  assert.deepEqual(kindAndText(text), [AS_TEXT, ["abc-5 mg"]]);
+});
+
+test("ResultObservation/value/high/@value that is not a number is a TextResultValue", () => {
+  const text = withValue(INTERVAL.replace('high value="5"', 'high value="abc"'));
+  assert.deepEqual(kindAndText(text), [AS_TEXT, ["1-abc mg"]]);
+});
+
+test("a result time with no seconds is typed to the second and its written form kept", () => {
+  const padded = converted(TIME_VALUE, "202507010830+0000");
+  assert.deepEqual(padded.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
+  assert.ok(padded.version["cascade:paddedDateTime"]);
+});
+
+test("a reference range with a low bound only is written >= the bound with its unit", () => {
+  const above = convert(change(noRangeText, RANGE_HIGH, undefined), { at });
+  assert.deepEqual(above.version["cascade:referenceRangeText"], [">=3.5 mmol/L"]);
+});
+
+test("a reference range with a high bound only is written <= the bound with its unit", () => {
+  const below = convert(change(noRangeText, RANGE_LOW, undefined), { at });
+  assert.deepEqual(below.version["cascade:referenceRangeText"], ["<=5.1 mmol/L"]);
+});
