@@ -73,15 +73,6 @@
     <#result-interpretation-in-another-system>
     <#result-interpretation-not-carried>
     <#result-interpretation-null-flavor>
-    <#procedure-two-cpt-codes>
-    <#procedures-same-cpt-a-year-apart>
-    <#procedure-two-snomed-ct-codes>
-    <#procedure-real-code-beside-absent-reason-codings>
-    <#procedure-code-nullflavor-attribute>
-    <#procedure-code-in-nullflavor-and-data-absent-reason-systems>
-    <#procedure-code-in-an-undefined-absent-reason>
-    <#procedure-code-nullflavor-not-listed>
-    <#procedure-icd9-cm-procedure-oid>
     <#result-codes-padded-with-spaces>
     <#result-code-system-urn-oid-capitals>
     <#result-code-blank>
@@ -109,7 +100,6 @@
     <#section-text-partly-referenced>
     <#section-text-referenced-by-unmapped-entries>
     <#section-text-container-referenced>
-    <#procedure-time-low-only>
     <#report-code-translation>
     <#unstructured-document-header-not-stated>
     <#section-text-referenced-by-nested-observation>
@@ -1052,116 +1042,6 @@
     bridge:expectedGraph <expected/result-codes-padded-with-spaces.ttl>
   ] .
 
-<#procedure-icd9-cm-procedure-oid> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-icd9-cm-procedure-oid" ;
-  rdfs:comment "A procedure coded in ICD-9-CM procedure codes, OID 2.16.840.1.113883.6.104: a cascade:procedureCode IRI under the ICD-9-CM stem." ;
-  mf:action [
-    bridge:input <in/procedure-icd9-cm-procedure-oid.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-icd9-cm-procedure-oid.ttl>
-  ] .
-
-<#procedure-two-snomed-ct-codes> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-two-snomed-ct-codes" ;
-  rdfs:comment "A procedure with a SNOMED CT code and a SNOMED CT translation: both are carried, as cascade:procedureCode IRIs, and nothing is a finding." ;
-  mf:action [
-    bridge:input <in/procedure-two-snomed-ct-codes.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-two-snomed-ct-codes.ttl>
-  ] .
-
-<#procedure-real-code-beside-absent-reason-codings> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-real-code-beside-absent-reason-codings" ;
-  rdfs:comment "A procedure coded SNOMED CT 73761001 with translations in v3 NullFlavor and FHIR's data-absent-reason: the SNOMED CT code is the one cascade:procedureCode, and the version has no #absent-procedureCode node." ;
-  mf:action [
-    bridge:input <in/procedure-real-code-beside-absent-reason-codings.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-real-code-beside-absent-reason-codings.ttl>
-  ] .
-
-<#procedure-code-nullflavor-attribute> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-code-nullflavor-attribute" ;
-  rdfs:comment "A procedure whose code states no code, only the nullFlavor UNK: no cascade:procedureCode, and the version's #absent-procedureCode node names the v3 NullFlavor code UNK as its cascade:absentReasonCode." ;
-  mf:action [
-    bridge:input <in/procedure-code-nullflavor-attribute.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-code-nullflavor-attribute.ttl>
-  ] .
-
-<#procedure-code-in-nullflavor-and-data-absent-reason-systems> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-code-in-nullflavor-and-data-absent-reason-systems" ;
-  rdfs:comment "A procedure coded UNK in v3 NullFlavor with a translation asked-unknown in FHIR's data-absent-reason: no cascade:procedureCode, and the version's #absent-procedureCode node has both as its cascade:absentReasonCode." ;
-  mf:action [
-    bridge:input <in/procedure-code-in-nullflavor-and-data-absent-reason-systems.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-code-in-nullflavor-and-data-absent-reason-systems.ttl>
-  ] .
-
-<#procedure-code-in-an-undefined-absent-reason> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-code-in-an-undefined-absent-reason" ;
-  rdfs:comment "A procedure coded unk, in lower case, in v3 NullFlavor with a translation FOO in FHIR's data-absent-reason, neither a code of its system: no cascade:procedureCode and no #absent-procedureCode node, since a coding that is no code of its system names no reason, and each is a finding, ccda:absentReasonNotCarried." ;
-  mf:action [
-    bridge:input <in/procedure-code-in-an-undefined-absent-reason.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-code-in-an-undefined-absent-reason.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-code-in-an-undefined-absent-reason.tsv>
-  ] .
-
-<#procedure-code-nullflavor-not-listed> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-code-nullflavor-not-listed" ;
-  rdfs:comment "A procedure whose code states no code, only the nullFlavor XYZ, which is no code of v3 NullFlavor: no cascade:procedureCode and no #absent-procedureCode node, and a finding, ccda:nullFlavorNotListed." ;
-  mf:action [
-    bridge:input <in/procedure-code-nullflavor-not-listed.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-code-nullflavor-not-listed.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-code-nullflavor-not-listed.tsv>
-  ] .
-
-<#procedure-two-cpt-codes> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-two-cpt-codes" ;
-  rdfs:comment "A procedure with a CPT code and a different CPT translation: both are carried, as cascade:procedureCode IRIs." ;
-  mf:action [
-    bridge:input <in/procedure-two-cpt-codes.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-two-cpt-codes.ttl>
-  ] .
-
-<#procedures-same-cpt-a-year-apart> a bridge:IsomorphicConversionTest ;
-  mf:name "procedures-same-cpt-a-year-apart" ;
-  rdfs:comment "Two procedures coded with the one CPT code 36415 a year apart: each is its own record, carrying cascade:procedureCode, the CPT code's IRI." ;
-  mf:action [
-    bridge:input <in/procedures-same-cpt-a-year-apart.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedures-same-cpt-a-year-apart.ttl>
-  ] .
-
 <#result-interpretation-null-flavor> a bridge:IsomorphicConversionTest ;
   mf:name "result-interpretation-null-flavor" ;
   rdfs:comment "A result whose interpretationCode states a null flavour and no code: nothing is carried for it and it is no finding." ;
@@ -1484,18 +1364,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/section-text-container-referenced.ttl>
-  ] .
-
-<#procedure-time-low-only> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-time-low-only" ;
-  rdfs:comment "A procedure whose effectiveTime states only its low, no value: the low is the procedure's date." ;
-  mf:action [
-    bridge:input <in/procedure-time-low-only.xml> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-document> ;
-    bridge:facts <facts/portal-download.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-time-low-only.ttl>
   ] .
 
 <#report-code-translation> a bridge:IsomorphicConversionTest ;

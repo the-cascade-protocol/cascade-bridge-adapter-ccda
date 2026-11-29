@@ -88,20 +88,31 @@ test("ImmunizationActivity/@negationInd false leaves workflowStatus to the statu
   assert.deepEqual(carried(NEGATION, "false", "cascade:workflowStatus"), ["completed"]);
 });
 
-test("ImmunizationActivity/effectiveTime/@value is vaccinationOccurrenceTime, typed by how precisely it was written", () => {
-  assert.deepEqual(version["cascade:vaccinationOccurrenceTime"], ["2023-10-01^^xsd:date"]);
-  assert.deepEqual(carried(ONSET, "202310", "cascade:vaccinationOccurrenceTime"), ["2023-10^^xsd:gYearMonth"]);
+test(
+  "ImmunizationActivity/effectiveTime/@value is vaccinationOccurrenceTime, typed by how precisely it was written",
+  () => {
+    assert.deepEqual(version["cascade:vaccinationOccurrenceTime"], ["2023-10-01^^xsd:date"]);
+    assert.deepEqual(carried(ONSET, "202310", "cascade:vaccinationOccurrenceTime"), ["2023-10^^xsd:gYearMonth"]);
+  },
+);
+
+test(
+  "ImmunizationActivity/effectiveTime/low/@value is vaccinationOccurrenceTime where the time has no value of its own",
+  () => {
+    const ranged = timed('<effectiveTime><low value="20231002"/></effectiveTime>');
+    assert.deepEqual(ranged.version["cascade:vaccinationOccurrenceTime"], ["2023-10-02^^xsd:date"]);
+  },
+);
+
+test("ImmunizationActivity/effectiveTime/@value written to the minute is padded to the second", () => {
+  const padded = carried(ONSET, "202310010930-0500", "cascade:vaccinationOccurrenceTime");
+  assert.deepEqual(padded, ["2023-10-01T09:30:00-05:00^^xsd:dateTime"]);
 });
 
-test("ImmunizationActivity/effectiveTime/low/@value is vaccinationOccurrenceTime where the time has no value of its own", () => {
-  const ranged = timed('<effectiveTime><low value="20231002"/></effectiveTime>');
-  assert.deepEqual(ranged.version["cascade:vaccinationOccurrenceTime"], ["2023-10-02^^xsd:date"]);
-});
-
-test("ImmunizationActivity/effectiveTime/@value written to the minute is padded to the second, as written kept", () => {
+test("ImmunizationActivity/effectiveTime/@value written to the minute: the time as written is kept", () => {
   const minute = converted(ONSET, "202310010930-0500");
-  assert.deepEqual(minute.version["cascade:vaccinationOccurrenceTime"], ["2023-10-01T09:30:00-05:00^^xsd:dateTime"]);
-  assert.deepEqual(minute.node(minute.version["cascade:paddedDateTime"])["cascade:timeAsWritten"], ["202310010930-0500"]);
+  assert.deepEqual(minute.node(minute.version["cascade:paddedDateTime"])["cascade:timeAsWritten"],
+    ["202310010930-0500"]);
 });
 
 test("ImmunizationActivity/effectiveTime/@nullFlavor is why there is no vaccinationOccurrenceTime", () => {
@@ -145,44 +156,66 @@ test("ImmunizationActivity/consumable holds the vaccine: its name, code and lot"
   assert.deepEqual(version["cascade:vaccineCode"], [`${CODES}/cvx/140`]);
 });
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/originalText is vaccineName: the narrative it references", () => {
-  assert.deepEqual(version["cascade:vaccineName"], ["Influenza vaccine"]);
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/originalText is vaccineName: the narrative it references",
+  () => {
+    assert.deepEqual(version["cascade:vaccineName"], ["Influenza vaccine"]);
+  },
+);
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/originalText written in the element is vaccineName", () => {
-  assert.deepEqual(vaccineOf(change(source, ORIGINAL_TEXT, "Flu vaccine")), ["Flu vaccine"]);
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/originalText written in the element is vaccineName",
+  () => {
+    assert.deepEqual(vaccineOf(change(source, ORIGINAL_TEXT, "Flu vaccine")), ["Flu vaccine"]);
+  },
+);
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/@displayName is vaccineName without an originalText", () => {
-  assert.deepEqual(vaccineOf(change(source, ORIGINAL_TEXT, undefined)), ["Influenza, seasonal, injectable"]);
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/@displayName is vaccineName without an originalText",
+  () => {
+    assert.deepEqual(vaccineOf(change(source, ORIGINAL_TEXT, undefined)), ["Influenza, seasonal, injectable"]);
+  },
+);
 
 test("ImmunizationMedicationInformation/manufacturedMaterial/code/translation/@displayName is not vaccineName", () => {
   const unnamed = change(change(source, ORIGINAL_TEXT, undefined), DISPLAY, undefined);
   assert.equal(vaccineOf(unnamed), undefined);
 });
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/@code is a vaccineCode where the system is CVX", () => {
-  assert.deepEqual(carried(CODE_VALUE, "88", "cascade:vaccineCode"), [`${CODES}/cvx/88`]);
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/@code is a vaccineCode where the system is CVX",
+  () => {
+    assert.deepEqual(carried(CODE_VALUE, "88", "cascade:vaccineCode"), [`${CODES}/cvx/88`]);
+  },
+);
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem: a code outside CVX is no vaccineCode", () => {
-  assert.deepEqual(carried(CODE_SYSTEM, "2.16.840.1.113883.6.88", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem: a code outside CVX is no vaccineCode",
+  () => {
+    assert.deepEqual(carried(CODE_SYSTEM, "2.16.840.1.113883.6.88", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
+  },
+);
 
 test("ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem may be written as urn:oid:", () => {
   assert.deepEqual(carried(CODE_SYSTEM, `urn:oid:${CVX}`, "cascade:vaccineCode"), [`${CODES}/cvx/140`]);
 });
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/translation/@code is a vaccineCode where the code is no CVX", () => {
-  const translated = change(source, CODE_SYSTEM, "2.16.840.1.113883.6.88");
-  assert.deepEqual(convert(translated, { at }).version["cascade:vaccineCode"], [`${CODES}/cvx/141`]);
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/translation/@code is a vaccineCode where the code is no CVX",
+  () => {
+    const translated = change(source, CODE_SYSTEM, "2.16.840.1.113883.6.88");
+    assert.deepEqual(convert(translated, { at }).version["cascade:vaccineCode"], [`${CODES}/cvx/141`]);
+  },
+);
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/translation/@codeSystem: a translation outside CVX is no vaccineCode", () => {
-  const elsewhere = change(change(source, CODE_SYSTEM, "2.16.840.1.113883.6.88"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.96");
-  assert.equal(convert(elsewhere, { at }).version["cascade:vaccineCode"], undefined);
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/translation/@codeSystem: a translation outside CVX is no vaccineCode",
+  () => {
+    const elsewhere = change(change(source, CODE_SYSTEM, "2.16.840.1.113883.6.88"), TRANSLATION_SYSTEM,
+      "2.16.840.1.113883.6.96");
+    assert.equal(convert(elsewhere, { at }).version["cascade:vaccineCode"], undefined);
+  },
+);
 
 test("ImmunizationMedicationInformation/manufacturedMaterial/code with no code system is reported, not carried", () => {
   const unsystemed = change(change(source, CODE_SYSTEM, undefined), TRANSLATION, undefined);
@@ -190,25 +223,34 @@ test("ImmunizationMedicationInformation/manufacturedMaterial/code with no code s
   assert.equal(convert(unsystemed, { at }).notes[""]["ccda:codeNotCarried"], "140");
 });
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem that is no OID is reported, not carried", () => {
-  assert.deepEqual(carried(CODE_SYSTEM, "CVX", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
-  assert.equal(converted(CODE_SYSTEM, "CVX").notes[""]["ccda:codeNotCarried"], "CVX");
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem that is no OID is reported, not carried",
+  () => {
+    assert.deepEqual(carried(CODE_SYSTEM, "CVX", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
+    assert.equal(converted(CODE_SYSTEM, "CVX").notes[""]["ccda:codeNotCarried"], "CVX");
+  },
+);
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code with a system and no code is reported, not carried", () => {
-  assert.deepEqual(carried(CODE_VALUE, undefined, "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
-  assert.equal(converted(CODE_VALUE, undefined).notes[""]["ccda:codeNotCarried"], CVX);
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code with a system and no code is reported, not carried",
+  () => {
+    assert.deepEqual(carried(CODE_VALUE, undefined, "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
+    assert.equal(converted(CODE_VALUE, undefined).notes[""]["ccda:codeNotCarried"], CVX);
+  },
+);
 
 test("ImmunizationMedicationInformation/manufacturedMaterial/code/@code of blanks is reported, not carried", () => {
   assert.deepEqual(carried(CODE_VALUE, "  ", "cascade:vaccineCode"), [`${CODES}/cvx/141`]);
   assert.equal(converted(CODE_VALUE, "  ").notes[""]["ccda:codeNotCarried"], CVX);
 });
 
-test("ImmunizationMedicationInformation/manufacturedMaterial/code/translation with no code system is reported, not carried", () => {
-  assert.deepEqual(carried(TRANSLATION_SYSTEM, undefined, "cascade:vaccineCode"), [`${CODES}/cvx/140`]);
-  assert.equal(converted(TRANSLATION_SYSTEM, undefined).notes[""]["ccda:codeNotCarried"], "141");
-});
+test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/translation with no code system is reported, not carried",
+  () => {
+    assert.deepEqual(carried(TRANSLATION_SYSTEM, undefined, "cascade:vaccineCode"), [`${CODES}/cvx/140`]);
+    assert.equal(converted(TRANSLATION_SYSTEM, undefined).notes[""]["ccda:codeNotCarried"], "141");
+  },
+);
 
 test("ImmunizationMedicationInformation/manufacturedMaterial/lotNumberText is vaccineLotNumber", () => {
   assert.deepEqual(version["cascade:vaccineLotNumber"], ["LOT-4471"]);
