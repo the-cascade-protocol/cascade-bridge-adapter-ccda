@@ -284,5 +284,11 @@ test(
 );
 
 test("MedicationInformation/manufacturedMaterial/code/@codeSystem may be written as urn:oid:", () => {
-  assert.deepEqual(carried(CODE_SYSTEM, "urn:oid:2.16.840.1.113883.6.88", "cascade:rxNormCode"), [`${CODES}/rxnorm/308191`]);
+  const rxnorm = carried(CODE_SYSTEM, "urn:oid:2.16.840.1.113883.6.88", "cascade:rxNormCode");
+  assert.deepEqual(rxnorm, [`${CODES}/rxnorm/308191`]);
+});
+
+test("MedicationInformation/manufacturedMaterial/code/@codeSystem: no code system is reported, not carried", () => {
+  const unsystemed = convert(change(source, CODE_SYSTEM, undefined), { at });
+  assert.equal(unsystemed.notes[""]["ccda:codeNotCarried"], "308191");
 });
