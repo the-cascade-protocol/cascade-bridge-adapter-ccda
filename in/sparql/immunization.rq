@@ -13,8 +13,8 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #   - the vaccine's name, read in this order: the narrative its code's
 #     originalText references, the originalText's own text, the code's
 #     displayName;
-#   - the CVX code, the vaccine's code or a translation of it, as the IRI
-#     ../../vocab/ccda-code-systems.ttl gives it;
+#   - the CVX code, the vaccine's code or a translation of it, read as
+#     coding-table.rq reads it, as the IRI ../../vocab/ccda-code-systems.ttl gives it;
 #   - the status: not-done where negationInd is true, as HL7's map says, and
 #     otherwise the statusCode, where it maps to an immunization status;
 #   - the route and the site, by their displayName.
@@ -83,9 +83,7 @@ WHERE {
           UNION
           { ?material ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation . BIND ("2" AS ?tier) BIND (STRAFTER(STR(?trS), "#_") AS ?within) }
           ?coding xyz:code ?stated ; xyz:codeSystem ?codeSystem .
-          FILTER (REPLACE(?codeSystem, "^urn:oid:", "") = "2.16.840.1.113883.12.292")
-          BIND (REPLACE(?stated, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "") AS ?value)
-          FILTER (?value != "")
+          ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?stated ; ccda:systemKey "2.16.840.1.113883.12.292" ; ccda:codeRead ?value .
           BIND (cascade:vaccineCode AS ?p)
         }
         UNION

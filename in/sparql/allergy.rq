@@ -22,7 +22,7 @@ PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #     are the one it publishes for a problem's; a closed act is inactive even
 #     where the allergy is still real, so an allergy a source closes by its act
 #     alone is absent from a view of the active ones.
-# A coded value is carried only through the concept map its rows were
+# A code is read as coding-table.rq reads it. A coded value is carried only through the concept map its rows were
 # transcribed into, and only in the code system that map reads; a code outside it is a finding of allergy-findings.rq. An
 # NDC names a packaged product, not the substance a person is allergic to, so it
 # is never written as an allergen or a manifestation. A time is read as
@@ -107,11 +107,10 @@ WHERE {
         UNION
         {
           ?allergy ?vS ?coded . ?coded a v3:value ; xyz:code ?code ; xyz:codeSystem ?codeSystem .
-          FILTER (REPLACE(?codeSystem, "^urn:oid:", "") = "2.16.840.1.113883.6.96")
+          ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?code ; ccda:systemKey "2.16.840.1.113883.6.96" ; ccda:codeKey ?key .
           VALUES (?p ?scheme) { (cascade:allergyType ccda:allergyIntoleranceTypes) (cascade:allergyCategory ccda:allergyIntoleranceCategories) }
           ?concept skos:inScheme ?scheme ; skos:notation ?key ; skos:exactMatch|skos:broadMatch ?match .
           ?match skos:notation ?value .
-          FILTER (?key = LCASE(REPLACE(?code, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
           BIND (STRAFTER(STR(?vS), "#_") AS ?at)
           BIND ("1" AS ?tier)
         }
@@ -126,10 +125,9 @@ WHERE {
             ("2.16.840.1.113883.10.20.22.4.145" cascade:allergyCriticality ccda:criticalities   "2.16.840.1.113883.5.1063")
             ("2.16.840.1.113883.10.20.22.4.8"   cascade:allergySeverity    ccda:severities      "2.16.840.1.113883.6.96")
           }
-          FILTER (REPLACE(?codeSystem, "^urn:oid:", "") = ?system)
+          ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?code ; ccda:systemKey ?system ; ccda:codeKey ?key .
           ?concept skos:inScheme ?scheme ; skos:notation ?key ; skos:exactMatch|skos:broadMatch ?match .
           ?match skos:notation ?value .
-          FILTER (?key = LCASE(REPLACE(?code, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
           BIND (STRAFTER(STR(?rS), "#_") AS ?at)
           BIND ("1" AS ?tier)
         }
@@ -146,7 +144,7 @@ WHERE {
           { ?concern ?cnTS ?concernTemplate . ?concernTemplate a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.30" }
           UNION
           { ?concern ?cnCS ?concernCode . ?concernCode a v3:code ; xyz:code "CONC" ; xyz:codeSystem ?concernSystem .
-            FILTER (REPLACE(?concernSystem, "^urn:oid:", "") = "2.16.840.1.113883.5.6") }
+            ?concernRow ccda:systemWritten ?concernSystem ; ccda:codeWritten "CONC" ; ccda:systemKey "2.16.840.1.113883.5.6" }
           ?concernStatus a v3:statusCode ; xyz:code ?code .
           ?concept skos:inScheme ccda:allergyConcernStatuses ; skos:notation ?key ; skos:exactMatch|skos:broadMatch ?match .
           ?match skos:notation ?value .
@@ -170,10 +168,9 @@ WHERE {
           ?severity a v3:observation ; ?stS ?st ; ?svS ?coded .
           ?st a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.8" .
           ?coded a v3:value ; xyz:code ?code ; xyz:codeSystem ?codeSystem .
-          FILTER (REPLACE(?codeSystem, "^urn:oid:", "") = "2.16.840.1.113883.6.96")
+          ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?code ; ccda:systemKey "2.16.840.1.113883.6.96" ; ccda:codeKey ?key .
           ?concept skos:inScheme ccda:severities ; skos:notation ?key ; skos:exactMatch|skos:broadMatch ?match .
           ?match skos:notation ?value .
-          FILTER (?key = LCASE(REPLACE(?code, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
           BIND (cascade:allergySeverity AS ?p)
           BIND (STRAFTER(STR(?rS), "#_") AS ?at)
           BIND ("2" AS ?tier)
@@ -239,10 +236,9 @@ WHERE {
     UNION
     { ?entity ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
     ?coding xyz:code ?codeValue ; xyz:codeSystem ?codeSystem .
-    ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; void:uriSpace ?stem .
-    FILTER (?systemKey = LCASE(REPLACE(?codeSystem, "^urn:oid:", "")) && ?systemKey IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1", "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12", "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"))
+    ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?codeValue ; ccda:systemKey ?systemKey ; ccda:codeCarried ?o .
+    FILTER (?systemKey IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1", "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12", "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"))
     BIND (cascade:allergenCode AS ?p)
-    BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?codeValue))) AS ?o)
   }
   UNION
   {
@@ -257,10 +253,9 @@ WHERE {
     UNION
     {
       ?coded xyz:code ?codeValue ; xyz:codeSystem ?codeSystem .
-      ?system skos:inScheme ccda:codeSystems ; skos:notation ?systemKey ; void:uriSpace ?stem .
-      FILTER (?systemKey = LCASE(REPLACE(?codeSystem, "^urn:oid:", "")) && ?systemKey IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1", "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12", "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"))
+      ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?codeValue ; ccda:systemKey ?systemKey ; ccda:codeCarried ?o .
+      FILTER (?systemKey IN ("2.16.840.1.113883.6.88", "2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1", "2.16.840.1.113883.6.90", "2.16.840.1.113883.6.103", "2.16.840.1.113883.6.12", "2.16.840.1.113883.12.292", "2.16.840.1.113883.4.9"))
       BIND (cascade:reactionManifestationCode AS ?p)
-      BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?codeValue))) AS ?o)
     }
   }
   BIND (IF(BOUND(?paddedFragment), IRI(CONCAT(STR(?version), ?paddedFragment)), 1/0) AS ?paddedNode)
