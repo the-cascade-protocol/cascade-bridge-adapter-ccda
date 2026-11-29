@@ -21,7 +21,7 @@ thing that runs it is a Bridge.
 ## Layout
 
 ```
-ro-crate-metadata.json   the adapter manifest, and provenance for every file (RO-Crate 1.2)
+ro-crate-metadata.json   the adapter manifest (RO-Crate 1.2)
 compatibility.json       the Bridges that must pass this adapter
 docs/format.md           C-CDA R2.1 as the adapter sees it
 schema/                  HL7's CDA schema with the SDTC extensions, byte for byte
