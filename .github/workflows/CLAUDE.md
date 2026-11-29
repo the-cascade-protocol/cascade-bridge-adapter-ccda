@@ -16,10 +16,3 @@ because its dependency failed counts as passing.
 `rerun-when-edited` job re-runs `validate.yml` only when the edit changed a
 `Depends-On:` line or the base. Keep it a job of its own, with no checkout and no
 `concurrency`.
-
-The `adapter` job lints the package, then runs each engine `compatibility.json`
-names on it and judges the report, then runs the small tests in `tests/` on the Bridge `start` placed beside the adapter.
-Executing the fixtures stays a Bridge's job: nothing here compares a graph.
-
-`perf.yml` calls the specification's `perf` action; its `perf-data` job is
-the only one that holds `contents: write`, and it writes only to the `perf-data` branch.
