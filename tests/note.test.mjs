@@ -200,12 +200,12 @@ test("POCD_MT000040.Section/text/** is the narrativeText, a line for each block"
 });
 
 test("POCD_MT000040.Section/entry whose text references all of a section's text leaves no note of the section", () => {
-  assert.throws(() => convert(source, { at: "//structuredBody/component[1]/section" }), /no record/);
+  assert.throws(() => convert(source, { at: "//structuredBody/component/section" }), /no record/);
 });
 
 // Beyond the list:
 
-test("a section's note is dated by the document's effectiveTime", () => {
+test("POCD_MT000040.ClinicalDocument/effectiveTime/@value is the noteOrDocumentDate of a section note", () => {
   assert.deepEqual(section.version["cascade:noteOrDocumentDate"], ["2025-07-02T09:00:00Z^^xsd:dateTime"]);
 });
 

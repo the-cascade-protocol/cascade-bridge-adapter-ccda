@@ -13,7 +13,7 @@ lint recomputes it, so a copy that changed fails.
 No input is ever edited, copied or authored: a different input is a new file under a new name.
 An input is one of two kinds, and the crate has an entry only for a copied one:
 
-- **Copied**: byte for byte from `../../conformance`, `fixtures/ccda/` at the commit its
+- **Copied** (none remains here): byte for byte from `../../conformance`, `fixtures/ccda/` at the commit its
   `sameAs` names, under the same file name, with the `sameAs` to its blob and its
   checksum. None names a custodian or an author, so each fails the CDA schema, and its rows
   file says where.
@@ -63,9 +63,9 @@ statement's XPath from the document element.
 ## A test shows a carried field arriving
 
 A change that makes the adapter carry a field adds its line to `../vocab/ccda-carried.txt` and a test that shows the value
-arriving: a small test of [`../tests/`](../tests) whose name starts with the line, for a kind of record that has a file
-there (allergies), else a case whose expected result holds it.
-[`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries) says how.
+arriving: a small test of [`../tests/`](../tests) whose name starts with the line.
+[`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries) says how. A case here holds what a small test
+cannot: the identity of records across documents, and the nodes the document's writing and attribution add to the graph.
 
 ## Checks CI cannot run
 

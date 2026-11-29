@@ -31,8 +31,6 @@ const ORIGINAL_TEXT = `${CODE}/originalText`;
 const TRANSLATION = `${CODE}/translation`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const LOT = `${MATERIAL}/lotNumberText`;
-const ROUTE = `${at}/routeCode/@displayName`;
-const SITE = `${at}/approachSiteCode/@displayName`;
 const DOSE = `${at}/doseQuantity/@value`;
 const DOSE_UNIT = `${at}/doseQuantity/@unit`;
 

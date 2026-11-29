@@ -69,8 +69,8 @@ cd cascade-bridge-adapter-ccda
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `82 passed`, or, as an
-example of a run where cases fail, `3 failed, 124 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `25 passed`, or, as an
+example of a run where cases fail, `3 failed, 22 passed`. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
@@ -78,12 +78,12 @@ example of a run where cases fail, `3 failed, 124 passed`. It takes seconds, and
 `bridge:expectedFindingRows`:
 
 ```sh
-bridge convert . fixtures/in/allergies-section.xml --envelope '#envelope-document' \
+bridge convert . fixtures/in/custodian-and-author.xml --envelope '#envelope-document' \
   --facts fixtures/facts/portal-download.ttl --vocabularies ../cascade-vocabulary \
   --out ../one.ttl --finding-rows ../one-rows.tsv
 ```
 
-The expected graph is compared as a graph, so a text diff of the output with `fixtures/expected/allergies-section.ttl`
+The expected graph is compared as a graph, so a text diff of the output with `fixtures/expected/custodian-and-author.ttl`
 can differ in the order of triples and the labels of blank nodes, and `test` is the judge.
 
 A case compares notes only where it names a rows file, with one line for each note its conversion writes, which
@@ -96,7 +96,10 @@ still fails on. Read the file before committing it, because it says what the con
 
 [`tests/`](tests/) holds a file for each kind of record, such as [`tests/allergy.test.mjs`](tests/allergy.test.mjs), with the
 document it reads beside it, [`tests/allergy.xml`](tests/allergy.xml). Each test names one field and says in a line or
-two what the adapter made of the document at that place. They run on the Node host of the Bridge
+two what the adapter made of the document at that place. Three more files say what the adapter reads of the whole
+document, over [`tests/document.xml`](tests/document.xml): [`tests/document.test.mjs`](tests/document.test.mjs) for the
+header, [`tests/section.test.mjs`](tests/section.test.mjs) for a section's note, and
+[`tests/reference.test.mjs`](tests/reference.test.mjs) for the references into its text. They run on the Node host of the Bridge
 [set up above](#run-a-bridge), with cascade-vocabulary beside this repository:
 
 ```sh

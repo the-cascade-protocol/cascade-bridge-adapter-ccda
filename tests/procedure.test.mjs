@@ -27,7 +27,6 @@ const ONSET = `${TIME}/@value`;
 const CODE_VALUE = `${CODE}/@code`;
 const CODE_SYSTEM = `${CODE}/@codeSystem`;
 const CODE_FLAVOR = `${CODE}/@nullFlavor`;
-const DISPLAY = `${CODE}/@displayName`;
 const ORIGINAL_TEXT = `${CODE}/originalText`;
 const TRANSLATION = `${CODE}/translation`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;
@@ -253,4 +252,41 @@ test("ProcedureActivityProcedure/code/@code: a reason in each code system is car
   const both = convert(add(change(change(alone, CODE_VALUE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), CODE, ASKED),
     { at });
   assert.deepEqual(reasonsOf(both), [`${CODES}/data-absent-reason/asked-unknown`, `${CODES}/nullflavor/UNK`]);
+});
+
+test("IVL_TS/@value written to the hour is padded to the second", () => {
+  const hour = carried(ONSET, "2023053114-0500", "cascade:procedureDate");
+  assert.deepEqual(hour, ["2023-05-31T14:00:00-05:00^^xsd:dateTime"]);
+});
+
+const bare = change(change(alone, CODE_VALUE, undefined), CODE_SYSTEM, undefined);
+const reasoned = (...codes) => add(bare, CODE, codes.map((code) => `<translation code="${code}" codeSystem="${NULL_FLAVOR_SYSTEM}"/>`).join(""));
+const bound = (name) => `<effectiveTime><${name} nullFlavor="QQ"/></effectiveTime>`;
+
+test("ProcedureActivityProcedure/code/translation/@code that is no absent reason of its system is reported", () => {
+  const notes = convert(reasoned("FOO", "BAR"), { at }).notes;
+  assert.equal(notes["code/translation/@code"]["ccda:absentReasonNotCarried"], "FOO");
+  assert.equal(notes["code/translation[2]/@code"]["ccda:absentReasonNotCarried"], "BAR");
+});
+
+test("ProcedureActivityProcedure/code/translation/@code that is no absent reason beside a carried code", () => {
+  const beside = add(alone, CODE, `<translation code="FOO" codeSystem="${NULL_FLAVOR_SYSTEM}"/>`);
+  assert.equal(convert(beside, { at }).notes["code/translation/@code"], undefined);
+});
+
+test("ProcedureActivityProcedure/code/@code that is no absent reason beside a carried translation", () => {
+  const beside = convert(change(change(source, CODE_VALUE, "FOO"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), { at });
+  assert.equal(beside.notes["code/@code"], undefined);
+});
+
+test("ProcedureActivityProcedure/code/translation/@codeSystem: no code system is reported, not carried", () => {
+  assert.equal(converted(TRANSLATION_SYSTEM, undefined).notes[""]["ccda:codeNotCarried"], "45378");
+});
+
+test("IVL_TS/low/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
+  assert.equal(timed(bound("low")).notes[""]["ccda:nullFlavorNotListed"], "QQ");
+});
+
+test("IVL_TS/high/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
+  assert.equal(timed(bound("high")).notes[""]["ccda:nullFlavorNotListed"], "QQ");
 });

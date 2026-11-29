@@ -41,7 +41,6 @@ const NAME = `${MATERIAL}/name`;
 const TRANSLATION = `${CODE}/translation`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
-const TRANSLATION_DISPLAY = `${TRANSLATION}/@displayName`;
 const SIG_TEXT = `${SIG}/text`;
 const SIG_TEMPLATE = `${SIG}/templateId/@root`;
 
@@ -283,3 +282,13 @@ test(
     assert.deepEqual(own, ["308191^^urn:oid:2.16.840.1.113883.19.5.99999.9"]);
   },
 );
+
+test("MedicationInformation/manufacturedMaterial/code/@codeSystem may be written as urn:oid:", () => {
+  const rxnorm = carried(CODE_SYSTEM, "urn:oid:2.16.840.1.113883.6.88", "cascade:rxNormCode");
+  assert.deepEqual(rxnorm, [`${CODES}/rxnorm/308191`]);
+});
+
+test("MedicationInformation/manufacturedMaterial/code/@codeSystem: no code system is reported, not carried", () => {
+  const unsystemed = convert(change(source, CODE_SYSTEM, undefined), { at });
+  assert.equal(unsystemed.notes[""]["ccda:codeNotCarried"], "308191");
+});

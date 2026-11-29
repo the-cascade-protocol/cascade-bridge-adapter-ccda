@@ -1,3 +1,0 @@
-?body	?record	?at	?value	?count
-<https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#documentId>	"/*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']"	"*[local-name()='id' and namespace-uri()='urn:hl7-org:v3'][1]"	"2.16.840.1.113883.19.5.99999.1|CCD-2026-1126-C"	
-<https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#documentType>	"/*[local-name()='ClinicalDocument' and namespace-uri()='urn:hl7-org:v3']"	"*[local-name()='code' and namespace-uri()='urn:hl7-org:v3'][1]"	"34133-9"	

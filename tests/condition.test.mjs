@@ -35,7 +35,6 @@ const CODE_SYSTEM = `${VALUE}/@codeSystem`;
 const CODE_FLAVOR = `${VALUE}/@nullFlavor`;
 const DISPLAY = `${VALUE}/@displayName`;
 const ORIGINAL_TEXT = `${VALUE}/originalText`;
-const ORIGINAL_REFERENCE = `${ORIGINAL_TEXT}/reference/@value`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const TEXT_REFERENCE = `${TEXT}/reference/@value`;
@@ -347,4 +346,8 @@ test("IVL_TS/low/@value written to the minute: the time as written is kept besid
 test("ProblemObservation/value/@code: a reason in each code system is carried, both as the reason", () => {
   const both = convert(add(change(change(alone, CODE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), VALUE, ASKED), { at });
   assert.deepEqual(reasonsOf(both), [`${CODES}/data-absent-reason/asked-unknown`, `${CODES}/nullflavor/UNK`]);
+});
+
+test("ProblemConcernAct/id is not read: the condition is named by its own id", () => {
+  assert.equal(convert(change(source, `${ACT}/id/@extension`, "concern-2"), { at }).record.id, record.id);
 });
