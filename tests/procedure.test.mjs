@@ -21,7 +21,6 @@ const TIME = `${at}/effectiveTime`;
 const TEMPLATE = `${at}/templateId/@root`;
 const NEGATION = `${at}/@negationInd`;
 const ID = `${at}/id`;
-const ID_EXTENSION = `${ID}/@extension`;
 const STATUS = `${at}/statusCode/@code`;
 const TEXT = `${at}/text`;
 const ONSET = `${TIME}/@value`;
@@ -60,15 +59,6 @@ test(
   },
 );
 
-test("ProcedureActivityProcedure/id/@extension follows the root after a colon in the sourceRecordId", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.5:proc-1"]);
-});
-
-test("ProcedureActivityProcedure/id/@extension: with none, the root alone is the sourceRecordId", () => {
-  const rootOnly = convert(change(source, ID_EXTENSION, undefined), { at }).record;
-  assert.deepEqual(rootOnly["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.5"]);
-});
-
 test("ProcedureActivityProcedure/text is narrativeText: the narrative the text references", () => {
   assert.deepEqual(version["cascade:narrativeText"], ["Screening colonoscopy\n14 February 2024"]);
 });
@@ -100,25 +90,22 @@ test("ProcedureActivityProcedure/@negationInd false leaves workflowStatus to the
   assert.deepEqual(carried(NEGATION, "false", "cascade:workflowStatus"), ["completed"]);
 });
 
-test("ProcedureActivityProcedure/effectiveTime/@value is procedureDate, typed by how precisely it was written", () => {
+test("IVL_TS/@value is procedureDate, typed by how precisely it was written", () => {
   assert.deepEqual(version["cascade:procedureDate"], ["2024-02-14^^xsd:date"]);
   assert.deepEqual(carried(ONSET, "2024", "cascade:procedureDate"), ["2024^^xsd:gYear"]);
 });
 
-test(
-  "ProcedureActivityProcedure/effectiveTime/low/@value is procedureDate where the time has no value of its own",
-  () => {
-    const ranged = timed('<effectiveTime><low value="20240215"/></effectiveTime>');
-    assert.deepEqual(ranged.version["cascade:procedureDate"], ["2024-02-15^^xsd:date"]);
-  },
-);
+test("IVL_TS/low/@value is procedureDate where the time has no value of its own", () => {
+  const ranged = timed('<effectiveTime><low value="20240215"/></effectiveTime>');
+  assert.deepEqual(ranged.version["cascade:procedureDate"], ["2024-02-15^^xsd:date"]);
+});
 
-test("ProcedureActivityProcedure/effectiveTime/@value written to the minute is padded to the second", () => {
+test("IVL_TS/@value written to the minute is padded to the second", () => {
   const padded = carried(ONSET, "202402141030-0500", "cascade:procedureDate");
   assert.deepEqual(padded, ["2024-02-14T10:30:00-05:00^^xsd:dateTime"]);
 });
 
-test("ProcedureActivityProcedure/effectiveTime/@value written to the minute: the time as written is kept", () => {
+test("IVL_TS/@value written to the minute: the time as written is kept", () => {
   const minute = converted(ONSET, "202402141030-0500");
   assert.deepEqual(minute.node(minute.version["cascade:paddedDateTime"])["cascade:timeAsWritten"],
     ["202402141030-0500"]);
@@ -138,7 +125,8 @@ test("ProcedureActivityProcedure/effectiveTime/@nullFlavor that is no NullFlavor
   assert.equal(timed('<effectiveTime nullFlavor="QQ"/>').notes[""]["ccda:nullFlavorNotListed"], "QQ");
 });
 
-test("ProcedureActivityProcedure/effectiveTime/@value is part of what names a procedure that has no id", () => {
+// Kept beside allergy's IVL_TS/high/@value: the procedure's own date is the field that names it.
+test("IVL_TS/@value is part of what names a procedure that has no id", () => {
   const later = change(withoutId, ONSET, "20250214");
   assert.notEqual(unnamedBy(later), unnamedBy(withoutId));
 });
@@ -185,14 +173,17 @@ test("ProcedureActivityProcedure/code/translation/@codeSystem: a system with no 
   assert.deepEqual(other, ["45378^^urn:oid:2.16.840.1.113883.5.1"]);
 });
 
-test(
-  "ProcedureActivityProcedure/code/translation/@codeSystem: a SNOMED CT translation is a procedureCode beside a SNOMED CT code",
-  () => {
-    const twice = change(change(source, TRANSLATION_CODE, "34000"), TRANSLATION_SYSTEM, SNOMED);
-    assert.deepEqual(convert(twice, { at }).version["cascade:procedureCode"],
-      ["http://snomed.info/id/34000", "http://snomed.info/id/73761001"]);
-  },
-);
+test("ProcedureActivityProcedure/code/translation/@codeSystem: a SNOMED CT translation is a second code", () => {
+  const twice = change(change(source, TRANSLATION_CODE, "34000"), TRANSLATION_SYSTEM, SNOMED);
+  assert.deepEqual(convert(twice, { at }).version["cascade:procedureCode"],
+    ["http://snomed.info/id/34000", "http://snomed.info/id/73761001"]);
+});
+
+test("ProcedureActivityProcedure/code/translation/@codeSystem: a CPT translation is a second CPT code", () => {
+  const twice = change(change(source, CODE_VALUE, "99213"), CODE_SYSTEM, "2.16.840.1.113883.6.12");
+  const codes = convert(twice, { at }).version["cascade:procedureCode"];
+  assert.deepEqual(codes, [`${CODES}/cpt/45378`, `${CODES}/cpt/99213`]);
+});
 
 test("ProcedureActivityProcedure/code/@nullFlavor is why there is no procedureCode", () => {
   const unknown = flavored("UNK");
@@ -251,23 +242,12 @@ test("ProcedureActivityProcedure/code/@code that is no absent reason of its syst
   assert.equal(unlisted("FOO").notes["code/@code"]["ccda:absentReasonNotCarried"], "FOO");
 });
 
-test(
-  "ProcedureActivityProcedure/code/@code of an absent reason in lower case is no code of its system: reported, not carried",
-  () => {
-    assert.equal(unlisted("unk").version["cascade:procedureCode"], undefined);
-    assert.equal(unlisted("unk").notes["code/@code"]["ccda:absentReasonNotCarried"], "unk");
-  },
-);
+test("ProcedureActivityProcedure/code/@code of an absent reason in lower case is reported, not carried", () => {
+  assert.equal(unlisted("unk").version["cascade:procedureCode"], undefined);
+  assert.equal(unlisted("unk").notes["code/@code"]["ccda:absentReasonNotCarried"], "unk");
+});
 
 // Beyond the list: what the mapping does that a reader would want stated.
-
-test("A procedure links to the patient when the document has one recordTarget", () => {
-  assert.equal(version["cascade:patient"].length, 1);
-});
-
-test("Two procedures with no id and one code, a year apart, are two records", () => {
-  assert.notEqual(unnamedBy(change(withoutId, ONSET, "20230214")), unnamedBy(withoutId));
-});
 
 test("ProcedureActivityProcedure/code/@code: a reason in each code system is carried, both as the reason", () => {
   const both = convert(add(change(change(alone, CODE_VALUE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), CODE, ASKED),

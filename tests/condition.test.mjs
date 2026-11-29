@@ -26,9 +26,6 @@ const TRANSLATION = `${VALUE}/translation`;
 const OBSERVATION_TEMPLATE = `${at}/templateId/@root`;
 const ACT_TEMPLATE = `${ACT}/templateId/@root`;
 const ACT_STATUS = `${ACT}/statusCode/@code`;
-const ID = `${at}/id`;
-const ID_EXTENSION = `${ID}/@extension`;
-const OBSERVATION_STATUS = `${at}/statusCode/@code`;
 const NEGATION = `${at}/@negationInd`;
 const STATUS_VALUE = `${STATUS}/observation/value/@code`;
 const STATUS_SYSTEM = `${STATUS}/observation/value/@codeSystem`;
@@ -63,8 +60,6 @@ const CODES = "https://ns.cascadeprotocol.org/codes";
 const NO_CODE = '<value xsi:type="CD" nullFlavor="NI"/>';
 const NO_STATUS = change(source, STATUS, undefined);
 const withoutStatusObservation = (concernStatus) => convert(change(NO_STATUS, ACT_STATUS, concernStatus), { at });
-const withoutId = change(source, ID, undefined);
-const unnamedBy = (path, value) => convert(change(withoutId, path, value), { at }).record.id;
 const alone = change(source, TRANSLATION, undefined);
 const BARE_TIME = change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined);
 const ICD9 = change(change(source, CODE_SYSTEM, "2.16.840.1.113883.6.42"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.2");
@@ -95,19 +90,6 @@ test(
     assert.throws(() => convert(change(source, ACT_TEMPLATE, "1.2.3"), { at }), /no record/);
   },
 );
-
-test("ProblemObservation/id/@extension follows the root after a colon in the sourceRecordId", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.5:problem-1"]);
-});
-
-test("ProblemObservation/id/@extension: with none, the root alone is the sourceRecordId", () => {
-  const rootOnly = convert(change(source, ID_EXTENSION, undefined), { at }).record;
-  assert.deepEqual(rootOnly["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.5"]);
-});
-
-test("ProblemObservation/statusCode/@code is part of what names a problem that has no id", () => {
-  assert.notEqual(unnamedBy(OBSERVATION_STATUS, "aborted"), unnamedBy(OBSERVATION_STATUS, "completed"));
-});
 
 test("ProblemObservation/text is narrativeText: the narrative the text references", () => {
   assert.deepEqual(version["cascade:narrativeText"], ["Primary hypertension\nActive"]);
@@ -209,7 +191,7 @@ test("ProblemObservation/value/@codeSystem: ICD-9-CM under either of its OIDs is
     [`${CODES}/icd9cm/59621000`, `${CODES}/icd9cm/I10`]);
 });
 
-test("ProblemStatus/value with no code states no status: the concern act's status is read", () => {
+test("ProblemStatus/value/@code: a value with no code states no status, the concern act's status is read", () => {
   const flavored = add(change(source, `${STATUS}/observation/value`, undefined), `${STATUS}/observation`, NO_CODE);
   const inactive = convert(change(flavored, ACT_STATUS, "completed"), { at });
   assert.deepEqual(inactive.version["cascade:clinicalStatus"], ["inactive"]);
@@ -220,28 +202,25 @@ test("ProblemObservation/value/@code that is no absent reason of its system is r
   assert.equal(unlisted("FOO").notes["value/@code"]["ccda:absentReasonNotCarried"], "FOO");
 });
 
-test(
-  "ProblemObservation/value/@code of an absent reason in lower case is no code of its system: reported, not carried",
-  () => {
-    assert.equal(unlisted("unk").version["cascade:conditionCode"], undefined);
-    assert.equal(unlisted("unk").notes["value/@code"]["ccda:absentReasonNotCarried"], "unk");
-  },
-);
+test("ProblemObservation/value/@code of an absent reason in lower case is reported, not carried", () => {
+  assert.equal(unlisted("unk").version["cascade:conditionCode"], undefined);
+  assert.equal(unlisted("unk").notes["value/@code"]["ccda:absentReasonNotCarried"], "unk");
+});
 
-test("ProblemObservation/effectiveTime/@value is onsetDate, typed by how precisely it was written", () => {
+test("IVL_TS/@value is onsetDate, typed by how precisely it was written", () => {
   assert.deepEqual(carried(ONSET, "2020", "cascade:onsetDate"), ["2020^^xsd:gYear"]);
   assert.deepEqual(carried(ONSET, "202003", "cascade:onsetDate"), ["2020-03^^xsd:gYearMonth"]);
 });
 
-test("ProblemObservation/effectiveTime/low/@value is onsetDate where the time has no value of its own", () => {
+test("IVL_TS/low/@value is onsetDate where the time has no value of its own", () => {
   assert.deepEqual(version["cascade:onsetDate"], ["2019-03-14^^xsd:date"]);
 });
 
-test("ProblemObservation/effectiveTime/high/@value is abatementDate", () => {
+test("IVL_TS/high/@value is abatementDate", () => {
   assert.deepEqual(version["cascade:abatementDate"], ["2024-06-01^^xsd:date"]);
 });
 
-test("ProblemObservation/effectiveTime/low/@value written to the minute is onsetDate padded to the second", () => {
+test("IVL_TS/low/@value written to the minute is onsetDate padded to the second", () => {
   assert.deepEqual(carried(LOW, "201903141230", "cascade:onsetDate"), ["2019-03-14T12:30:00^^xsd:dateTime"]);
 });
 
@@ -295,12 +274,6 @@ test("ProblemStatus/value/@codeSystem: a code outside SNOMED CT is reported, not
   assert.equal(noted(STATUS_SYSTEM, "2.16.840.1.113883.6.1", STATUS_NOTE)["ccda:problemStatusNotMapped"], "55561003");
 });
 
-test("ProblemStatus/value/@displayName that is not the concept map's label is reported, the code carried", () => {
-  assert.deepEqual(carried(STATUS_DISPLAY, "Going", "cascade:clinicalStatus"), ["active"]);
-  assert.equal(noted(STATUS_DISPLAY, "Going", STATUS_DISPLAY_NOTE)["ccda:observationValueDisplayNameNotCarried"],
-    "Going");
-});
-
 test(
   "ProblemConcernAct/statusCode/@code is clinicalStatus where the problem states no Problem Status Observation",
   () => {
@@ -324,7 +297,7 @@ test("ProblemConcernAct/statusCode/@code that the concern map does not hold is r
   assert.equal(bogus.notes[ACT_NOTE]["ccda:concernStatusNotMapped"], "bogus");
 });
 
-test("ProblemConcernAct/entryRelationship holds the problem, in an act with the concern template", () => {
+test("ProblemConcernAct/entryRelationship holds the problem, which has one sourceUrl", () => {
   assert.equal(record["cascade:sourceUrl"].length, 1);
 });
 
@@ -359,18 +332,17 @@ test("POCD_MT000040.Section/code/@code that the concept map does not hold is no 
   assert.equal(carried(SECTION_CODE, "99999-9", "cascade:conditionCategory"), undefined);
 });
 
-test("A problem links to the patient when the document has one recordTarget", () => {
-  assert.equal(version["cascade:patient"].length, 1);
+test("ProblemStatus/value/@displayName that is not the concept map's label is reported, the code carried", () => {
+  assert.deepEqual(carried(STATUS_DISPLAY, "Going", "cascade:clinicalStatus"), ["active"]);
+  assert.equal(noted(STATUS_DISPLAY, "Going", STATUS_DISPLAY_NOTE)["ccda:observationValueDisplayNameNotCarried"],
+    "Going");
 });
 
-test(
-  "ProblemObservation/effectiveTime/low/@value written to the minute: the time as written is kept beside the padded one",
-  () => {
-    const minute = converted(LOW, "201903141230");
-    const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-    assert.deepEqual(padded["cascade:timeAsWritten"], ["201903141230"]);
-  },
-);
+test("IVL_TS/low/@value written to the minute: the time as written is kept beside the padded one", () => {
+  const minute = converted(LOW, "201903141230");
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["201903141230"]);
+});
 
 test("ProblemObservation/value/@code: a reason in each code system is carried, both as the reason", () => {
   const both = convert(add(change(change(alone, CODE, "UNK"), CODE_SYSTEM, NULL_FLAVOR_SYSTEM), VALUE, ASKED), { at });

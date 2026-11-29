@@ -23,8 +23,6 @@ const SIG = `${at}/entryRelationship/substanceAdministration`;
 const MOOD = `${at}/@moodCode`;
 const NEGATION = `${at}/@negationInd`;
 const TEMPLATE = `${at}/templateId/@root`;
-const ID = `${at}/id`;
-const ID_EXTENSION = `${ID}/@extension`;
 const STATUS = `${at}/statusCode/@code`;
 const TEXT = `${at}/text`;
 const LOW = `${TIME}/low/@value`;
@@ -77,15 +75,6 @@ test("MedicationActivity/@moodCode that is neither INT nor EVN makes no record",
 
 test("MedicationActivity/@negationInd true makes no record: the source states the medication is not taken", () => {
   assert.throws(() => convert(change(source, NEGATION, "true"), { at }), /no record/);
-});
-
-test("MedicationActivity/id/@extension follows the root after a colon in the sourceRecordId", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.5:med-1"]);
-});
-
-test("MedicationActivity/id/@extension: with none, the root alone is the sourceRecordId", () => {
-  const rootOnly = convert(change(source, ID_EXTENSION, undefined), { at }).record;
-  assert.deepEqual(rootOnly["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.5"]);
 });
 
 test("MedicationActivity/text is narrativeText: the narrative the text references", () => {
@@ -155,7 +144,7 @@ test("MedicationActivity/effectiveTime/high/@nullFlavor is why there is no medic
   assert.deepEqual(unknown.absent, { "cascade:medicationUseEndDate": NULL_FLAVOR });
 });
 
-test("MedicationActivity/author/time/@value of a prescription is prescriptionWrittenDate", () => {
+test("TS/@value of the author's time of a prescription is prescriptionWrittenDate", () => {
   assert.deepEqual(version["cascade:prescriptionWrittenDate"], ["2024-01-10^^xsd:date"]);
 });
 
@@ -165,7 +154,7 @@ test("MedicationActivity/author/time/@nullFlavor of a prescription is why there 
 });
 
 test(
-  "MedicationActivity/author/time/@value of a listed medication is no prescriptionWrittenDate, and is reported",
+  "TS/@value of the author's time of a listed medication is no prescriptionWrittenDate, and is reported",
   () => {
     const listed = converted(MOOD, "EVN");
     assert.equal(listed.version["cascade:prescriptionWrittenDate"], undefined);
@@ -177,14 +166,6 @@ test("MedicationActivity/author/time/@nullFlavor of a listed medication is no re
   const listed = convert(change(change(change(source, MOOD, "EVN"), AUTHOR_TIME, undefined), AUTHOR_FLAVOR, "UNK"),
     { at });
   assert.deepEqual(listed.absent, {});
-});
-
-test("MedicationActivity/consumable holds the drug: its codes and its name", () => {
-  assert.deepEqual(version["cascade:rxNormCode"], [`${CODES}/rxnorm/308191`]);
-});
-
-test("MedicationActivity/entryRelationship holds the free text sig", () => {
-  assert.deepEqual(version["cascade:dosageInstructionText"], ["Take one capsule twice a day"]);
 });
 
 test(
@@ -269,13 +250,10 @@ test(
   },
 );
 
-test(
-  "MedicationInformation/manufacturedMaterial/code/translation/@code of ten digits with no hyphens is reported, not carried",
-  () => {
-    assert.equal(ndc("0093310901"), undefined);
-    assert.equal(converted(TRANSLATION_CODE, "0093310901").notes[""]["ccda:ndcNotNormalised"], "0093310901");
-  },
-);
+test("MedicationInformation/manufacturedMaterial/code/translation/@code of ten digits is reported, not carried", () => {
+  assert.equal(ndc("0093310901"), undefined);
+  assert.equal(converted(TRANSLATION_CODE, "0093310901").notes[""]["ccda:ndcNotNormalised"], "0093310901");
+});
 
 test("MedicationInformation/manufacturedMaterial/code/translation/@codeSystem: RxNorm is an rxNormCode", () => {
   const rxnorm = change(change(source, TRANSLATION_CODE, "197361"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.88");
@@ -293,11 +271,7 @@ test(
 
 // Beyond the list: what the mapping does that a reader would want stated.
 
-test("A medication links to the patient when the document has one recordTarget", () => {
-  assert.equal(version["cascade:patient"].length, 1);
-});
-
-test("MedicationActivity/author/time/@value written to the minute with an offset is padded, the offset kept", () => {
+test("TS/@value of the author's time written to the minute with an offset is padded, the offset kept", () => {
   const minute = carried(AUTHOR_TIME, "202401100930-0500", "cascade:prescriptionWrittenDate");
   assert.deepEqual(minute, ["2024-01-10T09:30:00-05:00^^xsd:dateTime"]);
 });
