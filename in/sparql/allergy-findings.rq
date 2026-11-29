@@ -11,8 +11,7 @@ PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
 # A code an allergy states that the concept map allergy.rq reads it through
 # does not hold, or holds in another code system, and an NDC, which the map
-# holds for medications and allergy.rq never writes. A path holds the values of every observation an allergy nests,
-# so the accounting cannot name the map; this does, by template. And a nullFlavor
+# holds for medications and allergy.rq never writes, by the template of the observation that states it. And a nullFlavor
 # on its time or a bound of it that is no NullFlavor code. And a status the concern act that wraps the allergy
 # states, that the concept map allergy.rq falls back on does not hold, where the allergy
 # states no Allergy Status Observation; and the status of that act where the allergy states an

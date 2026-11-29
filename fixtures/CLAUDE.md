@@ -39,22 +39,17 @@ the graph cannot. A case compares notes only when it names a rows file,
   only where they do;
 - the case is about a note, by its name and `rdfs:comment`: a gap, something reported and
   not carried, a lookup that found nothing, a note's count or value, or that there is none;
-- it is the only case that holds a note a findings query writes (a body of one query), or a
-  note the accounting's entry for a source path writes with its gap, that no other kept case
-  holds. A new findings query, gap or accounting entry comes with a case that holds its note:
+- it is the only case that holds a note a findings query writes (a body of one query) that no
+  other kept case holds. A new findings query or gap comes with a case that holds its note:
   an input that makes it write, and a rows file. Six notes no input draws today are
   [issue 108](https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda/issues/108).
 
 A rows file holds every note its case's conversion writes, so a mapping that gains a note
 changes each rows file whose input draws that note: many for a note every document has
 (`documentId` is in nearly all of them), a few for a note one construct draws. A case that
-names no rows file is not touched. It still fails on a census note
-(`cascade:SourcePathNotAccounted`) at a path it does not name by
-`bridge:testsUnaccountedSourcePath`, a source-schema violation, an output-validation result at
-`sh:Violation`, an undeclared predicate, an address that selects other than one node, and a
-conversion that does not write what the accounting says is carried
-(`bridge:conversionWritesWhatTheAccountingCarries`). A case about the census names its paths
-and needs no file.
+names no rows file is not touched. It still fails on a source-schema violation, an
+output-validation result at `sh:Violation`, an undeclared predicate and an address that
+selects other than one node.
 
 A rows file is a Bridge's own `convert --finding-rows` output over the input beside it,
 committed unedited, one line for each note, and compared as a multiset of rows. Write it
