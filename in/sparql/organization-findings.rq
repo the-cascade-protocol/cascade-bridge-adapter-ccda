@@ -8,13 +8,13 @@ PREFIX v3:      <urn:hl7-org:v3>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX ccda:    <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
-# An organization element whose record's one version document-organizations.rq
+# An author's organization element whose record's one version document-organizations.rq
 # reads from another element, and which holds a name, an identifier or an
 # address that version does not carry: its value is the identifier the record is
 # named by. Each element is ranked, keyed and read as document-organizations.rq
 # ranks, keys and reads it, and its content is compared item by item, an item
 # being "name", "identifier" or "address", a space, and what a version would
-# carry.
+# carry. The custodian's is never one: a document has one custodian, and it is read first.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -34,22 +34,13 @@ WHERE {
           {
             SELECT ?rank ?refinement ?datatype ?value WHERE {
               ?root a fx:root, v3:ClinicalDocument ; ?participationSlot ?participation .
-              ?participation ?assignedSlot ?assigned .
-              ?assigned ?elementSlot ?element .
-              VALUES (?participationType ?assignedType ?elementType ?roleRank ?participationName ?assignedName ?elementName) {
-                (v3:custodian v3:assignedCustodian v3:representedCustodianOrganization "0"
-                 "custodian" "assignedCustodian" "representedCustodianOrganization")
-                (v3:author    v3:assignedAuthor    v3:representedOrganization          "1"
-                 "author"    "assignedAuthor"    "representedOrganization")
-              }
-              ?participation a ?participationType .
-              ?assigned a ?assignedType .
-              ?element a ?elementType .
+              ?participation a v3:author ; ?assignedSlot ?assigned .
+              ?assigned a v3:assignedAuthor ; ?elementSlot ?element .
+              ?element a v3:representedOrganization .
               {
                 SELECT ?participation (COUNT(?earlier) AS ?at) WHERE {
-                  ?parent ?slot ?participation . ?participation a ?type .
-                  ?parent ?earlierSlot ?earlier . ?earlier a ?type .
-                  VALUES ?type { v3:custodian v3:author }
+                  ?parent ?slot ?participation . ?participation a v3:author .
+                  ?parent ?earlierSlot ?earlier . ?earlier a v3:author .
                   FILTER (xsd:integer(STRAFTER(STR(?earlierSlot), "#_")) <= xsd:integer(STRAFTER(STR(?slot), "#_")))
                 } GROUP BY ?participation
               }
@@ -75,11 +66,11 @@ WHERE {
               BIND (STRAFTER(STR(?participationSlot), "#_") AS ?p)
               BIND (STRAFTER(STR(?assignedSlot), "#_") AS ?a)
               BIND (STRAFTER(STR(?elementSlot), "#_") AS ?e)
-              BIND (CONCAT(?roleRank, SUBSTR("0000000000", STRLEN(?p) + 1), ?p, SUBSTR("0000000000", STRLEN(?a) + 1), ?a,
+              BIND (CONCAT("1", SUBSTR("0000000000", STRLEN(?p) + 1), ?p, SUBSTR("0000000000", STRLEN(?a) + 1), ?a,
                            SUBSTR("0000000000", STRLEN(?e) + 1), ?e) AS ?rank)
-              BIND (CONCAT("*[local-name()='", ?participationName, "' and namespace-uri()='urn:hl7-org:v3'][", STR(?at), "]",
-                           "/*[local-name()='", ?assignedName, "' and namespace-uri()='urn:hl7-org:v3'][1]",
-                           "/*[local-name()='", ?elementName, "' and namespace-uri()='urn:hl7-org:v3'][1]") AS ?refinement)
+              BIND (CONCAT("*[local-name()='author' and namespace-uri()='urn:hl7-org:v3'][", STR(?at), "]",
+                           "/*[local-name()='assignedAuthor' and namespace-uri()='urn:hl7-org:v3'][1]",
+                           "/*[local-name()='representedOrganization' and namespace-uri()='urn:hl7-org:v3'][1]") AS ?refinement)
             }
           }
           {
