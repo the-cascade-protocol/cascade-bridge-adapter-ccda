@@ -64,7 +64,7 @@ vocab/                   this adapter's own namespace: its gap scheme, the list 
 views/                   the records-layer views the comparison with cascade-cli ran
 fixtures/                the test manifest, its inputs, the expected graphs, and the rows of the notes some tests hold
 bench/                   the inputs a benchmark harness runs on, and what it measures on each
-.github/workflows/       runs the specification's checks; no logic of its own
+.github/workflows/       runs the specification's checks, then the small tests
 ```
 
 How a Bridge runs an adapter, and what the lint checks, are the specification's:

@@ -24,9 +24,7 @@ the layout the README's. Do not re-derive them.
 - **A change that carries a field adds its line to `vocab/ccda-carried.txt` and a small test whose name
   starts with that line; `compatibility.json` names the engines and the runtime that must pass the
   adapter, and CI runs those.** The whole-result fixtures and how to judge them are declared as
-  data in `fixtures/manifest.ttl`; a Bridge's harness executes them. A change to
-  what an adapter writes that a vocabulary kit's saved output no longer matches
-  needs a pull request there that saves it again, named on a `Depends-On:` line.
+  data in `fixtures/manifest.ttl`; a Bridge's harness executes them.
 - **No copy of the specification.** The `bridge:` vocabulary and its SHACL shapes
   live in `cascade-bridge-spec`. To change one, change it there.
 - **No Cascade terms are minted here.** The terms this adapter writes are
