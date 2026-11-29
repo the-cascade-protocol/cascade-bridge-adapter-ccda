@@ -1,6 +1,6 @@
 # workflows — Agent Context
 
-`validate.yml` and `ready.yml` have no logic on purpose and must not grow any.
+`validate.yml` and `ready.yml` pick no version and judge no report, and must not start to.
 The checks live in the Cascade Bridge Specification and are published from it as
 the `start` action, which picks the version of each repository when the run
 starts and runs the specification's checks at it. A check that needs writing is
@@ -18,8 +18,8 @@ because its dependency failed counts as passing.
 `concurrency`.
 
 The `adapter` job lints the package, then runs each engine `compatibility.json`
-names on it and judges the report. Executing the fixtures stays a Bridge's job:
-nothing here runs a mapping or compares a graph.
+names on it and judges the report, then runs the small tests in `tests/` on the Bridge `start` placed beside the adapter.
+Executing the fixtures stays a Bridge's job: nothing here compares a graph.
 
-`perf.yml` has no logic either: it calls the specification's `perf` action. Its `perf-data` job is
+`perf.yml` calls the specification's `perf` action; its `perf-data` job is
 the only one that holds `contents: write`, and it writes only to the `perf-data` branch.

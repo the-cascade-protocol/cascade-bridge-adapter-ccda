@@ -121,12 +121,8 @@ test("AllergyIntoleranceObservation/value/@code that the concept map does not ho
 });
 ```
 
-`convert` gives `version` (the facts the adapter wrote, each a sorted list), `record`, `arrival`, `absent` (the values the
-source said were absent, and why) and `notes` (what it reported, by place). A C-CDA is one source record, so `at` names
-the clinical statement to read (`//` and the end of its XPath is enough where that names one) and `notes` holds every
-note of the document: a place inside that statement is written relative to it (`value/@code`), any other from the
-document element (`/ClinicalDocument/component/.../entry/act`). A name in a path is matched as the document writes it
-(`sdtc:text`, `@xsi:type`, every other name without a prefix), and `change` refuses a path that selects several places.
+`convert` gives `version`, `record`, `arrival`, `absent` and `notes`. A C-CDA is one source record, so `at` names the
+clinical statement to read, and a note's place inside it is relative to it, any other from the document element.
 The comments of
 [`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say
 the rest. The tests run from the adapter's root, from `tests/` or from any other folder.
@@ -169,11 +165,12 @@ a change that stops carrying one removes the line.
 
 CI runs on every pull request. Both of these are required status checks on `main`, so do not rename a job.
 
-- **`adapter`**: lints the package, then runs each Bridge `compatibility.json` names over it and judges the report.
+- **`adapter`**: lints the package, then runs each Bridge `compatibility.json` names over it and judges the report, then
+  runs the small tests.
 - **`ready-to-merge`**: holds a pull request until every pull request it depends on can merge (see "A change that spans
   two repositories").
 
-The workflows hold no logic of their own, by design. A check that needs writing is a change to the specification, made
+The workflows pick no version and judge no report, by design. A check that needs writing is a change to the specification, made
 there.
 
 By hand, [`in/CLAUDE.md`](in/CLAUDE.md), [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) and
@@ -191,24 +188,8 @@ A fixture input, copied or authored, is never edited; [`fixtures/CLAUDE.md`](fix
 
 ## A change that spans two repositories
 
-Nothing here pins another repository. A change that must land here and in another, usually the Bridge, the vocabulary
-or the specification, is a set of pull requests, each naming the others it needs in its description on a line of its
-own, with the full URL:
-
-```
-Depends-On: https://github.com/the-cascade-protocol/cascade-bridge-rs/pull/123
-```
-
-The `adapter` check then runs the named pull requests together, and `ready-to-merge` holds each until the others can
-merge. A pull request that names none is tried against the other repository's branch of the same name as the branch it
-targets, and failing that its default branch. A change to a named pull request retests nothing: re-run the dependent
-pull request's workflow with `gh run rerun`. Do the same after editing the description of your own pull request from a
-fork: a fork's token is read-only, so the edit re-runs nothing.
-
-A named pull request must be from a branch of its repository itself: one from a fork fails the check. A contributor
-without write access to the other repository asks a maintainer to open the counterpart.
-
-The full rules are in the specification's
+A change that must land here and in another repository is a set of pull requests, each naming the others on a
+`Depends-On: <full URL>` line; the rules, and what is done by hand, are the specification's
 [`compatibility.md`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/compatibility.md).
 
 ## Licence
