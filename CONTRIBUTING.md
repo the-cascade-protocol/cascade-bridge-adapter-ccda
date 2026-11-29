@@ -141,6 +141,13 @@ When the vocabulary has the term, write the mapping in `in/sparql/`, change the 
 `bridge:carriedAs`, and add a test input that holds the place
 ([`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says how an input is added). Survey again: the place is no longer listed.
 
+## Say what the adapter carries
+
+[`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) lists what the adapter carries, a type and a path to a line
+([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
+A change that makes the adapter carry a field adds its line and a test whose expected result shows the value arriving;
+a change that stops carrying one removes the line.
+
 ## What a pull request must pass
 
 CI runs on every pull request. Both of these are required status checks on `main`, so do not rename a job.
