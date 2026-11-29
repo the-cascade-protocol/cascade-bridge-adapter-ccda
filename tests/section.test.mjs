@@ -47,7 +47,7 @@ const SECOND_SECTION = `<component><section><code code="51847-2" codeSystem="2.1
   <text>Second section.</text></section></component>`;
 const SECOND_PROCEDURE = `<entry><procedure classCode="PROC" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.14"/><id root="2.16.840.1.113883.19.5.99999.5" extension="proc-2"/>
-  <statusCode code="completed"/></procedure></entry>`;
+  <statusCode code="completed"/><text><reference value="none"/></text></procedure></entry>`;
 const COMPONENT = "POCD_MT000040.ClinicalDocument/component/structuredBody/component";
 const TEXT = "POCD_MT000040.Section/text/**";
 
@@ -182,7 +182,7 @@ test("a section whose entries reference all its text reports no title", () => {
 });
 
 test("an entry after a comment is at its own place among the entries", () => {
-  const among = add(add(source, SECTION_PLACE, "<!-- between -->"), SECTION_PLACE, SECOND_PROCEDURE);
+  const among = add(add(source, SECTION_PLACE, "<!-- one --><!-- two -->"), SECTION_PLACE, SECOND_PROCEDURE);
   const second = convert(among, { at: "//entry[2]/procedure" });
-  assert.deepEqual(second.record["cascade:sourceRecordId"], ["2.16.840.1.113883.19.5.99999.5:proc-2"]);
+  assert.deepEqual(second.notes[`${SECTION_PLACE}/entry[2]`], { "ccda:referenceReadsNothing": "none" });
 });

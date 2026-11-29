@@ -34,6 +34,16 @@ test("ED/reference/@value to an element with no visible character reads nothing 
   assert.deepEqual(pointing("#row1", blank).notes[ENTRY], { "ccda:referenceReadsNothing": "#row1" });
 });
 
+test("ED/reference/@value to an element of only a zero-width space reads nothing and is reported", () => {
+  const blank = change(source, FIRST_ROW, String.fromCharCode(0x200b));
+  assert.deepEqual(pointing("#row1", blank).notes[ENTRY], { "ccda:referenceReadsNothing": "#row1" });
+});
+
+test("ED/reference/@value to an element of only a next-line control reads nothing and is reported", () => {
+  const blank = change(source, FIRST_ROW, String.fromCharCode(0x85));
+  assert.deepEqual(pointing("#row1", blank).notes[ENTRY], { "ccda:referenceReadsNothing": "#row1" });
+});
+
 test("ED/reference/@value of an originalText in the entry is reported as the text's is", () => {
   const nested = add(source, `${at}/code`, '<originalText><reference value="#nothing"/></originalText>');
   assert.deepEqual(convert(nested, { at }).notes[ENTRY], { "ccda:referenceReadsNothing": "#nothing" });

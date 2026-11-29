@@ -116,6 +116,7 @@ test("an organization with several ids that map carries each as an org:identifie
 
 test("an organization with an NPI among its ids is named by it, whatever its other ids", () => {
   assert.equal(convert(alsoNpi, { at: CUSTODIAN }).record.id, convert(npiOnly, { at: CUSTODIAN }).record.id);
+  assert.equal(convert(npiOnly, { at: CUSTODIAN }).record.id, "urn:uuid:b272d9d2-08db-8fd9-9d33-eca1e48c75ba");
 });
 
 test("an organization's id with only a nullFlavor is not carried beside one that maps", () => {
