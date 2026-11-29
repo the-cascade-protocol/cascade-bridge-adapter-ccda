@@ -9,9 +9,8 @@ PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX ccda:    <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
-# A record is named by one of cascade-vocabulary's rules, picked as
-# ../../docs/format.md#names says from what document-table.rq holds of its
-# statement: RecordFromCcdaNamingRule for one with an id and
+# A record is named by one of cascade-vocabulary's rules, picked from what
+# document-table.rq holds of its statement: RecordFromCcdaNamingRule for one with an id and
 # RecordFromCcdaWithoutIdNamingRule for one without, each in the custodian's and
 # the patient's scope; RecordFromDocumentNamingRule, with no source URL, where
 # the document states no scope, or where the statement's id is another's of the
@@ -23,7 +22,13 @@ PREFIX ccda:    <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # root and an extension: the NPI's URI is its OID again, a root alone is its
 # urn:oid: or urn:uuid: IRI's tail, and a UUID root is in lower case. So an
 # organization's ids listed in another order scope its records alike, and a
-# custodian with no id its record could be named by states no scope.
+# custodian with no id its record could be named by states no scope. A document
+# with no scope is named by the document, not by the id: an empty scope would
+# fuse every scope-less document's statements of one id, two patients' among
+# them, which the scopes exist to stop, and a name by the document errs the other
+# way, two records a judgment can join. A statement whose id is another's with
+# other content is named by the document too: the source broke its own id, and
+# one name for both would fuse two facts no judgment could split.
 #
 # The patient's name is computed again, by the same lines, for the link a
 # version makes to it: a subquery cannot read another's result. A version names

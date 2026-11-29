@@ -473,7 +473,7 @@
       "@type": "bridge:Envelope",
       "name": "document",
       "bridge:docRootElementName": "ClinicalDocument",
-      "description": "A C-CDA as a portal hands it out: the ClinicalDocument is the document element and the one source record, and the mappings make a record of each clinical statement in it; docs/format.md, \"The envelope\"."
+      "description": "A C-CDA as a portal hands it out: the ClinicalDocument is the document element and the one source record, and the mappings make a record of each clinical statement in it; README.md, \"The source format\"."
     },
     {
       "@id": "bridge:sparql-1.1",

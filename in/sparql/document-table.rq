@@ -16,7 +16,11 @@ PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # counting siblings; a refinement counts them, as a selector must.
 #
 # The key fields and member exclusions are declared here, once per class, and
-# the fingerprints they are summed into are ../../docs/format.md#fingerprints:
+# the fingerprints they are summed into are sums of strings, each string counting
+# once and in no order, so that values listed in another order, or stated twice,
+# name one record; each string's SHA-256 prefix, a 48-bit integer, is added in
+# exact integer arithmetic, since a sum of a few dozen passes the 2^53 a
+# double-precision float holds:
 #
 #   Patient            given, family, birthTime and gender, as patient/name and
 #                      the patient's elements state them.
@@ -142,7 +146,7 @@ WHERE {
         UNION
         {
           # Not CDA, which wraps an act's observation in an entryRelationship,
-          # but how the conformance corpus writes an allergy; docs/format.md.
+          # but how the conformance corpus writes an allergy.
           ?act ?statementSlot ?statement .
           BIND (STRAFTER(STR(?statementSlot), "#_") AS ?innerSlots)
           BIND ("" AS ?innerStep)
@@ -498,8 +502,8 @@ WHERE {
       UNION
       {
         # A section whose text holds what no entry references: one note, the
-        # section itself, if its kept text, its key field below, is not empty
-        # (docs/format.md, "What a record is"). A section with a null flavour
+        # section itself, if its kept text, its key field below, is not empty.
+        # A section with a null flavour
         # is no note.
         ?root ?outerSlot ?outer . ?outer a v3:component .
         ?outer ?bodySlot ?body . ?body a v3:structuredBody .
