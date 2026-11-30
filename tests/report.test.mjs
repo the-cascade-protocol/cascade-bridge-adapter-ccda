@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
 
 const source = readFileSync(new URL("./report.xml", import.meta.url), "utf8");
 const at = "//entry/organizer";
@@ -88,6 +88,16 @@ test("ResultOrganizer/statusCode/@code that the concept map does not hold is rep
   const aborted = converted(STATUS, "aborted");
   assert.equal(aborted.version["cascade:workflowStatus"], undefined);
   assert.deepEqual(aborted.notes[STATUS_NOTE], { "ccda:reportStatusNotMapped": "aborted" });
+});
+
+test("ResultOrganizer/statusCode/@code the concept map does not hold is reported once, not once per member", () => {
+  const member = `<component><observation classCode="OBS" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.2"/><id root="2.16.840.1.113883.19.5.99999.5" extension="result-2"/>
+    <code code="2951-2" codeSystem="${LOINC}"/><statusCode code="completed"/><value xsi:type="PQ" value="140" unit="mmol/L"/>
+  </observation></component>`;
+  const twoMembers = convert(add(change(source, STATUS, "aborted"), at, member), { at });
+  assert.deepEqual(twoMembers.notes[STATUS_NOTE], { "ccda:reportStatusNotMapped": "aborted" });
+  assert.equal(twoMembers.version["cascade:workflowStatus"], undefined);
 });
 
 test("ResultOrganizer/effectiveTime/@nullFlavor is the reason the report's time is absent", () => {

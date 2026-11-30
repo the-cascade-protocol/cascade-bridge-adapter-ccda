@@ -273,6 +273,17 @@ test("ProblemStatus/value/@code of a code the concept map lacks is reported, not
   assert.equal(noted(STATUS_VALUE, "12345", STATUS_NOTE)["ccda:problemStatusNotMapped"], "12345");
 });
 
+test("ProblemStatus/value/@code the concept map lacks is reported at its own entryRelationship, not the first", () => {
+  const other = '<entryRelationship typeCode="REFR"><observation classCode="OBS" moodCode="EVN"/></entryRelationship>';
+  const earlier = add(NO_STATUS, at, other);
+  const status = `<entryRelationship typeCode="REFR"><observation classCode="OBS" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.6"/><value xsi:type="CD" code="12345" codeSystem="${SNOMED}"/>
+  </observation></entryRelationship>`;
+  const second = convert(add(earlier, at, status), { at });
+  assert.deepEqual(second.notes["entryRelationship[2]/observation/value/@code"], { "ccda:problemStatusNotMapped": "12345" });
+  assert.equal(second.version["cascade:clinicalStatus"], undefined);
+});
+
 test("ProblemStatus/value/@code that the map lacks: the concern act's status is not used", () => {
   assert.equal(noted(STATUS_VALUE, "12345", ACT_NOTE)["ccda:concernStatusNotCarriedBesideUnmappedStatus"], "active");
 });
