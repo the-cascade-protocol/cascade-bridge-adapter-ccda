@@ -1,0 +1,1655 @@
+{
+  "env": {
+    "os": "Ubuntu 26.04.1 LTS",
+    "runner": "github-hosted",
+    "cpus": 4,
+    "node": "24.22.3",
+    "host": "node",
+    "profile": "wasm",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C"
+  },
+  "commit": {
+    "cascade-bridge-adapter-ccda": "8ad41baeff392ddfd0e1c3cc20b38b1deb926b11",
+    "cascade-vocabulary": "b35eecde9588d5d9ade2dc07a1e5691c3ceca8b9",
+    "cascade-bridge-rs": "93017303c0a85955c7520f8b4848d7b8bc2d448a"
+  },
+  "results": [
+    {
+      "name": "ccda-entries-x10/convert/first",
+      "unit": "s",
+      "value": 0.498272,
+      "kind": "clock",
+      "samples": 3,
+      "range": "0.488873-0.509446",
+      "extra": "Seconds the first convert of a fresh process takes, timed without the step-by-step breakdown. A caller that opens an adapter and converts once also waits for the engine to start (the boot rows) and the adapter to load (the load rows), which this does not count. The C-CDA medications-and-results example with its entries repeated 10 times, as one document. sha256 77454794ba3cf02cf329e249f7a4a1874ca58cd0761d4f5622163ea9e85efa0e, 138124 bytes"
+    },
+    {
+      "name": "ccda-entries-x10/convert/second",
+      "unit": "s",
+      "value": 0.26269,
+      "kind": "clock",
+      "samples": 3,
+      "range": "0.252299-0.290292",
+      "extra": "Seconds a second convert of the same document takes in the same process, timed without the step-by-step breakdown: the warm cost."
+    },
+    {
+      "name": "ccda-entries-x10/convert/profiled",
+      "unit": "s",
+      "value": 0.529507,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.529507-0.529507",
+      "extra": "Seconds of the one convert run with the step-by-step breakdown on, from which the stage and query rows are read. The breakdown makes it slower than a plain convert."
+    },
+    {
+      "name": "ccda-entries-x10/memory.grow/first",
+      "unit": "{count}",
+      "value": 1,
+      "kind": "cost",
+      "samples": 3,
+      "range": "1-1",
+      "extra": "How many times the engine's memory grew during the first convert."
+    },
+    {
+      "name": "ccda-entries-x10/memory.grow/second",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "cost",
+      "samples": 3,
+      "range": "0-0",
+      "extra": "How many times the engine's memory grew during the second convert."
+    },
+    {
+      "name": "ccda-entries-x10/wasm-memory/first",
+      "unit": "By",
+      "value": 52625408,
+      "kind": "cost",
+      "samples": 3,
+      "range": "52625408-52625408",
+      "extra": "Bytes of memory the engine holds once the first convert is done."
+    },
+    {
+      "name": "ccda-entries-x10/wasm-memory/second",
+      "unit": "By",
+      "value": 52625408,
+      "kind": "cost",
+      "samples": 3,
+      "range": "52625408-52625408",
+      "extra": "Bytes of memory the engine holds once the second convert is done."
+    },
+    {
+      "name": "ccda-entries-x10/rss",
+      "unit": "By",
+      "value": 268222464,
+      "kind": "clock",
+      "samples": 3,
+      "range": "261181440-276041728",
+      "extra": "Peak memory the whole process held in RAM, in bytes: the engine's start, the adapter's load and both converts all count."
+    },
+    {
+      "name": "ccda-entries-x10/records",
+      "unit": "{count}",
+      "value": 1,
+      "kind": "output",
+      "extra": "Source records the Bridge found in the document and converted. The C-CDA medications-and-results example with its entries repeated 10 times, as one document."
+    },
+    {
+      "name": "ccda-entries-x10/triples",
+      "unit": "{count}",
+      "value": 1926,
+      "kind": "output",
+      "extra": "Distinct triples in the output graph."
+    },
+    {
+      "name": "ccda-entries-x10/findings",
+      "unit": "{count}",
+      "value": 61,
+      "kind": "output",
+      "extra": "Findings the conversion wrote."
+    },
+    {
+      "name": "ccda-entries-x10/output-bytes/graph",
+      "unit": "By",
+      "value": 200990,
+      "kind": "output",
+      "extra": "Bytes of the output graph as Turtle."
+    },
+    {
+      "name": "ccda-entries-x10/output-bytes/findings",
+      "unit": "By",
+      "value": 84494,
+      "kind": "output",
+      "extra": "Bytes of the findings as Turtle."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/coding-table.rq",
+      "unit": "s",
+      "value": 0.00693,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00693-0.00693",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/document-table.rq",
+      "unit": "s",
+      "value": 0.08462,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.08462-0.08462",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/reference-table.rq",
+      "unit": "s",
+      "value": 0.000509,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000509-0.000509",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/time-table.rq",
+      "unit": "s",
+      "value": 0.001731,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001731-0.001731",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/record-table.rq",
+      "unit": "s",
+      "value": 0.002413,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002413-0.002413",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/allergy.rq",
+      "unit": "s",
+      "value": 0.000004,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000004-0.000004",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/condition.rq",
+      "unit": "s",
+      "value": 0.000002,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000002-0.000002",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/document-organizations.rq",
+      "unit": "s",
+      "value": 0.000801,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000801-0.000801",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/immunization.rq",
+      "unit": "s",
+      "value": 0.000004,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000004-0.000004",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/medication.rq",
+      "unit": "s",
+      "value": 0.00976,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00976-0.00976",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/note-or-document.rq",
+      "unit": "s",
+      "value": 0.000767,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000767-0.000767",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/patient.rq",
+      "unit": "s",
+      "value": 0.000158,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000158-0.000158",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/procedure.rq",
+      "unit": "s",
+      "value": 0.000003,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000003-0.000003",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/record.rq",
+      "unit": "s",
+      "value": 0.006794,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.006794-0.006794",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/report.rq",
+      "unit": "s",
+      "value": 0.003843,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.003843-0.003843",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/result-identifiers.rq",
+      "unit": "s",
+      "value": 0.001347,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001347-0.001347",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/result-quantities.rq",
+      "unit": "s",
+      "value": 0.005402,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.005402-0.005402",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/result.rq",
+      "unit": "s",
+      "value": 0.0206,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.0206-0.0206",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/allergy-findings.rq",
+      "unit": "s",
+      "value": 0.000504,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000504-0.000504",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/condition-findings.rq",
+      "unit": "s",
+      "value": 0.000414,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000414-0.000414",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/document-findings.rq",
+      "unit": "s",
+      "value": 0.000503,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000503-0.000503",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/entry-statement-findings.rq",
+      "unit": "s",
+      "value": 0.004356,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.004356-0.004356",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/medication-findings.rq",
+      "unit": "s",
+      "value": 0.000717,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000717-0.000717",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/name-findings.rq",
+      "unit": "s",
+      "value": 0.001401,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001401-0.001401",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/narrative-findings.rq",
+      "unit": "s",
+      "value": 0.003837,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.003837-0.003837",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/organization-findings.rq",
+      "unit": "s",
+      "value": 0.000751,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000751-0.000751",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/patient-findings.rq",
+      "unit": "s",
+      "value": 0.000039,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000039-0.000039",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/reference-findings.rq",
+      "unit": "s",
+      "value": 0.003467,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.003467-0.003467",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/report-and-note-findings.rq",
+      "unit": "s",
+      "value": 0.000372,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000372-0.000372",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/result-findings.rq",
+      "unit": "s",
+      "value": 0.020118,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.020118-0.020118",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/section-findings.rq",
+      "unit": "s",
+      "value": 0.000429,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000429-0.000429",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-time/detect.rq",
+      "unit": "s",
+      "value": 0.010729,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.010729-0.010729",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/coding-table.rq",
+      "unit": "{count}",
+      "value": 210,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/document-table.rq",
+      "unit": "{count}",
+      "value": 824,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/reference-table.rq",
+      "unit": "{count}",
+      "value": 24,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/time-table.rq",
+      "unit": "{count}",
+      "value": 24,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/record-table.rq",
+      "unit": "{count}",
+      "value": 113,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/allergy.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/condition.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/document-organizations.rq",
+      "unit": "{count}",
+      "value": 13,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/immunization.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/medication.rq",
+      "unit": "{count}",
+      "value": 240,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/note-or-document.rq",
+      "unit": "{count}",
+      "value": 12,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/patient.rq",
+      "unit": "{count}",
+      "value": 4,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/procedure.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/record.rq",
+      "unit": "{count}",
+      "value": 985,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/report.rq",
+      "unit": "{count}",
+      "value": 80,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/result-identifiers.rq",
+      "unit": "{count}",
+      "value": 50,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/result-quantities.rq",
+      "unit": "{count}",
+      "value": 240,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/result.rq",
+      "unit": "{count}",
+      "value": 380,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/allergy-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/condition-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/document-findings.rq",
+      "unit": "{count}",
+      "value": 18,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/entry-statement-findings.rq",
+      "unit": "{count}",
+      "value": 90,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/medication-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/name-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/narrative-findings.rq",
+      "unit": "{count}",
+      "value": 18,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/organization-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/patient-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/reference-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/report-and-note-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/result-findings.rq",
+      "unit": "{count}",
+      "value": 180,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/section-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/query-rows/detect.rq",
+      "unit": "{count}",
+      "value": 1,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-entries-x10/stage/document-table",
+      "unit": "s",
+      "value": 0.096359,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.096359-0.096359",
+      "extra": "Running the adapter's document-table query on every record of the document, to link a record to any other record, in the document or not. (Specification stage: link records.)"
+    },
+    {
+      "name": "ccda-entries-x10/stage/lift",
+      "unit": "s",
+      "value": 0.060872,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.060872-0.060872",
+      "extra": "Reading the source document into the triples the adapter's queries can ask about, one record at a time. (Specification stage: read and chunk.)"
+    },
+    {
+      "name": "ccda-entries-x10/stage/source-validation",
+      "unit": "s",
+      "value": 0.030795,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.030795-0.030795",
+      "extra": "Checking each source record, and the document as a whole where the adapter gives a document schema, against the adapter's schema (XSD or JSON Schema). A failure is a finding, never a refusal. (Specification stage: check, validate.)"
+    },
+    {
+      "name": "ccda-entries-x10/stage/dataset",
+      "unit": "s",
+      "value": 0.000055,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000055-0.000055",
+      "extra": "Putting the facts about a record into the store its queries run over."
+    },
+    {
+      "name": "ccda-entries-x10/stage/record-table",
+      "unit": "s",
+      "value": 0.002599,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002599-0.002599",
+      "extra": "Running the adapter's record-table queries on each record's own dataset, and adding the rows they construct beside the record's triples for its mappings and findings queries to read. Indexing the record's own triples is timed as index."
+    },
+    {
+      "name": "ccda-entries-x10/stage/index",
+      "unit": "s",
+      "value": 0.032207,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.032207-0.032207",
+      "extra": "Building the lookup structure that compiled queries read, from a record's triples. A query the general evaluator answers needs none."
+    },
+    {
+      "name": "ccda-entries-x10/stage/mapping",
+      "unit": "s",
+      "value": 0.050611,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.050611-0.050611",
+      "extra": "Running the adapter's mapping queries on each record, without the time of building their lookup structure. (Specification stage: transform.)"
+    },
+    {
+      "name": "ccda-entries-x10/stage/records",
+      "unit": "s",
+      "value": 0.025865,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.025865-0.025865",
+      "extra": "Turning what the mapping produced into each record's graph: naming its versions, keeping one where the mapping wrote several, and writing their arrivals. (Specification stage: name versions, write arrivals.)"
+    },
+    {
+      "name": "ccda-entries-x10/stage/output-validation",
+      "unit": "s",
+      "value": 0.093237,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.093237-0.093237",
+      "extra": "Checking each record's output against the vocabulary's SHACL shapes."
+    },
+    {
+      "name": "ccda-entries-x10/stage/findings",
+      "unit": "s",
+      "value": 0.038898,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.038898-0.038898",
+      "extra": "Running the adapter's findings queries to find what the source record got wrong or left out. (Specification stage: findings.)"
+    },
+    {
+      "name": "ccda-entries-x10/stage/unresolved-addresses",
+      "unit": "s",
+      "value": 0.014531,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.014531-0.014531",
+      "extra": "Finding the references to records the document does not hold, which keep their computed names."
+    },
+    {
+      "name": "ccda-entries-x10/stage/detect",
+      "unit": "s",
+      "value": 0.010783,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.010783-0.010783",
+      "extra": "Running the adapter's detect query, which reports whether the adapter reads this document. The Bridge converts every record whatever the answer; it never routes."
+    },
+    {
+      "name": "ccda-entries-x10/stage/not-carried",
+      "unit": "s",
+      "value": 0.042625,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.042625-0.042625",
+      "extra": "Walking the whole document once against the adapter's list of carried fields, to count each place the list does not carry."
+    },
+    {
+      "name": "ccda-entries-x10/stage/summary",
+      "unit": "s",
+      "value": 0.00092,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00092-0.00092",
+      "extra": "Counting the graph's distinct triples and the findings once every record is done."
+    },
+    {
+      "name": "ccda-entries-x10/stage/serialising",
+      "unit": "s",
+      "value": 0.009396,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009396-0.009396",
+      "extra": "Writing the graph and the findings out as Turtle or N-Triples."
+    },
+    {
+      "name": "ccda-entries-x10/stage/unaccounted",
+      "unit": "s",
+      "value": 0.019755,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.019755-0.019755",
+      "extra": "Seconds of the profiled convert that none of the stages accounts for, such as writing the document and the import into the graph."
+    },
+    {
+      "name": "ccda-entries-x10/output/graph",
+      "unit": "{count}",
+      "value": 1926,
+      "kind": "output",
+      "sha256": "ad5fa27c4fe8b29ebed8c8892c3bf3df74f202365f5e14dca5a7981d130dfc16",
+      "extra": "Distinct triples in the output graph, with a SHA-256 fingerprint of the output that is the same whenever the content is the same, whatever order the engine wrote it in and whatever it named its blank nodes."
+    },
+    {
+      "name": "ccda-entries-x10/output/findings",
+      "unit": "{count}",
+      "value": 793,
+      "kind": "output",
+      "sha256": "d3c324ab88a61b31015f281db93c3cb946089491013bfe1762132ad4de13af90",
+      "extra": "Distinct triples in the findings, with a SHA-256 fingerprint of them that is the same whenever the content is the same, whatever order the engine wrote them in and whatever it named its blank nodes."
+    },
+    {
+      "name": "ccda-synthea-10y/convert/first",
+      "unit": "s",
+      "value": 3.683523,
+      "kind": "clock",
+      "samples": 3,
+      "range": "3.676611-3.719835",
+      "extra": "Seconds the first convert of a fresh process takes, timed without the step-by-step breakdown. A caller that opens an adapter and converts once also waits for the engine to start (the boot rows) and the adapter to load (the load rows), which this does not count. Ten years of one Synthea person as a single C-CDA document. sha256 643c55e2e3db4e52974cdf202b7a9a2f0f1bcf72e47a64414e014ae8c1ccd361, 1226024 bytes"
+    },
+    {
+      "name": "ccda-synthea-10y/convert/second",
+      "unit": "s",
+      "value": 3.194976,
+      "kind": "clock",
+      "samples": 3,
+      "range": "3.171489-3.225036",
+      "extra": "Seconds a second convert of the same document takes in the same process, timed without the step-by-step breakdown: the warm cost."
+    },
+    {
+      "name": "ccda-synthea-10y/convert/profiled",
+      "unit": "s",
+      "value": 3.692196,
+      "kind": "clock",
+      "samples": 1,
+      "range": "3.692196-3.692196",
+      "extra": "Seconds of the one convert run with the step-by-step breakdown on, from which the stage and query rows are read. The breakdown makes it slower than a plain convert."
+    },
+    {
+      "name": "ccda-synthea-10y/memory.grow/first",
+      "unit": "{count}",
+      "value": 11,
+      "kind": "cost",
+      "samples": 3,
+      "range": "11-11",
+      "extra": "How many times the engine's memory grew during the first convert."
+    },
+    {
+      "name": "ccda-synthea-10y/memory.grow/second",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "cost",
+      "samples": 3,
+      "range": "0-0",
+      "extra": "How many times the engine's memory grew during the second convert."
+    },
+    {
+      "name": "ccda-synthea-10y/wasm-memory/first",
+      "unit": "By",
+      "value": 253952000,
+      "kind": "cost",
+      "samples": 3,
+      "range": "253952000-253952000",
+      "extra": "Bytes of memory the engine holds once the first convert is done."
+    },
+    {
+      "name": "ccda-synthea-10y/wasm-memory/second",
+      "unit": "By",
+      "value": 253952000,
+      "kind": "cost",
+      "samples": 3,
+      "range": "253952000-253952000",
+      "extra": "Bytes of memory the engine holds once the second convert is done."
+    },
+    {
+      "name": "ccda-synthea-10y/rss",
+      "unit": "By",
+      "value": 437915648,
+      "kind": "clock",
+      "samples": 3,
+      "range": "424603648-440496128",
+      "extra": "Peak memory the whole process held in RAM, in bytes: the engine's start, the adapter's load and both converts all count."
+    },
+    {
+      "name": "ccda-synthea-10y/records",
+      "unit": "{count}",
+      "value": 1,
+      "kind": "output",
+      "extra": "Source records the Bridge found in the document and converted. Ten years of one Synthea person as a single C-CDA document."
+    },
+    {
+      "name": "ccda-synthea-10y/triples",
+      "unit": "{count}",
+      "value": 21772,
+      "kind": "output",
+      "extra": "Distinct triples in the output graph."
+    },
+    {
+      "name": "ccda-synthea-10y/findings",
+      "unit": "{count}",
+      "value": 1078,
+      "kind": "output",
+      "extra": "Findings the conversion wrote."
+    },
+    {
+      "name": "ccda-synthea-10y/output-bytes/graph",
+      "unit": "By",
+      "value": 2334888,
+      "kind": "output",
+      "extra": "Bytes of the output graph as Turtle."
+    },
+    {
+      "name": "ccda-synthea-10y/output-bytes/findings",
+      "unit": "By",
+      "value": 1522738,
+      "kind": "output",
+      "extra": "Bytes of the findings as Turtle."
+    },
+    {
+      "name": "ccda-synthea-10y/fallbacks",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Record executions the general evaluator answered because a query was not compiled or a compiled plan gave up. The detect query, which runs once, is not counted."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/coding-table.rq",
+      "unit": "s",
+      "value": 0.016945,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.016945-0.016945",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/document-table.rq",
+      "unit": "s",
+      "value": 0.537455,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.537455-0.537455",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/reference-table.rq",
+      "unit": "s",
+      "value": 0.010669,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.010669-0.010669",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/time-table.rq",
+      "unit": "s",
+      "value": 0.005875,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.005875-0.005875",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/record-table.rq",
+      "unit": "s",
+      "value": 0.011278,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.011278-0.011278",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/allergy.rq",
+      "unit": "s",
+      "value": 0.003587,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.003587-0.003587",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/condition.rq",
+      "unit": "s",
+      "value": 0.023704,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.023704-0.023704",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/document-organizations.rq",
+      "unit": "s",
+      "value": 0.000482,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000482-0.000482",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/immunization.rq",
+      "unit": "s",
+      "value": 0.002032,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002032-0.002032",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/medication.rq",
+      "unit": "s",
+      "value": 0.020699,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.020699-0.020699",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/note-or-document.rq",
+      "unit": "s",
+      "value": 0.002148,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002148-0.002148",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/patient.rq",
+      "unit": "s",
+      "value": 0.00011,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00011-0.00011",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/procedure.rq",
+      "unit": "s",
+      "value": 0.026491,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.026491-0.026491",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/record.rq",
+      "unit": "s",
+      "value": 0.036281,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.036281-0.036281",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/report.rq",
+      "unit": "s",
+      "value": 0.015252,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.015252-0.015252",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/result-identifiers.rq",
+      "unit": "s",
+      "value": 0.009304,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009304-0.009304",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/result-quantities.rq",
+      "unit": "s",
+      "value": 0.023562,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.023562-0.023562",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/result.rq",
+      "unit": "s",
+      "value": 0.150671,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.150671-0.150671",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/allergy-findings.rq",
+      "unit": "s",
+      "value": 0.007798,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007798-0.007798",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/condition-findings.rq",
+      "unit": "s",
+      "value": 0.013291,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.013291-0.013291",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/document-findings.rq",
+      "unit": "s",
+      "value": 0.001639,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001639-0.001639",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/entry-statement-findings.rq",
+      "unit": "s",
+      "value": 0.019423,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.019423-0.019423",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/medication-findings.rq",
+      "unit": "s",
+      "value": 0.001075,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001075-0.001075",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/name-findings.rq",
+      "unit": "s",
+      "value": 0.011917,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.011917-0.011917",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/narrative-findings.rq",
+      "unit": "s",
+      "value": 0.069337,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.069337-0.069337",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/organization-findings.rq",
+      "unit": "s",
+      "value": 0.000539,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000539-0.000539",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/patient-findings.rq",
+      "unit": "s",
+      "value": 0.000052,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000052-0.000052",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/reference-findings.rq",
+      "unit": "s",
+      "value": 0.021257,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.021257-0.021257",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/report-and-note-findings.rq",
+      "unit": "s",
+      "value": 0.001557,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001557-0.001557",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/result-findings.rq",
+      "unit": "s",
+      "value": 0.12986,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.12986-0.12986",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/section-findings.rq",
+      "unit": "s",
+      "value": 0.001413,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001413-0.001413",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-time/detect.rq",
+      "unit": "s",
+      "value": 0.00695,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00695-0.00695",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/coding-table.rq",
+      "unit": "{count}",
+      "value": 1414,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/document-table.rq",
+      "unit": "{count}",
+      "value": 9249,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/reference-table.rq",
+      "unit": "{count}",
+      "value": 1638,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/time-table.rq",
+      "unit": "{count}",
+      "value": 519,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/record-table.rq",
+      "unit": "{count}",
+      "value": 1070,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/allergy.rq",
+      "unit": "{count}",
+      "value": 22,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/condition.rq",
+      "unit": "{count}",
+      "value": 316,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/document-organizations.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/immunization.rq",
+      "unit": "{count}",
+      "value": 70,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/medication.rq",
+      "unit": "{count}",
+      "value": 418,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/note-or-document.rq",
+      "unit": "{count}",
+      "value": 29,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/patient.rq",
+      "unit": "{count}",
+      "value": 4,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/procedure.rq",
+      "unit": "{count}",
+      "value": 530,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/record.rq",
+      "unit": "{count}",
+      "value": 9266,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/report.rq",
+      "unit": "{count}",
+      "value": 456,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/result-identifiers.rq",
+      "unit": "{count}",
+      "value": 712,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/result-quantities.rq",
+      "unit": "{count}",
+      "value": 2324,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/result.rq",
+      "unit": "{count}",
+      "value": 4403,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/allergy-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/condition-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/document-findings.rq",
+      "unit": "{count}",
+      "value": 18,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/entry-statement-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/medication-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/name-findings.rq",
+      "unit": "{count}",
+      "value": 9630,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/narrative-findings.rq",
+      "unit": "{count}",
+      "value": 54,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/organization-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/patient-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/reference-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/report-and-note-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/result-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/section-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/query-rows/detect.rq",
+      "unit": "{count}",
+      "value": 1,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "ccda-synthea-10y/stage/document-table",
+      "unit": "s",
+      "value": 0.59798,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.59798-0.59798",
+      "extra": "Running the adapter's document-table query on every record of the document, to link a record to any other record, in the document or not. (Specification stage: link records.)"
+    },
+    {
+      "name": "ccda-synthea-10y/stage/lift",
+      "unit": "s",
+      "value": 0.366565,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.366565-0.366565",
+      "extra": "Reading the source document into the triples the adapter's queries can ask about, one record at a time. (Specification stage: read and chunk.)"
+    },
+    {
+      "name": "ccda-synthea-10y/stage/source-validation",
+      "unit": "s",
+      "value": 0.130053,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.130053-0.130053",
+      "extra": "Checking each source record, and the document as a whole where the adapter gives a document schema, against the adapter's schema (XSD or JSON Schema). A failure is a finding, never a refusal. (Specification stage: check, validate.)"
+    },
+    {
+      "name": "ccda-synthea-10y/stage/dataset",
+      "unit": "s",
+      "value": 0.000064,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000064-0.000064",
+      "extra": "Putting the facts about a record into the store its queries run over."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/record-table",
+      "unit": "s",
+      "value": 0.011924,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.011924-0.011924",
+      "extra": "Running the adapter's record-table queries on each record's own dataset, and adding the rows they construct beside the record's triples for its mappings and findings queries to read. Indexing the record's own triples is timed as index."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/index",
+      "unit": "s",
+      "value": 0.161746,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.161746-0.161746",
+      "extra": "Building the lookup structure that compiled queries read, from a record's triples. A query the general evaluator answers needs none."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/mapping",
+      "unit": "s",
+      "value": 0.318086,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.318086-0.318086",
+      "extra": "Running the adapter's mapping queries on each record, without the time of building their lookup structure. (Specification stage: transform.)"
+    },
+    {
+      "name": "ccda-synthea-10y/stage/records",
+      "unit": "s",
+      "value": 0.868672,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.868672-0.868672",
+      "extra": "Turning what the mapping produced into each record's graph: naming its versions, keeping one where the mapping wrote several, and writing their arrivals. (Specification stage: name versions, write arrivals.)"
+    },
+    {
+      "name": "ccda-synthea-10y/stage/output-validation",
+      "unit": "s",
+      "value": 0.504456,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.504456-0.504456",
+      "extra": "Checking each record's output against the vocabulary's SHACL shapes."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/findings",
+      "unit": "s",
+      "value": 0.296004,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.296004-0.296004",
+      "extra": "Running the adapter's findings queries to find what the source record got wrong or left out. (Specification stage: findings.)"
+    },
+    {
+      "name": "ccda-synthea-10y/stage/unresolved-addresses",
+      "unit": "s",
+      "value": 0.122853,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.122853-0.122853",
+      "extra": "Finding the references to records the document does not hold, which keep their computed names."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/detect",
+      "unit": "s",
+      "value": 0.006993,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.006993-0.006993",
+      "extra": "Running the adapter's detect query, which reports whether the adapter reads this document. The Bridge converts every record whatever the answer; it never routes."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/not-carried",
+      "unit": "s",
+      "value": 0.166305,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.166305-0.166305",
+      "extra": "Walking the whole document once against the adapter's list of carried fields, to count each place the list does not carry."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/summary",
+      "unit": "s",
+      "value": 0.004477,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.004477-0.004477",
+      "extra": "Counting the graph's distinct triples and the findings once every record is done."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/serialising",
+      "unit": "s",
+      "value": 0.061213,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.061213-0.061213",
+      "extra": "Writing the graph and the findings out as Turtle or N-Triples."
+    },
+    {
+      "name": "ccda-synthea-10y/stage/unaccounted",
+      "unit": "s",
+      "value": 0.074804,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.074804-0.074804",
+      "extra": "Seconds of the profiled convert that none of the stages accounts for, such as writing the document and the import into the graph."
+    },
+    {
+      "name": "ccda-synthea-10y/output/graph",
+      "unit": "{count}",
+      "value": 21772,
+      "kind": "output",
+      "sha256": "4c682c9d7746d30c8e5fd69e73f2e02378d0d2906267d583be3e5c817fd47817",
+      "extra": "Distinct triples in the output graph, with a SHA-256 fingerprint of the output that is the same whenever the content is the same, whatever order the engine wrote it in and whatever it named its blank nodes."
+    },
+    {
+      "name": "ccda-synthea-10y/output/findings",
+      "unit": "{count}",
+      "value": 14014,
+      "kind": "output",
+      "sha256": "b00e1769bed57ff1c8a7308efab7b18c56556314015201216a67ec73e9f79666",
+      "extra": "Distinct triples in the findings, with a SHA-256 fingerprint of them that is the same whenever the content is the same, whatever order the engine wrote them in and whatever it named its blank nodes."
+    },
+    {
+      "name": "ccda/load",
+      "unit": "s",
+      "value": 0.761005,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.753062-0.936433",
+      "extra": "Seconds to read the adapter's and the vocabulary's files, describe the adapter and prepare it, with the engine already started."
+    },
+    {
+      "name": "ccda/load/read-files",
+      "unit": "s",
+      "value": 0.004969,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.004663-0.010567",
+      "extra": "Seconds of the load spent reading files from disk."
+    },
+    {
+      "name": "ccda/load/prepare",
+      "unit": "s",
+      "value": 0.756232,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.742495-0.931726",
+      "extra": "Seconds of the load spent describing the adapter and preparing it: parsing and compiling its queries, schemas and shapes."
+    },
+    {
+      "name": "ccda/load/files-read",
+      "unit": "{count}",
+      "value": 61,
+      "kind": "cost",
+      "samples": 6,
+      "range": "61-61",
+      "extra": "Files read for the load, the adapter's and the vocabulary's."
+    },
+    {
+      "name": "ccda/load/missing-files",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "cost",
+      "samples": 6,
+      "range": "0-0",
+      "extra": "Files the load needed that the adapter's description did not list, which the host read from the folder as the load asked for them."
+    },
+    {
+      "name": "ccda/boot/read-wasm",
+      "unit": "s",
+      "value": 0.004374,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.00427-0.004535",
+      "extra": "Seconds to read the engine's compiled code from disk."
+    },
+    {
+      "name": "ccda/boot/compile-wasm",
+      "unit": "s",
+      "value": 0.022678,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.021101-0.026174",
+      "extra": "Seconds to turn the engine's compiled code into something the machine can run."
+    },
+    {
+      "name": "ccda/boot/instantiate-wasm",
+      "unit": "s",
+      "value": 0.001584,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.001358-0.003596",
+      "extra": "Seconds to start the compiled code, which runs its start-up work."
+    }
+  ]
+}
