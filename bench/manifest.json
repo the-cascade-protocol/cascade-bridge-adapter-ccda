@@ -61,10 +61,11 @@
         "records",
         "triples",
         "findings",
+        "fallbacks",
         "output-bytes"
       ],
-      "onPullRequests": false,
-      "timeoutSeconds": 1800
+      "onPullRequests": true,
+      "timeoutSeconds": 25
     }
   ]
 }

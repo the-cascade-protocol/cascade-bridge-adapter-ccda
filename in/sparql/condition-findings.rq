@@ -1,9 +1,7 @@
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
 PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
-PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
 PREFIX v3:     <urn:hl7-org:v3>
 PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -31,36 +29,19 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  ?root a fx:root, v3:ClinicalDocument ; ?outerSlot ?outer .
-  ?outer a v3:component ; ?bodySlot ?body .
-  ?body a v3:structuredBody ; ?componentSlot ?component .
-  ?component a v3:component ; ?sectionSlot ?section .
-  ?section a v3:section ; ?entrySlot ?entry .
-  ?entry a v3:entry ; ?actSlot ?act .
-  ?act a v3:act .
-  {
-    ?act ?relationshipSlot ?relationship . ?relationship a v3:entryRelationship ; ?statementSlot ?condition .
-    BIND (CONCAT(STRAFTER(STR(?relationshipSlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?innerSlots)
-  }
-  UNION
-  {
-    ?act ?statementSlot ?condition .
-    BIND (STRAFTER(STR(?statementSlot), "#_") AS ?innerSlots)
-  }
-  ?condition a v3:observation .
+  ?condition a v3:observation ; ccda:documentTableRow ?row .
+  ?row ccda:refinement ?statementRefinement .
   FILTER EXISTS {
     ?condition ?templateSlot ?template .
     ?template a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.4" .
   }
+  { ?act a v3:act ; ?relationshipSlot ?relationship . ?relationship a v3:entryRelationship ; ?statementSlot ?condition . }
+  UNION
+  { ?act a v3:act ; ?statementSlot ?condition . }
   FILTER EXISTS {
     ?act ?concernSlot ?concern .
     ?concern a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.3" .
   }
-  BIND (CONCAT(
-          STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
-          STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
-          STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?actSlot), "#_"), ".", ?innerSlots) AS ?slots)
-  ?row ccda:statementAt ?slots ; ccda:refinement ?statementRefinement .
   BIND (EXISTS {
           ?condition ?anyS ?anyRelationship . ?anyRelationship a v3:entryRelationship ; ?anyO ?anyStatus .
           ?anyStatus a v3:observation ; ?anyT ?anyTemplate ; ?anyVS ?anyValue .
@@ -69,45 +50,27 @@ WHERE {
         } AS ?statedStatus)
   {
     {
-      ?condition ?rS ?statusRelationship . ?statusRelationship a v3:entryRelationship ; ?oS ?observation .
-      ?observation a v3:observation ; ?otS ?ot ; ?ovS ?coded .
+      ?condition ?rS ?statusRelationship .
+      ?statusRelationship a v3:entryRelationship ; bridge:positionFromOneAmongSameNamedSiblings ?statusRelationshipAt ; ?oS ?observation .
+      ?observation a v3:observation ; bridge:positionFromOneAmongSameNamedSiblings ?observationAt ; ?otS ?ot ; ?ovS ?coded .
       ?ot a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.6" .
-      ?coded a v3:value ; xyz:code ?value .
+      ?coded a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xyz:code ?value .
       OPTIONAL { ?coded xyz:codeSystem ?codeSystem . ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?value ; ccda:systemKey ?systemKey ; ccda:codeKey ?key }
       FILTER (COALESCE(?systemKey, "") != "2.16.840.1.113883.6.96" || NOT EXISTS { ?concept skos:inScheme ccda:problemStatuses ; skos:notation ?key })
       BIND (ccda:problemStatusNotMapped AS ?gap)
     }
-    {
-      SELECT (?rankedStatusRelationship AS ?statusRelationship) (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierStatusRelationship)), "]") AS ?statusRelationshipStep) WHERE {
-        ?statusRelationshipParent ?statusRelationshipS ?rankedStatusRelationship . ?rankedStatusRelationship a v3:entryRelationship .
-        ?statusRelationshipParent ?statusRelationshipE ?earlierStatusRelationship . ?earlierStatusRelationship a v3:entryRelationship .
-        FILTER (xsd:integer(STRAFTER(STR(?statusRelationshipE), "#_")) <= xsd:integer(STRAFTER(STR(?statusRelationshipS), "#_")))
-      } GROUP BY ?rankedStatusRelationship
-    }
-    {
-      SELECT (?rankedObservation AS ?observation) (CONCAT("/*[local-name()='observation' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierObservation)), "]") AS ?observationStep) WHERE {
-        ?observationParent ?observationS ?rankedObservation . ?rankedObservation a v3:observation .
-        ?observationParent ?observationE ?earlierObservation . ?earlierObservation a v3:observation .
-        FILTER (xsd:integer(STRAFTER(STR(?observationE), "#_")) <= xsd:integer(STRAFTER(STR(?observationS), "#_")))
-      } GROUP BY ?rankedObservation
-    }
-    {
-      # Once for the document, joined to each value by its key; document-table.rq says why.
-      SELECT (?rankedValue AS ?coded) (COUNT(?earlierValue) AS ?valueAt) WHERE {
-        ?valueParent ?valueS ?rankedValue . ?rankedValue a v3:value .
-        ?valueParent ?valueE ?earlierValue . ?earlierValue a v3:value .
-        FILTER (xsd:integer(STRAFTER(STR(?valueE), "#_")) <= xsd:integer(STRAFTER(STR(?valueS), "#_")))
-      } GROUP BY ?rankedValue
-    }
-    BIND (CONCAT(?statusRelationshipStep, ?observationStep, "/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]/@code") AS ?codedStep)
+    BIND (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(?statusRelationshipAt), "]",
+                 "/*[local-name()='observation' and namespace-uri()='urn:hl7-org:v3'][", STR(?observationAt), "]",
+                 "/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]/@code") AS ?codedStep)
   }
   UNION
   {
     {
-      ?condition ?rS ?statusRelationship . ?statusRelationship a v3:entryRelationship ; ?oS ?observation .
-      ?observation a v3:observation ; ?otS ?ot ; ?ovS ?coded .
+      ?condition ?rS ?statusRelationship .
+      ?statusRelationship a v3:entryRelationship ; bridge:positionFromOneAmongSameNamedSiblings ?statusRelationshipAt ; ?oS ?observation .
+      ?observation a v3:observation ; bridge:positionFromOneAmongSameNamedSiblings ?observationAt ; ?otS ?ot ; ?ovS ?coded .
       ?ot a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.6" .
-      ?coded a v3:value ; xyz:displayName ?value .
+      ?coded a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xyz:displayName ?value .
       FILTER NOT EXISTS {
         ?coded xyz:code ?statedCode ; xyz:codeSystem ?codeSystem .
         ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?statedCode ; ccda:systemKey "2.16.840.1.113883.6.96" ; ccda:codeKey ?key .
@@ -116,33 +79,14 @@ WHERE {
       }
       BIND (ccda:observationValueDisplayNameNotCarried AS ?gap)
     }
-    {
-      SELECT (?rankedStatusRelationship AS ?statusRelationship) (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierStatusRelationship)), "]") AS ?statusRelationshipStep) WHERE {
-        ?statusRelationshipParent ?statusRelationshipS ?rankedStatusRelationship . ?rankedStatusRelationship a v3:entryRelationship .
-        ?statusRelationshipParent ?statusRelationshipE ?earlierStatusRelationship . ?earlierStatusRelationship a v3:entryRelationship .
-        FILTER (xsd:integer(STRAFTER(STR(?statusRelationshipE), "#_")) <= xsd:integer(STRAFTER(STR(?statusRelationshipS), "#_")))
-      } GROUP BY ?rankedStatusRelationship
-    }
-    {
-      SELECT (?rankedObservation AS ?observation) (CONCAT("/*[local-name()='observation' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierObservation)), "]") AS ?observationStep) WHERE {
-        ?observationParent ?observationS ?rankedObservation . ?rankedObservation a v3:observation .
-        ?observationParent ?observationE ?earlierObservation . ?earlierObservation a v3:observation .
-        FILTER (xsd:integer(STRAFTER(STR(?observationE), "#_")) <= xsd:integer(STRAFTER(STR(?observationS), "#_")))
-      } GROUP BY ?rankedObservation
-    }
-    {
-      SELECT (?rankedValue AS ?coded) (COUNT(?earlierValue) AS ?valueAt) WHERE {
-        ?valueParent ?valueS ?rankedValue . ?rankedValue a v3:value .
-        ?valueParent ?valueE ?earlierValue . ?earlierValue a v3:value .
-        FILTER (xsd:integer(STRAFTER(STR(?valueE), "#_")) <= xsd:integer(STRAFTER(STR(?valueS), "#_")))
-      } GROUP BY ?rankedValue
-    }
-    BIND (CONCAT(?statusRelationshipStep, ?observationStep, "/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]/@displayName") AS ?codedStep)
+    BIND (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(?statusRelationshipAt), "]",
+                 "/*[local-name()='observation' and namespace-uri()='urn:hl7-org:v3'][", STR(?observationAt), "]",
+                 "/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]/@displayName") AS ?codedStep)
   }
   UNION
   {
     {
-      ?act ?sS ?status . ?status a v3:statusCode ; xyz:code ?value .
+      ?act ?sS ?status . ?status a v3:statusCode ; bridge:positionFromOneAmongSameNamedSiblings ?statusAt ; xyz:code ?value .
       BIND (true AS ?atAct)
       FILTER NOT EXISTS {
         ?concept skos:inScheme ccda:concernStatuses ; skos:notation ?key .
@@ -150,18 +94,12 @@ WHERE {
       }
       BIND (ccda:concernStatusNotMapped AS ?gap)
     }
-    {
-      SELECT (?rankedStatus AS ?status) (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierStatus)), "]/@code") AS ?codedStep) WHERE {
-        ?statusParent ?statusS ?rankedStatus . ?rankedStatus a v3:statusCode .
-        ?statusParent ?statusE ?earlierStatus . ?earlierStatus a v3:statusCode .
-        FILTER (xsd:integer(STRAFTER(STR(?statusE), "#_")) <= xsd:integer(STRAFTER(STR(?statusS), "#_")))
-      } GROUP BY ?rankedStatus
-    }
+    BIND (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(?statusAt), "]/@code") AS ?codedStep)
   }
   UNION
   {
     {
-      ?act ?sS ?status . ?status a v3:statusCode ; xyz:code ?value .
+      ?act ?sS ?status . ?status a v3:statusCode ; bridge:positionFromOneAmongSameNamedSiblings ?statusAt ; xyz:code ?value .
       { ?act ?stateRelationshipSlot ?stateRelationship . ?stateRelationship a v3:entryRelationship ; ?stateStatementSlot ?condition }
       UNION
       { ?act ?stateStatementSlot ?condition }
@@ -183,13 +121,7 @@ WHERE {
       BIND (true AS ?atAct)
       BIND (ccda:concernStatusNotCarriedBesideUnmappedStatus AS ?gap)
     }
-    {
-      SELECT (?rankedStatus AS ?status) (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierStatus)), "]/@code") AS ?codedStep) WHERE {
-        ?statusParent ?statusS ?rankedStatus . ?rankedStatus a v3:statusCode .
-        ?statusParent ?statusE ?earlierStatus . ?earlierStatus a v3:statusCode .
-        FILTER (xsd:integer(STRAFTER(STR(?statusE), "#_")) <= xsd:integer(STRAFTER(STR(?statusS), "#_")))
-      } GROUP BY ?rankedStatus
-    }
+    BIND (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(?statusAt), "]/@code") AS ?codedStep)
   }
   UNION
   {
@@ -229,9 +161,16 @@ WHERE {
   UNION
   {
     {
-      { ?condition ?vS ?valueElement . ?valueElement a v3:value . BIND (?valueElement AS ?coding) }
+      {
+        ?condition ?vS ?valueElement . ?valueElement a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt .
+        BIND (?valueElement AS ?coding) BIND ("" AS ?translationStep)
+      }
       UNION
-      { ?condition ?vS ?valueElement . ?valueElement a v3:value ; ?trS ?coding . ?coding a v3:translation }
+      {
+        ?condition ?vS ?valueElement . ?valueElement a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; ?trS ?coding .
+        ?coding a v3:translation ; bridge:positionFromOneAmongSameNamedSiblings ?codingAt .
+        BIND (CONCAT("/*[local-name()='translation' and namespace-uri()='urn:hl7-org:v3'][", STR(?codingAt), "]") AS ?translationStep)
+      }
       ?coding xyz:code ?statedAbsentReason ; xyz:codeSystem ?absentSystem .
       ?absentRow ccda:systemWritten ?absentSystem ; ccda:codeWritten ?statedAbsentReason ; ccda:absentReasonNotListed ?value .
       FILTER NOT EXISTS {
@@ -243,26 +182,7 @@ WHERE {
       }
       BIND (ccda:absentReasonNotCarried AS ?gap)
     }
-    {
-      # Once for the document, joined to each value by its key; document-table.rq says why.
-      SELECT (?rankedValue AS ?valueElement) (COUNT(?earlierValue) AS ?valueAt) WHERE {
-        ?valueParent ?valueS ?rankedValue . ?rankedValue a v3:value .
-        ?valueParent ?valueE ?earlierValue . ?earlierValue a v3:value .
-        FILTER (xsd:integer(STRAFTER(STR(?valueE), "#_")) <= xsd:integer(STRAFTER(STR(?valueS), "#_")))
-      } GROUP BY ?rankedValue
-    }
-    {
-      SELECT (?rankedCoding AS ?coding) (COUNT(?earlierCoding) AS ?codingAt) WHERE {
-        ?codingParent ?codingPS ?rankedCoding . ?rankedCoding a ?codingType .
-        ?codingParent ?codingPE ?earlierCoding . ?earlierCoding a ?codingType .
-        VALUES ?codingType { v3:value v3:translation }
-        FILTER (xsd:integer(STRAFTER(STR(?codingPE), "#_")) <= xsd:integer(STRAFTER(STR(?codingPS), "#_")))
-      } GROUP BY ?rankedCoding
-    }
-    BIND (CONCAT("/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]",
-                 IF(sameTerm(?coding, ?valueElement), "",
-                    CONCAT("/*[local-name()='translation' and namespace-uri()='urn:hl7-org:v3'][", STR(?codingAt), "]")),
-                 "/@code") AS ?codedStep)
+    BIND (CONCAT("/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]", ?translationStep, "/@code") AS ?codedStep)
   }
   FILTER (?gap != ccda:concernStatusNotMapped || !?statedStatus)
   BIND (CONCAT(IF(BOUND(?atAct),

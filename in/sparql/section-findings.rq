@@ -1,5 +1,4 @@
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
 PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
@@ -27,9 +26,9 @@ CONSTRUCT {
 }
 WHERE {
   ?root a fx:root, v3:ClinicalDocument ; ?outerSlot ?outer .
-  ?outer a v3:component ; ?bodySlot ?body .
+  ?outer a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?outerAt ; ?bodySlot ?body .
   ?body a v3:structuredBody ; ?componentSlot ?component .
-  ?component a v3:component ; ?sectionSlot ?section .
+  ?component a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?componentAt ; ?sectionSlot ?section .
   ?section a v3:section .
   BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".") AS ?sectionSlots)
@@ -50,22 +49,6 @@ WHERE {
   ?section ?titleSlot ?title . ?title a v3:title ; dom:textcontent ?written .
   BIND (REPLACE(REPLACE(?written, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", ""), "[ \\t\\r\\n]+", " ") AS ?titleText)
   FILTER (STRLEN(?titleText) > 0 && BOUND(?sectionHoldsNoteActivity) && !BOUND(?sectionMakesNote))
-  {
-    # Once for the document, joined to each row by its key; document-table.rq says why.
-    SELECT (?rankedOuter AS ?outer) (COUNT(?earlierOuter) AS ?outerAt) WHERE {
-      ?outerParent a fx:root ; ?outerS ?rankedOuter . ?rankedOuter a v3:component .
-      ?outerParent ?outerE ?earlierOuter . ?earlierOuter a v3:component .
-      FILTER (xsd:integer(STRAFTER(STR(?outerE), "#_")) <= xsd:integer(STRAFTER(STR(?outerS), "#_")))
-    } GROUP BY ?rankedOuter
-  }
-  {
-    # Once for the document, joined to each row by its key; document-table.rq says why.
-    SELECT (?rankedComponent AS ?component) (COUNT(?earlierComponent) AS ?componentAt) WHERE {
-      ?componentParent a v3:structuredBody ; ?componentS ?rankedComponent . ?rankedComponent a v3:component .
-      ?componentParent ?componentE ?earlierComponent . ?earlierComponent a v3:component .
-      FILTER (xsd:integer(STRAFTER(STR(?componentE), "#_")) <= xsd:integer(STRAFTER(STR(?componentS), "#_")))
-    } GROUP BY ?rankedComponent
-  }
   BIND (CONCAT(
     "*[local-name()='component' and namespace-uri()='urn:hl7-org:v3'][", STR(?outerAt), "]",
     "/*[local-name()='structuredBody' and namespace-uri()='urn:hl7-org:v3'][1]",

@@ -1,6 +1,5 @@
 PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX v3:       <urn:hl7-org:v3>
@@ -40,43 +39,18 @@ CONSTRUCT {
     cascade:absentReasonCode ?absentReason .
 }
 WHERE {
-  ?root a fx:root, v3:ClinicalDocument ; ?outerSlot ?outer .
-  ?outer a v3:component ; ?bodySlot ?body .
-  ?body a v3:structuredBody ; ?componentSlot ?component .
-  ?component a v3:component ; ?sectionSlot ?section .
-  ?section a v3:section ; ?entrySlot ?entry .
-  ?entry a v3:entry ; ?actSlot ?act .
-  ?act a v3:act .
+  ?condition ccda:documentTableRow ?row .
+  ?row ccda:recordClass "Condition" ; ccda:statementAt ?slots .
+  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?slots))) AS ?version)
   {
-    SELECT ?act ?condition ?innerSlots WHERE {
-      {
-        ?act a v3:act ; ?relationshipSlot ?relationship . ?relationship a v3:entryRelationship ; ?statementSlot ?condition .
-        BIND (CONCAT(STRAFTER(STR(?relationshipSlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?innerSlots)
-      }
+    SELECT ?act ?condition WHERE {
+      { ?act a v3:act ; ?relationshipSlot ?relationship . ?relationship a v3:entryRelationship ; ?statementSlot ?condition . }
       UNION
-      {
-        ?act a v3:act ; ?statementSlot ?condition .
-        BIND (STRAFTER(STR(?statementSlot), "#_") AS ?innerSlots)
-      }
+      { ?act a v3:act ; ?statementSlot ?condition . }
     }
   }
-  ?condition a v3:observation .
-  {
-    SELECT DISTINCT ?condition WHERE {
-      ?condition ?templateSlot ?template .
-      ?template a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.4" .
-    }
-  }
-  {
-    SELECT DISTINCT ?act WHERE {
-      ?act ?concernSlot ?concern .
-      ?concern a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.3" .
-    }
-  }
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(CONCAT(
-          STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
-          STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
-          STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?actSlot), "#_"), ".", ?innerSlots)))) AS ?version)
+  ?entry a v3:entry ; ?actSlot ?act .
+  ?section a v3:section ; ?entrySlot ?entry .
 
   {
     {

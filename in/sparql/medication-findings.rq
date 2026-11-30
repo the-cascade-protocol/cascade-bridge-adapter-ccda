@@ -1,8 +1,6 @@
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
-PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
 PREFIX v3:     <urn:hl7-org:v3>
 PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -24,20 +22,8 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  ?root a fx:root, v3:ClinicalDocument ; ?outerSlot ?outer .
-  ?outer a v3:component ; ?bodySlot ?body .
-  ?body a v3:structuredBody ; ?componentSlot ?component .
-  ?component a v3:component ; ?sectionSlot ?section .
-  ?section a v3:section ; ?entrySlot ?entry .
-  ?entry a v3:entry ; ?statementSlot ?medication .
-  ?medication a v3:substanceAdministration .
-  BIND (CONCAT(
-          STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
-          STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
-          STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?slots)
-  ?row ccda:statementAt ?slots ; ccda:refinement ?medicationAt .
-  # The row at these slots, and then its class: the class first is every row of it.
-  { SELECT ?row WHERE { ?row ccda:recordClass "MedicationRequest" } }
+  ?medication ccda:documentTableRow ?row .
+  ?row ccda:recordClass "MedicationRequest" ; ccda:refinement ?medicationAt .
   {
     ?medication ?cnS ?consumable . ?consumable a v3:consumable ; ?mpS ?product .
     ?product a v3:manufacturedProduct ; ?mmS ?material . ?material a v3:manufacturedMaterial ; ?cS ?code .
@@ -53,23 +39,12 @@ WHERE {
   }
   UNION
   {
-    ?medication xyz:moodCode "EVN" ; ?aS ?author . ?author a v3:author ; ?atS ?authorTime . ?authorTime a v3:time ; xyz:value ?value .
-    {
-      SELECT (?rankedAuthor AS ?author) (CONCAT("/*[local-name()='author' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierAuthor)), "]") AS ?authorStep) WHERE {
-        ?authorParent ?authorS ?rankedAuthor . ?rankedAuthor a v3:author .
-        ?authorParent ?authorE ?earlierAuthor . ?earlierAuthor a v3:author .
-        FILTER (xsd:integer(STRAFTER(STR(?authorE), "#_")) <= xsd:integer(STRAFTER(STR(?authorS), "#_")))
-      } GROUP BY ?rankedAuthor
-    }
-    {
-      SELECT (?rankedTime AS ?authorTime) (CONCAT("/*[local-name()='time' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierTime)), "]/@value") AS ?timeStep) WHERE {
-        ?timeParent ?timeS ?rankedTime . ?rankedTime a v3:time .
-        ?timeParent ?timeE ?earlierTime . ?earlierTime a v3:time .
-        FILTER (xsd:integer(STRAFTER(STR(?timeE), "#_")) <= xsd:integer(STRAFTER(STR(?timeS), "#_")))
-      } GROUP BY ?rankedTime
-    }
+    ?medication xyz:moodCode "EVN" ; ?aS ?author .
+    ?author a v3:author ; bridge:positionFromOneAmongSameNamedSiblings ?authorAt ; ?atS ?authorTime .
+    ?authorTime a v3:time ; bridge:positionFromOneAmongSameNamedSiblings ?timeAt ; xyz:value ?value .
     BIND (ccda:listedMedicationAuthorTime AS ?gap)
-    BIND (CONCAT(?authorStep, ?timeStep) AS ?dosingStep)
+    BIND (CONCAT("/*[local-name()='author' and namespace-uri()='urn:hl7-org:v3'][", STR(?authorAt), "]",
+                 "/*[local-name()='time' and namespace-uri()='urn:hl7-org:v3'][", STR(?timeAt), "]/@value") AS ?dosingStep)
   }
   BIND (CONCAT(?medicationAt, ?dosingStep) AS ?refinement)
 }

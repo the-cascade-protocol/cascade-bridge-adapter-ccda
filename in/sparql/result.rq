@@ -2,7 +2,6 @@ PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX xsi:      <http://www.w3.org/2001/XMLSchema-instance>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX v3:       <urn:hl7-org:v3>
@@ -57,22 +56,8 @@ CONSTRUCT {
     cascade:absentReasonCode ?absentReason .
 }
 WHERE {
-  ?root a fx:root, v3:ClinicalDocument ; ?outerSlot ?outer .
-  ?outer a v3:component ; ?bodySlot ?body .
-  ?body a v3:structuredBody ; ?componentSlot ?component .
-  ?component a v3:component ; ?sectionSlot ?section .
-  ?section a v3:section ; ?entrySlot ?entry .
-  ?entry a v3:entry ; ?organizerSlot ?organizer .
-  ?organizer a v3:organizer ; ?memberSlot ?member .
-  ?member a v3:component ; ?statementSlot ?result .
-  ?result a v3:observation .
-  BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
-               STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
-               STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?organizerSlot), "#_"), ".",
-               STRAFTER(STR(?memberSlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?slots)
-  ?row ccda:statementAt ?slots .
-  # The row at these slots, and then its class: the class first is every row of it.
-  { SELECT ?row WHERE { ?row ccda:recordClass "Observation" } }
+  ?result ccda:documentTableRow ?row .
+  ?row ccda:recordClass "Observation" ; ccda:statementAt ?slots .
   BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?slots))) AS ?version)
 
   {
@@ -109,13 +94,8 @@ WHERE {
             {
               {
                 SELECT ?result ?vlS ?resultValue WHERE {
-                  ?result ?vlS ?resultValue . ?resultValue a v3:value .
-                  {
-                    SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?anyS), "#_"))) AS ?firstAt) WHERE {
-                      ?result ?anyS ?any . ?any a v3:value .
-                    } GROUP BY ?result
-                  }
-                  FILTER (xsd:integer(STRAFTER(STR(?vlS), "#_")) = ?firstAt)
+                  ?result ?vlS ?resultValue . ?resultValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt .
+                  FILTER (?valueAt = 1)
                 }
               }
               {
@@ -161,13 +141,8 @@ WHERE {
             {
               {
                 SELECT ?result ?rrS ?range WHERE {
-                  ?result ?rrS ?range . ?range a v3:referenceRange .
-                  {
-                    SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?anyS), "#_"))) AS ?firstAt) WHERE {
-                      ?result ?anyS ?any . ?any a v3:referenceRange .
-                    } GROUP BY ?result
-                  }
-                  FILTER (xsd:integer(STRAFTER(STR(?rrS), "#_")) = ?firstAt)
+                  ?result ?rrS ?range . ?range a v3:referenceRange ; bridge:positionFromOneAmongSameNamedSiblings ?rangeAt .
+                  FILTER (?rangeAt = 1)
                 }
               }
               {
@@ -320,13 +295,8 @@ WHERE {
       {
         {
           SELECT ?result ?resultValue ?type WHERE {
-            ?result ?vlS ?resultValue . ?resultValue a v3:value ; xsi:type ?written .
-            {
-              SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?anyS), "#_"))) AS ?firstAt) WHERE {
-                ?result ?anyS ?any . ?any a v3:value .
-              } GROUP BY ?result
-            }
-            FILTER (xsd:integer(STRAFTER(STR(?vlS), "#_")) = ?firstAt)
+            ?result ?vlS ?resultValue . ?resultValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xsi:type ?written .
+            FILTER (?valueAt = 1)
             BIND (REPLACE(?written, "^.*:", "") AS ?type)
           }
         }
@@ -387,13 +357,8 @@ WHERE {
       {
         {
           SELECT ?result ?resultValue ?type WHERE {
-            ?result ?vlS ?resultValue . ?resultValue a v3:value ; xsi:type ?written .
-            {
-              SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?anyS), "#_"))) AS ?firstAt) WHERE {
-                ?result ?anyS ?any . ?any a v3:value .
-              } GROUP BY ?result
-            }
-            FILTER (xsd:integer(STRAFTER(STR(?vlS), "#_")) = ?firstAt)
+            ?result ?vlS ?resultValue . ?resultValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xsi:type ?written .
+            FILTER (?valueAt = 1)
             BIND (REPLACE(?written, "^.*:", "") AS ?type)
           }
         }
@@ -471,13 +436,8 @@ WHERE {
       {
         {
           SELECT ?result ?resultValue ?type WHERE {
-            ?result ?vlS ?resultValue . ?resultValue a v3:value ; xsi:type ?written .
-            {
-              SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?anyS), "#_"))) AS ?firstAt) WHERE {
-                ?result ?anyS ?any . ?any a v3:value .
-              } GROUP BY ?result
-            }
-            FILTER (xsd:integer(STRAFTER(STR(?vlS), "#_")) = ?firstAt)
+            ?result ?vlS ?resultValue . ?resultValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xsi:type ?written .
+            FILTER (?valueAt = 1)
             BIND (REPLACE(?written, "^.*:", "") AS ?type)
           }
         }
@@ -496,13 +456,9 @@ WHERE {
   }
   UNION
   {
-    {
-      SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?anyS), "#_"))) AS ?firstAt) WHERE {
-        ?result ?anyS ?any . ?any a v3:value .
-      } GROUP BY ?result
-    }
-    ?result ?vlS ?resultValue . ?resultValue a v3:value ; xyz:nullFlavor ?flavour .
-    FILTER (xsd:integer(STRAFTER(STR(?vlS), "#_")) = ?firstAt)
+    ?result ?vlS ?resultValue .
+    ?resultValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xyz:nullFlavor ?flavour .
+    FILTER (?valueAt = 1)
     ?flavourConcept skos:inScheme ccda:nullFlavors ; skos:notation ?flavourKey ; skos:exactMatch ?absentReason .
     FILTER (?flavourKey = LCASE(REPLACE(?flavour, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
     BIND ("#absent-resultValueKind" AS ?absentFragment)
