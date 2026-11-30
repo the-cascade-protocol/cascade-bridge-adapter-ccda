@@ -114,17 +114,9 @@ WHERE {
         (v3:author    v3:assignedAuthor    v3:representedOrganization          cascade:AuthorRole    "1"
          "author"    "assignedAuthor"    "representedOrganization")
       }
-      ?participation a ?participationType .
+      ?participation a ?participationType ; bridge:positionFromOneAmongSameNamedSiblings ?at .
       ?assigned a ?assignedType .
       ?element a ?elementType .
-      {
-        SELECT ?participation (COUNT(?earlier) AS ?at) WHERE {
-          ?parent ?slot ?participation . ?participation a ?type .
-          ?parent ?earlierSlot ?earlier . ?earlier a ?type .
-          VALUES ?type { v3:custodian v3:author }
-          FILTER (xsd:integer(STRAFTER(STR(?earlierSlot), "#_")) <= xsd:integer(STRAFTER(STR(?slot), "#_")))
-        } GROUP BY ?participation
-      }
       {
         SELECT ?element (MIN(?idKey) AS ?chosen) WHERE {
           ?element a ?organizationType ; ?idSlot ?id .

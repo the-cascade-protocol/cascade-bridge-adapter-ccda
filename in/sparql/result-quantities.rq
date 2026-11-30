@@ -4,6 +4,7 @@ PREFIX xsi:      <http://www.w3.org/2001/XMLSchema-instance>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX v3:       <urn:hl7-org:v3>
+PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX ccda:     <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
@@ -65,13 +66,8 @@ WHERE {
   {
     {
       SELECT ?result ?resultValue ?type WHERE {
-        ?result ?vlS ?resultValue . ?resultValue a v3:value ; xsi:type ?written .
-        {
-          SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?anyS), "#_"))) AS ?firstAt) WHERE {
-            ?result ?anyS ?any . ?any a v3:value .
-          } GROUP BY ?result
-        }
-        FILTER (xsd:integer(STRAFTER(STR(?vlS), "#_")) = ?firstAt)
+        ?result ?vlS ?resultValue . ?resultValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xsi:type ?written .
+        FILTER (?valueAt = 1)
         BIND (REPLACE(?written, "^.*:", "") AS ?type)
       }
     }
