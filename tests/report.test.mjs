@@ -134,3 +134,18 @@ test("a report that has no id is named in part by its effectiveTime", () => {
   const later = change(withoutId, TIME_VALUE, "20250701083100+0000");
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
+
+test("a report that has no id is named by its code and code system, and its translation's", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = convert(withoutId, { at }).record.id;
+  const nameWith = (path, value) => convert(change(withoutId, path, value), { at }).record.id;
+  assert.notEqual(nameWith(CODE_CODE, "24323-8"), named, "code");
+  assert.notEqual(nameWith(CODE_SYSTEM, CPT), named, "code system");
+  assert.notEqual(nameWith(`${at}/code/translation/@code`, "5678"), named, "translation code");
+  assert.notEqual(nameWith(TRANSLATION_SYSTEM, LOINC), named, "translation code system");
+});
+
+test("a result organizer in a Results section of the template without entries required is a report", () => {
+  const older = change(source, "//structuredBody/component/section/templateId/@root", "2.16.840.1.113883.10.20.22.2.3");
+  assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:DiagnosticReport"]);
+});

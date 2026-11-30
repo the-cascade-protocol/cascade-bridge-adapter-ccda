@@ -215,3 +215,14 @@ test("IVL_TS/@value is part of what names an immunization that has no id", () =>
   const later = change(withoutId, ONSET, "20231002");
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
+
+test("an immunization that has no id is named by its vaccine's code, code system, text and lot, and negation", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = convert(withoutId, { at }).record.id;
+  const nameWith = (path, value) => convert(change(withoutId, path, value), { at }).record.id;
+  assert.notEqual(nameWith(CODE_VALUE, "88"), named, "code");
+  assert.notEqual(nameWith(CODE_SYSTEM, "2.16.840.1.113883.6.96"), named, "code system");
+  assert.notEqual(nameWith(ORIGINAL_TEXT, "Flu shot"), named, "text");
+  assert.notEqual(nameWith(LOT, "LOT-4472"), named, "lot");
+  assert.notEqual(nameWith(NEGATION, "true"), named, "negation");
+});

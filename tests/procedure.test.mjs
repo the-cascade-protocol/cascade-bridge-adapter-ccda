@@ -118,6 +118,13 @@ test("IVL_TS/@value is part of what names a procedure that has no id", () => {
   assert.notEqual(unnamedBy(later), unnamedBy(withoutId));
 });
 
+test("a procedure that has no id is named by its code, code system and text", () => {
+  const named = unnamedBy(withoutId);
+  assert.notEqual(unnamedBy(change(withoutId, CODE_VALUE, "310861008")), named, "code");
+  assert.notEqual(unnamedBy(change(withoutId, CODE_SYSTEM, "2.16.840.1.113883.6.12")), named, "code system");
+  assert.notEqual(unnamedBy(change(withoutId, ORIGINAL_TEXT, "Colonoscopy")), named, "text");
+});
+
 test("ProcedureActivityProcedure/code/originalText is procedureName: the narrative it references", () => {
   assert.deepEqual(version["cascade:procedureName"], ["Screening colonoscopy"]);
 });

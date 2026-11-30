@@ -51,6 +51,26 @@ const SECOND_PROCEDURE = `<entry><procedure classCode="PROC" moodCode="EVN">
 const COMPONENT = "POCD_MT000040.ClinicalDocument/component/structuredBody/component";
 const TEXT = "POCD_MT000040.Section/text/**";
 
+// A document whose section holds, in place of the procedure, two entries of one kind, one referencing each row of the
+// table: its caption, header and rows are then out of the note, and the caption and header reported as lost, which
+// they are only where both entries are mapped.
+const ROOT = "2.16.840.1.113883.10.20.22";
+const withEntries = (entry, section = `${ROOT}.2.7.1`) => {
+  const bare = change(change(source, "//entry", undefined), `${SECTION}/templateId/@root`, section);
+  return add(add(bare, SECTION_PLACE, entry("row1")), SECTION_PLACE, entry("row2"));
+};
+const statement = (element, template, { mood = "EVN", text = "text" } = {}) => (row) => `
+  <entry><${element} moodCode="${mood}"><templateId root="${ROOT}.${template}"/>
+  <${text}><reference value="#${row}"/></${text}></${element}></entry>`;
+const observation = (template, row) => `<observation moodCode="EVN">
+  <templateId root="${ROOT}.${template}"/><text><reference value="#${row}"/></text></observation>`;
+const inConcern = (inside) => `<entry><act moodCode="EVN"><templateId root="${ROOT}.4.3"/>${inside}</act></entry>`;
+const related = (inside) => `<entryRelationship typeCode="SUBJ">${inside}</entryRelationship>`;
+const leavesTableOut = (document) => {
+  assert.equal(kept(document), except(...TABLE));
+  assert.deepEqual(reported(document), { "ccda:narrative": "Table caption\nTable head" });
+};
+
 test(`${COMPONENT} is a note of the text no entry references`, () => {
   assert.deepEqual(record["rdf:type"], ["cascade:ClinicalNoteOrDocument"]);
   assert.deepEqual(version["cascade:narrativeText"], [except(...FIRST_ROW)]);
@@ -140,6 +160,33 @@ test(`${TEXT} that an organizer's result with no template references is reported
 
 test(`${TEXT} that a result and its report read through references reports nothing`, () => {
   assert.equal(convert(reportSource, { at: "//entry/organizer" }).notes[SECTION_PLACE], undefined);
+});
+
+test(`${TEXT} that an allergy references, in a concern act or directly in it, is read, not left in the note`, () => {
+  leavesTableOut(withEntries((row) => inConcern(related(observation("4.7", row)))));
+  leavesTableOut(withEntries((row) => inConcern(observation("4.7", row))));
+});
+
+test(`${TEXT} that a problem in a concern act references is read, not left in the note`, () => {
+  leavesTableOut(withEntries((row) => inConcern(related(observation("4.4", row)))));
+});
+
+test(`${TEXT} that an immunization references is read, not left in the note`, () => {
+  leavesTableOut(withEntries(statement("substanceAdministration", "4.52")));
+});
+
+test(`${TEXT} that a note activity references is read, not left in the note`, () => {
+  leavesTableOut(withEntries(statement("act", "4.202")));
+});
+
+test(`${TEXT} that a medication references in a medications section is read, not left in the note`, () => {
+  const medication = statement("substanceAdministration", "4.16", { mood: "INT" });
+  for (const section of ["2.1", "2.1.1"]) leavesTableOut(withEntries(medication, `${ROOT}.${section}`));
+});
+
+test(`${TEXT} that a report references in a results section is read, not left in the note`, () => {
+  const report = statement("organizer", "4.1", { text: "sdtc:text" });
+  for (const section of ["2.3", "2.3.1"]) leavesTableOut(withEntries(report, `${ROOT}.${section}`));
 });
 
 test(`${TEXT} of a section with a nullFlavor is no note`, () => {

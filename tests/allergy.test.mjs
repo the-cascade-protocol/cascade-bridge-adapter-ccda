@@ -226,6 +226,10 @@ test("AllergyIntoleranceObservation with no id is named by its allergen's code",
   assert.notEqual(unnamedWith(ENTITY_CODE, "7980"), unnamedId);
 });
 
+test("AllergyIntoleranceObservation with no id is named by its allergen's code system", () => {
+  assert.notEqual(unnamedWith(ENTITY_SYSTEM, "2.16.840.1.113883.6.96"), unnamedId);
+});
+
 test("AllergyIntoleranceObservation with no id is named by its allergen's name", () => {
   assert.notEqual(unnamedWith(ENTITY_NAME, "Codeine sulfate"), unnamedId);
 });

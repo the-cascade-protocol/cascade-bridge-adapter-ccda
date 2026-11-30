@@ -308,3 +308,25 @@ test("IVL_TS/low/@value is part of what names a medication that has no id", () =
   const later = change(withoutId, `${TIME}/low/@value`, "20240116");
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
+
+test("a medication that has no id is named by its mood, and its drug's code, code system and name", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = convert(withoutId, { at }).record.id;
+  const nameWith = (path, value) => convert(change(withoutId, path, value), { at }).record.id;
+  assert.notEqual(nameWith(MOOD, "EVN"), named, "mood");
+  assert.notEqual(nameWith(CODE_VALUE, "197696"), named, "code");
+  assert.notEqual(nameWith(CODE_SYSTEM, SNOMED), named, "code system");
+  assert.notEqual(nameWith(NAME, "Amoxicillin"), named, "name");
+});
+
+const SECTION_TEMPLATE = "//structuredBody/component/section/templateId/@root";
+
+test("a medication activity in a Medications section of the template without entries required is a medication", () => {
+  const older = convert(change(source, SECTION_TEMPLATE, "2.16.840.1.113883.10.20.22.2.1"), { at });
+  assert.deepEqual(older.record["rdf:type"], ["cascade:PrescribedOrReportedMedication"]);
+});
+
+test("a medication activity in a section that is not a Medications section is no medication", () => {
+  const problems = change(source, SECTION_TEMPLATE, "2.16.840.1.113883.10.20.22.2.5.1");
+  assert.throws(() => convert(problems, { at }), /no record/);
+});
