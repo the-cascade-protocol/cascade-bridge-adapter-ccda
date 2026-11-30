@@ -1,21 +1,69 @@
 PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
 PREFIX v3:     <urn:hl7-org:v3>
-PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
-# Each statement's refinement, on the statement's own node, so that a query
-# starting from a statement reads where it is instead of walking down to it
-# from the document element. It is the document table's ccda:refinement of the
-# statement's row, byte for byte.
+# Each document table row's statement, linked to its row, so that a query
+# starting from a statement reads its slots, class and refinement from the row
+# instead of walking down to it from the document element. The walk is the
+# document table's, each shape of statement once; a row's slots join it.
 
 CONSTRUCT {
-  ?statement ccda:refinementFromRecord ?refinement .
+  ?statement ccda:documentTableRow ?row .
 }
 WHERE {
-  ?root a fx:root, v3:ClinicalDocument ; ?rtSlot ?recordTarget .
-  ?recordTarget a v3:recordTarget ; bridge:positionFromOneAmongSameNamedSiblings ?rtAt ; ?prSlot ?statement .
-  ?statement a v3:patientRole ; bridge:positionFromOneAmongSameNamedSiblings ?prAt .
-  BIND (CONCAT(
-    "*[local-name()='recordTarget' and namespace-uri()='urn:hl7-org:v3'][", STR(?rtAt), "]",
-    "/*[local-name()='patientRole' and namespace-uri()='urn:hl7-org:v3'][", STR(?prAt), "]") AS ?refinement)
+  ?root a fx:root, v3:ClinicalDocument .
+  {
+    ?root ?rtSlot ?recordTarget . ?recordTarget a v3:recordTarget ; ?prSlot ?statement .
+    ?statement a v3:patientRole .
+    BIND (CONCAT(STRAFTER(STR(?rtSlot), "#_"), ".", STRAFTER(STR(?prSlot), "#_")) AS ?slots)
+  }
+  UNION
+  {
+    ?root ?outerSlot ?outer . ?outer a v3:component ; ?bodySlot ?statement .
+    ?statement a v3:nonXMLBody .
+    BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_")) AS ?slots)
+  }
+  UNION
+  {
+    ?root ?outerSlot ?outer . ?outer a v3:component ; ?bodySlot ?body .
+    ?body a v3:structuredBody ; ?componentSlot ?component .
+    ?component a v3:component ; ?sectionSlot ?statement . ?statement a v3:section .
+    BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
+                 STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_")) AS ?slots)
+  }
+  UNION
+  {
+    ?root ?outerSlot ?outer . ?outer a v3:component ; ?bodySlot ?body .
+    ?body a v3:structuredBody ; ?componentSlot ?component .
+    ?component a v3:component ; ?sectionSlot ?section .
+    ?section a v3:section ; ?entrySlot ?entry . ?entry a v3:entry .
+    {
+      ?entry ?statementSlot ?statement . ?statement a ?statementType .
+      VALUES ?statementType { v3:substanceAdministration v3:procedure v3:act v3:organizer }
+      BIND (STRAFTER(STR(?statementSlot), "#_") AS ?tail)
+    }
+    UNION
+    {
+      ?entry ?actSlot ?act . ?act a v3:act ; ?statementSlot ?statement . ?statement a v3:observation .
+      BIND (CONCAT(STRAFTER(STR(?actSlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?tail)
+    }
+    UNION
+    {
+      ?entry ?actSlot ?act . ?act a v3:act ; ?relationshipSlot ?relationship .
+      ?relationship a v3:entryRelationship ; ?statementSlot ?statement . ?statement a v3:observation .
+      BIND (CONCAT(STRAFTER(STR(?actSlot), "#_"), ".", STRAFTER(STR(?relationshipSlot), "#_"), ".",
+                   STRAFTER(STR(?statementSlot), "#_")) AS ?tail)
+    }
+    UNION
+    {
+      ?entry ?organizerSlot ?organizer . ?organizer a v3:organizer ; ?memberSlot ?member .
+      ?member a v3:component ; ?statementSlot ?statement . ?statement a v3:observation .
+      BIND (CONCAT(STRAFTER(STR(?organizerSlot), "#_"), ".", STRAFTER(STR(?memberSlot), "#_"), ".",
+                   STRAFTER(STR(?statementSlot), "#_")) AS ?tail)
+    }
+    BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
+                 STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
+                 STRAFTER(STR(?entrySlot), "#_"), ".", ?tail) AS ?slots)
+  }
+  ?row ccda:statementAt ?slots .
 }

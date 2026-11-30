@@ -23,7 +23,8 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  ?patientRole a v3:patientRole ; ccda:refinementFromRecord ?patientRoleRefinement ; ?pS ?patient .
+  ?patientRole a v3:patientRole ; ccda:documentTableRow ?row ; ?pS ?patient .
+  ?row ccda:refinement ?patientRoleRefinement .
   ?patient a v3:patient .
   {
     VALUES ?flavouredType { v3:birthTime v3:administrativeGenderCode sdtc:deceasedTime }

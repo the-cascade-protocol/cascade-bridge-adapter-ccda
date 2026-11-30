@@ -1,5 +1,4 @@
 PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX fx:      <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
 PREFIX v3:      <urn:hl7-org:v3>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
@@ -26,11 +25,9 @@ CONSTRUCT {
     cascade:absentReasonCode ?absentReason .
 }
 WHERE {
-  ?root a fx:root, v3:ClinicalDocument ; ?rtSlot ?recordTarget .
-  ?recordTarget a v3:recordTarget ; ?prSlot ?patientRole .
-  ?patientRole a v3:patientRole .
-  BIND (IRI(CONCAT("urn:cascade:version-at:",
-          SHA256(CONCAT(STRAFTER(STR(?rtSlot), "#_"), ".", STRAFTER(STR(?prSlot), "#_"))))) AS ?version)
+  ?patientRole ccda:documentTableRow ?row .
+  ?row ccda:recordClass "Patient" ; ccda:statementAt ?slots .
+  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?slots))) AS ?version)
   {
     {
       SELECT ?patientRole ?p (MIN(?ranked) AS ?first) WHERE {
