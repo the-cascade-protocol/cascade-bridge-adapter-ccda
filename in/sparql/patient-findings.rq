@@ -1,9 +1,7 @@
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
 PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
-PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
 PREFIX v3:     <urn:hl7-org:v3>
 PREFIX sdtc:   <urn:hl7-org:sdtc>
@@ -25,9 +23,7 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  ?root a fx:root, v3:ClinicalDocument ; ?rtSlot ?recordTarget .
-  ?recordTarget a v3:recordTarget ; ?prSlot ?patientRole .
-  ?patientRole a v3:patientRole ; ?pS ?patient .
+  ?patientRole a v3:patientRole ; ccda:refinementFromRecord ?patientRoleRefinement ; ?pS ?patient .
   ?patient a v3:patient .
   {
     VALUES ?flavouredType { v3:birthTime v3:administrativeGenderCode sdtc:deceasedTime }
@@ -46,23 +42,10 @@ WHERE {
       FILTER (COALESCE(?systemKey, "") != "2.16.840.1.113883.5.1" || NOT EXISTS { ?concept skos:inScheme ccda:administrativeGenders ; skos:notation ?key })
       BIND (ccda:administrativeGenderNotMapped AS ?gap)
     }
-    {
-      SELECT (?rankedPatient AS ?patient) (CONCAT("/*[local-name()='patient' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierPatient)), "]") AS ?patientStep) WHERE {
-        ?patientParent ?patientS ?rankedPatient . ?rankedPatient a v3:patient .
-        ?patientParent ?patientE ?earlierPatient . ?earlierPatient a v3:patient .
-        FILTER (xsd:integer(STRAFTER(STR(?patientE), "#_")) <= xsd:integer(STRAFTER(STR(?patientS), "#_")))
-      } GROUP BY ?rankedPatient
-    }
-    {
-      SELECT (?rankedGender AS ?gender) (CONCAT("/*[local-name()='administrativeGenderCode' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierGender)), "]/@code") AS ?genderStep) WHERE {
-        ?genderParent ?genderS ?rankedGender . ?rankedGender a v3:administrativeGenderCode .
-        ?genderParent ?genderE ?earlierGender . ?earlierGender a v3:administrativeGenderCode .
-        FILTER (xsd:integer(STRAFTER(STR(?genderE), "#_")) <= xsd:integer(STRAFTER(STR(?genderS), "#_")))
-      } GROUP BY ?rankedGender
-    }
-    BIND (CONCAT(?patientStep, ?genderStep) AS ?codedStep)
+    ?patient bridge:positionFromOneAmongSameNamedSiblings ?patientAt .
+    ?gender bridge:positionFromOneAmongSameNamedSiblings ?genderAt .
+    BIND (CONCAT("/*[local-name()='patient' and namespace-uri()='urn:hl7-org:v3'][", STR(?patientAt), "]",
+                 "/*[local-name()='administrativeGenderCode' and namespace-uri()='urn:hl7-org:v3'][", STR(?genderAt), "]/@code") AS ?codedStep)
   }
-  BIND (CONCAT(STRAFTER(STR(?rtSlot), "#_"), ".", STRAFTER(STR(?prSlot), "#_")) AS ?slots)
-  ?row ccda:statementAt ?slots ; ccda:refinement ?rowRefinement .
-  BIND (CONCAT(?rowRefinement, COALESCE(?codedStep, "")) AS ?refinement)
+  BIND (CONCAT(?patientRoleRefinement, COALESCE(?codedStep, "")) AS ?refinement)
 }

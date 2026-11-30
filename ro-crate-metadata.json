@@ -15,6 +15,8 @@
       "bridge:docRootElementName": "bridge:docRootElementName",
       "bridge:elementNameOfEachRecord": "bridge:elementNameOfEachRecord",
       "bridge:elementNameBreakingText": "bridge:elementNameBreakingText",
+      "bridge:liftsPositionAmongSameNamedSiblings": "bridge:liftsPositionAmongSameNamedSiblings",
+      "bridge:recordTableQuery": "bridge:recordTableQuery",
       "bridge:testManifest": "bridge:testManifest",
       "bridge:detectQuery": "bridge:detectQuery",
       "bridge:mapping": "bridge:mapping",
@@ -101,6 +103,7 @@
       ],
       "bridge:elementNameOfEachRecord": "ClinicalDocument",
       "bridge:elementNameBreakingText": ["br", "caption", "footnote", "item", "list", "paragraph", "table", "tbody", "td", "tfoot", "th", "thead", "tr"],
+      "bridge:liftsPositionAmongSameNamedSiblings": true,
       "bridge:detectQuery": {
         "@id": "in/sparql/detect.rq"
       },
@@ -118,6 +121,9 @@
           "@id": "in/sparql/coding-table.rq"
         }
       ],
+      "bridge:recordTableQuery": {
+        "@id": "in/sparql/record-table.rq"
+      },
       "bridge:mapping": [
         {
           "@id": "in/sparql/record.rq"
@@ -302,6 +308,9 @@
         },
         {
           "@id": "in/sparql/coding-table.rq"
+        },
+        {
+          "@id": "in/sparql/record-table.rq"
         },
         {
           "@id": "in/sparql/record.rq"
@@ -662,6 +671,11 @@
     },
     {
       "@id": "in/sparql/coding-table.rq",
+      "@type": "File",
+      "encodingFormat": "application/sparql-query"
+    },
+    {
+      "@id": "in/sparql/record-table.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

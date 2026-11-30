@@ -1,0 +1,21 @@
+PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
+PREFIX v3:     <urn:hl7-org:v3>
+PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
+PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
+
+# Each statement's refinement, on the statement's own node, so that a query
+# starting from a statement reads where it is instead of walking down to it
+# from the document element. It is the document table's ccda:refinement of the
+# statement's row, byte for byte.
+
+CONSTRUCT {
+  ?statement ccda:refinementFromRecord ?refinement .
+}
+WHERE {
+  ?root a fx:root, v3:ClinicalDocument ; ?rtSlot ?recordTarget .
+  ?recordTarget a v3:recordTarget ; bridge:positionFromOneAmongSameNamedSiblings ?rtAt ; ?prSlot ?statement .
+  ?statement a v3:patientRole ; bridge:positionFromOneAmongSameNamedSiblings ?prAt .
+  BIND (CONCAT(
+    "*[local-name()='recordTarget' and namespace-uri()='urn:hl7-org:v3'][", STR(?rtAt), "]",
+    "/*[local-name()='patientRole' and namespace-uri()='urn:hl7-org:v3'][", STR(?prAt), "]") AS ?refinement)
+}
