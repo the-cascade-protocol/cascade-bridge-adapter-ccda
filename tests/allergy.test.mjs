@@ -441,7 +441,7 @@ test(
     const second = add(source, `${ENTITY}/code`, `<translation code="1" codeSystem="${NDC}"/>`);
     const both = convert(change(second, `${TRANSLATION}[1]/@codeSystem`, OTHER_SYSTEM), { at });
     assert.deepEqual(both.notes[""]["ccda:codeSystemNotMapped"], [OTHER_SYSTEM, NDC]);
-    assert.deepEqual(both.version["cascade:allergenCode"], [SNOMED_CODEINE]);
+    assert.deepEqual(both.version["cascade:allergenCode"], [RXNORM_CODEINE]);
   },
 );
 
