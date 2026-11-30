@@ -48,7 +48,8 @@ PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 #                      unstructured document's body: its document's id, else its
 #                      code, code system and effectiveTime.
 #   Excluded members, every class, also: the text values the lift writes of an
-#   element, which restate its runs.
+#   element, which restate its runs, and its position among its siblings, so
+#   that members listed in another order name one record.
 #   Excluded members, every class: each ID attribute and each reference's
 #   value, which point into the narrative and move when nothing else does.
 #
@@ -1127,7 +1128,7 @@ WHERE {
             # node, and the whole of the text under the element they are on.
             ?statement (!(rdf:type|dom:textcontent|bridge:textWithElementBreaks|bridge:textDecodedFromBase64))* ?node .
             ?node a ?nodeType ; ?predicate ?held .
-            FILTER (isLiteral(?held) && ?predicate != xyz:ID)
+            FILTER (isLiteral(?held) && ?predicate != xyz:ID && ?predicate != bridge:positionFromOneAmongSameNamedSiblings)
             FILTER (?predicate NOT IN (dom:textcontent, bridge:textWithElementBreaks, bridge:textDecodedFromBase64))
             FILTER (!(?nodeType = v3:reference && ?predicate = xyz:value))
             BIND (IF(STRSTARTS(STR(?predicate), STR(rdf:_)),
