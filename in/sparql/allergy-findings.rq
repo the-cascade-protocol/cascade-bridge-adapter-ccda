@@ -7,17 +7,13 @@ PREFIX v3:     <urn:hl7-org:v3>
 PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 
-# A code an allergy states that the concept map allergy.rq reads it through
-# does not hold, or holds in another code system, and an NDC, which the map
-# holds for medications and allergy.rq never writes, by the template of the observation that states it. And a nullFlavor
-# on its time or a bound of it that is no NullFlavor code. And a status the concern act that wraps the allergy
-# states, that the concept map allergy.rq falls back on does not hold, where the allergy
-# states no Allergy Status Observation; and the status of that act where the allergy states an
-# Allergy Status Observation whose code no map holds, which is then read from nowhere; and the status of an act
-# that wraps the allergy and is no concern act, which is not the allergy's. The display name of a status,
-# criticality or severity observation's value, where the map does not hold its code or gives the code no
-# such label, which is carried nowhere. Each is reported at the attribute
-# that states it: the allergy's own coded value and each nested observation's at its value, the
+# What an allergy states that allergy.rq does not refuse: a status, criticality or severity observation nested in
+# one of the allergy's own, where the concept map does not hold its code or holds it in another code system. A
+# nullFlavor on its time or a bound of it that is no NullFlavor code. The status of the concern act that wraps the
+# allergy where the allergy states an Allergy Status Observation whose code no map holds, which is then read from
+# nowhere; and the status of an act that wraps the allergy and is no concern act, which is not the allergy's. The
+# display name of a status, criticality or severity observation's value, where the map does not hold its code or
+# gives the code no such label, which is carried nowhere. Each is reported at the attribute that states it, the
 # act's status at its statusCode.
 
 CONSTRUCT {
@@ -40,39 +36,6 @@ WHERE {
   { ?act a v3:act ; ?relationshipSlot ?relationship . ?relationship a v3:entryRelationship ; ?statementSlot ?allergy . }
   UNION
   { ?act a v3:act ; ?statementSlot ?allergy . }
-  {
-    {
-      ?allergy ?vS ?coded . ?coded a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xyz:code ?value .
-      OPTIONAL { ?coded xyz:codeSystem ?codeSystem . ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?value ; ccda:systemKey ?systemKey ; ccda:codeKey ?key }
-      FILTER (COALESCE(?systemKey, "") != "2.16.840.1.113883.6.96" || NOT EXISTS {
-        ?concept skos:inScheme ?scheme ; skos:notation ?key .
-        FILTER (?scheme IN (ccda:allergyIntoleranceTypes, ccda:allergyIntoleranceCategories))
-      })
-      BIND (ccda:allergyTypeNotMapped AS ?gap)
-    }
-    BIND (CONCAT("/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]/@code") AS ?codedStep)
-  }
-  UNION
-  {
-    {
-      ?allergy ?rS ?innerRelationship .
-      ?innerRelationship a v3:entryRelationship ; bridge:positionFromOneAmongSameNamedSiblings ?innerRelationshipAt ; ?oS ?observation .
-      ?observation a v3:observation ; bridge:positionFromOneAmongSameNamedSiblings ?observationAt ; ?otS ?ot ; ?ovS ?coded .
-      ?ot a v3:templateId ; xyz:root ?nested .
-      ?coded a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xyz:code ?value .
-      OPTIONAL { ?coded xyz:codeSystem ?codeSystem . ?codeRow ccda:systemWritten ?codeSystem ; ccda:codeWritten ?value ; ccda:systemKey ?systemKey ; ccda:codeKey ?key }
-      VALUES (?nested ?scheme ?gap ?system) {
-        ("2.16.840.1.113883.10.20.22.4.28"  ccda:allergyStatuses ccda:allergyStatusNotMapped "2.16.840.1.113883.6.96")
-        ("2.16.840.1.113883.10.20.22.4.145" ccda:criticalities   ccda:criticalityNotMapped   "2.16.840.1.113883.5.1063")
-        ("2.16.840.1.113883.10.20.22.4.8"   ccda:severities      ccda:severityNotMapped      "2.16.840.1.113883.6.96")
-      }
-      FILTER (COALESCE(?systemKey, "") != ?system || NOT EXISTS { ?concept skos:inScheme ?scheme ; skos:notation ?key })
-    }
-    BIND (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(?innerRelationshipAt), "]",
-                 "/*[local-name()='observation' and namespace-uri()='urn:hl7-org:v3'][", STR(?observationAt), "]",
-                 "/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]/@code") AS ?codedStep)
-  }
-  UNION
   {
     {
       ?allergy ?rS ?outerRelationship .
@@ -141,40 +104,6 @@ WHERE {
           ?concernRow ccda:systemWritten ?concernSystem ; ccda:codeWritten "CONC" ; ccda:systemKey "2.16.840.1.113883.5.6" }
       }
       BIND (true AS ?atAct)
-      FILTER NOT EXISTS {
-        ?concept skos:inScheme ccda:allergyConcernStatuses ; skos:notation ?key .
-        FILTER (?key = LCASE(REPLACE(?value, "^[ \t\r\n]+|[ \t\r\n]+$", "")))
-      }
-      FILTER NOT EXISTS {
-        ?allergy ?statedS ?statedRelationship . ?statedRelationship a v3:entryRelationship ; ?statedO ?stated .
-        ?stated a v3:observation ; ?statedT ?statedTemplate ; ?statedVS ?statedValue .
-        ?statedTemplate a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.28" .
-        ?statedValue a v3:value ; xyz:code ?statedCode .
-      }
-      BIND (ccda:allergyConcernStatusNotMapped AS ?gap)
-    }
-    BIND (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(?statusAt), "]/@code") AS ?codedStep)
-  }
-  UNION
-  {
-    {
-      {
-        ?act ?concernRelationshipSlot ?concernRelationship . ?concernRelationship a v3:entryRelationship ; ?concernStatementSlot ?allergy .
-      }
-      UNION
-      {
-        ?act ?concernStatementSlot ?allergy .
-      }
-      ?allergy a v3:observation .
-      ?act ?cnSS ?concernStatus .
-      ?concernStatus a v3:statusCode ; bridge:positionFromOneAmongSameNamedSiblings ?statusAt ; xyz:code ?value .
-      FILTER EXISTS {
-        { ?act ?cnTS ?concernTemplate . ?concernTemplate a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.30" }
-        UNION
-        { ?act ?cnCS ?concernCode . ?concernCode a v3:code ; xyz:code "CONC" ; xyz:codeSystem ?concernSystem .
-          ?concernRow ccda:systemWritten ?concernSystem ; ccda:codeWritten "CONC" ; ccda:systemKey "2.16.840.1.113883.5.6" }
-      }
-      BIND (true AS ?atAct)
       FILTER EXISTS {
         ?allergy ?statedS ?statedRelationship . ?statedRelationship a v3:entryRelationship ; ?statedO ?stated .
         ?stated a v3:observation ; ?statedT ?statedTemplate ; ?statedVS ?statedValue .
@@ -216,27 +145,6 @@ WHERE {
       BIND (ccda:actStatusNotCarried AS ?gap)
     }
     BIND (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(?statusAt), "]/@code") AS ?codedStep)
-  }
-  UNION
-  {
-    {
-      ?allergy ?paS ?participant . ?participant a v3:participant ; ?prS ?role .
-      ?role a v3:participantRole ; ?peS ?entity . ?entity a v3:playingEntity .
-      { ?entity ?cS ?coding . ?coding a v3:code }
-      UNION
-      { ?entity ?cS ?code . ?code a v3:code ; ?trS ?coding . ?coding a v3:translation }
-    }
-    UNION
-    {
-      ?allergy ?rS ?reactionRelationship . ?reactionRelationship a v3:entryRelationship ; ?oS ?reaction .
-      ?reaction a v3:observation ; ?rtS ?rt ; ?vS ?coding .
-      ?rt a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.9" .
-      ?coding a v3:value .
-    }
-    ?coding xyz:code ?codeValue ; xyz:codeSystem ?value .
-    ?codeRow ccda:systemWritten ?value ; ccda:codeWritten ?codeValue ; ccda:codeKey ?codeKey .
-    FILTER NOT EXISTS { ?codeRow ccda:allergenCarried ?allergenCarried }
-    BIND (IF(?codeKey = "", ccda:codeNotCarried, ccda:codeSystemNotMapped) AS ?gap)
   }
   UNION
   {

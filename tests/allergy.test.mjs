@@ -313,14 +313,11 @@ test(
   },
 );
 
-test("AllergyIntoleranceObservation/value/@code that the concept map does not hold is reported", () => {
-  assert.deepEqual(converted(VALUE, "1").notes[TYPE_NOTE], { "ccda:allergyTypeNotMapped": "1" });
-});
-
-test("AllergyIntoleranceObservation/value/@code that the concept map does not hold is not carried", () => {
-  const unmapped = converted(VALUE, "1").version;
-  assert.equal(unmapped["cascade:allergyType"], undefined);
-  assert.equal(unmapped["cascade:allergyCategory"], undefined);
+test("AllergyIntoleranceObservation/value/@code that the concept map does not hold is reported, not carried", () => {
+  const unmapped = converted(VALUE, "1");
+  assert.deepEqual(unmapped.notes[TYPE_NOTE], { "ccda:allergyTypeNotMapped": "1" });
+  assert.equal(unmapped.version["cascade:allergyType"], undefined);
+  assert.equal(unmapped.version["cascade:allergyCategory"], undefined);
 });
 
 test("AllergyIntoleranceObservation/value/@codeSystem: a code outside SNOMED CT is reported, not carried", () => {
@@ -444,6 +441,7 @@ test(
     const second = add(source, `${ENTITY}/code`, `<translation code="1" codeSystem="${NDC}"/>`);
     const both = convert(change(second, `${TRANSLATION}[1]/@codeSystem`, OTHER_SYSTEM), { at });
     assert.deepEqual(both.notes[""]["ccda:codeSystemNotMapped"], [OTHER_SYSTEM, NDC]);
+    assert.deepEqual(both.version["cascade:allergenCode"], [SNOMED_CODEINE]);
   },
 );
 
@@ -570,6 +568,7 @@ test(
   () => {
     const templateOnly = convert(change(heldAct, ACT_CODE, "PCPR"), { at });
     assert.deepEqual(templateOnly.notes[ACT_STATUS], { "ccda:allergyConcernStatusNotMapped": "held" });
+    assert.equal(templateOnly.version["cascade:clinicalStatus"], undefined);
   },
 );
 
@@ -578,6 +577,7 @@ test(
   () => {
     const codeOnly = convert(change(heldAct, ACT_TEMPLATE, "1.2.3"), { at });
     assert.deepEqual(codeOnly.notes[ACT_STATUS], { "ccda:allergyConcernStatusNotMapped": "held" });
+    assert.equal(codeOnly.version["cascade:clinicalStatus"], undefined);
   },
 );
 
@@ -597,12 +597,10 @@ test(
   },
 );
 
-test("AllergyConcernAct/statusCode/@code that the concern map does not hold is reported at the act", () => {
-  assert.deepEqual(convert(heldAct, { at }).notes[ACT_STATUS], { "ccda:allergyConcernStatusNotMapped": "held" });
-});
-
-test("AllergyConcernAct/statusCode/@code that the concern map does not hold is not carried", () => {
-  assert.equal(convert(heldAct, { at }).version["cascade:clinicalStatus"], undefined);
+test("AllergyConcernAct/statusCode/@code that the concern map does not hold is reported at the act, not carried", () => {
+  const held = convert(heldAct, { at });
+  assert.deepEqual(held.notes[ACT_STATUS], { "ccda:allergyConcernStatusNotMapped": "held" });
+  assert.equal(held.version["cascade:clinicalStatus"], undefined);
 });
 
 test("AllergiesAndIntolerancesSection/entry/act/code/@code CONC is a concern act with no concern template", () => {
@@ -657,12 +655,14 @@ test(
 test("AllergyConcernAct/entryRelationship: an observation directly in the act has its unmapped type reported", () => {
   const unmapped = convert(change(direct, `${DIRECT}/value/@code`, "1"), { at: DIRECT });
   assert.deepEqual(unmapped.notes[TYPE_NOTE], { "ccda:allergyTypeNotMapped": "1" });
+  assert.equal(unmapped.version["cascade:allergyType"], undefined);
 });
 
 test(
   "AllergyConcernAct/statusCode/@code of an act holding the allergy directly is reported where the map lacks it",
   () => {
     assert.deepEqual(directHeld.notes[ACT_STATUS], { "ccda:allergyConcernStatusNotMapped": "held" });
+    assert.equal(directHeld.version["cascade:clinicalStatus"], undefined);
   },
 );
 
