@@ -39,7 +39,7 @@ WHERE {
   ?section a v3:section ; ?entrySlot ?entry .
   ?entry a v3:entry ; ?organizerSlot ?organizer .
   ?organizer a v3:organizer ; ?memberSlot ?member .
-  ?member a v3:component .
+  ?member a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?memberAt .
   BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
                STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?organizerSlot), "#_")) AS ?organizerSlots)
@@ -49,20 +49,14 @@ WHERE {
     BIND (STRAFTER(STR(?statementSlot), "#_") AS ?statementAt)
     {
       {
-        ?result ?sS ?statusCode . ?statusCode a v3:statusCode ; xyz:code ?value .
+        ?result ?sS ?statusCode . ?statusCode a v3:statusCode ; bridge:positionFromOneAmongSameNamedSiblings ?statusAt ; xyz:code ?value .
         FILTER NOT EXISTS {
           ?concept skos:inScheme ccda:resultStatuses ; skos:notation ?key .
           FILTER (?key = LCASE(REPLACE(?value, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
         }
         BIND (ccda:resultStatusNotMapped AS ?gap)
       }
-      {
-        SELECT (?rankedStatus AS ?statusCode) (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierStatus)), "]/@code") AS ?codedStep) WHERE {
-          ?statusParent ?statusS ?rankedStatus . ?rankedStatus a v3:statusCode .
-          ?statusParent ?statusE ?earlierStatus . ?earlierStatus a v3:statusCode .
-          FILTER (xsd:integer(STRAFTER(STR(?statusE), "#_")) <= xsd:integer(STRAFTER(STR(?statusS), "#_")))
-        } GROUP BY ?rankedStatus
-      }
+      BIND (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(?statusAt), "]/@code") AS ?codedStep)
     }
     UNION
     {
@@ -103,20 +97,14 @@ WHERE {
     UNION
     {
       {
-        ?result ?vS ?resultValue . ?resultValue a v3:value ; xyz:nullFlavor ?value .
+        ?result ?vS ?resultValue . ?resultValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?valueAt ; xyz:nullFlavor ?value .
         FILTER NOT EXISTS {
           ?flavourConcept skos:inScheme ccda:nullFlavors ; skos:notation ?flavourKey .
           FILTER (?flavourKey = LCASE(REPLACE(?value, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
         }
         BIND (ccda:nullFlavorNotListed AS ?gap)
       }
-      {
-        SELECT (?rankedValue AS ?resultValue) (CONCAT("/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierValue)), "]/@nullFlavor") AS ?codedStep) WHERE {
-          ?valueParent ?valueS ?rankedValue . ?rankedValue a v3:value .
-          ?valueParent ?valueE ?earlierValue . ?earlierValue a v3:value .
-          FILTER (xsd:integer(STRAFTER(STR(?valueE), "#_")) <= xsd:integer(STRAFTER(STR(?valueS), "#_")))
-        } GROUP BY ?rankedValue
-      }
+      BIND (CONCAT("/*[local-name()='value' and namespace-uri()='urn:hl7-org:v3'][", STR(?valueAt), "]/@nullFlavor") AS ?codedStep)
     }
     UNION
     {
@@ -178,12 +166,9 @@ WHERE {
     }
     UNION
     {
-      ?result ?elementS ?element . ?element a ?elementType .
+      ?result ?elementS ?element . ?element a ?elementType ; bridge:positionFromOneAmongSameNamedSiblings ?elementAt .
       VALUES ?elementType { v3:value v3:referenceRange }
-      FILTER EXISTS {
-        ?result ?earlierS ?earlier . ?earlier a ?elementType .
-        FILTER (xsd:integer(STRAFTER(STR(?earlierS), "#_")) < xsd:integer(STRAFTER(STR(?elementS), "#_")))
-      }
+      FILTER (?elementAt > 1)
       BIND (STRAFTER(STR(?elementType), "urn:hl7-org:v3") AS ?value)
       BIND (ccda:onlyFirstCarried AS ?gap)
     }
@@ -211,7 +196,8 @@ WHERE {
   UNION
   {
     {
-      ?organizer ?organizerStatusSlot ?organizerStatus . ?organizerStatus a v3:statusCode ; xyz:code ?value .
+      ?organizer ?organizerStatusSlot ?organizerStatus .
+      ?organizerStatus a v3:statusCode ; bridge:positionFromOneAmongSameNamedSiblings ?organizerStatusAt ; xyz:code ?value .
       FILTER NOT EXISTS {
         ?concept skos:inScheme ccda:reportStatuses ; skos:notation ?key .
         FILTER (?key = LCASE(REPLACE(?value, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
@@ -226,13 +212,7 @@ WHERE {
                      "/*[local-name()='organizer' and namespace-uri()='urn:hl7-org:v3'][1]") AS ?organizerAt)
       }
     }
-    {
-      SELECT (?rankedOrganizerStatus AS ?organizerStatus) (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierOrganizerStatus)), "]/@code") AS ?codedStep) WHERE {
-        ?organizerStatusParent ?organizerStatusS ?rankedOrganizerStatus . ?rankedOrganizerStatus a v3:statusCode .
-        ?organizerStatusParent ?organizerStatusE ?earlierOrganizerStatus . ?earlierOrganizerStatus a v3:statusCode .
-        FILTER (xsd:integer(STRAFTER(STR(?organizerStatusE), "#_")) <= xsd:integer(STRAFTER(STR(?organizerStatusS), "#_")))
-      } GROUP BY ?rankedOrganizerStatus
-    }
+    BIND (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(?organizerStatusAt), "]/@code") AS ?codedStep)
     BIND (?organizerAt AS ?componentRefinement)
   }
   BIND (COALESCE(CONCAT(?memberSlots, ?statementAt), ?gap) AS ?slots)
@@ -242,10 +222,5 @@ WHERE {
     { SELECT ?row ?rowRefinement WHERE { ?row ccda:recordClass "Observation" ; ccda:refinement ?rowRefinement } }
   }
   BIND (CONCAT(COALESCE(?rowRefinement, ?componentRefinement), COALESCE(?codedStep, "")) AS ?refinement)
-  FILTER (IF(?gap = ccda:reportStatusNotMapped,
-           NOT EXISTS {
-             ?organizer ?earlierMemberSlot ?earlierMember . ?earlierMember a v3:component .
-             FILTER (xsd:integer(STRAFTER(STR(?earlierMemberSlot), "#_")) < xsd:integer(STRAFTER(STR(?memberSlot), "#_")))
-           },
-           BOUND(?row)))
+  FILTER (IF(?gap = ccda:reportStatusNotMapped, ?memberAt = 1, BOUND(?row)))
 }

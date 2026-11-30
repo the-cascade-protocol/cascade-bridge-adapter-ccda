@@ -1,5 +1,4 @@
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
 PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
@@ -44,7 +43,7 @@ WHERE {
   ?row ccda:statementAt ?slots ; ccda:recordClass ?class ; ccda:refinement ?statementRefinement .
   {
     {
-      ?statement ?sS ?status . ?status a v3:statusCode ; xyz:code ?value .
+      ?statement ?sS ?status . ?status a v3:statusCode ; bridge:positionFromOneAmongSameNamedSiblings ?statusAt ; xyz:code ?value .
       VALUES (?class ?scheme ?gap) {
         ("Immunization" ccda:immunizationStatuses ccda:immunizationStatusNotMapped)
         ("Procedure"    ccda:procedureStatuses    ccda:procedureStatusNotMapped)
@@ -56,13 +55,7 @@ WHERE {
         FILTER (?key = LCASE(REPLACE(?value, "^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "")))
       }
     }
-    {
-      SELECT (?rankedStatus AS ?status) (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(COUNT(?earlierStatus)), "]/@code") AS ?codedStep) WHERE {
-        ?statusParent ?statusS ?rankedStatus . ?rankedStatus a v3:statusCode .
-        ?statusParent ?statusE ?earlierStatus . ?earlierStatus a v3:statusCode .
-        FILTER (xsd:integer(STRAFTER(STR(?statusE), "#_")) <= xsd:integer(STRAFTER(STR(?statusS), "#_")))
-      } GROUP BY ?rankedStatus
-    }
+    BIND (CONCAT("/*[local-name()='statusCode' and namespace-uri()='urn:hl7-org:v3'][", STR(?statusAt), "]/@code") AS ?codedStep)
   }
   UNION
   {
@@ -118,9 +111,16 @@ WHERE {
   UNION
   {
     {
-      { ?statement ?cS ?codeElement . ?codeElement a v3:code . BIND (?codeElement AS ?coding) }
+      {
+        ?statement ?cS ?codeElement . ?codeElement a v3:code ; bridge:positionFromOneAmongSameNamedSiblings ?codeAt .
+        BIND (?codeElement AS ?coding) BIND ("" AS ?translationStep)
+      }
       UNION
-      { ?statement ?cS ?codeElement . ?codeElement a v3:code ; ?trS ?coding . ?coding a v3:translation }
+      {
+        ?statement ?cS ?codeElement . ?codeElement a v3:code ; bridge:positionFromOneAmongSameNamedSiblings ?codeAt ; ?trS ?coding .
+        ?coding a v3:translation ; bridge:positionFromOneAmongSameNamedSiblings ?codingAt .
+        BIND (CONCAT("/*[local-name()='translation' and namespace-uri()='urn:hl7-org:v3'][", STR(?codingAt), "]") AS ?translationStep)
+      }
       VALUES ?class { "Procedure" }
       ?coding xyz:code ?statedAbsentReason ; xyz:codeSystem ?absentSystem .
       ?absentRow ccda:systemWritten ?absentSystem ; ccda:codeWritten ?statedAbsentReason ; ccda:absentReasonNotListed ?value .
@@ -133,26 +133,7 @@ WHERE {
       }
       BIND (ccda:absentReasonNotCarried AS ?gap)
     }
-    {
-      # Once for the document, joined to each code by its key; document-table.rq says why.
-      SELECT (?rankedCode AS ?codeElement) (COUNT(?earlierCode) AS ?codeAt) WHERE {
-        ?codeParent ?codeS ?rankedCode . ?rankedCode a v3:code .
-        ?codeParent ?codeE ?earlierCode . ?earlierCode a v3:code .
-        FILTER (xsd:integer(STRAFTER(STR(?codeE), "#_")) <= xsd:integer(STRAFTER(STR(?codeS), "#_")))
-      } GROUP BY ?rankedCode
-    }
-    {
-      SELECT (?rankedCoding AS ?coding) (COUNT(?earlierCoding) AS ?codingAt) WHERE {
-        ?codingParent ?codingPS ?rankedCoding . ?rankedCoding a ?codingType .
-        ?codingParent ?codingPE ?earlierCoding . ?earlierCoding a ?codingType .
-        VALUES ?codingType { v3:code v3:translation }
-        FILTER (xsd:integer(STRAFTER(STR(?codingPE), "#_")) <= xsd:integer(STRAFTER(STR(?codingPS), "#_")))
-      } GROUP BY ?rankedCoding
-    }
-    BIND (CONCAT("/*[local-name()='code' and namespace-uri()='urn:hl7-org:v3'][", STR(?codeAt), "]",
-                 IF(sameTerm(?coding, ?codeElement), "",
-                    CONCAT("/*[local-name()='translation' and namespace-uri()='urn:hl7-org:v3'][", STR(?codingAt), "]")),
-                 "/@code") AS ?codedStep)
+    BIND (CONCAT("/*[local-name()='code' and namespace-uri()='urn:hl7-org:v3'][", STR(?codeAt), "]", ?translationStep, "/@code") AS ?codedStep)
   }
   BIND (CONCAT(?statementRefinement, COALESCE(?codedStep, "")) AS ?refinement)
 }
