@@ -269,3 +269,34 @@ test("a note that has no id is named in part by its effectiveTime", () => {
   const later = change(withoutId, `${at}/effectiveTime/high/@value`, "20250703");
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
+
+test("a note that has no id is named in part by its author's time", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const later = change(withoutId, AUTHOR_VALUE, "202507021500-0500");
+  assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
+});
+
+test("a note of a section that has no id is named by the section's code and code system", () => {
+  const withoutId = change(source, `${SECTION}/id`, undefined);
+  const named = convert(withoutId, { at: SECTION }).record.id;
+  const nameWith = (path, value) => convert(change(withoutId, path, value), { at: SECTION }).record.id;
+  assert.notEqual(nameWith(`${SECTION}/code/@code`, "51848-0"), named, "code");
+  assert.notEqual(nameWith(`${SECTION}/code/@codeSystem`, CPT), named, "code system");
+});
+
+const unidentified = (xml) => change(change(xml, LETTER_ID_NOTE, undefined), LETTER_SET, undefined);
+
+test("an unstructured document that has no id or setId is named by its code, code system and time", () => {
+  const withoutId = unidentified(unstructured);
+  const named = convert(withoutId, { at: body }).record.id;
+  const nameWith = (path, value) => convert(change(withoutId, path, value), { at: body }).record.id;
+  assert.notEqual(nameWith(`${LETTER_CODE}/@code`, "11488-4"), named, "code");
+  assert.notEqual(nameWith(`${LETTER_CODE}/@codeSystem`, CPT), named, "code system");
+  assert.notEqual(nameWith(LETTER_TIME, "20250703090000+0000"), named, "time");
+});
+
+test("an unstructured document that has no id, code or time is named by what else it states", () => {
+  const bare = unidentified(change(UNCODED, LETTER_TIME_NOTE, undefined));
+  const html = change(bare, `${LETTER_TEXT}/@mediaType`, "text/html");
+  assert.notEqual(convert(html, { at: body }).record.id, convert(bare, { at: body }).record.id);
+});

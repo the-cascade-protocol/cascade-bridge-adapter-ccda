@@ -502,3 +502,20 @@ test("a result that has no id is named in part by its effectiveTime", () => {
   const later = change(withoutId, TIME_VALUE, "20250701083100+0000");
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
+
+test("a result that has no id is named by its code, code system, and value, unit, value code and value text", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = convert(withoutId, { at }).record.id;
+  const nameWith = (path, value) => convert(change(withoutId, path, value), { at }).record.id;
+  assert.notEqual(nameWith(CODE_CODE, "6298-4"), named, "code");
+  assert.notEqual(nameWith(CODE_SYSTEM, SNOMED), named, "code system");
+  assert.notEqual(nameWith(VALUE_AMOUNT, "5.5"), named, "value");
+  assert.notEqual(nameWith(VALUE_UNIT, "mEq/L"), named, "unit");
+  assert.notEqual(nameWith(`${VALUE}/@code`, "H"), named, "value code");
+  assert.notEqual(nameWith(VALUE, "High"), named, "value text");
+});
+
+test("a result observation in a Results section of the template without entries required is a result", () => {
+  const older = change(source, "//structuredBody/component/section/templateId/@root", "2.16.840.1.113883.10.20.22.2.3");
+  assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+});

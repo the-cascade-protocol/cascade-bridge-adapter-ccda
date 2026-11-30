@@ -361,3 +361,14 @@ test("IVL_TS/low/@value is part of what names a problem that has no id", () => {
   const later = change(withoutId, `${TIME}/low/@value`, "20190315");
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
+
+test("a problem that has no id is named by its value's code, code system and text, negation and status", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = convert(withoutId, { at }).record.id;
+  const nameWith = (path, value) => convert(change(withoutId, path, value), { at }).record.id;
+  assert.notEqual(nameWith(CODE, "38341003"), named, "code");
+  assert.notEqual(nameWith(CODE_SYSTEM, OTHER_SYSTEM), named, "code system");
+  assert.notEqual(nameWith(ORIGINAL_TEXT, "High blood pressure"), named, "text");
+  assert.notEqual(nameWith(NEGATION, "true"), named, "negation");
+  assert.notEqual(nameWith(STATUS_VALUE, "73425007"), named, "status");
+});
