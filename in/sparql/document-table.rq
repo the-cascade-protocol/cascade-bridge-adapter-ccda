@@ -1,5 +1,4 @@
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
 PREFIX xsi:    <http://www.w3.org/2001/XMLSchema-instance>
 PREFIX fx:    <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
@@ -12,8 +11,8 @@ PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # One row per clinical statement this release maps, holding what its name is
 # computed from, so that a statement's name can be weighed against every other
 # statement's. A row is keyed by the statement's slots, the rdf:_n numbers from
-# the document element down to it, which a mapping can compute without
-# counting siblings; a refinement counts them, as a selector must.
+# the document element down to it; a refinement's steps carry the positions
+# the lift writes, as a selector's do.
 #
 # The key fields and member exclusions are declared here, once per class, and
 # the fingerprints they are summed into are sums of strings, each string counting
@@ -56,13 +55,10 @@ PREFIX ccda:   <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#>
 # Each template test and each set of fields is a subquery joined to the
 # statements, never a FILTER EXISTS or a pattern beside them: an engine may
 # evaluate those once per statement, scanning the whole document each time.
-# A rank and a section's templates are subqueries of the document alone whose
-# key is projected under a name the subquery does not bind itself, so that an
-# engine computes them once and joins each row to them by that key, rather than
-# once per row, walking every sibling of the row's element, or every child of
-# its section, again. An entry's rank is its slot less the slots before it that
-# hold something else, of which a section has few, not a count of the entries
-# before it, which grows with the section.
+# A section's templates are a subquery of the document alone whose key is
+# projected under a name the subquery does not bind itself, so that an engine
+# computes it once and joins each row to it by that key, rather than once per
+# row, walking every child of its section again.
 #
 # Beside the rows, one triple for each ID a reference nested in a mapped
 # statement points to (ccda:referencedAnchor), and one for each of those a
@@ -96,22 +92,8 @@ WHERE {
     SELECT ?statement ?class ?slots ?refinement ?noteSection WHERE {
       ?root a fx:root, v3:ClinicalDocument .
       {
-        ?root ?rtSlot ?recordTarget . ?recordTarget a v3:recordTarget .
-        ?recordTarget ?prSlot ?statement . ?statement a v3:patientRole .
-        {
-          SELECT ?recordTarget (COUNT(?earlierRt) AS ?rtAt) WHERE {
-            ?rtParent ?rtS ?recordTarget . ?recordTarget a v3:recordTarget .
-            ?rtParent ?rtE ?earlierRt . ?earlierRt a v3:recordTarget .
-            FILTER (xsd:integer(STRAFTER(STR(?rtE), "#_")) <= xsd:integer(STRAFTER(STR(?rtS), "#_")))
-          } GROUP BY ?recordTarget
-        }
-        {
-          SELECT ?statement (COUNT(?earlierPr) AS ?prAt) WHERE {
-            ?prParent ?prS ?statement . ?statement a v3:patientRole .
-            ?prParent ?prE ?earlierPr . ?earlierPr a v3:patientRole .
-            FILTER (xsd:integer(STRAFTER(STR(?prE), "#_")) <= xsd:integer(STRAFTER(STR(?prS), "#_")))
-          } GROUP BY ?statement
-        }
+        ?root ?rtSlot ?recordTarget . ?recordTarget a v3:recordTarget ; bridge:positionFromOneAmongSameNamedSiblings ?rtAt .
+        ?recordTarget ?prSlot ?statement . ?statement a v3:patientRole ; bridge:positionFromOneAmongSameNamedSiblings ?prAt .
         BIND ("Patient" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?rtSlot), "#_"), ".", STRAFTER(STR(?prSlot), "#_")) AS ?slots)
         BIND (CONCAT(
@@ -127,20 +109,8 @@ WHERE {
         ?section ?entrySlot ?entry . ?entry a v3:entry .
         ?entry ?actSlot ?act . ?act a v3:act .
         {
-          ?act ?relationshipSlot ?relationship . ?relationship a v3:entryRelationship .
-          ?relationship ?statementSlot ?statement .
-          {
-            SELECT DISTINCT (?rankedEr AS ?relationship) ?erAt WHERE {
-              {
-                SELECT ?rankedEr (COUNT(?earlierEr) AS ?erAt) WHERE {
-                  ?rankedEr a v3:entryRelationship . ?erParent ?erS ?rankedEr .
-                  ?erParent ?erE ?earlierEr .
-                  FILTER (xsd:integer(STRAFTER(STR(?erE), "#_")) <= xsd:integer(STRAFTER(STR(?erS), "#_")))
-                  ?earlierEr a v3:entryRelationship .
-                } GROUP BY ?rankedEr
-              }
-            }
-          }
+          ?act ?relationshipSlot ?relationship .
+          ?relationship a v3:entryRelationship ; bridge:positionFromOneAmongSameNamedSiblings ?erAt ; ?statementSlot ?statement .
           BIND (CONCAT(STRAFTER(STR(?relationshipSlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?innerSlots)
           BIND (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(?erAt), "]") AS ?innerStep)
         }
@@ -169,53 +139,10 @@ WHERE {
           }
         }
         FILTER (?class != "Condition" || BOUND(?inConcern))
-        {
-          SELECT (?rankedOuter AS ?outer) (COUNT(?earlierOuter) AS ?outerAt) WHERE {
-            ?outerParent a fx:root ; ?outerS ?rankedOuter . ?rankedOuter a v3:component .
-            ?outerParent ?outerE ?earlierOuter . ?earlierOuter a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?outerE), "#_")) <= xsd:integer(STRAFTER(STR(?outerS), "#_")))
-          } GROUP BY ?rankedOuter
-        }
-        {
-          SELECT (?rankedComponent AS ?component) (COUNT(?earlierComponent) AS ?componentAt) WHERE {
-            ?componentParent a v3:structuredBody ; ?componentS ?rankedComponent . ?rankedComponent a v3:component .
-            ?componentParent ?componentE ?earlierComponent . ?earlierComponent a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?componentE), "#_")) <= xsd:integer(STRAFTER(STR(?componentS), "#_")))
-          } GROUP BY ?rankedComponent
-        }
-        {
-          SELECT DISTINCT (?rankedEntry AS ?entry) ?entryAt WHERE {
-            {
-              SELECT ?rankedEntry (MAX(?rankedEntryAt) + 1 - COUNT(*) AS ?entryAt) WHERE {
-                {
-                  SELECT DISTINCT ?entryParent ?otherAt WHERE {
-                    { SELECT DISTINCT ?entryParent WHERE { ?anyEntry a v3:entry . ?entryParent ?anyEntrySlot ?anyEntry } }
-                    { BIND (0 AS ?otherAt) }
-                    UNION
-                    {
-                      ?entryParent ?otherSlot ?other .
-                      FILTER (STRSTARTS(STR(?otherSlot), STR(rdf:_)))
-                      FILTER NOT EXISTS { ?other a v3:entry }
-                      BIND (xsd:integer(STRAFTER(STR(?otherSlot), "#_")) AS ?otherAt)
-                    }
-                  }
-                }
-                ?entryParent ?entryS ?rankedEntry . ?rankedEntry a v3:entry .
-                BIND (xsd:integer(STRAFTER(STR(?entryS), "#_")) AS ?rankedEntryAt)
-                FILTER (?otherAt < ?rankedEntryAt)
-              } GROUP BY ?rankedEntry
-            }
-          }
-        }
-        {
-          SELECT ?statement (COUNT(DISTINCT ?earlierObservation) AS ?observationAt) WHERE {
-            ?observationParent ?observationS ?statement . ?statement a v3:observation ; ?oT ?oTemplate .
-            ?oTemplate a v3:templateId ; xyz:root ?oRoot .
-            VALUES ?oRoot { "2.16.840.1.113883.10.20.22.4.7" "2.16.840.1.113883.10.20.22.4.4" }
-            ?observationParent ?observationE ?earlierObservation . ?earlierObservation a v3:observation .
-            FILTER (xsd:integer(STRAFTER(STR(?observationE), "#_")) <= xsd:integer(STRAFTER(STR(?observationS), "#_")))
-          } GROUP BY ?statement
-        }
+        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
+        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
+        ?entry bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
+        ?statement bridge:positionFromOneAmongSameNamedSiblings ?observationAt .
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
                      STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?actSlot), "#_"), ".", ?innerSlots) AS ?slots)
@@ -265,44 +192,9 @@ WHERE {
           EXISTS { ?statement xyz:moodCode ?mood . FILTER (?mood IN ("INT", "EVN")) }
           && NOT EXISTS { ?statement xyz:negationInd "true" }
           && BOUND(?medicationsSection)))
-        {
-          SELECT (?rankedOuter AS ?outer) (COUNT(?earlierOuter) AS ?outerAt) WHERE {
-            ?outerParent a fx:root ; ?outerS ?rankedOuter . ?rankedOuter a v3:component .
-            ?outerParent ?outerE ?earlierOuter . ?earlierOuter a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?outerE), "#_")) <= xsd:integer(STRAFTER(STR(?outerS), "#_")))
-          } GROUP BY ?rankedOuter
-        }
-        {
-          SELECT (?rankedComponent AS ?component) (COUNT(?earlierComponent) AS ?componentAt) WHERE {
-            ?componentParent a v3:structuredBody ; ?componentS ?rankedComponent . ?rankedComponent a v3:component .
-            ?componentParent ?componentE ?earlierComponent . ?earlierComponent a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?componentE), "#_")) <= xsd:integer(STRAFTER(STR(?componentS), "#_")))
-          } GROUP BY ?rankedComponent
-        }
-        {
-          SELECT DISTINCT (?rankedEntry AS ?entry) ?entryAt WHERE {
-            {
-              SELECT ?rankedEntry (MAX(?rankedEntryAt) + 1 - COUNT(*) AS ?entryAt) WHERE {
-                {
-                  SELECT DISTINCT ?entryParent ?otherAt WHERE {
-                    { SELECT DISTINCT ?entryParent WHERE { ?anyEntry a v3:entry . ?entryParent ?anyEntrySlot ?anyEntry } }
-                    { BIND (0 AS ?otherAt) }
-                    UNION
-                    {
-                      ?entryParent ?otherSlot ?other .
-                      FILTER (STRSTARTS(STR(?otherSlot), STR(rdf:_)))
-                      FILTER NOT EXISTS { ?other a v3:entry }
-                      BIND (xsd:integer(STRAFTER(STR(?otherSlot), "#_")) AS ?otherAt)
-                    }
-                  }
-                }
-                ?entryParent ?entryS ?rankedEntry . ?rankedEntry a v3:entry .
-                BIND (xsd:integer(STRAFTER(STR(?entryS), "#_")) AS ?rankedEntryAt)
-                FILTER (?otherAt < ?rankedEntryAt)
-              } GROUP BY ?rankedEntry
-            }
-          }
-        }
+        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
+        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
+        ?entry bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
                      STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?slots)
@@ -345,55 +237,10 @@ WHERE {
             VALUES ?sectionRoot { "2.16.840.1.113883.10.20.22.2.3" "2.16.840.1.113883.10.20.22.2.3.1" }
           }
         }
-        {
-          SELECT (?rankedOuter AS ?outer) (COUNT(?earlierOuter) AS ?outerAt) WHERE {
-            ?outerParent a fx:root ; ?outerS ?rankedOuter . ?rankedOuter a v3:component .
-            ?outerParent ?outerE ?earlierOuter . ?earlierOuter a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?outerE), "#_")) <= xsd:integer(STRAFTER(STR(?outerS), "#_")))
-          } GROUP BY ?rankedOuter
-        }
-        {
-          SELECT (?rankedComponent AS ?component) (COUNT(?earlierComponent) AS ?componentAt) WHERE {
-            ?componentParent a v3:structuredBody ; ?componentS ?rankedComponent . ?rankedComponent a v3:component .
-            ?componentParent ?componentE ?earlierComponent . ?earlierComponent a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?componentE), "#_")) <= xsd:integer(STRAFTER(STR(?componentS), "#_")))
-          } GROUP BY ?rankedComponent
-        }
-        {
-          SELECT DISTINCT (?rankedEntry AS ?entry) ?entryAt WHERE {
-            {
-              SELECT ?rankedEntry (MAX(?rankedEntryAt) + 1 - COUNT(*) AS ?entryAt) WHERE {
-                {
-                  SELECT DISTINCT ?entryParent ?otherAt WHERE {
-                    { SELECT DISTINCT ?entryParent WHERE { ?anyEntry a v3:entry . ?entryParent ?anyEntrySlot ?anyEntry } }
-                    { BIND (0 AS ?otherAt) }
-                    UNION
-                    {
-                      ?entryParent ?otherSlot ?other .
-                      FILTER (STRSTARTS(STR(?otherSlot), STR(rdf:_)))
-                      FILTER NOT EXISTS { ?other a v3:entry }
-                      BIND (xsd:integer(STRAFTER(STR(?otherSlot), "#_")) AS ?otherAt)
-                    }
-                  }
-                }
-                ?entryParent ?entryS ?rankedEntry . ?rankedEntry a v3:entry .
-                BIND (xsd:integer(STRAFTER(STR(?entryS), "#_")) AS ?rankedEntryAt)
-                FILTER (?otherAt < ?rankedEntryAt)
-              } GROUP BY ?rankedEntry
-            }
-          }
-        }
-        {
-          SELECT DISTINCT (?rankedMember AS ?member) ?memberAt WHERE {
-            {
-              SELECT ?rankedMember (COUNT(?earlierMember) AS ?memberAt) WHERE {
-                ?memberParent a v3:organizer ; ?memberS ?rankedMember . ?rankedMember a v3:component .
-                ?memberParent ?memberE ?earlierMember . ?earlierMember a v3:component .
-                FILTER (xsd:integer(STRAFTER(STR(?memberE), "#_")) <= xsd:integer(STRAFTER(STR(?memberS), "#_")))
-              } GROUP BY ?rankedMember
-            }
-          }
-        }
+        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
+        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
+        ?entry bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
+        ?member bridge:positionFromOneAmongSameNamedSiblings ?memberAt .
         BIND ("Observation" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
@@ -432,44 +279,9 @@ WHERE {
             VALUES ?sectionRoot { "2.16.840.1.113883.10.20.22.2.3" "2.16.840.1.113883.10.20.22.2.3.1" }
           }
         }
-        {
-          SELECT (?rankedOuter AS ?outer) (COUNT(?earlierOuter) AS ?outerAt) WHERE {
-            ?outerParent a fx:root ; ?outerS ?rankedOuter . ?rankedOuter a v3:component .
-            ?outerParent ?outerE ?earlierOuter . ?earlierOuter a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?outerE), "#_")) <= xsd:integer(STRAFTER(STR(?outerS), "#_")))
-          } GROUP BY ?rankedOuter
-        }
-        {
-          SELECT (?rankedComponent AS ?component) (COUNT(?earlierComponent) AS ?componentAt) WHERE {
-            ?componentParent a v3:structuredBody ; ?componentS ?rankedComponent . ?rankedComponent a v3:component .
-            ?componentParent ?componentE ?earlierComponent . ?earlierComponent a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?componentE), "#_")) <= xsd:integer(STRAFTER(STR(?componentS), "#_")))
-          } GROUP BY ?rankedComponent
-        }
-        {
-          SELECT DISTINCT (?rankedEntry AS ?entry) ?entryAt WHERE {
-            {
-              SELECT ?rankedEntry (MAX(?rankedEntryAt) + 1 - COUNT(*) AS ?entryAt) WHERE {
-                {
-                  SELECT DISTINCT ?entryParent ?otherAt WHERE {
-                    { SELECT DISTINCT ?entryParent WHERE { ?anyEntry a v3:entry . ?entryParent ?anyEntrySlot ?anyEntry } }
-                    { BIND (0 AS ?otherAt) }
-                    UNION
-                    {
-                      ?entryParent ?otherSlot ?other .
-                      FILTER (STRSTARTS(STR(?otherSlot), STR(rdf:_)))
-                      FILTER NOT EXISTS { ?other a v3:entry }
-                      BIND (xsd:integer(STRAFTER(STR(?otherSlot), "#_")) AS ?otherAt)
-                    }
-                  }
-                }
-                ?entryParent ?entryS ?rankedEntry . ?rankedEntry a v3:entry .
-                BIND (xsd:integer(STRAFTER(STR(?entryS), "#_")) AS ?rankedEntryAt)
-                FILTER (?otherAt < ?rankedEntryAt)
-              } GROUP BY ?rankedEntry
-            }
-          }
-        }
+        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
+        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
+        ?entry bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
         BIND ("DiagnosticReport" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
@@ -487,13 +299,7 @@ WHERE {
         # An unstructured document's body, its nonXMLBody: one note.
         ?root ?outerSlot ?outer . ?outer a v3:component .
         ?outer ?bodySlot ?statement . ?statement a v3:nonXMLBody .
-        {
-          SELECT (?rankedOuter AS ?outer) (COUNT(?earlierOuter) AS ?outerAt) WHERE {
-            ?outerParent a fx:root ; ?outerS ?rankedOuter . ?rankedOuter a v3:component .
-            ?outerParent ?outerE ?earlierOuter . ?earlierOuter a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?outerE), "#_")) <= xsd:integer(STRAFTER(STR(?outerS), "#_")))
-          } GROUP BY ?rankedOuter
-        }
+        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
         BIND ("DocumentReference" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_")) AS ?slots)
         BIND (CONCAT(
@@ -512,20 +318,8 @@ WHERE {
         ?component ?sectionSlot ?statement . ?statement a v3:section .
         FILTER NOT EXISTS { ?statement xyz:nullFlavor ?sectionNullFlavor }
         BIND (true AS ?noteSection)
-        {
-          SELECT (?rankedOuter AS ?outer) (COUNT(?earlierOuter) AS ?outerAt) WHERE {
-            ?outerParent a fx:root ; ?outerS ?rankedOuter . ?rankedOuter a v3:component .
-            ?outerParent ?outerE ?earlierOuter . ?earlierOuter a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?outerE), "#_")) <= xsd:integer(STRAFTER(STR(?outerS), "#_")))
-          } GROUP BY ?rankedOuter
-        }
-        {
-          SELECT (?rankedComponent AS ?component) (COUNT(?earlierComponent) AS ?componentAt) WHERE {
-            ?componentParent a v3:structuredBody ; ?componentS ?rankedComponent . ?rankedComponent a v3:component .
-            ?componentParent ?componentE ?earlierComponent . ?earlierComponent a v3:component .
-            FILTER (xsd:integer(STRAFTER(STR(?componentE), "#_")) <= xsd:integer(STRAFTER(STR(?componentS), "#_")))
-          } GROUP BY ?rankedComponent
-        }
+        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
+        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
         BIND ("DocumentReference" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_")) AS ?slots)
@@ -1263,26 +1057,16 @@ WHERE {
           }
           UNION
           {
-            ?result ?firstValueSlot ?firstValue . ?firstValue a v3:value ; xsi:type ?written ; ?firstValueTextSlot ?firstValueText .
+            ?result ?firstValueSlot ?firstValue .
+            ?firstValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings 1 ; xsi:type ?written ; ?firstValueTextSlot ?firstValueText .
             ?firstValueText a v3:originalText ; ?firstValueReferenceSlot ?reference .
             FILTER (REPLACE(?written, "^.*:", "") IN ("CD", "CE", "CV", "CO"))
-            {
-              SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?valueSlot), "#_"))) AS ?firstValueAt) WHERE {
-                ?result ?valueSlot ?value . ?value a v3:value .
-              } GROUP BY ?result
-            }
-            FILTER (xsd:integer(STRAFTER(STR(?firstValueSlot), "#_")) = ?firstValueAt)
           }
           UNION
           {
-            ?result ?firstRangeSlot ?firstRange . ?firstRange a v3:referenceRange ; ?observationRangeSlot ?observationRange .
+            ?result ?firstRangeSlot ?firstRange . ?firstRange a v3:referenceRange ; bridge:positionFromOneAmongSameNamedSiblings 1 .
+            ?firstRange ?observationRangeSlot ?observationRange .
             ?observationRange a v3:observationRange ; ?rangeTextSlot ?rangeText . ?rangeText a v3:text ; ?rangeReferenceSlot ?reference .
-            {
-              SELECT ?result (MIN(xsd:integer(STRAFTER(STR(?rangeSlot), "#_"))) AS ?firstRangeAt) WHERE {
-                ?result ?rangeSlot ?range . ?range a v3:referenceRange .
-              } GROUP BY ?result
-            }
-            FILTER (xsd:integer(STRAFTER(STR(?firstRangeSlot), "#_")) = ?firstRangeAt)
           }
         }
         BIND ("read" AS ?kind)
