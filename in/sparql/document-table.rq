@@ -102,15 +102,16 @@ WHERE {
       }
       UNION
       {
-        ?root ?outerSlot ?outer . ?outer a v3:component .
+        ?root ?outerSlot ?outer . ?outer a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
         ?outer ?bodySlot ?body . ?body a v3:structuredBody .
-        ?body ?componentSlot ?component . ?component a v3:component .
+        ?body ?componentSlot ?component . ?component a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
         ?component ?sectionSlot ?section . ?section a v3:section .
-        ?section ?entrySlot ?entry . ?entry a v3:entry .
+        ?section ?entrySlot ?entry . ?entry a v3:entry ; bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
         ?entry ?actSlot ?act . ?act a v3:act .
         {
           ?act ?relationshipSlot ?relationship .
           ?relationship a v3:entryRelationship ; bridge:positionFromOneAmongSameNamedSiblings ?erAt ; ?statementSlot ?statement .
+          ?statement bridge:positionFromOneAmongSameNamedSiblings ?observationAt .
           BIND (CONCAT(STRAFTER(STR(?relationshipSlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?innerSlots)
           BIND (CONCAT("/*[local-name()='entryRelationship' and namespace-uri()='urn:hl7-org:v3'][", STR(?erAt), "]") AS ?innerStep)
         }
@@ -118,7 +119,7 @@ WHERE {
         {
           # Not CDA, which wraps an act's observation in an entryRelationship,
           # but how the conformance corpus writes an allergy.
-          ?act ?statementSlot ?statement .
+          ?act ?statementSlot ?statement . ?statement bridge:positionFromOneAmongSameNamedSiblings ?observationAt .
           BIND (STRAFTER(STR(?statementSlot), "#_") AS ?innerSlots)
           BIND ("" AS ?innerStep)
         }
@@ -139,10 +140,6 @@ WHERE {
           }
         }
         FILTER (?class != "Condition" || BOUND(?inConcern))
-        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
-        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
-        ?entry bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
-        ?statement bridge:positionFromOneAmongSameNamedSiblings ?observationAt .
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
                      STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?actSlot), "#_"), ".", ?innerSlots) AS ?slots)
@@ -160,11 +157,11 @@ WHERE {
       {
         # A statement an entry holds directly. An entry holds one, so it is the
         # first of its name there.
-        ?root ?outerSlot ?outer . ?outer a v3:component .
+        ?root ?outerSlot ?outer . ?outer a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
         ?outer ?bodySlot ?body . ?body a v3:structuredBody .
-        ?body ?componentSlot ?component . ?component a v3:component .
+        ?body ?componentSlot ?component . ?component a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
         ?component ?sectionSlot ?section . ?section a v3:section .
-        ?section ?entrySlot ?entry . ?entry a v3:entry .
+        ?section ?entrySlot ?entry . ?entry a v3:entry ; bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
         ?entry ?statementSlot ?statement .
         {
           SELECT DISTINCT ?statement ?class ?element WHERE {
@@ -192,9 +189,6 @@ WHERE {
           EXISTS { ?statement xyz:moodCode ?mood . FILTER (?mood IN ("INT", "EVN")) }
           && NOT EXISTS { ?statement xyz:negationInd "true" }
           && BOUND(?medicationsSection)))
-        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
-        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
-        ?entry bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
                      STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?slots)
@@ -210,13 +204,13 @@ WHERE {
       {
         # A Result Observation of a Result Organizer of a Results section. The
         # organizer, a panel, is no record.
-        ?root ?outerSlot ?outer . ?outer a v3:component .
+        ?root ?outerSlot ?outer . ?outer a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
         ?outer ?bodySlot ?body . ?body a v3:structuredBody .
-        ?body ?componentSlot ?component . ?component a v3:component .
+        ?body ?componentSlot ?component . ?component a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
         ?component ?sectionSlot ?section . ?section a v3:section .
-        ?section ?entrySlot ?entry . ?entry a v3:entry .
+        ?section ?entrySlot ?entry . ?entry a v3:entry ; bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
         ?entry ?organizerSlot ?organizer . ?organizer a v3:organizer .
-        ?organizer ?memberSlot ?member . ?member a v3:component .
+        ?organizer ?memberSlot ?member . ?member a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?memberAt .
         ?member ?statementSlot ?statement . ?statement a v3:observation .
         {
           SELECT DISTINCT ?organizer WHERE {
@@ -237,10 +231,6 @@ WHERE {
             VALUES ?sectionRoot { "2.16.840.1.113883.10.20.22.2.3" "2.16.840.1.113883.10.20.22.2.3.1" }
           }
         }
-        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
-        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
-        ?entry bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
-        ?member bridge:positionFromOneAmongSameNamedSiblings ?memberAt .
         BIND ("Observation" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
@@ -260,11 +250,11 @@ WHERE {
       {
         # A Result Organizer of a Results section, a report whose results are
         # the Result Observations in it.
-        ?root ?outerSlot ?outer . ?outer a v3:component .
+        ?root ?outerSlot ?outer . ?outer a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
         ?outer ?bodySlot ?body . ?body a v3:structuredBody .
-        ?body ?componentSlot ?component . ?component a v3:component .
+        ?body ?componentSlot ?component . ?component a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
         ?component ?sectionSlot ?section . ?section a v3:section .
-        ?section ?entrySlot ?entry . ?entry a v3:entry .
+        ?section ?entrySlot ?entry . ?entry a v3:entry ; bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
         ?entry ?statementSlot ?statement . ?statement a v3:organizer .
         {
           SELECT DISTINCT ?statement WHERE {
@@ -279,9 +269,6 @@ WHERE {
             VALUES ?sectionRoot { "2.16.840.1.113883.10.20.22.2.3" "2.16.840.1.113883.10.20.22.2.3.1" }
           }
         }
-        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
-        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
-        ?entry bridge:positionFromOneAmongSameNamedSiblings ?entryAt .
         BIND ("DiagnosticReport" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
@@ -297,9 +284,8 @@ WHERE {
       UNION
       {
         # An unstructured document's body, its nonXMLBody: one note.
-        ?root ?outerSlot ?outer . ?outer a v3:component .
+        ?root ?outerSlot ?outer . ?outer a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
         ?outer ?bodySlot ?statement . ?statement a v3:nonXMLBody .
-        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
         BIND ("DocumentReference" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_")) AS ?slots)
         BIND (CONCAT(
@@ -312,14 +298,12 @@ WHERE {
         # section itself, if its kept text, its key field below, is not empty.
         # A section with a null flavour
         # is no note.
-        ?root ?outerSlot ?outer . ?outer a v3:component .
+        ?root ?outerSlot ?outer . ?outer a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
         ?outer ?bodySlot ?body . ?body a v3:structuredBody .
-        ?body ?componentSlot ?component . ?component a v3:component .
+        ?body ?componentSlot ?component . ?component a v3:component ; bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
         ?component ?sectionSlot ?statement . ?statement a v3:section .
         FILTER NOT EXISTS { ?statement xyz:nullFlavor ?sectionNullFlavor }
         BIND (true AS ?noteSection)
-        ?outer bridge:positionFromOneAmongSameNamedSiblings ?outerAt .
-        ?component bridge:positionFromOneAmongSameNamedSiblings ?componentAt .
         BIND ("DocumentReference" AS ?class)
         BIND (CONCAT(STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
                      STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_")) AS ?slots)
@@ -1057,15 +1041,15 @@ WHERE {
           }
           UNION
           {
-            ?result ?firstValueSlot ?firstValue .
             ?firstValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings 1 ; xsi:type ?written ; ?firstValueTextSlot ?firstValueText .
+            ?result ?firstValueSlot ?firstValue .
             ?firstValueText a v3:originalText ; ?firstValueReferenceSlot ?reference .
             FILTER (REPLACE(?written, "^.*:", "") IN ("CD", "CE", "CV", "CO"))
           }
           UNION
           {
-            ?result ?firstRangeSlot ?firstRange . ?firstRange a v3:referenceRange ; bridge:positionFromOneAmongSameNamedSiblings 1 .
-            ?firstRange ?observationRangeSlot ?observationRange .
+            ?firstRange a v3:referenceRange ; bridge:positionFromOneAmongSameNamedSiblings 1 ; ?observationRangeSlot ?observationRange .
+            ?result ?firstRangeSlot ?firstRange .
             ?observationRange a v3:observationRange ; ?rangeTextSlot ?rangeText . ?rangeText a v3:text ; ?rangeReferenceSlot ?reference .
           }
         }
