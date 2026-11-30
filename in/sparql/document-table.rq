@@ -1041,15 +1041,17 @@ WHERE {
           }
           UNION
           {
-            ?firstValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings 1 ; xsi:type ?written ; ?firstValueTextSlot ?firstValueText .
             ?result ?firstValueSlot ?firstValue .
+            ?firstValue a v3:value ; bridge:positionFromOneAmongSameNamedSiblings ?firstValueAt ; xsi:type ?written ; ?firstValueTextSlot ?firstValueText .
+            FILTER (?firstValueAt = 1)
             ?firstValueText a v3:originalText ; ?firstValueReferenceSlot ?reference .
             FILTER (REPLACE(?written, "^.*:", "") IN ("CD", "CE", "CV", "CO"))
           }
           UNION
           {
-            ?firstRange a v3:referenceRange ; bridge:positionFromOneAmongSameNamedSiblings 1 ; ?observationRangeSlot ?observationRange .
             ?result ?firstRangeSlot ?firstRange .
+            ?firstRange a v3:referenceRange ; bridge:positionFromOneAmongSameNamedSiblings ?firstRangeAt ; ?observationRangeSlot ?observationRange .
+            FILTER (?firstRangeAt = 1)
             ?observationRange a v3:observationRange ; ?rangeTextSlot ?rangeText . ?rangeText a v3:text ; ?rangeReferenceSlot ?reference .
           }
         }
