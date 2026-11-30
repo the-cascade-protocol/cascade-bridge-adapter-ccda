@@ -2,7 +2,6 @@ PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX sh:     <http://www.w3.org/ns/shacl#>
 PREFIX oa:     <http://www.w3.org/ns/oa#>
 PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
-PREFIX fx:     <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
 PREFIX v3:     <urn:hl7-org:v3>
 PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -30,36 +29,19 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  ?root a fx:root, v3:ClinicalDocument ; ?outerSlot ?outer .
-  ?outer a v3:component ; ?bodySlot ?body .
-  ?body a v3:structuredBody ; ?componentSlot ?component .
-  ?component a v3:component ; ?sectionSlot ?section .
-  ?section a v3:section ; ?entrySlot ?entry .
-  ?entry a v3:entry ; ?actSlot ?act .
-  ?act a v3:act .
-  {
-    ?act ?relationshipSlot ?relationship . ?relationship a v3:entryRelationship ; ?statementSlot ?condition .
-    BIND (CONCAT(STRAFTER(STR(?relationshipSlot), "#_"), ".", STRAFTER(STR(?statementSlot), "#_")) AS ?innerSlots)
-  }
-  UNION
-  {
-    ?act ?statementSlot ?condition .
-    BIND (STRAFTER(STR(?statementSlot), "#_") AS ?innerSlots)
-  }
-  ?condition a v3:observation .
+  ?condition a v3:observation ; ccda:documentTableRow ?row .
+  ?row ccda:refinement ?statementRefinement .
   FILTER EXISTS {
     ?condition ?templateSlot ?template .
     ?template a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.4" .
   }
+  { ?act a v3:act ; ?relationshipSlot ?relationship . ?relationship a v3:entryRelationship ; ?statementSlot ?condition . }
+  UNION
+  { ?act a v3:act ; ?statementSlot ?condition . }
   FILTER EXISTS {
     ?act ?concernSlot ?concern .
     ?concern a v3:templateId ; xyz:root "2.16.840.1.113883.10.20.22.4.3" .
   }
-  BIND (CONCAT(
-          STRAFTER(STR(?outerSlot), "#_"), ".", STRAFTER(STR(?bodySlot), "#_"), ".",
-          STRAFTER(STR(?componentSlot), "#_"), ".", STRAFTER(STR(?sectionSlot), "#_"), ".",
-          STRAFTER(STR(?entrySlot), "#_"), ".", STRAFTER(STR(?actSlot), "#_"), ".", ?innerSlots) AS ?slots)
-  ?row ccda:statementAt ?slots ; ccda:refinement ?statementRefinement .
   BIND (EXISTS {
           ?condition ?anyS ?anyRelationship . ?anyRelationship a v3:entryRelationship ; ?anyO ?anyStatus .
           ?anyStatus a v3:observation ; ?anyT ?anyTemplate ; ?anyVS ?anyValue .
