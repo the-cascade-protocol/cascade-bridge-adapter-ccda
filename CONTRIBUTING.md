@@ -1,31 +1,15 @@
 # Contributing to cascade-bridge-adapter-ccda
 
-Thank you for helping. This repository is the Cascade Bridge Adapter for C-CDA R2.1 XML: the package of data a Cascade
-Bridge runs to turn a C-CDA `ClinicalDocument` into Cascade records: mappings, schemas, fixtures and a manifest, and no
-code but the [small tests](#small-tests). [`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the
+[`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the
 rules a change here follows; read it before you change a mapping, a fixture or the manifest.
 
-The contract is the [Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec), and the terms the
-adapter writes are [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. Where either is silent or
-wrong, the fix is a pull request there, not a copy or a new term here.
+Where the [Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec) or
+[cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary) is silent or wrong, the fix is a pull
+request there, not a copy or a new term here.
 
 Report a security problem privately, by email to contact@cascadeprotocol.org, never in a public issue.
 
 ## Set up
-
-You need git. Nothing is installed to work on the adapter itself.
-
-```sh
-git clone git@github.com:<you>/cascade-bridge-adapter-ccda.git
-cd cascade-bridge-adapter-ccda
-```
-
-The checks are the specification's, and they run in CI. To run the adapter lint yourself you need Python 3.12 and a
-checkout of [cascade-bridge-spec](https://github.com/the-cascade-protocol/cascade-bridge-spec);
-[`adapter/validation.md`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/validation.md) there gives
-the command and says what it checks. Running a mapping over a fixture is a Bridge's job: the Bridges that must pass are
-named in [`compatibility.json`](compatibility.json), and CI runs them. [Run a Bridge](#run-a-bridge) below does the same on
-your machine.
 
 The naming rules in `in/sparql/` are copied from cascade-vocabulary, so some checks read it as a sibling folder: clone
 [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary) beside this repository, as
@@ -52,11 +36,8 @@ bridge() { node "$bridge_dir/hosts/node/cascade-bridge.mjs" "$@"; }
 cd ..
 ```
 
-The host is read from the commit the build was made from, so the two always match. The folder is named as the
-repository, beside your clone, because that is where the small tests look for it. `bridge` is a shell function, so it
-lasts for the shell: define it again in a new one, and repeat the steps to take a newer build. `bridge` alone prints the
-usage. The release also holds
-`cascade-bridge-x86_64-unknown-linux-gnu`, the executable CI runs, which takes the same arguments.
+The folder is named as the repository, beside your clone, because that is where the small tests look for it. `bridge` is
+a shell function, so it lasts for the shell: define it again in a new one, and repeat the steps to take a newer build.
 
 ## Run the tests
 
@@ -68,8 +49,6 @@ git clone --depth 1 https://github.com/the-cascade-protocol/cascade-vocabulary.g
 cd cascade-bridge-adapter-ccda
 bridge test . --vocabularies ../cascade-vocabulary
 ```
-
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
@@ -95,30 +74,13 @@ header, [`tests/section.test.mjs`](tests/section.test.mjs) for a section's note,
 node --test
 ```
 
-A failure names the field and shows the value expected and the value got. `node --test --test-name-pattern=criticality`
-runs the tests whose names hold `criticality`, and `grep -r CriticalityObservation/value tests/` shows what the field
-becomes.
+`node --test --test-name-pattern=criticality` runs the tests whose names hold `criticality`.
 
 A test's name starts with the field's line of [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) and then says what it
 becomes. `convert` converts a document, `change(xml, xpath, value)` copies it with one place set (or removed, given
 `undefined`), and `add(xml, xpath, fragment)` puts a fragment of XML at the end of an element. A place is XPath 1.0 with
 the default namespace not written and `sdtc:` and `xsi:` keeping their prefix, as in the test file's `CRITICALITY` place,
-`//entry/act/entryRelationship/observation/entryRelationship[observation/templateId/@root='2.16.840.1.113883.10.20.22.4.145']`:
-
-```js
-const source = readFileSync(new URL("./allergy.xml", import.meta.url), "utf8");
-const at = "//entry/act/entryRelationship/observation";
-const { version, notes } = convert(source, { at });
-
-test("CriticalityObservation/value/@code of low is allergyCriticality low", () => {
-  const low = convert(change(source, `${CRITICALITY}/observation/value/@code`, "CRITL"), { at });
-  assert.deepEqual(low.version["cascade:allergyCriticality"], ["low"]);
-});
-test("AllergyIntoleranceObservation/value/@code that the concept map does not hold is reported, not carried", () => {
-  const unmapped = convert(change(source, `${at}/value/@code`, "1"), { at });
-  assert.deepEqual(unmapped.notes["value/@code"], { "ccda:allergyTypeNotMapped": "1" });
-});
-```
+`//entry/act/entryRelationship/observation/entryRelationship[observation/templateId/@root='2.16.840.1.113883.10.20.22.4.145']`.
 
 `convert` gives `version`, `record`, `arrival`, `absent` and `notes`. A C-CDA is one source record, so `at` names the
 clinical statement to read, and a note's place inside it is relative to it, any other from the document element.
@@ -162,11 +124,6 @@ Rules for the tests of the next kind of record:
 By hand, [`in/CLAUDE.md`](in/CLAUDE.md), [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) and
 [`schema/CLAUDE.md`](schema/CLAUDE.md) each list what CI cannot run for that directory. Say in the commit which of
 them you ran.
-
-## Commits and pull requests
-
-Use conventional commits: `feat(adapter): ...`, `docs: ...`, `fix(fixtures): ...`. A fact copied from HL7 or a sibling
-repository names its source and date.
 
 ## A change that spans two repositories
 
