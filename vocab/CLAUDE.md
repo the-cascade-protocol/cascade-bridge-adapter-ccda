@@ -32,5 +32,3 @@ only place a findings query may take a body from.
   about is the finding's selector.
 - Two sentences that differ only by a value are one gap.
 - Every `skos:broader` names a concept of the specification's `bridge:gapKinds`.
-
-A gap no findings query names is dead, and goes.
