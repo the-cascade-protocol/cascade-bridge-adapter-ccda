@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-check@7646e91b200eeb0086f404052b1be1c544e319a5
+      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-check@12b6a0b8ddfddac2325f6c73e11f6a567a00640f
 
   # Runs the pull request's code, so it holds nothing it could write with.
   build:
@@ -48,7 +48,7 @@ jobs:
         with:
           ref: ${{ env.COMMIT }}
           persist-credentials: false
-      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-build@7646e91b200eeb0086f404052b1be1c544e319a5
+      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-build@12b6a0b8ddfddac2325f6c73e11f6a567a00640f
 
   # Checks out no code: it holds the write token, and the jobs above ran the pull request's.
   # A commit whose check failed is not released.
@@ -60,7 +60,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-release@7646e91b200eeb0086f404052b1be1c544e319a5
+      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-release@12b6a0b8ddfddac2325f6c73e11f6a567a00640f
         with:
           commit: ${{ env.COMMIT }}
           pull: ${{ github.event.pull_request.number }}
@@ -75,6 +75,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-prune@7646e91b200eeb0086f404052b1be1c544e319a5
+      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-prune@12b6a0b8ddfddac2325f6c73e11f6a567a00640f
         with:
           pull: ${{ github.event.pull_request.number }}
