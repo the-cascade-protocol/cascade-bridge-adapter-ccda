@@ -1,22 +1,28 @@
 # A vaccination: an Immunization Activity, directly in an entry.
 kind: Immunization
-from: { type: immunization }
+from: { type: immunization, at: substanceAdministration, when: 2.16.840.1.113883.10.20.22.4.52 }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - lotNumberText=consumable/manufacturedProduct/manufacturedMaterial/lotNumberText/text()
+  - code=consumable/manufacturedProduct/manufacturedMaterial/code/@code
+  - codeSystem=consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem
+  - originalText=consumable/manufacturedProduct/manufacturedMaterial/code/originalText/text()
+  - negationInd=@negationInd
+  - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
 becomes: cascade:Vaccination
 
 rows:
   - { predicate: cascade:patient, rule: patient }
-  - { predicate: cascade:narrativeText, rule: narrative }
+  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { predicate: cascade:vaccineName, rule: coded-name,
-      with: { of: consumable manufacturedProduct manufacturedMaterial code } }
-  - { predicate: cascade:vaccineCode, rule: first-code-in, gap: ccda:codeNotCarried,
-      with: { of: consumable manufacturedProduct manufacturedMaterial code, system: 2.16.840.1.113883.12.292 } }
-  - { predicate: cascade:vaccineLotNumber, rule: first-said,
-      with: { of: consumable manufacturedProduct manufacturedMaterial lotNumberText } }
+  - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:vaccineName, rule: coded-name }
+  - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:vaccineCode, rule: first-code-in, gap: ccda:codeNotCarried,
+      with: { system: 2.16.840.1.113883.12.292 } }
+  - { path: "consumable/manufacturedProduct/manufacturedMaterial/lotNumberText[]", predicate: cascade:vaccineLotNumber, rule: first-said }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:immunizationStatusNotMapped,
       with: { map: immunization-statuses, negated: not-done } }
-  - { predicate: cascade:vaccinationOccurrenceTime, rule: first-time, with: { of: value low, also: high } }
-  - { predicate: cascade:vaccineDoseQuantityText, rule: first-amount, with: { of: doseQuantity } }
-  - { predicate: cascade:vaccinationRouteText, rule: first-attribute, with: { of: routeCode, attribute: displayName } }
-  - { predicate: cascade:vaccinationBodySiteText, rule: first-attribute,
-      with: { of: approachSiteCode, attribute: displayName } }
+  - { path: "effectiveTime[]", predicate: cascade:vaccinationOccurrenceTime, rule: first-time, with: { of: value low, also: high } }
+  - { path: "doseQuantity[]", predicate: cascade:vaccineDoseQuantityText, rule: first-amount }
+  - { path: "routeCode[]", predicate: cascade:vaccinationRouteText, rule: first-attribute, with: { attribute: displayName } }
+  - { path: "approachSiteCode[]", predicate: cascade:vaccinationBodySiteText, rule: first-attribute,
+      with: { attribute: displayName } }

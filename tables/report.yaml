@@ -1,17 +1,24 @@
 # A diagnostic report: a Result Organizer in a Results section. Its results are records of
 # their own.
 kind: DiagnosticReport
-from: { type: report }
+from: { type: report, at: organizer, when: 2.16.840.1.113883.10.20.22.4.1, with: { section: 2.16.840.1.113883.10.20.22.2.3 2.16.840.1.113883.10.20.22.2.3.1 } }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - translationCode=code/translation/@code
+  - translationCodeSystem=code/translation/@codeSystem
+  - authorTime=author/time/@value
 becomes: cascade:DiagnosticReport
 
 rows:
   - { predicate: cascade:patient, rule: patient }
-  - { predicate: cascade:narrativeText, rule: narrative, with: { of: "sdtc:text" } }
+  - { path: "sdtc:text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { predicate: cascade:reportName, rule: first-attribute, with: { of: code, attribute: displayName } }
-  - { predicate: cascade:reportCode, rule: codes,
-      with: { of: code, other: cascade:reportCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
+  - { path: "code[]", predicate: cascade:reportName, rule: first-attribute, with: { attribute: displayName } }
+  - { path: "code[]", predicate: cascade:reportCode, rule: codes,
+      with: { other: cascade:reportCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:reportStatusNotMapped,
       with: { map: report-statuses } }
-  - { predicate: cascade:reportEffectiveTime, rule: first-time, with: { of: value low, also: high } }
-  - { predicate: "obo:RO_0002351", rule: members, with: { of: component observation } }
+  - { path: "effectiveTime[]", predicate: cascade:reportEffectiveTime, rule: first-time, with: { of: value low, also: high } }
+  - { path: "component/observation[]", predicate: "obo:RO_0002351", rule: members }

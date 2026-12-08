@@ -1,12 +1,19 @@
 # A medication: a Medication Activity of a Medications section, prescribed or on a list of
 # what the person takes.
 kind: MedicationRequest
-from: { type: medication }
+from: { type: medication, at: substanceAdministration, when: 2.16.840.1.113883.10.20.22.4.16,
+        with: { section: 2.16.840.1.113883.10.20.22.2.1 2.16.840.1.113883.10.20.22.2.1.1, not: 2.16.840.1.113883.10.20.22.4.52, mood: INT EVN, negated: "no" } }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - mood=@moodCode
+  - drugCode=consumable/manufacturedProduct/manufacturedMaterial/code/@code
+  - drugCodeSystem=consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem
+  - drugName=consumable/manufacturedProduct/manufacturedMaterial/name/text()
 becomes: cascade:PrescribedOrReportedMedication
 
 rows:
   - { predicate: cascade:patient, rule: patient }
-  - { predicate: cascade:narrativeText, rule: narrative }
+  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { path: "@moodCode", predicate: cascade:prescribedOrReported, rule: prescribed-or-reported }
   - { predicate: cascade:drugName, rule: drug-name }
@@ -15,6 +22,6 @@ rows:
   - { predicate: cascade:dosageInstructionText, rule: sig }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
       with: { map: medication-statuses } }
-  - { predicate: cascade:medicationUseStartDate, rule: first-time, with: { of: low value } }
-  - { predicate: cascade:medicationUseEndDate, rule: first-time, with: { of: high } }
+  - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time, with: { of: low value } }
+  - { path: "effectiveTime[]", predicate: cascade:medicationUseEndDate, rule: first-time, with: { of: high } }
   - { predicate: cascade:prescriptionWrittenDate, rule: prescription-written, gap: ccda:listedMedicationAuthorTime }

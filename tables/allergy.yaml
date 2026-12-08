@@ -1,11 +1,20 @@
 # An allergy or intolerance: an Allergy Intolerance Observation, in an act.
 kind: AllergyIntolerance
-from: { type: allergy }
+from:
+  - { type: allergy, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.7 }
+  - { type: allergy, at: act/observation, when: 2.16.840.1.113883.10.20.22.4.7 }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - allergenCode=participant/participantRole/playingEntity/code/@code
+  - allergenCodeSystem=participant/participantRole/playingEntity/code/@codeSystem
+  - allergenName=participant/participantRole/playingEntity/name/text()
+  - type=value/@code
+  - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.28]/value/@code
 becomes: cascade:AllergyOrIntolerance
 
 rows:
   - { predicate: cascade:patient, rule: patient }
-  - { predicate: cascade:narrativeText, rule: narrative }
+  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:allergenName, rule: allergen-name }
   - { predicate: cascade:allergenCode, rule: allergen-codes }
@@ -19,4 +28,4 @@ rows:
       with: { what: severity, map: severities, system: 2.16.840.1.113883.6.96 } }
   - { predicate: cascade:reactionManifestationText, rule: reaction-text }
   - { predicate: cascade:reactionManifestationCode, rule: reaction-codes }
-  - { predicate: cascade:onsetDate, rule: first-time, with: { of: value low, also: high } }
+  - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low, also: high } }

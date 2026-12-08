@@ -91,7 +91,7 @@ fn read_by_rules<'d>(statement: &Statement<'d>) -> Vec<&'d Value> {
         .copied()
         .chain(["originalText"])
         .collect();
-    match statement.kind {
+    match statement.kind.as_str() {
         "report" => read = at(&["sdtc:text"]).collect(),
         "allergy" => read.extend(at(&[
             "participant",
@@ -348,7 +348,7 @@ fn title_of(section: &Value) -> Option<String> {
 /// A note that is no entry's: a section, or an unstructured document's body.
 fn note<'d>(told: NoteOf, step: String, element: &'d Value, section: &str) -> Statement<'d> {
     Statement {
-        kind: "note",
+        kind: "note".to_owned(),
         step,
         element,
         note: Some(told),

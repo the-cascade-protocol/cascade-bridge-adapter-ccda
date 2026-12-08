@@ -4,30 +4,11 @@
 use crate::naming::attribute;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
-use cascade_convert::xml;
+use cascade_convert::{xml, Table};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
 
-const PROBLEM_CONCERN: &str = "2.16.840.1.113883.10.20.22.4.3";
-const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
-const ALLERGY: &str = "2.16.840.1.113883.10.20.22.4.7";
-const PROCEDURE: &str = "2.16.840.1.113883.10.20.22.4.14";
-const NOTE: &str = "2.16.840.1.113883.10.20.22.4.202";
-const IMMUNIZATION: &str = "2.16.840.1.113883.10.20.22.4.52";
-const MEDICATION: &str = "2.16.840.1.113883.10.20.22.4.16";
-const RESULT_ORGANIZER: &str = "2.16.840.1.113883.10.20.22.4.1";
-const RESULT: &str = "2.16.840.1.113883.10.20.22.4.2";
-/// The templates of a Results section: with entries optional, and required.
-const RESULTS: [&str; 2] = [
-    "2.16.840.1.113883.10.20.22.2.3",
-    "2.16.840.1.113883.10.20.22.2.3.1",
-];
-/// The templates of a Medications section: with entries optional, and required.
-const MEDICATIONS: [&str; 2] = [
-    "2.16.840.1.113883.10.20.22.2.1",
-    "2.16.840.1.113883.10.20.22.2.1.1",
-];
 /// From a substance administration to the code of what was given.
 pub(crate) const MATERIAL_CODE: [&str; 4] = [
     "consumable",
@@ -40,7 +21,7 @@ pub(crate) const PROBLEM_STATUS: &str = "2.16.840.1.113883.10.20.22.4.6";
 /// A statement of a section that is a record.
 pub(crate) struct Statement<'d> {
     /// The statement's kind, as its table's `from` names it.
-    pub(crate) kind: &'static str,
+    pub(crate) kind: String,
     /// From the document element to the statement.
     pub(crate) step: String,
     pub(crate) element: &'d Value,
@@ -155,56 +136,84 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
     reached
 }
 
-/// The statements of a document that are records, in document order.
+/// What a table's `from` may say beside the template in its `when`, under `with`.
+const CONDITIONS: [&str; 5] = ["holder", "section", "not", "mood", "negated"];
+
+/// Why a table's `from` or `key` cannot be read, where it cannot.
+pub(crate) fn refused(table: &Table) -> Option<String> {
+    let unknown = table
+        .with
+        .keys()
+        .find(|name| !CONDITIONS.contains(&name.as_str()));
+    if let Some(name) = unknown {
+        return Some(format!("{}: `from` takes no `{name}`", table.kind));
+    }
+    table
+        .key
+        .iter()
+        .find(|line| field(line).is_none())
+        .map(|line| format!("{}: `{line}` is no field of a key", table.kind))
+}
+
+/// The statements of a document that are records: for each entry of each section of the
+/// structured body, the elements each table's `from` tells, in the tables' order.
 ///
-/// A statement is read in an entry of a section of the structured body. A problem is an
-/// observation with the Problem Observation template, in an act with the Problem Concern Act
-/// template, and an allergy an observation with the Allergy Intolerance Observation template in
-/// any act: under an `entryRelationship` of the act, or directly in it. A procedure is a
-/// `procedure` with the Procedure Activity Procedure template, and an immunization a
-/// `substanceAdministration` with the Immunization Activity template, directly in the entry,
-/// and a note an `act` with the Note Activity template there.
-///
-/// A medication is a `substanceAdministration` with the Medication Activity template directly
-/// in an entry of a Medications section, in a mood a medication can be listed in, `INT` or
-/// `EVN`, and not negated: a medication not taken is no entry on a list of what a person takes.
-///
-/// A report is an `organizer` with the Result Organizer template directly in an entry of a
-/// Results section, and a result an observation with the Result Observation template in a
-/// `component` of it.
-pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
-    let mut found = Vec::new();
+/// A table's `at` is the path from the entry to its statements, and its `when` the template a
+/// statement states. Under `with`: `holder` is a template the element directly in the entry
+/// states, where the statement is under it; `section` lists the templates one of which the
+/// section states; `not` is a template the statement does not state; `mood` lists the moods it
+/// is in; and `negated: "no"` leaves out one whose `negationInd` is `true`.
+pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<'d>> {
+    let mut found: Vec<Statement> = Vec::new();
     let sections = ["component", "structuredBody", "component", "section"];
     for (section_step, section) in along(document, &sections) {
-        let results = RESULTS.iter().any(|root| has_template(section, root));
-        let listed = MEDICATIONS.iter().any(|root| has_template(section, root));
-        for (entry_step, entry) in each(section, "entry") {
+        for (entry_step, entry) in each_named(section, "entry") {
             let entry_step = format!("{section_step}{entry_step}");
-            let within = Entry {
-                section: &section_step,
-                step: &entry_step,
-            };
-            in_entry(entry, &within, &mut found);
-            for (organizer_step, organizer) in each(entry, "organizer") {
-                if !results || !has_template(organizer, RESULT_ORGANIZER) {
+            for table in tables {
+                let (Some(kind), Some(at), Some(template)) =
+                    (&table.source_type, &table.at, &table.when)
+                else {
+                    continue;
+                };
+                let said = |name: &str| table.with.get(name).map(String::as_str);
+                let lists = |listed: &str, held: Option<&str>| {
+                    held.is_some_and(|held| listed.split(' ').any(|one| one == held))
+                };
+                let in_section = said("section")
+                    .is_none_or(|roots| roots.split(' ').any(|root| has_template(section, root)));
+                if !in_section {
                     continue;
                 }
-                within.hold(&mut found, "report", &organizer_step, organizer, None);
-                for (step, observation) in along(organizer, &["component", "observation"]) {
-                    if has_template(observation, RESULT) {
-                        let step = format!("{organizer_step}{step}");
-                        within.hold(&mut found, "result", &step, observation, None);
+                let names: Vec<&str> = at.split('/').collect();
+                for (holder_step, holder) in each_named(entry, names[0]) {
+                    let in_holder = said("holder").is_none_or(|root| has_template(holder, root));
+                    for (step, element) in along(holder, &names[1..]) {
+                        let told = in_holder
+                            && has_template(element, template)
+                            && said("not").is_none_or(|root| !has_template(element, root))
+                            && said("mood")
+                                .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")))
+                            && (said("negated") != Some("no")
+                                || attribute(element, "@negationInd") != Some("true"));
+                        if !told {
+                            continue;
+                        }
+                        let first_of_entry =
+                            !found.iter().any(|other| other.around.entry == entry_step);
+                        let within_act = names.len() > 1 && names[0] == "act";
+                        found.push(Statement {
+                            kind: kind.clone(),
+                            step: format!("{entry_step}{holder_step}{step}"),
+                            element,
+                            note: (kind == "note").then_some(NoteOf::Activity),
+                            around: Around {
+                                section: section_step.clone(),
+                                entry: entry_step.clone(),
+                                act: within_act.then(|| format!("{entry_step}{holder_step}")),
+                                first_of_entry,
+                            },
+                        });
                     }
-                }
-            }
-            for (step, element) in each(entry, "substanceAdministration") {
-                if listed
-                    && has_template(element, MEDICATION)
-                    && !has_template(element, IMMUNIZATION)
-                    && matches!(attribute(element, "@moodCode"), Some("INT" | "EVN"))
-                    && attribute(element, "@negationInd") != Some("true")
-                {
-                    within.hold(&mut found, "medication", &step, element, None);
                 }
             }
         }
@@ -212,66 +221,9 @@ pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
     found
 }
 
-/// An entry: where it and its section stand, each a step from the document element.
-struct Entry<'a> {
-    section: &'a str,
-    step: &'a str,
-}
-
-impl Entry<'_> {
-    /// Adds a statement of the entry, at `step` from it and in the act at `act` where one holds
-    /// it. It is the first of its entry where none found before it is of that entry.
-    fn hold<'d>(
-        &self,
-        found: &mut Vec<Statement<'d>>,
-        kind: &'static str,
-        step: &str,
-        element: &'d Value,
-        act: Option<&str>,
-    ) {
-        let first_of_entry = !found.iter().any(|other| other.around.entry == self.step);
-        found.push(Statement {
-            kind,
-            step: format!("{}{step}", self.step),
-            element,
-            note: (kind == "note").then_some(NoteOf::Activity),
-            around: Around {
-                section: self.section.to_owned(),
-                entry: self.step.to_owned(),
-                act: act.map(|act| format!("{}{act}", self.step)),
-                first_of_entry,
-            },
-        });
-    }
-}
-
-fn in_entry<'d>(entry: &'d Value, within: &Entry, found: &mut Vec<Statement<'d>>) {
-    let direct = [
-        ("procedure", PROCEDURE, "procedure"),
-        ("act", NOTE, "note"),
-        ("substanceAdministration", IMMUNIZATION, "immunization"),
-    ];
-    for (name, template, kind) in direct {
-        for (step, element) in each(entry, name) {
-            if has_template(element, template) {
-                within.hold(found, kind, &step, element, None);
-            }
-        }
-    }
-    for (act_step, act) in each(entry, "act") {
-        let nested = along(act, &["entryRelationship", "observation"]);
-        for (step, observation) in nested.into_iter().chain(each(act, "observation")) {
-            let kind = if has_template(observation, ALLERGY) {
-                "allergy"
-            } else if has_template(observation, PROBLEM) && has_template(act, PROBLEM_CONCERN) {
-                "problem"
-            } else {
-                continue;
-            };
-            let step = format!("{act_step}{step}");
-            within.hold(found, kind, &step, observation, Some(&act_step));
-        }
-    }
+/// Each child of a name, with its step from its parent.
+fn each_named<'d>(parent: &'d Value, name: &str) -> Vec<(String, &'d Value)> {
+    along(parent, &[name])
 }
 
 /// Every element at or under an element, the element first and under `name`, each with its
@@ -343,206 +295,78 @@ pub(crate) fn status_values<'d>(
     })
 }
 
-/// What every entry's key holds: each effectiveTime's value, low and high, and its statusCode.
-fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
-    for time in items(member(statement, "effectiveTime")) {
-        if let Some(value) = attribute(time, "@value") {
-            fields.push(format!("effectiveTime={value}"));
+/// A field of a key as a table writes it, `name=path`: its name, the names of the elements
+/// down to the one that holds it, and what it is there, an attribute or `text()`. None where
+/// the line is not written so.
+fn field(line: &str) -> Option<(&str, Vec<&str>, &str)> {
+    let (name, path) = line.split_once('=')?;
+    let mut steps: Vec<&str> = path.split('/').collect();
+    let last = steps.pop()?;
+    (!name.is_empty() && (last == "text()" || last.starts_with('@'))).then_some((name, steps, last))
+}
+
+/// Adds the fields a table's `key` names that an element holds, each as `name=value`.
+fn keyed(element: &Value, lines: &[String], fields: &mut Vec<String>) {
+    for (name, steps, last) in lines.iter().filter_map(|line| field(line)) {
+        let mut reached = vec![element];
+        for step in steps {
+            let (child, template) = match step.split_once('[') {
+                Some((child, template)) => (child, Some(template.trim_end_matches(']'))),
+                None => (step, None),
+            };
+            reached = reached
+                .into_iter()
+                .flat_map(|parent| items(member(parent, child)))
+                .filter(|held| template.is_none_or(|root| has_template(held, root)))
+                .collect();
         }
-        for bound in ["low", "high"] {
-            for held in items(member(time, bound)) {
-                if let Some(value) = attribute(held, "@value") {
-                    fields.push(format!("effectiveTime{bound}={value}"));
-                }
+        for held in reached {
+            if last == "text()" {
+                fields.extend(said(held).map(|text| format!("{name}={text}")));
+            } else if let Some(value) = attribute(held, last) {
+                fields.push(format!("{name}={value}"));
             }
-        }
-    }
-    for status in items(member(statement, "statusCode")) {
-        if let Some(code) = attribute(status, "@code") {
-            fields.push(format!("statusCode={code}"));
         }
     }
 }
 
-/// What tells a statement with no id from the others of its kind. Values listed in another
-/// order, or stated twice, give one key.
-///
-/// For every kind, its effectiveTime and statusCode. For a problem, also its value's code, code
-/// system and original text, its negationInd, and the value of its Problem Status Observation.
-/// For a procedure, also its code's code, code system and original text, and its negationInd.
-/// For an immunization, the same of the code of what was given, and its lot number. For a
-/// medication, also its mood, its drug's code and code system, and the drug's name. For a
-/// result, also its code and code system, and each value's value, unit, code and text. For a
-/// report and a Note Activity, also its code and code system, its translations', and each
-/// time an author states.
+/// What tells a statement with no id from the others of its kind: the fields its table's `key`
+/// names and those the table of every kind does. Values listed in another order, or stated
+/// twice, give one key.
 ///
 /// A section that is a note is told by its code and code system and its kept text, so the same
 /// section sent again in a later document is the same note, and one whose kept text has
 /// changed is another. An unstructured document's body is told by its document's code, code
 /// system and time.
-/// For an allergy, also its allergen's code, code system and name, its value's code, and the
-/// value of its Allergy Status Observation.
-pub(crate) fn key(statement: &Statement, document: &Value, kept: Option<&str>) -> Option<String> {
-    let element = statement.element;
+pub(crate) fn key(
+    statement: &Statement,
+    document: &Value,
+    kept: Option<&str>,
+    of_every_kind: &[String],
+    of_its_kind: &[String],
+) -> Option<String> {
     let mut fields = Vec::new();
-    let told = statement.note;
-    if let Some(NoteOf::Section | NoteOf::Body) = told {
-        let coded = match told {
-            Some(NoteOf::Body) => document,
-            _ => element,
-        };
-        for code in items(member(coded, "code")) {
-            for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
-                if let Some(held) = attribute(code, attribute_name) {
-                    fields.push(format!("{name}={held}"));
-                }
-            }
+    let code = [
+        "code=code/@code".to_owned(),
+        "codeSystem=code/@codeSystem".to_owned(),
+    ];
+    match statement.note {
+        Some(NoteOf::Section) => keyed(statement.element, &code, &mut fields),
+        Some(NoteOf::Body) => {
+            keyed(document, &code, &mut fields);
+            keyed(
+                document,
+                &["effectiveTime=effectiveTime/@value".to_owned()],
+                &mut fields,
+            );
         }
-        if let Some(NoteOf::Body) = told {
-            for time in items(member(document, "effectiveTime")) {
-                if let Some(value) = attribute(time, "@value") {
-                    fields.push(format!("effectiveTime={value}"));
-                }
-            }
-        }
-        fields.extend(kept.map(|kept| format!("text={kept}")));
-        return fingerprint(fields);
-    }
-    times_and_status(element, &mut fields);
-    if statement.kind == "allergy" {
-        let entities = items(member(element, "participant"))
-            .iter()
-            .flat_map(|participant| items(member(participant, "participantRole")))
-            .flat_map(|role| items(member(role, "playingEntity")));
-        for entity in entities {
-            for code in items(member(entity, "code")) {
-                let named = [
-                    ("allergenCode", "@code"),
-                    ("allergenCodeSystem", "@codeSystem"),
-                ];
-                for (name, attribute_name) in named {
-                    if let Some(held) = attribute(code, attribute_name) {
-                        fields.push(format!("{name}={held}"));
-                    }
-                }
-            }
-            for name in items(member(entity, "name")) {
-                fields.extend(said(name).map(|text| format!("allergenName={text}")));
-            }
-        }
-        for value in items(member(element, "value")) {
-            if let Some(code) = attribute(value, "@code") {
-                fields.push(format!("type={code}"));
-            }
-        }
-        for (_, value) in status_values(element, crate::allergy::ALLERGY_STATUS) {
-            if let Some(code) = attribute(value, "@code") {
-                fields.push(format!("status={code}"));
-            }
-        }
-        return fingerprint(fields);
-    }
-    if statement.kind == "medication" {
-        if let Some(mood) = attribute(element, "@moodCode") {
-            fields.push(format!("mood={mood}"));
-        }
-        for (_, code) in along(element, &MATERIAL_CODE) {
-            for (name, attribute_name) in [("drugCode", "@code"), ("drugCodeSystem", "@codeSystem")]
-            {
-                if let Some(held) = attribute(code, attribute_name) {
-                    fields.push(format!("{name}={held}"));
-                }
-            }
-        }
-        let name = [MATERIAL_CODE[0], MATERIAL_CODE[1], MATERIAL_CODE[2], "name"];
-        for (_, name) in along(element, &name) {
-            fields.extend(said(name).map(|text| format!("drugName={text}")));
-        }
-        return fingerprint(fields);
-    }
-    if statement.kind == "report" || statement.kind == "note" {
-        for code in items(member(element, "code")) {
-            for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
-                if let Some(held) = attribute(code, attribute_name) {
-                    fields.push(format!("{name}={held}"));
-                }
-            }
-            for translation in items(member(code, "translation")) {
-                let named = [
-                    ("translationCode", "@code"),
-                    ("translationCodeSystem", "@codeSystem"),
-                ];
-                for (name, attribute_name) in named {
-                    if let Some(held) = attribute(translation, attribute_name) {
-                        fields.push(format!("{name}={held}"));
-                    }
-                }
-            }
-        }
-        for (_, time) in along(element, &["author", "time"]) {
-            if let Some(value) = attribute(time, "@value") {
-                fields.push(format!("authorTime={value}"));
-            }
-        }
-        return fingerprint(fields);
-    }
-    if statement.kind == "result" {
-        for code in items(member(element, "code")) {
-            for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
-                if let Some(held) = attribute(code, attribute_name) {
-                    fields.push(format!("{name}={held}"));
-                }
-            }
-        }
-        for value in items(member(element, "value")) {
-            let named = [
-                ("value", "@value"),
-                ("unit", "@unit"),
-                ("valueCode", "@code"),
-            ];
-            for (name, attribute_name) in named {
-                if let Some(held) = attribute(value, attribute_name) {
-                    fields.push(format!("{name}={held}"));
-                }
-            }
-            fields.extend(said(value).map(|text| format!("valueText={text}")));
-        }
-        return fingerprint(fields);
-    }
-    let coded: &[&str] = match statement.kind {
-        "procedure" => &["code"],
-        "immunization" => &MATERIAL_CODE,
-        _ => &["value"],
-    };
-    if statement.kind == "immunization" {
-        let lot = [
-            MATERIAL_CODE[0],
-            MATERIAL_CODE[1],
-            MATERIAL_CODE[2],
-            "lotNumberText",
-        ];
-        for (_, lot) in along(element, &lot) {
-            fields.extend(said(lot).map(|text| format!("lotNumberText={text}")));
+        _ => {
+            keyed(statement.element, of_every_kind, &mut fields);
+            keyed(statement.element, of_its_kind, &mut fields);
+            return fingerprint(fields);
         }
     }
-    for (_, value) in along(element, coded) {
-        for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
-            if let Some(held) = attribute(value, attribute_name) {
-                fields.push(format!("{name}={held}"));
-            }
-        }
-        for original in items(member(value, "originalText")) {
-            fields.extend(said(original).map(|text| format!("originalText={text}")));
-        }
-    }
-    if let Some(negation) = attribute(element, "@negationInd") {
-        fields.push(format!("negationInd={negation}"));
-    }
-    for (_, value) in status_values(element, PROBLEM_STATUS) {
-        if let Some(code) = attribute(value, "@code") {
-            fields.push(format!("status={code}"));
-        }
-    }
+    fields.extend(kept.map(|kept| format!("text={kept}")));
     fingerprint(fields)
 }
 

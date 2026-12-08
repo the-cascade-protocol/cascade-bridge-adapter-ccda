@@ -206,10 +206,13 @@ impl Rule for ReferencesReadingNothing {
     }
 }
 
-/// The path a row's `of` names, from the statement: names of elements, a space between them.
-fn path(row: &mut Params, or: &str) -> Vec<String> {
-    let of = row.optional("of").unwrap_or_else(|| or.to_owned());
-    of.split(' ').map(str::to_owned).collect()
+/// The elements of a list a row's path gives, each with its step from the statement.
+fn listed<'v>(list: &'v Value, pointer: &str) -> Vec<(String, &'v Value)> {
+    items(Some(list))
+        .iter()
+        .enumerate()
+        .map(|(at, element)| (format!("{pointer}/{at}"), element))
+        .collect()
 }
 
 /// **codes.** Every code of a statement's coded elements and their translations: its `value`
@@ -229,7 +232,6 @@ fn path(row: &mut Params, or: &str) -> Vec<String> {
 struct Codes {
     predicate: String,
     other: String,
-    of: Vec<String>,
     only: Vec<String>,
 }
 
@@ -239,7 +241,6 @@ impl Codes {
             other: row
                 .optional_iri("other")
                 .ok_or("codes: the row names no `other`")?,
-            of: path(row, "value"),
             only: row
                 .optional("only")
                 .map(|only| only.split(' ').map(str::to_owned).collect())
@@ -250,11 +251,11 @@ impl Codes {
 }
 
 impl Rule for Codes {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mut carried = false;
         let mut reasons: Vec<String> = Vec::new();
         let mut not_listed: Vec<(String, String)> = Vec::new();
-        for (value_step, value) in along(statement, &self.of) {
+        for (value_step, value) in listed(list, at) {
             if let Some(flavor) = attribute(value, "@nullFlavor") {
                 match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
                     Some(reason) => reasons.push(reason.to_owned()),
@@ -315,21 +316,19 @@ impl Rule for Codes {
 /// values are its `value` elements, else the elements at the row's `of`.
 struct CodedName {
     predicate: String,
-    of: Vec<String>,
 }
 
 impl CodedName {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(CodedName {
-            of: path(row, "value"),
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for CodedName {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let values = along(statement, &self.of);
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let values = listed(list, at);
         let originals = || {
             values
                 .iter()
@@ -377,13 +376,20 @@ impl FirstTime {
 }
 
 impl Rule for FirstTime {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let at = |place: &str| {
+    fn apply<'t>(&'t self, times: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let at = |place: &str| -> Vec<(String, &Value)> {
+            let times = listed(times, pointer);
             if place == "value" {
-                along(statement, &["effectiveTime"])
-            } else {
-                along(statement, &["effectiveTime", place])
+                return times;
             }
+            times
+                .into_iter()
+                .flat_map(|(step, time)| {
+                    along(time, &[place])
+                        .into_iter()
+                        .map(move |(within, held)| (format!("{step}{within}"), held))
+                })
+                .collect()
         };
         let mut read = false;
         for place in &self.of {
@@ -495,7 +501,6 @@ impl Rule for WorkflowStatus {
 /// it, as written.
 struct FirstAttribute {
     predicate: String,
-    of: Vec<String>,
     attribute: String,
 }
 
@@ -503,15 +508,14 @@ impl FirstAttribute {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(FirstAttribute {
             attribute: format!("@{}", row.text("attribute")?),
-            of: path(row, ""),
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for FirstAttribute {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let first = along(statement, &self.of)
+    fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = listed(list, at)
             .into_iter()
             .find_map(|(_, element)| attribute(element, &self.attribute));
         if let Some(first) = first {
@@ -523,24 +527,22 @@ impl Rule for FirstAttribute {
 /// **members.** The record of each statement at the row's `of` that is a record.
 struct Members {
     predicate: String,
-    of: Vec<String>,
 }
 
 impl Members {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Members {
-            of: path(row, ""),
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for Members {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let Some(statements) = ctx.index.kept::<Statements>() else {
             return;
         };
-        for (step, _) in along(statement, &self.of) {
+        for (step, _) in listed(list, at) {
             let step = format!("{}{step}", ctx.record.step);
             if let Some(record) = statements.records.get(&step) {
                 out.write(&self.predicate, term::iri(record.as_str()));
@@ -552,21 +554,19 @@ impl Rule for Members {
 /// **first-said.** The first text written in the elements at the row's `of`.
 struct FirstSaid {
     predicate: String,
-    of: Vec<String>,
 }
 
 impl FirstSaid {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(FirstSaid {
-            of: path(row, ""),
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for FirstSaid {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let first = along(statement, &self.of)
+    fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = listed(list, at)
             .into_iter()
             .find_map(|(_, element)| said(element).next());
         if let Some(first) = first {
@@ -584,7 +584,6 @@ impl Rule for FirstSaid {
 struct FirstCodeIn {
     predicate: String,
     gap: String,
-    of: Vec<String>,
     system: String,
     every: bool,
 }
@@ -594,7 +593,6 @@ impl FirstCodeIn {
         Ok(Box::new(FirstCodeIn {
             every: true,
             system: row.text("system")?,
-            of: path(row, ""),
             gap: row.gap()?,
             predicate: row.predicate()?,
         }))
@@ -604,7 +602,6 @@ impl FirstCodeIn {
         Ok(Box::new(FirstCodeIn {
             every: false,
             system: row.text("system")?,
-            of: path(row, ""),
             gap: row.gap()?,
             predicate: row.predicate()?,
         }))
@@ -612,8 +609,8 @@ impl FirstCodeIn {
 }
 
 impl Rule for FirstCodeIn {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let coded = along(statement, &self.of);
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let coded = listed(list, at);
         let translations = coded
             .iter()
             .flat_map(|(_, code)| items(member(code, "translation")));
@@ -647,21 +644,19 @@ impl Rule for FirstCodeIn {
 /// value, then a space and its unit where it has one.
 struct FirstAmount {
     predicate: String,
-    of: Vec<String>,
 }
 
 impl FirstAmount {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(FirstAmount {
-            of: path(row, ""),
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for FirstAmount {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let first = along(statement, &self.of)
+    fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = listed(list, at)
             .into_iter()
             .find_map(|(_, amount)| Some((attribute(amount, "@value")?, amount)));
         if let Some((value, amount)) = first {

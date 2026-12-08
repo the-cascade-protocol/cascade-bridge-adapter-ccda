@@ -146,7 +146,7 @@ const SELECTOR: &str = "/ClinicalDocument/0";
 /// A patient or a statement of a document: what it is named by.
 struct Stated<'a, 'd> {
     /// Its kind, as its table's `from` names it.
-    kind: &'static str,
+    kind: &'a str,
     /// From the document element to it.
     step: String,
     element: &'d Value,
@@ -166,6 +166,8 @@ fn stated<'a, 'd>(
     root: &'d Value,
     statements: &'a [entry::Statement<'d>],
     kept: &HashMap<String, String>,
+    of_every_kind: &[String],
+    keys: &HashMap<&str, &[String]>,
 ) -> Vec<Stated<'a, 'd>> {
     let patients = entry::along(root, &["recordTarget", "patientRole"]);
     let mut stated: Vec<Stated> = patients
@@ -183,13 +185,17 @@ fn stated<'a, 'd>(
         .collect();
     for statement in statements {
         let kept = kept.get(&statement.step).map(String::as_str);
-        let key = entry::key(statement, root, kept);
+        let of_its_kind = keys
+            .get(statement.kind.as_str())
+            .copied()
+            .unwrap_or_default();
+        let key = entry::key(statement, root, kept, of_every_kind, of_its_kind);
         let members = key
             .is_none()
             .then(|| entry::members(statement.element))
             .flatten();
         stated.push(Stated {
-            kind: statement.kind,
+            kind: &statement.kind,
             step: statement.step.clone(),
             element: statement.element,
             of: Some(statement),
@@ -309,6 +315,9 @@ impl Ccda {
             .map(|(_, text)| text.clone())
             .collect();
         let tables = Table::load(&files, &PREFIXES, &rule)?;
+        if let Some(why) = tables.iter().find_map(entry::refused) {
+            return Err(why);
+        }
         let kinds = tables
             .iter()
             .enumerate()
@@ -381,11 +390,21 @@ impl Adapter for Ccda {
             return (records, index);
         };
         let anchors = narrative::Anchors::of(root);
-        let mut statements = entry::found(root);
+        let mut statements = entry::found(root, &self.tables);
         let beside_statements = section::read(root, &statements, &self.codes, &anchors);
         statements.extend(beside_statements.notes);
         let kept = beside_statements.kept;
-        let stated = stated(root, &statements, &kept);
+        let of_every_kind = self
+            .tables
+            .iter()
+            .find(|table| table.kind == "all")
+            .map_or(&[][..], |table| &table.key);
+        let keys: HashMap<&str, &[String]> = self
+            .tables
+            .iter()
+            .filter_map(|table| Some((table.source_type.as_deref()?, &table.key[..])))
+            .collect();
+        let stated = stated(root, &statements, &kept, of_every_kind, &keys);
         let custodian = naming::custodian(root);
         let patients: Vec<&Stated> = stated.iter().filter(|one| one.of.is_none()).collect();
         let patient_scope = match patients.as_slice() {

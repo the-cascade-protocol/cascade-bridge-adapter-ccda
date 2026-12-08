@@ -113,25 +113,23 @@ pub(crate) fn referenced<'a>(element: &Value, ctx: &'a Ctx) -> Option<&'a str> {
 
 /// **narrative.** A statement's own text: the passage of the narrative its first `text` that
 /// reads one references, as lines; else the text written in its first `text` that has no
-/// reference, is not base64 and holds a visible character, as lines. Where the row names an
-/// element as `of`, the text is read from the statement's elements of that name.
+/// reference, is not base64 and holds a visible character, as lines. The row's path gives the
+/// texts together.
 struct Narrative {
     predicate: String,
-    of: String,
 }
 
 impl Narrative {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Narrative {
-            of: row.optional("of").unwrap_or_else(|| "text".to_owned()),
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for Narrative {
-    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let texts = items(member(statement, &self.of));
+    fn apply<'t>(&'t self, texts: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let texts = items(Some(texts));
         let by_reference = texts.iter().find_map(|text| referenced(text, ctx));
         let written = || {
             texts

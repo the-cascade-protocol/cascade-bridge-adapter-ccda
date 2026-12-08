@@ -1,14 +1,21 @@
 # A procedure: a Procedure Activity Procedure, directly in an entry.
 kind: Procedure
-from: { type: procedure }
+from: { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.14 }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - originalText=code/originalText/text()
+  - negationInd=@negationInd
+  - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
 becomes: cascade:MedicalProcedure
 
 rows:
   - { predicate: cascade:patient, rule: patient }
-  - { predicate: cascade:narrativeText, rule: narrative }
+  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { predicate: cascade:procedureName, rule: coded-name, with: { of: code } }
-  - { predicate: cascade:procedureCode, rule: codes, with: { of: code, other: cascade:procedureCodeInOtherSystem } }
+  - { path: "code[]", predicate: cascade:procedureName, rule: coded-name }
+  - { path: "code[]", predicate: cascade:procedureCode, rule: codes, with: { other: cascade:procedureCodeInOtherSystem } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
       with: { map: procedure-statuses, negated: not-done } }
-  - { predicate: cascade:procedureDate, rule: first-time, with: { of: value low, also: high } }
+  - { path: "effectiveTime[]", predicate: cascade:procedureDate, rule: first-time, with: { of: value low, also: high } }

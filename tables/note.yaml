@@ -1,7 +1,14 @@
 # A note: a Note Activity, a section's text that no statement references, or the body of an
 # unstructured document.
 kind: DocumentReference
-from: { type: note }
+from: { type: note, at: act, when: 2.16.840.1.113883.10.20.22.4.202 }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - translationCode=code/translation/@code
+  - translationCodeSystem=code/translation/@codeSystem
+  - authorTime=author/time/@value
 becomes: cascade:ClinicalNoteOrDocument
 
 rows:

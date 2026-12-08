@@ -1,20 +1,29 @@
 # A laboratory result: a Result Observation of a Result Organizer in a Results section.
 kind: Observation
-from: { type: result }
+from: { type: result, at: organizer/component/observation, when: 2.16.840.1.113883.10.20.22.4.2,
+        with: { section: 2.16.840.1.113883.10.20.22.2.3 2.16.840.1.113883.10.20.22.2.3.1, holder: 2.16.840.1.113883.10.20.22.4.1 } }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - value=value/@value
+  - unit=value/@unit
+  - valueCode=value/@code
+  - valueText=value/text()
 becomes: cascade:LaboratoryTestResult
 
 rows:
   - { predicate: cascade:patient, rule: patient }
   - { predicate: dct:identifier, rule: identifiers }
-  - { predicate: cascade:narrativeText, rule: narrative }
+  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { predicate: cascade:testName, rule: coded-name, with: { of: code } }
-  - { predicate: cascade:testCode, rule: codes,
-      with: { of: code, other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
-  - { predicate: cascade:resultInterpretationCode, rule: codes-in, gap: ccda:codeNotCarried,
-      with: { of: interpretationCode, system: 2.16.840.1.113883.5.83 } }
+  - { path: "code[]", predicate: cascade:testName, rule: coded-name }
+  - { path: "code[]", predicate: cascade:testCode, rule: codes,
+      with: { other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
+  - { path: "interpretationCode[]", predicate: cascade:resultInterpretationCode, rule: codes-in, gap: ccda:codeNotCarried,
+      with: { system: 2.16.840.1.113883.5.83 } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:resultStatusNotMapped,
       with: { map: result-statuses } }
-  - { predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low, also: high } }
+  - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low, also: high } }
   - { rule: result-value }
   - { predicate: cascade:referenceRangeText, rule: reference-range }

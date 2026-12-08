@@ -1,6 +1,15 @@
 # Rows every kind of record has.
 kind: all
 
+# What tells a statement with no id from another of its kind, whatever its kind: a name, and the
+# path to an attribute or to an element's own text, `text()`. A step may name in brackets the
+# template its element states. Values in another order, or stated twice, give one key.
+key:
+  - effectiveTime=effectiveTime/@value
+  - effectiveTimelow=effectiveTime/low/@value
+  - effectiveTimehigh=effectiveTime/high/@value
+  - statusCode=statusCode/@code
+
 rows:
   - { rule: source-record-id, predicate: cascade:sourceRecordId, on: record }
   - { rule: how-named }
