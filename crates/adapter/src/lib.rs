@@ -8,7 +8,9 @@ macro_rules! cascade {
     };
 }
 
+mod absent;
 mod allergy;
+mod coded;
 mod condition;
 mod entry;
 mod medication;
@@ -20,6 +22,7 @@ mod patient;
 mod result;
 mod section;
 mod statement;
+mod time;
 
 use cascade_convert::rules::{items, member};
 use cascade_convert::schema::{Xsd, RULE_BROKEN};
@@ -48,6 +51,8 @@ const PREFIXES: [(&str, &str); 6] = [
     ("cascade", "https://ns.cascadeprotocol.org/cascade#"),
     ("ccda", GAPS),
 ];
+/// The white space XML trims.
+pub(crate) const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 pub(crate) const GAPS: &str = "https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#";
 /// The map from a nullFlavor, in lower case, to the reason a value is absent.
 pub(crate) const NULL_FLAVORS: &str = "null-flavors";
@@ -178,6 +183,7 @@ type Schema = (BTreeMap<String, String>, OnceLock<Result<Xsd, String>>);
 /// A rule by its name: one of the adapter's own, else a shared one.
 pub fn rule(name: &str) -> Option<cascade_convert::Make> {
     patient::named(name)
+        .or_else(|| time::named(name))
         .or_else(|| organization::named(name))
         .or_else(|| statement::named(name))
         .or_else(|| narrative::named(name))
@@ -262,10 +268,7 @@ impl Ccda {
                     .into_iter()
                     .flat_map(|(code, labels)| {
                         labels.into_iter().map(move |label| {
-                            format!(
-                                "{code}\n{}",
-                                label.trim_matches(patient::SPACE).to_lowercase()
-                            )
+                            format!("{code}\n{}", label.trim_matches(SPACE).to_lowercase())
                         })
                     })
                     .collect();

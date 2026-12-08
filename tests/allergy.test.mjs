@@ -475,8 +475,28 @@ test("IVL_TS/low/@value written to the second, with an offset, is onsetDate with
   assert.deepEqual(second, ["2019-03-14T09:30:15-05:00^^xsd:dateTime"]);
 });
 
-test("IVL_TS/low/@value written in no time form of the table is no onsetDate", () => {
-  assert.equal(carried(LOW, "2019-03-14", "cascade:onsetDate"), undefined);
+test("IVL_TS/low/@value written in no form of an HL7 time is no onsetDate, and is reported at the value", () => {
+  const dashed = converted(LOW, "2019-03-14");
+  assert.equal(dashed.version["cascade:onsetDate"], undefined);
+  assert.deepEqual(dashed.notes["effectiveTime/low/@value"], { "ccda:timeNotRead": "2019-03-14" });
+});
+
+test("IVL_TS/low/@value naming a month that does not exist is no onsetDate, and is reported at the value", () => {
+  const thirteenth = converted(LOW, "20231301");
+  assert.equal(thirteenth.version["cascade:onsetDate"], undefined);
+  assert.deepEqual(thirteenth.notes["effectiveTime/low/@value"], { "ccda:timeNotRead": "20231301" });
+});
+
+test("IVL_TS/low/@value naming a day that does not exist is no onsetDate, and is reported at the value", () => {
+  const fortyFifth = converted(LOW, "20230145");
+  assert.equal(fortyFifth.version["cascade:onsetDate"], undefined);
+  assert.deepEqual(fortyFifth.notes["effectiveTime/low/@value"], { "ccda:timeNotRead": "20230145" });
+});
+
+test("IVL_TS/@value that is no time is reported, and the low is onsetDate", () => {
+  const odd = converted(ONSET, "20231345");
+  assert.deepEqual(odd.version["cascade:onsetDate"], ["2019-03-14^^xsd:date"]);
+  assert.deepEqual(odd.notes["effectiveTime/@value"], { "ccda:timeNotRead": "20231345" });
 });
 
 test("IVL_TS/high/@value is not an onset", () => {

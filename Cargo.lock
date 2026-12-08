@@ -136,6 +136,7 @@ name = "cascade-adapter-ccda"
 version = "0.1.0"
 dependencies = [
  "cascade-convert",
+ "oxsdatatypes",
  "regex",
  "serde_json",
  "sha2",

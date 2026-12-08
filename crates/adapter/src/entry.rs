@@ -2,6 +2,7 @@
 //! no id from the others.
 
 use crate::naming::attribute;
+use crate::SPACE;
 use cascade_convert::rules::{items, member};
 use cascade_convert::xml;
 use serde_json::Value;
@@ -35,7 +36,6 @@ pub(crate) const MATERIAL_CODE: [&str; 4] = [
     "code",
 ];
 pub(crate) const PROBLEM_STATUS: &str = "2.16.840.1.113883.10.20.22.4.6";
-const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 
 /// A statement of a section that is a record.
 pub(crate) struct Statement<'d> {

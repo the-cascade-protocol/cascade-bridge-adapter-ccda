@@ -1,17 +1,17 @@
 //! The rules the statements of a section share: the patient a statement is about, its codes, its
 //! name, its times and its section's category.
 
+use crate::absent::write_absent;
+use crate::coded::{code_key, read, system_key, system_read, Read};
 use crate::entry::{along, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::referenced;
-use crate::patient::{system_key, write_absent, write_time, SPACE};
-use crate::{codes_of, GAPS, NULL_FLAVORS, NULL_FLAVOR_CODES};
+use crate::time::{read_time, write_time};
+use crate::{codes_of, GAPS, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member};
-use cascade_convert::term::{self, Term};
-use cascade_convert::{CodeSystems, Ctx, Make, Out, Params, Rule};
-use regex::Regex;
+use cascade_convert::term;
+use cascade_convert::{Ctx, Make, Out, Params, Rule};
 use serde_json::Value;
-use std::sync::LazyLock;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -33,68 +33,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "first-amount" => FirstAmount::make,
         "section-category" => SectionCategory::make,
         _ => return None,
-    })
-}
-
-/// The code systems whose codes say why a value is absent: HL7's NullFlavor, and FHIR's
-/// data-absent-reason.
-const SAYING_WHY_ABSENT: [&str; 2] = ["2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"];
-
-static OID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[0-2](\.(0|[1-9][0-9]*))+$").expect("a regular expression"));
-static STARTS_WITH_A_YEAR: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[0-9]{4}").expect("a regular expression"));
-
-/// A code as the key a concept map holds it by: trimmed of the white space around it, in lower
-/// case.
-pub(crate) fn code_key(written: &str) -> String {
-    written.trim_matches(SPACE).to_lowercase()
-}
-
-/// What a code written with a code system is read as.
-pub(crate) enum Read {
-    /// A code, as its IRI where its system has a stem for one, else typed by its system, and
-    /// whether it is an IRI.
-    Carried(Term, bool),
-    /// A reason a value is absent that a list holds, as its IRI.
-    AbsentReason(String),
-    /// A code of a system that says why a value is absent, which no list holds, trimmed.
-    NotListed(String),
-}
-
-/// A code system as written, where it is read: its key, and its URI.
-pub(crate) fn system_read(codes: &CodeSystems, system: &str) -> Option<(String, String)> {
-    let key = system_key(system);
-    let unlisted = format!("urn:oid:{key}");
-    let uri = codes.read(&unlisted)?.to_owned();
-    (uri != unlisted || OID.is_match(&key)).then_some((key, uri))
-}
-
-/// Reads a code and the code system it is written with.
-///
-/// A code is read where, trimmed of white space, it is not empty and its system, trimmed, less
-/// a `urn:oid:` before it and in lower case, is one the adapter lists or an OID: in the listed
-/// system's URI, else in `urn:oid:` and the OID. A code of HL7's NullFlavor or FHIR's
-/// data-absent-reason says why a value is absent, and is no code of what the value would be.
-pub(crate) fn read(codes: &CodeSystems, system: &str, code: &str) -> Option<Read> {
-    let (key, system) = system_read(codes, system)?;
-    let code = code.trim_matches(SPACE);
-    if code.is_empty() {
-        return None;
-    }
-    let iri = codes.code_iri(&system, code);
-    if SAYING_WHY_ABSENT.contains(&key.as_str()) {
-        let stated = iri?;
-        let listed = codes.is_listed(NULL_FLAVOR_CODES, &stated) || codes.is_absent_reason(&stated);
-        return Some(if listed {
-            Read::AbsentReason(stated)
-        } else {
-            Read::NotListed(code.to_owned())
-        });
-    }
-    Some(match iri {
-        Some(iri) => Read::Carried(term::iri(iri), true),
-        None => Read::Carried(term::typed(code, system), false),
     })
 }
 
@@ -437,11 +375,12 @@ impl Rule for CodedName {
 }
 
 /// **first-time.** One time of a statement's `effectiveTime` elements, read from the places the
-/// row's `of` lists, in their order: `value`, the time's own; `low`; `high`. The first place
-/// where a time states a value that starts with a year gives the time, read as `time` reads
-/// one. Where none does, a `nullFlavor` at one of those places that is a NullFlavor code is why
-/// the time is absent. A nullFlavor there, or at a place the row's `also` lists, that is no
-/// such code is reported at the statement.
+/// row's `of` lists, in their order: `value`, the time's own; `low`; `high`. The first value
+/// stated at those places that is a time gives the time, read as `time` reads one, and each
+/// value stated there that is no time is reported at the value, holding it. Where no place
+/// gives a time, a `nullFlavor` at one of those places that is a NullFlavor code is why the
+/// time is absent. A nullFlavor there, or at a place the row's `also` lists, that is no such
+/// code is reported at the statement.
 struct FirstTime {
     predicate: String,
     of: Vec<String>,
@@ -463,28 +402,29 @@ impl FirstTime {
 
 impl Rule for FirstTime {
     fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let times = items(member(statement, "effectiveTime"));
-        let at = |place: &str| -> Vec<&Value> {
+        let at = |place: &str| {
             if place == "value" {
-                times.iter().collect()
+                along(statement, &["effectiveTime"])
             } else {
-                times
-                    .iter()
-                    .flat_map(|time| items(member(time, place)))
-                    .collect()
+                along(statement, &["effectiveTime", place])
             }
         };
-        let written = self.of.iter().find_map(|place| {
-            at(place)
-                .into_iter()
-                .filter_map(|element| attribute(element, "@value"))
-                .find(|value| STARTS_WITH_A_YEAR.is_match(value))
-        });
-        if let Some(written) = written {
-            write_time(&self.predicate, written, out);
+        let mut read = false;
+        for place in &self.of {
+            for (step, element) in at(place) {
+                let Some(written) = attribute(element, "@value") else {
+                    continue;
+                };
+                let at = format!("{step}/@value");
+                let is_time = read_time(written).is_some();
+                if !is_time || !read {
+                    write_time(&self.predicate, written, &at, out);
+                }
+                read = read || is_time;
+            }
         }
         let mut reason = None;
-        for (place, read) in self
+        for (place, is_read) in self
             .of
             .iter()
             .map(|place| (place, true))
@@ -492,10 +432,10 @@ impl Rule for FirstTime {
         {
             for flavor in at(place)
                 .into_iter()
-                .filter_map(|element| attribute(element, "@nullFlavor"))
+                .filter_map(|(_, element)| attribute(element, "@nullFlavor"))
             {
                 match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
-                    Some(listed) if read => reason = reason.or(Some(listed)),
+                    Some(listed) if is_read => reason = reason.or(Some(listed)),
                     Some(_) => {}
                     None => out.refuse(
                         &format!("{GAPS}nullFlavorNotListed"),
@@ -505,7 +445,7 @@ impl Rule for FirstTime {
                 }
             }
         }
-        if let (None, Some(reason)) = (written, reason) {
+        if let (false, Some(reason)) = (read, reason) {
             write_absent(&self.predicate, reason, out);
         }
     }

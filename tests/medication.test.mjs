@@ -143,6 +143,12 @@ test("TS/@value of the author's time of a prescription is prescriptionWrittenDat
   assert.deepEqual(version["cascade:prescriptionWrittenDate"], ["2024-01-10^^xsd:date"]);
 });
 
+test("TS/@value of the author's time of a prescription that is no time is reported at the value", () => {
+  const odd = converted(AUTHOR_TIME, "20241345");
+  assert.equal(odd.version["cascade:prescriptionWrittenDate"], undefined);
+  assert.deepEqual(odd.notes["author/time/@value"], { "ccda:timeNotRead": "20241345" });
+});
+
 test("MedicationActivity/author/time/@nullFlavor of a prescription is why there is no prescriptionWrittenDate", () => {
   const unknown = convert(change(change(source, AUTHOR_TIME, undefined), AUTHOR_FLAVOR, "UNK"), { at });
   assert.deepEqual(unknown.absent, { "cascade:prescriptionWrittenDate": NULL_FLAVOR });

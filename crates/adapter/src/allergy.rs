@@ -1,11 +1,10 @@
 //! The rules of an allergy: its allergen, its type and category, the observations it holds of
 //! its status, criticality and severity, and its reactions.
 
+use crate::coded::{code_key, read, system_key, Read, SNOMED_CT};
 use crate::entry::{each, has_template, said, status_values, Statements};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::patient::system_key;
-use crate::statement::{code_key, read, Read};
 use crate::{codes_of, labels_of, GAPS};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
@@ -26,7 +25,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-const SNOMED_CT: &str = "2.16.840.1.113883.6.96";
 const ACT_CODE: &str = "2.16.840.1.113883.5.6";
 const ALLERGY_CONCERN: &str = "2.16.840.1.113883.10.20.22.4.30";
 pub(crate) const ALLERGY_STATUS: &str = "2.16.840.1.113883.10.20.22.4.28";

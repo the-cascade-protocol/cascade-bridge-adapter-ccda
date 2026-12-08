@@ -134,3 +134,9 @@ test("a death indicator with only a nullFlavor states no death, so nothing is ca
   const flavored = convert(change(unstated, `${PATIENT}/sdtc:deceasedInd/@nullFlavor`, "UNK"), { at });
   assert.equal(flavored.version["cascade:deceased"], undefined);
 });
+
+test("a patient's birthTime that is no time is no dateOfBirth, and is reported at the value", () => {
+  const odd = converted(`${BIRTH}/@value`, "19651345");
+  assert.equal(odd.version["cascade:dateOfBirth"], undefined);
+  assert.deepEqual(odd.notes["patient/birthTime/@value"], { "ccda:timeNotRead": "19651345" });
+});

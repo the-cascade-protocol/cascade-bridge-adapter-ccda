@@ -208,6 +208,12 @@ test("POCD_MT000040.ClinicalDocument/effectiveTime/@value is the noteOrDocumentD
   assert.deepEqual(section.version["cascade:noteOrDocumentDate"], ["2025-07-02T09:00:00Z^^xsd:dateTime"]);
 });
 
+test("a note's author time that is no time is no noteOrDocumentDate, and is reported at the value", () => {
+  const odd = convert(change(source, AUTHOR_VALUE, "20251345"), { at });
+  assert.equal(odd.version["cascade:noteOrDocumentDate"], undefined);
+  assert.deepEqual(odd.notes["author/time/@value"], { "ccda:timeNotRead": "20251345" });
+});
+
 test("a note whose author time states only a nullFlavor has no noteOrDocumentDate", () => {
   const untimed = change(source, AUTHOR_VALUE, undefined);
   const unknown = convert(change(untimed, `${AUTHOR_TIME}/@nullFlavor`, "UNK"), { at });

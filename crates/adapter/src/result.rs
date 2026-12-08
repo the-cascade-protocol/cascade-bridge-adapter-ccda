@@ -1,11 +1,11 @@
 //! The rules of a laboratory result alone: its value, of one of five kinds, and its reference
 //! range.
 
+use crate::absent::write_absent;
+use crate::coded::{code_key, is_coded, read, system_key, type_of, Read, LOINC, SNOMED_CT};
 use crate::entry::{along, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::patient::{system_key, write_absent};
-use crate::statement::{code_key, read, Read};
 use crate::{GAPS, NULL_FLAVORS};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term;
@@ -43,8 +43,7 @@ const COMPARATOR: &str = cascade!("quantityComparator");
 const UCUM_UNIT: &str = cascade!("ucumUnit");
 const XSD_DECIMAL: &str = "http://www.w3.org/2001/XMLSchema#decimal";
 /// The code systems a coded value's code is carried in: SNOMED CT and LOINC.
-const ANSWER_SYSTEMS: [&str; 2] = ["2.16.840.1.113883.6.96", "2.16.840.1.113883.6.1"];
-const CODED_TYPES: [&str; 4] = ["CD", "CE", "CV", "CO"];
+const ANSWER_SYSTEMS: [&str; 2] = [SNOMED_CT, LOINC];
 const NUMBER_TYPES: [&str; 3] = ["PQ", "INT", "REAL"];
 
 /// A part of a value that states a number: the element, and the number as written.
@@ -166,11 +165,11 @@ impl Rule for ResultValue {
             return;
         }
         let written_type = attribute(value, "@xsi:type");
-        let kind = written_type.map_or("", |written| written.rsplit(':').next().unwrap_or(written));
+        let kind = type_of(value);
         let is_number = NUMBER_TYPES.contains(&kind);
         let is_ratio = kind.starts_with("RTO");
         let is_interval = kind == "IVL_PQ";
-        let is_coded = CODED_TYPES.contains(&kind);
+        let is_coded = is_coded(kind);
         let own: Stated = attribute(value, "@value").map(|written| (value, written));
         let numerator = stated(value, "numerator");
         let denominator = stated(value, "denominator");

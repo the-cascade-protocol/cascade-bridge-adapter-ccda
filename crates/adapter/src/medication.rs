@@ -1,12 +1,13 @@
 //! The rules of a medication alone: whether it was prescribed or is on a list of what the
 //! person takes, its drug's name and codes, its sig, and the day a prescription was written.
 
+use crate::absent::write_absent;
+use crate::coded::{code_key, system_read};
 use crate::entry::{along, has_template, said, MATERIAL_CODE};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::patient::{write_absent, write_time, SPACE};
-use crate::statement::{code_key, system_read};
-use crate::{GAPS, NULL_FLAVORS};
+use crate::time::write_time;
+use crate::{GAPS, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -25,7 +26,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 
 const RXNORM: &str = "2.16.840.1.113883.6.88";
 const NDC: &str = "2.16.840.1.113883.6.69";
-const FREE_TEXT_SIG: &str = "2.16.840.1.113883.10.20.22.4.147";
+/// The template of a Medication Free Text Sig.
+pub(crate) const FREE_TEXT_SIG: &str = "2.16.840.1.113883.10.20.22.4.147";
 const MATERIAL: [&str; 3] = [MATERIAL_CODE[0], MATERIAL_CODE[1], MATERIAL_CODE[2]];
 
 /// **prescribed-or-reported.** What the statement's mood says of the medication: one intended,
@@ -210,7 +212,8 @@ impl Rule for Sig {
 }
 
 /// **prescription-written.** The day a prescription was written: the first time an author of
-/// a statement in mood `INT` states, and a `nullFlavor` there is why it is absent. The time an
+/// a statement in mood `INT` states, reported at the value where it is no time, and a
+/// `nullFlavor` there is why it is absent. The time an
 /// author of a listed medication states is when the entry was recorded, not when anything was
 /// prescribed: it is reported at the time's value, holding it.
 struct PrescriptionWritten {
@@ -237,8 +240,8 @@ impl Rule for PrescriptionWritten {
         };
         match attribute(medication, "@moodCode") {
             Some("INT") => {
-                if let Some((_, written)) = stated().next() {
-                    write_time(&self.predicate, written, out);
+                if let Some((step, written)) = stated().next() {
+                    write_time(&self.predicate, written, &format!("{step}/@value"), out);
                     return;
                 }
                 let reason = times

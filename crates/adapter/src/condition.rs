@@ -1,10 +1,9 @@
 //! The rule of a problem alone: its clinical status.
 
+use crate::coded::{code_key, system_key, SNOMED_CT};
 use crate::entry::{status_values, Statements, PROBLEM_STATUS};
 use crate::naming::attribute;
-use crate::patient::{system_key, SPACE};
-use crate::statement::code_key;
-use crate::{labels_of, GAPS};
+use crate::{labels_of, GAPS, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -17,7 +16,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-const SNOMED_CT: &str = "2.16.840.1.113883.6.96";
 /// The map from a problem status, a SNOMED CT code, to a clinical status.
 pub(crate) const PROBLEM_STATUSES: &str = "problem-statuses";
 /// The map from a concern act's status to a clinical status.

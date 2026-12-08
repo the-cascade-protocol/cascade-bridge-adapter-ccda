@@ -2,18 +2,18 @@
 //! statement references, the note an unstructured document's body is, and what of the header
 //! and of the narrative no record carries.
 
+use crate::coded::{is_coded, system_read, type_of};
 use crate::entry::{along, each, has_template, said, Around, Statement, MATERIAL_CODE};
+use crate::medication::FREE_TEXT_SIG;
 use crate::naming::{self, attribute};
 use crate::narrative::{is_visible, lines, on_one_line};
-use crate::patient::{read_time, SPACE};
-use crate::statement::system_read;
+use crate::time::read_time;
+use crate::SPACE;
 use cascade_convert::rules::{items, member};
 use cascade_convert::CodeSystems;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
-const FREE_TEXT_SIG: &str = "2.16.840.1.113883.10.20.22.4.147";
-const CODED_TYPES: [&str; 4] = ["CD", "CE", "CV", "CO"];
 /// The parts of a table or a list that are about its rows or items, and are kept only beside
 /// one.
 const FURNITURE: [&str; 3] = ["caption", "thead", "tfoot"];
@@ -128,9 +128,7 @@ fn read_by_rules<'d>(statement: &Statement<'d>) -> Vec<&'d Value> {
         "result" => {
             read.extend(at(&["code", "originalText"]));
             if let Some(value) = items(member(element, "value")).first() {
-                let kind = attribute(value, "@xsi:type")
-                    .map_or("", |written| written.rsplit(':').next().unwrap_or(written));
-                if CODED_TYPES.contains(&kind) {
+                if is_coded(type_of(value)) {
                     read.extend(items(member(value, "originalText")));
                 }
             }

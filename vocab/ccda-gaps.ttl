@@ -181,6 +181,11 @@ ccda:nullFlavorNotListed a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
 
+ccda:timeNotRead a skos:Concept ;
+  skos:prefLabel "A time is written in no form HL7's TS has, or names a month, a day, an hour, a minute, a second or an offset that does not exist, so it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped .
+
 ccda:absentReasonNotCarried a skos:Concept ;
   skos:prefLabel "A problem's or a procedure's code is stated only in a coding of v3 NullFlavor or FHIR's data-absent-reason that is no code of its system, so no reason the code is absent is carried."@en ;
   skos:inScheme ccda:gaps ;

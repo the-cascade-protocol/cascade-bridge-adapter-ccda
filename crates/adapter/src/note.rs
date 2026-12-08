@@ -1,12 +1,12 @@
 //! The rules of a note. A note is told three ways: a Note Activity, an entry's own act; a
 //! section, whose kept text no statement references; and an unstructured document's body.
 
+use crate::coded::{system_read, LOINC};
 use crate::entry::{along, note_of, said, NoteOf, Statements};
 use crate::naming::{attribute, identifiers};
 use crate::narrative::{is_visible, lines, on_one_line, referenced};
-use crate::patient::{read_time, write_time, SPACE};
-use crate::statement::system_read;
-use crate::GAPS;
+use crate::time::{read_time, write_time};
+use crate::{GAPS, SPACE};
 use cascade_convert::rules::{items, member, text_from_base64};
 use cascade_convert::term;
 use cascade_convert::xml;
@@ -25,7 +25,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-const LOINC: &str = "2.16.840.1.113883.6.1";
 const ATTACHMENT: &str = cascade!("attachment");
 const CONTENT_TYPE: &str = cascade!("attachmentContentType");
 const ATTACHMENT_URL: &str = cascade!("attachmentUrl");
@@ -158,7 +157,8 @@ impl Rule for NoteTitle {
 }
 
 /// **note-date.** When the note was written: the first time an author of a Note Activity
-/// states; for a section and for an unstructured document's body, the document's
+/// states that is a time, and each an author states that is none is reported at the value,
+/// holding it; for a section and for an unstructured document's body, the document's
 /// `effectiveTime`.
 struct NoteDate {
     predicate: String,
@@ -174,17 +174,23 @@ impl NoteDate {
 
 impl Rule for NoteDate {
     fn apply<'t>(&'t self, note: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let of_activity = matches!(told(ctx), Some(NoteOf::Activity));
         let times = match told(ctx) {
             Some(NoteOf::Activity) => along(note, &["author", "time"]),
             Some(_) => along(ctx.record.envelope, &["effectiveTime"]),
             None => Vec::new(),
         };
-        let written = times
-            .iter()
-            .filter_map(|(_, time)| attribute(time, "@value"))
-            .find(|written| read_time(written).is_some());
-        if let Some(written) = written {
-            write_time(&self.predicate, written, out);
+        let mut read = false;
+        for (step, time) in &times {
+            let Some(written) = attribute(time, "@value") else {
+                continue;
+            };
+            let is_time = read_time(written).is_some();
+            // What of the document's own time is no time is reported for the document, once.
+            if (is_time && !read) || (!is_time && of_activity) {
+                write_time(&self.predicate, written, &format!("{step}/@value"), out);
+            }
+            read = read || is_time;
         }
     }
 }

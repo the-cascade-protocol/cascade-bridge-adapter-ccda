@@ -1,6 +1,7 @@
 //! The narrative of a document's sections, and what a statement reads of it by reference.
 
 use crate::naming::attribute;
+use crate::SPACE;
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::xml;
@@ -35,7 +36,6 @@ const BREAKS: [&str; 13] = [
     "thead",
     "tr",
 ];
-const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 
 static VISIBLE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[^\p{Z}\p{Cc}\p{Cf}]").expect("a regular expression"));

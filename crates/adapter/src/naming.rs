@@ -1,6 +1,7 @@
 //! How a statement of a C-CDA document is named: by its id in the custodian's and the patient's
 //! scope, else by the document and where it stands.
 
+use crate::coded::OID;
 use cascade_convert::record_name;
 use cascade_convert::rules::{items, member};
 use regex::Regex;
@@ -14,8 +15,6 @@ const NPI_OID: &str = "2.16.840.1.113883.4.6";
 const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
 const ANY_URI: &str = "urn:ietf:rfc:3986";
 
-static OID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[0-2](\.(0|[1-9][0-9]*))+$").expect("a regular expression"));
 static UUID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
         .expect("a regular expression")
