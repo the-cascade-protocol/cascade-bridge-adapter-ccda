@@ -9,7 +9,7 @@ license = "Apache-2.0"
 repository = "https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda"
 
 [workspace.dependencies]
-cascade-convert = { git = "https://github.com/the-cascade-protocol/cascade-bridge-rs", branch = "spike/table-converter", features = ["xsd"] }
+cascade-convert = { git = "https://github.com/the-cascade-protocol/cascade-bridge-rs", rev = "ba46e55f4dde02c1c5088d40dfabe4dd1e570ade", features = ["xsd"] }
 
 [profile.wasm]
 inherits = "release"

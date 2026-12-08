@@ -156,7 +156,7 @@ dependencies = [
 [[package]]
 name = "cascade-convert"
 version = "0.1.0"
-source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?branch=spike%2Ftable-converter#61eb7060cf7acfa875b909a635448c71c65c12b0"
+source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=ba46e55f4dde02c1c5088d40dfabe4dd1e570ade#ba46e55f4dde02c1c5088d40dfabe4dd1e570ade"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
