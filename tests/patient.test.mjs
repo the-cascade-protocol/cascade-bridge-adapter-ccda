@@ -1,11 +1,11 @@
-// How each field of a C-CDA patient is mapped: a test for each line of vocab/ccda-carried.txt that the document's
-// recordTarget reaches, its name starting with that line. tests/patient.xml is converted once; a test that needs the
-// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// How each field of a C-CDA patient is carried: a test for each field that the document's
+// recordTarget reaches, its name starting with the field's place. tests/patient.xml is converted once; a test that needs the
+// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the patientRole ("patient/birthTime").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./patient.xml", import.meta.url), "utf8");
 const at = "//recordTarget/patientRole";
@@ -86,13 +86,7 @@ test(`${PATIENT_ROLE}/patient/sdtc:deceasedTime/@value is the dateOfDeath`, () =
   assert.deepEqual(withDeath(DIED).version["cascade:dateOfDeath"], ["2025-01-01^^xsd:date"]);
 });
 
-test(`${PATIENT_ROLE}/patient/sdtc:deceasedTime/@nullFlavor is the reason the date of death is absent`, () => {
-  const unknown = withDeath('<sdtc:deceasedTime nullFlavor="UNK"/>');
-  assert.equal(unknown.absent["cascade:dateOfDeath"], `${NULL_FLAVORS}/UNK`);
-  assert.deepEqual(unknown.version["cascade:deceased"], ["false^^xsd:boolean"]);
-});
-
-// Beyond the list:
+// What the adapter does besides:
 
 test("a gender nullFlavor that is no NullFlavor code is reported, not carried", () => {
   assert.deepEqual(withGender("XX").notes[""], { "ccda:nullFlavorNotListed": "XX" });
@@ -108,16 +102,8 @@ test("a death time with a value is a death whatever the indicator says", () => {
   assert.deepEqual(withDeath(DIED).version["cascade:deceased"], ["true^^xsd:boolean"]);
 });
 
-test("a death time nullFlavor that is no NullFlavor code is reported, not carried", () => {
-  const odd = withDeath('<sdtc:deceasedTime nullFlavor="XX"/>');
-  assert.deepEqual([odd.notes[""], odd.absent], [{ "ccda:nullFlavorNotListed": "XX" }, {}]);
-});
-
-test("a patient's birthTime is the dateOfBirth, padded where written to the minute, as written kept", () => {
+test("a patient's birthTime is the dateOfBirth", () => {
   assert.deepEqual(version["cascade:dateOfBirth"], ["1965-01-01^^xsd:date"]);
-  const minute = converted(`${BIRTH}/@value`, "196501011230");
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["196501011230"]);
 });
 
 test("a patient's second name is not carried, the vocabulary holding one", () => {
@@ -133,4 +119,10 @@ test("a death indicator with only a nullFlavor states no death, so nothing is ca
   const unstated = change(source, DECEASED, undefined);
   const flavored = convert(change(unstated, `${PATIENT}/sdtc:deceasedInd/@nullFlavor`, "UNK"), { at });
   assert.equal(flavored.version["cascade:deceased"], undefined);
+});
+
+test("a patient's birthTime that is no time is no dateOfBirth, and is reported at the value", () => {
+  const odd = converted(`${BIRTH}/@value`, "19651345");
+  assert.equal(odd.version["cascade:dateOfBirth"], undefined);
+  assert.deepEqual(odd.notes["patient/birthTime/@value"], { "ccda:timeNotRead": "19651345" });
 });

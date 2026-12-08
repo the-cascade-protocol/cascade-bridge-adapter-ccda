@@ -1,12 +1,12 @@
 // What the adapter reports of a C-CDA's header, which no record carries, and what the header decides about the
 // records of the body. tests/document.xml is converted at its procedure, a statement of the body, since `notes` holds
 // every note of the document; a test that needs the document to differ converts a copy with one place changed.
-// Places are XPath, as `change` and `add` of the Bridge's small-tests.mjs take them, and a note's place is written
+// Places are XPath, as `change` and `add` of small-tests.mjs take them, and a note's place is written
 // from the document element.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";
@@ -82,11 +82,7 @@ test("a document's effectiveTime that states no value is reported with none", ()
   assert.deepEqual(noted(unstated, "effectiveTime"), { "ccda:documentTime": undefined });
 });
 
-// Beyond the list:
-
-test("a document without the US Realm Header template is converted all the same", () => {
-  assert.equal(converted(change(source, `${DOCUMENT}/templateId/@root`, "1.2.3")).record.id, record.id);
-});
+// What the adapter does besides:
 
 test("a setId inside an entry is not read: the entry is named by its id", () => {
   const set = add(source, at, `<setId root="${ENTRY_SCOPE}" extension="set-1"/>`);
@@ -120,6 +116,6 @@ test("a document whose header claims the US Realm Header is detected as a C-CDA"
   assert.equal(converted(source).detected, true);
 });
 
-test("a CDA whose header does not claim the US Realm Header is not detected, though it is converted", () => {
-  assert.equal(converted(change(source, `${DOCUMENT}/templateId/@root`, "1.2.3")).detected, false);
+test("a CDA whose header does not claim the US Realm Header is not read", () => {
+  assert.throws(() => converted(change(source, `${DOCUMENT}/templateId/@root`, "1.2.3")), /does not read this document/);
 });

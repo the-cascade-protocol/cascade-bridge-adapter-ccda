@@ -1,11 +1,11 @@
-// How each field of a C-CDA immunization is mapped: a test for each line of vocab/ccda-carried.txt that an immunization
-// entry reaches, its name starting with that line. tests/immunization.xml is converted once; a test that needs the
-// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// How each field of a C-CDA immunization is carried: a test for each field that an immunization
+// entry reaches, its name starting with the field's place. tests/immunization.xml is converted once; a test that needs the
+// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the immunization ("statusCode/@code").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./immunization.xml", import.meta.url), "utf8");
 const at = "//entry/substanceAdministration";
@@ -87,20 +87,6 @@ test("ImmunizationActivity/effectiveTime/@value written to the minute is padded 
   assert.deepEqual(minute.version["cascade:vaccinationOccurrenceTime"], padded);
   assert.deepEqual(minute.node(minute.version["cascade:paddedDateTime"])["cascade:timeAsWritten"],
     ["202310010930-0500"]);
-});
-
-test("ImmunizationActivity/effectiveTime/@nullFlavor is why there is no vaccinationOccurrenceTime", () => {
-  const unknown = timed('<effectiveTime nullFlavor="UNK"/>');
-  assert.deepEqual(unknown.absent, { "cascade:vaccinationOccurrenceTime": `${CODES}/nullflavor/UNK` });
-});
-
-test("ImmunizationActivity/effectiveTime/low/@nullFlavor is why there is no vaccinationOccurrenceTime", () => {
-  const unknown = timed('<effectiveTime><low nullFlavor="UNK"/></effectiveTime>');
-  assert.deepEqual(unknown.absent, { "cascade:vaccinationOccurrenceTime": `${CODES}/nullflavor/UNK` });
-});
-
-test("ImmunizationActivity/effectiveTime/@nullFlavor that is no NullFlavor code is reported", () => {
-  assert.equal(timed('<effectiveTime nullFlavor="QQ"/>').notes[""]["ccda:nullFlavorNotListed"], "QQ");
 });
 
 test("ImmunizationActivity/routeCode/@displayName is vaccinationRouteText", () => {

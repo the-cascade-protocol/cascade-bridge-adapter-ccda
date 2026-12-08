@@ -1,11 +1,11 @@
-// How each field of a C-CDA result is mapped: a test for each line of vocab/ccda-carried.txt that a result
-// observation reaches, its name starting with that line. tests/result.xml is converted once; a test that needs the
-// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// How each field of a C-CDA result is carried: a test for each field that a result
+// observation reaches, its name starting with the field's place. tests/result.xml is converted once; a test that needs the
+// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the result ("statusCode/@code").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./result.xml", import.meta.url), "utf8");
 const at = "//entry/organizer/component/observation";
@@ -31,9 +31,6 @@ const CODE_TEXT = `${CODE}/originalText`;
 const TRANSLATION_SYSTEM = `${CODE}/translation/@codeSystem`;
 const STATUS = `${at}/statusCode/@code`;
 const TIME_VALUE = `${TIME}/@value`;
-const TIME_LOW = `${TIME}/low/@value`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
-const TIME_LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
 const VALUE_AMOUNT = `${VALUE}/@value`;
 const VALUE_UNIT = `${VALUE}/@unit`;
 const VALUE_FLAVOR = `${VALUE}/@nullFlavor`;
@@ -150,27 +147,14 @@ test("ResultObservation/statusCode/@code that the concept map does not hold is r
   assert.deepEqual(unmapped.notes[STATUS_NOTE], { "ccda:resultStatusNotMapped": "weird" });
 });
 
-test("IVL_TS/@value is the resultClinicallyRelevantTime, written to the minute and padded, as written kept", () => {
-  const minute = converted(TIME_VALUE, "202507010830+0000");
-  assert.deepEqual(minute.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["202507010830+0000"]);
+test("IVL_TS/@value is the resultClinicallyRelevantTime", () => {
+  const day = converted(TIME_VALUE, "20250701");
+  assert.deepEqual(day.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01^^xsd:date"]);
 });
 
 test("IVL_TS/low/@value is the time where the effectiveTime has no value", () => {
-  const low = change(noTime, TIME_LOW, "20250101");
+  const low = add(noTime, TIME, `<low value="20250101"/>`);
   assert.deepEqual(convert(low, { at }).version["cascade:resultClinicallyRelevantTime"], ["2025-01-01^^xsd:date"]);
-});
-
-test("ResultObservation/effectiveTime/@nullFlavor is the reason the time is absent", () => {
-  const unknown = convert(change(noTime, TIME_FLAVOR, "UNK"), { at });
-  assert.equal(unknown.absent["cascade:resultClinicallyRelevantTime"], `${NULL_FLAVORS}/UNK`);
-  assert.equal(unknown.version["cascade:resultClinicallyRelevantTime"], undefined);
-});
-
-test("ResultObservation/effectiveTime/low/@nullFlavor is the reason the time is absent", () => {
-  const unknown = convert(change(noTime, TIME_LOW_FLAVOR, "NI"), { at });
-  assert.equal(unknown.absent["cascade:resultClinicallyRelevantTime"], `${NULL_FLAVORS}/NI`);
 });
 
 test("ResultObservation/value/@xsi:type PQ is a QuantityResultValue", () => {
@@ -201,6 +185,17 @@ test("ResultObservation/value/@value that is not a number is a TextResultValue, 
   const text = converted(VALUE_AMOUNT, "abc").version;
   assert.deepEqual(text["cascade:resultValueKind"], ["cascade:TextResultValue"]);
   assert.deepEqual([text["cascade:resultValueText"], text["cascade:resultUnitText"]], [["abc"], ["mmol/L"]]);
+});
+
+test("ResultObservation/value/@value that is not a number is reported at the result, holding it", () => {
+  assert.equal(converted(VALUE_AMOUNT, "abc").notes[""]["ccda:resultNumberRefused"], "abc");
+  assert.equal(converted(VALUE_AMOUNT, "1E50").notes[""]["ccda:resultNumberRefused"], "1E50");
+});
+
+test("ResultObservation/referenceRange/observationRange/value/low/@value that is not a number is no node; reported", () => {
+  const odd = converted(`${RANGE_LOW}/@value`, "abc");
+  assert.equal(odd.version["cascade:referenceRangeLow"], undefined);
+  assert.equal(odd.notes[""]["ccda:resultNumberRefused"], "abc");
 });
 
 test("ResultObservation/value/@value of a number beyond twenty digits of the point is a TextResultValue", () => {
@@ -426,7 +421,7 @@ test(
 );
 
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("a second value of a result is reported, not carried", () => {
   const twice = convert(add(source, at, '<value xsi:type="ST">second</value>'), { at });

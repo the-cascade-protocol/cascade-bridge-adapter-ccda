@@ -1,0 +1,939 @@
+//! The rules the statements of a section share: the patient a statement is about, its codes, its
+//! name, its times and its section's category.
+
+use crate::absent::write_absent;
+use crate::coded::{code_key, key_in, read, system_key, system_read, Read};
+use crate::entry::{along, descendants, said, Statements};
+use crate::naming::attribute;
+use crate::narrative::{on_one_line, referenced};
+use crate::time::{read_time, write_time};
+use crate::{codes_of, NULL_FLAVORS, SPACE};
+use cascade_convert::rules::{items, member};
+use cascade_convert::term;
+use cascade_convert::{Ctx, Make, Out, Params, Rule};
+use serde_json::Value;
+
+pub(crate) fn named(name: &str) -> Option<Make> {
+    Some(match name {
+        "patient" => Patient::make,
+        "how-named" => HowNamed::make,
+        "beside-records" => BesideRecords::make,
+        "constant" => Constant::make,
+        "references-reading-nothing" => ReferencesReadingNothing::make,
+        "codes" => Codes::make,
+        "coded-name" => CodedName::make,
+        "codes-among" => CodesAmong::make,
+        "first-mapped" => FirstMapped::make,
+        "codes-not-mapped" => CodesNotMapped::make,
+        "first-passage" => FirstPassage::make,
+        "first-time" => FirstTime::make,
+        "workflow-status" => WorkflowStatus::make,
+        "first-said" => FirstSaid::make,
+        "members" => Members::make,
+        "first-code-in" => FirstCodeIn::make,
+        "codes-in" => FirstCodeIn::make_every,
+        "first-amount" => FirstAmount::make,
+        "section-category" => SectionCategory::make,
+        _ => return None,
+    })
+}
+
+/// **patient.** The record of the patient the document is about, where it is about one and no
+/// more: with two, which one a statement is about is not stated.
+struct Patient {
+    predicate: String,
+}
+
+impl Patient {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Patient {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for Patient {
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let patient = ctx
+            .index
+            .kept::<Statements>()
+            .and_then(|statements| statements.patient.as_deref());
+        if let Some(patient) = patient {
+            out.write(&self.predicate, term::iri(patient));
+        }
+    }
+}
+
+/// **how-named.** What a record's name does not say of it, reported at the record.
+///
+/// A record whose id is another's of the document with other content is named by the document:
+/// the source broke its own id. It is reported, holding the id. Else a record of a document
+/// that does not state the custodian's scope and the scope of one patient is named by the
+/// document, and is reported, holding its kind.
+///
+/// A record that is no patient, in a document about no patient or about several, is about a
+/// patient the document does not state: it is reported, holding how many patients there are.
+struct HowNamed;
+
+impl HowNamed {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["id-repeated", "scope", "patient"])?;
+        Ok(Box::new(HowNamed))
+    }
+}
+
+impl Rule for HowNamed {
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(statements) = ctx.index.kept::<Statements>() else {
+            return;
+        };
+        let Some(named) = statements.named.get(&ctx.record.step) else {
+            return;
+        };
+        if let Some(id) = &named.repeated {
+            out.refuse(out.gap("id-repeated"), "", Some(term::text(id.as_str())));
+        } else if !statements.in_scope {
+            out.refuse(out.gap("scope"), "", Some(term::text(named.kind.as_str())));
+        }
+        if named.kind != "Patient" && statements.patients != 1 {
+            out.refuse(
+                out.gap("patient"),
+                "",
+                Some(term::typed(
+                    statements.patients.to_string(),
+                    "http://www.w3.org/2001/XMLSchema#integer",
+                )),
+            );
+        }
+    }
+}
+
+/// **beside-records.** What a document says that no record carries, of its header and of its
+/// sections' text, as `section::read` finds it: reported once, by the document's first record,
+/// each at its own place from the document element.
+struct BesideRecords;
+
+impl BesideRecords {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(BesideRecords))
+    }
+}
+
+impl Rule for BesideRecords {
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(statements) = ctx.index.kept::<Statements>() else {
+            return;
+        };
+        if statements.first.as_deref() != Some(ctx.record.step.as_str()) {
+            return;
+        }
+        for beside in &statements.beside {
+            out.refuse_beside(
+                out.gap(beside.gap),
+                &beside.at,
+                beside.holding.as_deref().map(term::text),
+            );
+        }
+    }
+}
+
+/// **constant.** The row's `value`, whatever the record states.
+struct Constant {
+    predicate: String,
+    value: String,
+}
+
+impl Constant {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Constant {
+            value: row.text("value")?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for Constant {
+    fn apply<'t>(&'t self, _: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        out.write(&self.predicate, term::text(self.value.as_str()));
+    }
+}
+
+/// **references-reading-nothing.** A reference anywhere in a statement's entry through which
+/// nothing is read, one that names no element of the narrative or an element holding no
+/// visible character, is reported at the entry, holding the reference as written. An entry
+/// reports each once, from the first of its statements that is a record.
+struct ReferencesReadingNothing {
+    gap: String,
+}
+
+impl ReferencesReadingNothing {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(ReferencesReadingNothing { gap: row.gap()? }))
+    }
+}
+
+impl Rule for ReferencesReadingNothing {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let around = ctx
+            .index
+            .kept::<Statements>()
+            .and_then(|statements| statements.around.get(&ctx.record.step))
+            .filter(|around| around.first_of_entry);
+        let (Some(around), Some(anchors)) = (around, ctx.index.kept::<crate::narrative::Anchors>())
+        else {
+            return;
+        };
+        let Some(entry) = ctx.record.envelope.pointer(&around.entry) else {
+            return;
+        };
+        let mut written: Vec<&str> = descendants("entry", entry)
+            .into_iter()
+            .filter(|(name, _)| *name == "reference")
+            .filter_map(|(_, reference)| attribute(reference, "@value"))
+            .collect();
+        written.sort_unstable();
+        written.dedup();
+        for reference in written {
+            if anchors.passage(reference).is_none() {
+                out.refuse_beside(&self.gap, &around.entry, Some(term::text(reference)));
+            }
+        }
+    }
+}
+
+/// The elements of a list a row's path gives, each with its step from the statement.
+fn listed<'v>(list: &'v Value, pointer: &str) -> Vec<(String, &'v Value)> {
+    items(Some(list))
+        .iter()
+        .enumerate()
+        .map(|(at, element)| (format!("{pointer}/{at}"), element))
+        .collect()
+}
+
+/// **codes.** Every code of a statement's coded elements and their translations: its `value`
+/// elements, else the elements at the row's `of`.
+///
+/// A code read as an IRI is the row's predicate; one typed by its system is the row's `other`.
+/// Where the row's `only` lists code systems by their OIDs, a code of any other system is the
+/// row's `other`, typed by its system.
+/// A code or a code system written with no code that is read, a code with no system, a system
+/// with no code or a system that is neither listed nor an OID, is reported at the statement,
+/// holding the system, else the code.
+///
+/// A reason the value is absent, a code of a system that says why or a `nullFlavor` of a value,
+/// is why the predicate has no value where no code is carried, and beside a code is dropped. A
+/// code of such a system that no list holds is reported at the code where no code is carried,
+/// and a nullFlavor that is no NullFlavor code at the statement.
+struct Codes {
+    predicate: String,
+    other: String,
+    only: Vec<String>,
+}
+
+impl Codes {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Codes {
+            other: row
+                .optional_iri("other")
+                .ok_or("codes: the row names no `other`")?,
+            only: row
+                .optional("only")
+                .map(|only| only.split(' ').map(str::to_owned).collect())
+                .unwrap_or_default(),
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for Codes {
+    reads!(
+        "@code",
+        "@codeSystem",
+        "@nullFlavor",
+        "translation/@code",
+        "translation/@codeSystem"
+    );
+
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let mut carried = false;
+        let mut reasons: Vec<String> = Vec::new();
+        let mut not_listed: Vec<(String, String)> = Vec::new();
+        for (value_step, value) in listed(list, at) {
+            if let Some(flavor) = attribute(value, "@nullFlavor") {
+                match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
+                    Some(reason) => reasons.push(reason.to_owned()),
+                    None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),
+                }
+            }
+            let translations = items(member(value, "translation"))
+                .iter()
+                .enumerate()
+                .map(|(at, translation)| (format!("{value_step}/translation/{at}"), translation));
+            for (step, coding) in std::iter::once((value_step.clone(), value)).chain(translations) {
+                let code = attribute(coding, "@code");
+                let system = attribute(coding, "@codeSystem");
+                let read = match (system, code) {
+                    (Some(system), Some(code)) => read(ctx.codes, system, code),
+                    _ => None,
+                };
+                match read {
+                    Some(Read::Carried(term, is_iri)) => {
+                        carried = true;
+                        let key = system.map(system_key).unwrap_or_default();
+                        let typed = system
+                            .and_then(|system| system_read(ctx.codes, system))
+                            .zip(code);
+                        if !is_iri {
+                            out.write(&self.other, term);
+                        } else if self.only.is_empty() || self.only.contains(&key) {
+                            out.write(&self.predicate, term);
+                        } else if let Some(((_, uri), code)) = typed {
+                            out.write(&self.other, term::typed(code.trim_matches(SPACE), uri));
+                        }
+                    }
+                    Some(Read::AbsentReason(reason)) => reasons.push(reason),
+                    Some(Read::NotListed(code)) => not_listed.push((format!("{step}/@code"), code)),
+                    None => {
+                        if let Some(stated) = system.or(code) {
+                            out.refuse(out.gap("code"), "", Some(term::text(stated)));
+                        }
+                    }
+                }
+            }
+        }
+        if carried {
+            return;
+        }
+        for reason in reasons {
+            write_absent(&self.predicate, &reason, out);
+        }
+        for (at, code) in not_listed {
+            out.refuse(out.gap("absent-reason"), &at, Some(term::text(code)));
+        }
+    }
+}
+
+/// The things a row's path gives: a list's items, or the one thing.
+fn each_of(given: &Value) -> Vec<&Value> {
+    match given {
+        Value::Array(items) => items.iter().collect(),
+        one => vec![one],
+    }
+}
+
+/// A path a rule makes from what its row gives it, kept as long as the adapter is: what a rule
+/// reads it says by paths it lends.
+fn kept(path: String) -> &'static str {
+    Box::leak(path.into_boxed_str())
+}
+
+/// **coded-name.** What a coded thing is called. The row's path gives the things that hold a
+/// code, the statement itself where the row names no path. The row's `code` names the coded
+/// element of each, `code` where the row names none, and the row's `name` an element of each
+/// that names it in words, where the source has one. The row's `last` names an element of a
+/// code that states the code another way, a `translation`, where what that is called is a name
+/// too.
+///
+/// It is read in this order: the passage of the narrative the first `originalText` of a code
+/// that reads one references, on one line; the first text written in a code's `originalText`;
+/// the first text written in a `name`; the first `displayName` of a code; the first
+/// `displayName` of a code's `last`.
+struct CodedName {
+    predicate: String,
+    code: String,
+    name: Option<String>,
+    last: Option<String>,
+    reads: Vec<&'static str>,
+}
+
+impl CodedName {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let code = row.optional("code").unwrap_or_else(|| "code".to_owned());
+        let name = row.optional("name");
+        let last = row.optional("last");
+        let mut reads = vec![
+            kept(format!("{code}/originalText")),
+            kept(format!("{code}/@displayName")),
+        ];
+        reads.extend(name.clone().map(kept));
+        reads.extend(
+            last.iter()
+                .map(|last| kept(format!("{code}/{last}/@displayName"))),
+        );
+        Ok(Box::new(CodedName {
+            code,
+            name,
+            last,
+            reads,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for CodedName {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&self.reads)
+    }
+
+    fn apply<'t>(&'t self, holders: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let holders = each_of(holders);
+        let codes = || {
+            holders
+                .iter()
+                .flat_map(|holder| items(member(holder, &self.code)))
+        };
+        let originals = || codes().flat_map(|code| items(member(code, "originalText")));
+        let text = |element: &Value| said(element).next().map(str::to_owned);
+        let display = |coded: &Value| attribute(coded, "@displayName").map(str::to_owned);
+        let named = || {
+            let name = self.name.as_deref()?;
+            holders
+                .iter()
+                .flat_map(|holder| items(member(holder, name)))
+                .find_map(text)
+        };
+        let name = originals()
+            .find_map(|original| referenced(original, ctx))
+            .map(on_one_line)
+            .or_else(|| originals().find_map(text))
+            .or_else(named)
+            .or_else(|| codes().find_map(display))
+            .or_else(|| {
+                let last = self.last.as_deref()?;
+                codes()
+                    .flat_map(|code| items(member(code, last)))
+                    .find_map(display)
+            });
+        if let Some(name) = name {
+            out.write(&self.predicate, term::text(name));
+        }
+    }
+}
+
+/// **codes-among.** Each code of the coded elements the row's path gives, and of their
+/// translations, that is read and is written in one of the code systems the row's `systems`
+/// lists by their OIDs. A code in another system is reported at the statement, holding its
+/// code system, and so is a code of blanks, as a code not carried.
+struct CodesAmong {
+    predicate: String,
+    systems: Vec<String>,
+}
+
+impl CodesAmong {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["code", "code-system"])?;
+        Ok(Box::new(CodesAmong {
+            systems: row
+                .text("systems")?
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect(),
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for CodesAmong {
+    reads!(
+        "@code",
+        "@codeSystem",
+        "translation/@code",
+        "translation/@codeSystem"
+    );
+
+    fn apply<'t>(&'t self, coded: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let codings = items(Some(coded))
+            .iter()
+            .flat_map(|coded| std::iter::once(coded).chain(items(member(coded, "translation"))));
+        for coding in codings {
+            let (Some(system), Some(code)) =
+                (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
+            else {
+                continue;
+            };
+            let among = self.systems.contains(&system_key(system));
+            match read(ctx.codes, system, code).filter(|_| among) {
+                Some(Read::Carried(term, _)) => out.write(&self.predicate, term),
+                _ => {
+                    let gap = if code_key(code).is_empty() {
+                        out.gap("code")
+                    } else {
+                        out.gap("code-system")
+                    };
+                    out.refuse(gap, "", Some(term::text(system)));
+                }
+            }
+        }
+    }
+}
+
+/// **first-mapped.** What the row's `map` reads a code as: the first it holds of the codes that
+/// the coded elements at the row's path state in the row's `system`, a code system's OID.
+struct FirstMapped {
+    predicate: String,
+    map: String,
+    system: String,
+}
+
+impl FirstMapped {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstMapped {
+            map: row.text("map")?,
+            system: row.text("system")?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstMapped {
+    reads!("@code", "@codeSystem");
+
+    fn apply<'t>(&'t self, coded: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let read = items(Some(coded))
+            .iter()
+            .filter_map(|coded| key_in(coded, &self.system))
+            .find_map(|key| ctx.codes.mapped(&self.map, &key));
+        if let Some(read) = read {
+            out.write(&self.predicate, term::text(read));
+        }
+    }
+}
+
+/// **codes-not-mapped.** A code of the coded elements at the row's path that is no code in the
+/// row's `system` that one of the row's `maps` holds is reported at the code, holding it.
+struct CodesNotMapped {
+    gap: String,
+    maps: Vec<String>,
+    system: String,
+}
+
+impl CodesNotMapped {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(CodesNotMapped {
+            maps: row
+                .text("maps")?
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect(),
+            system: row.text("system")?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for CodesNotMapped {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, coded: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        for (at, value) in items(Some(coded)).iter().enumerate() {
+            let Some(code) = attribute(value, "@code") else {
+                continue;
+            };
+            let held = key_in(value, &self.system).is_some_and(|key| {
+                self.maps
+                    .iter()
+                    .any(|map| ctx.codes.is_listed(&codes_of(map), &key))
+            });
+            if !held {
+                out.refuse(
+                    &self.gap,
+                    &format!("{pointer}/{at}/@code"),
+                    Some(term::text(code)),
+                );
+            }
+        }
+    }
+}
+
+/// **first-passage.** Of the texts the row's path gives: the passage of the narrative the
+/// first that reads one references, on one line; else the first text written in one.
+struct FirstPassage {
+    predicate: String,
+}
+
+impl FirstPassage {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstPassage {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstPassage {
+    fn apply<'t>(&'t self, texts: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let texts = items(Some(texts));
+        let text = texts
+            .iter()
+            .find_map(|text| referenced(text, ctx))
+            .map(on_one_line)
+            .or_else(|| {
+                texts
+                    .iter()
+                    .find_map(|text| said(text).next().map(str::to_owned))
+            });
+        if let Some(text) = text {
+            out.write(&self.predicate, term::text(text));
+        }
+    }
+}
+
+/// **first-time.** One time of a statement's `effectiveTime` elements, read from the places the
+/// row's `of` lists, in their order: `value`, the time's own; `low`; `high`. The first value
+/// stated at those places that is a time gives the time, read as `time` reads one, and each
+/// value stated there that is no time is reported at the value, holding it. Where no place
+/// gives a time, a `nullFlavor` at one of those places that is a NullFlavor code is why the
+/// time is absent. A nullFlavor there, or at a place the row's `also` lists, that is no such
+/// code is reported at the statement.
+struct FirstTime {
+    predicate: String,
+    of: Vec<String>,
+    also: Vec<String>,
+    /// What the rule reads of a time: the value and the nullFlavor at each place of `of`, and
+    /// the nullFlavor at each of `also`.
+    reads: Vec<&'static str>,
+}
+
+impl FirstTime {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let of: Vec<String> = row.text("of")?.split(' ').map(str::to_owned).collect();
+        let also: Vec<String> = row
+            .optional("also")
+            .map(|also| also.split(' ').map(str::to_owned).collect())
+            .unwrap_or_default();
+        let mut reads = Vec::new();
+        for place in &of {
+            reads.extend(match place.as_str() {
+                "value" => ["@value", "@nullFlavor"],
+                "low" => ["low/@value", "low/@nullFlavor"],
+                "high" => ["high/@value", "high/@nullFlavor"],
+                other => return Err(format!("first-time reads value, low or high, not {other}")),
+            });
+        }
+        for place in &also {
+            reads.push(match place.as_str() {
+                "value" => "@nullFlavor",
+                "low" => "low/@nullFlavor",
+                "high" => "high/@nullFlavor",
+                other => return Err(format!("first-time reads value, low or high, not {other}")),
+            });
+        }
+        Ok(Box::new(FirstTime {
+            of,
+            also,
+            reads,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstTime {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&self.reads)
+    }
+
+    fn apply<'t>(&'t self, times: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let at = |place: &str| -> Vec<(String, &Value)> {
+            let times = listed(times, pointer);
+            if place == "value" {
+                return times;
+            }
+            times
+                .into_iter()
+                .flat_map(|(step, time)| {
+                    along(time, &[place])
+                        .into_iter()
+                        .map(move |(within, held)| (format!("{step}{within}"), held))
+                })
+                .collect()
+        };
+        let mut read = false;
+        for place in &self.of {
+            for (step, element) in at(place) {
+                let Some(written) = attribute(element, "@value") else {
+                    continue;
+                };
+                let at = format!("{step}/@value");
+                let is_time = read_time(written).is_some();
+                if !is_time || !read {
+                    write_time(&self.predicate, written, &at, out);
+                }
+                read = read || is_time;
+            }
+        }
+        let mut reason = None;
+        for (place, is_read) in self
+            .of
+            .iter()
+            .map(|place| (place, true))
+            .chain(self.also.iter().map(|place| (place, false)))
+        {
+            for flavor in at(place)
+                .into_iter()
+                .filter_map(|(_, element)| attribute(element, "@nullFlavor"))
+            {
+                match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
+                    Some(listed) if is_read => reason = reason.or(Some(listed)),
+                    Some(_) => {}
+                    None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),
+                }
+            }
+        }
+        if let (false, Some(reason)) = (read, reason) {
+            write_absent(&self.predicate, reason, out);
+        }
+    }
+}
+
+/// **workflow-status.** How far what a statement describes has got. Where the row names a
+/// status as `negated`, a statement whose `negationInd` is `true` has that status, whatever
+/// its own says. Else it is the first `statusCode` the row's `map` reads, and a status the map
+/// does not hold is reported at the status's code, holding it.
+struct WorkflowStatus {
+    predicate: String,
+    gap: String,
+    map: String,
+    negated: Option<String>,
+    /// What the rule reads of a statement: its status, and its negation where the row names one.
+    reads: &'static [&'static str],
+}
+
+impl WorkflowStatus {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let negated = row.optional("negated");
+        Ok(Box::new(WorkflowStatus {
+            reads: match negated {
+                Some(_) => &["statusCode/@code", "@negationInd"],
+                None => &["statusCode/@code"],
+            },
+            negated,
+            map: row.text("map")?,
+            gap: row.gap()?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for WorkflowStatus {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(self.reads)
+    }
+
+    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let negated = attribute(statement, "@negationInd") == Some("true");
+        if let Some(status) = self.negated.as_deref().filter(|_| negated) {
+            out.write(&self.predicate, term::text(status));
+            return;
+        }
+        let mut read = None;
+        for (step, status) in along(statement, &["statusCode"]) {
+            let Some(code) = attribute(status, "@code") else {
+                continue;
+            };
+            let key = code_key(code);
+            read = read.or_else(|| ctx.codes.mapped(&self.map, &key));
+            if !ctx.codes.is_listed(&codes_of(&self.map), &key) {
+                out.refuse(&self.gap, &format!("{step}/@code"), Some(term::text(code)));
+            }
+        }
+        if let Some(status) = read {
+            out.write(&self.predicate, term::text(status));
+        }
+    }
+}
+
+/// **members.** The record of each statement at the row's `of` that is a record.
+struct Members {
+    predicate: String,
+}
+
+impl Members {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Members {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for Members {
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(statements) = ctx.index.kept::<Statements>() else {
+            return;
+        };
+        for (step, _) in listed(list, at) {
+            let step = format!("{}{step}", ctx.record.step);
+            if let Some(record) = statements.records.get(&step) {
+                out.write(&self.predicate, term::iri(record.as_str()));
+            }
+        }
+    }
+}
+
+/// **first-said.** The first text of what the row's path gives that is more than white space:
+/// the text written in an element, or an attribute's value.
+struct FirstSaid {
+    predicate: String,
+}
+
+impl FirstSaid {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstSaid {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstSaid {
+    fn apply<'t>(&'t self, list: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = items(Some(list)).iter().find_map(|held| match held {
+            Value::String(written) => {
+                Some(written.as_str()).filter(|written| !written.trim_matches(SPACE).is_empty())
+            }
+            element => said(element).next(),
+        });
+        if let Some(first) = first {
+            out.write(&self.predicate, term::text(first));
+        }
+    }
+}
+
+/// **first-code-in.** The first code in the row's `system`, a code system's OID, of the coded
+/// elements at the row's `of`, else of their translations. Every other code or code system
+/// they and their translations state is reported at the statement, holding the system, else
+/// the code.
+///
+/// **codes-in.** The same, and every code in the system is carried, not the first alone.
+struct FirstCodeIn {
+    predicate: String,
+    gap: String,
+    system: String,
+    every: bool,
+}
+
+impl FirstCodeIn {
+    fn make_every(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstCodeIn {
+            every: true,
+            system: row.text("system")?,
+            gap: row.gap()?,
+            predicate: row.predicate()?,
+        }))
+    }
+
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstCodeIn {
+            every: false,
+            system: row.text("system")?,
+            gap: row.gap()?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstCodeIn {
+    reads!(
+        "@code",
+        "@codeSystem",
+        "translation/@code",
+        "translation/@codeSystem"
+    );
+
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let coded = listed(list, at);
+        let translations = coded
+            .iter()
+            .flat_map(|(_, code)| items(member(code, "translation")));
+        let mut first = None;
+        for coding in coded.iter().map(|(_, code)| *code).chain(translations) {
+            let code = attribute(coding, "@code");
+            let system = attribute(coding, "@codeSystem");
+            let read = match (system, code) {
+                (Some(system), Some(code)) if system_key(system) == self.system => {
+                    read(ctx.codes, system, code)
+                }
+                _ => None,
+            };
+            match read {
+                Some(Read::Carried(term, _)) if self.every => out.write(&self.predicate, term),
+                Some(Read::Carried(term, _)) => first = first.or(Some(term)),
+                _ => {
+                    if let Some(stated) = system.or(code) {
+                        out.refuse(&self.gap, "", Some(term::text(stated)));
+                    }
+                }
+            }
+        }
+        if let Some(first) = first {
+            out.write(&self.predicate, first);
+        }
+    }
+}
+
+/// **first-amount.** The first amount at the row's `of` that states a value, as text: its
+/// value, then a space and its unit where it has one.
+struct FirstAmount {
+    predicate: String,
+}
+
+impl FirstAmount {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstAmount {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstAmount {
+    reads!("@value", "@unit");
+
+    fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = listed(list, at)
+            .into_iter()
+            .find_map(|(_, amount)| Some((attribute(amount, "@value")?, amount)));
+        if let Some((value, amount)) = first {
+            let text = match attribute(amount, "@unit") {
+                Some(unit) => format!("{value} {unit}"),
+                None => value.to_owned(),
+            };
+            out.write(&self.predicate, term::text(text));
+        }
+    }
+}
+
+/// **section-category.** What the statement's section is, by each code the section states: the
+/// category the row's `map` gives the code.
+struct SectionCategory {
+    predicate: String,
+    map: String,
+}
+
+impl SectionCategory {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(SectionCategory {
+            map: row.text("map")?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for SectionCategory {
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let section = ctx
+            .index
+            .kept::<Statements>()
+            .and_then(|statements| statements.around.get(&ctx.record.step))
+            .and_then(|around| ctx.record.envelope.pointer(&around.section));
+        for code in items(section.and_then(|section| member(section, "code"))) {
+            let category = attribute(code, "@code")
+                .and_then(|code| ctx.codes.mapped(&self.map, &code_key(code)));
+            if let Some(category) = category {
+                out.write(&self.predicate, term::text(category));
+            }
+        }
+    }
+}

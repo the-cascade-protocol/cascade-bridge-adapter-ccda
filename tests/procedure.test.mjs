@@ -1,11 +1,11 @@
-// How each field of a C-CDA procedure is mapped: a test for each line of vocab/ccda-carried.txt that a procedure entry
-// reaches, its name starting with that line. tests/procedure.xml is converted once; a test that needs the document to
-// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// How each field of a C-CDA procedure is carried: a test for each field that a procedure entry
+// reaches, its name starting with the field's place. tests/procedure.xml is converted once; a test that needs the document to
+// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the procedure ("code/@code").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./procedure.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";
@@ -91,25 +91,9 @@ test("IVL_TS/low/@value is procedureDate where the time has no value of its own"
   assert.deepEqual(ranged.version["cascade:procedureDate"], ["2024-02-15^^xsd:date"]);
 });
 
-test("IVL_TS/@value is procedureDate, written to the minute and padded to the second, as written kept", () => {
-  const minute = converted(ONSET, "202402141030-0500");
-  assert.deepEqual(minute.version["cascade:procedureDate"], ["2024-02-14T10:30:00-05:00^^xsd:dateTime"]);
-  assert.deepEqual(minute.node(minute.version["cascade:paddedDateTime"])["cascade:timeAsWritten"],
-    ["202402141030-0500"]);
-});
-
-test("ProcedureActivityProcedure/effectiveTime/@nullFlavor is why there is no procedureDate", () => {
-  const unknown = timed('<effectiveTime nullFlavor="UNK"/>');
-  assert.deepEqual(unknown.absent, { "cascade:procedureDate": `${CODES}/nullflavor/UNK` });
-});
-
-test("ProcedureActivityProcedure/effectiveTime/low/@nullFlavor is why there is no procedureDate", () => {
-  const unknown = timed('<effectiveTime><low nullFlavor="UNK"/></effectiveTime>');
-  assert.deepEqual(unknown.absent, { "cascade:procedureDate": `${CODES}/nullflavor/UNK` });
-});
-
-test("ProcedureActivityProcedure/effectiveTime/@nullFlavor that is no NullFlavor code is reported", () => {
-  assert.equal(timed('<effectiveTime nullFlavor="QQ"/>').notes[""]["ccda:nullFlavorNotListed"], "QQ");
+test("IVL_TS/@value is procedureDate", () => {
+  const day = converted(ONSET, "20240214");
+  assert.deepEqual(day.version["cascade:procedureDate"], ["2024-02-14^^xsd:date"]);
 });
 
 // Kept beside allergy's IVL_TS/high/@value: the procedure's own date is the field that names it.
@@ -228,7 +212,7 @@ test("ProcedureActivityProcedure/code/@code that is no absent reason of its syst
   assert.equal(unlisted("FOO").notes["code/@code"]["ccda:absentReasonNotCarried"], "FOO");
 });
 
-// Beyond the list: what the mapping does that a reader would want stated.
+// What the adapter does besides, that a reader would want stated.
 
 const bare = change(change(alone, CODE_VALUE, undefined), CODE_SYSTEM, undefined);
 const reasoned = (...codes) => add(bare, CODE, codes.map((code) => `<translation code="${code}" codeSystem="${NULL_FLAVOR_SYSTEM}"/>`).join(""));

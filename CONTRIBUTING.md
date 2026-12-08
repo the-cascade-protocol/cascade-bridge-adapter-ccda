@@ -1,63 +1,32 @@
 # Contributing to cascade-bridge-adapter-ccda
 
-[`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the
-rules a change here follows; read it before you change a mapping, a fixture or the manifest.
+[`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the rules a change here follows.
 
-Where the [Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec) or
-[cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary) is silent or wrong, the fix is a pull
-request there, not a copy or a new term here.
+Where [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary) is silent or wrong, the fix is a
+pull request there, not a new term here.
 
 Report a security problem privately, by email to contact@cascadeprotocol.org, never in a public issue.
 
-## Set up
+## Run the checks
 
-The naming rules in `in/sparql/` are copied from cascade-vocabulary, so some checks read it as a sibling folder: clone
-[cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary) beside this repository, as
-[`in/CLAUDE.md`](in/CLAUDE.md) says the compatibility check does.
-
-## Run a Bridge
-
-A Bridge converts a document and judges the fixtures. [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs)
-is the first `compatibility.json` names, and every merge to it publishes a build as a `build-<commit>` release. Its Node
-host runs the same on Linux, macOS and Windows, with no Docker and no Rust. You need Node 24 or newer and the
-[GitHub CLI](https://cli.github.com/) signed in (`gh auth login`). In a POSIX shell (Git Bash on Windows), in the folder
-that holds your clone:
+You need git, Node.js 24 or newer, and Rust through `rustup`; [`rust-toolchain.toml`](rust-toolchain.toml) pins the
+Rust version, its components and the WebAssembly target.
 
 ```sh
-mkdir cascade-bridge-rs && cd cascade-bridge-rs && git init -q
-tag=$(gh release list -R the-cascade-protocol/cascade-bridge-rs -L 1 --json tagName -q '.[0].tagName')
-git fetch -q --depth 1 https://github.com/the-cascade-protocol/cascade-bridge-rs "${tag#build-}"
-git checkout -q FETCH_HEAD
-gh release download "$tag" -R the-cascade-protocol/cascade-bridge-rs -p cascade-bridge.tgz
-mkdir -p package/dist && tar -xzf cascade-bridge.tgz --strip-components=1 -C package/dist
-(cd hosts/node && npm ci --ignore-scripts --no-audit --no-fund)
-bridge_dir=$(pwd -W 2>/dev/null || pwd)
-bridge() { node "$bridge_dir/hosts/node/cascade-bridge.mjs" "$@"; }
-cd ..
+sh adapter.sh check
 ```
 
-The folder is named as the repository, beside your clone, because that is where the small tests look for it. `bridge` is
-a shell function, so it lasts for the shell: define it again in a new one, and repeat the steps to take a newer build.
+It checks the format and the lints, runs the Rust tests, builds the module into `dist/` and runs the small tests on it, and holds the native program and the module to one graph for one document.
+Its first run fetches the release of `wasm-bindgen` that `Cargo.lock` pins and checks it against a checksum, which
+needs the network.
 
-## Run the tests
+The small tests read a C-CDA document with `@xmldom/xmldom` and `xpath`, which the check installs under `tests/`.
 
-`test` needs [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary) checked out beside this
-repository, at `main` unless your change waits on a pull request there:
-
-```sh
-git clone --depth 1 https://github.com/the-cascade-protocol/cascade-vocabulary.git
-cd cascade-bridge-adapter-ccda
-bridge test . --vocabularies ../cascade-vocabulary
-```
-
-`test` runs every case; none can be named. To read one, convert its input as its entry in
-[`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
-`#` on):
+To try a change to the converter with the adapter, check
+[cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs) out and name its crate:
 
 ```sh
-bridge convert . fixtures/in/custodian-and-author.xml --envelope '#envelope-document' \
-  --facts fixtures/facts/portal-download.ttl --vocabularies ../cascade-vocabulary \
-  --out ../one.ttl
+CONVERTER=../cascade-bridge-rs sh adapter.sh check
 ```
 
 ## Small tests
@@ -67,26 +36,25 @@ document it reads beside it, [`tests/allergy.xml`](tests/allergy.xml). Each test
 two what the adapter made of the document at that place. Three more files say what the adapter reads of the whole
 document, over [`tests/document.xml`](tests/document.xml): [`tests/document.test.mjs`](tests/document.test.mjs) for the
 header, [`tests/section.test.mjs`](tests/section.test.mjs) for a section's note, and
-[`tests/reference.test.mjs`](tests/reference.test.mjs) for the references into its text. They run on the Node host of the Bridge
-[set up above](#run-a-bridge), with cascade-vocabulary beside this repository:
+[`tests/reference.test.mjs`](tests/reference.test.mjs) for the references into its text. They run on the module `sh adapter.sh build --fast` builds:
 
 ```sh
-node --test
+node --test tests/*.test.mjs
 ```
 
-`node --test --test-name-pattern=criticality` runs the tests whose names hold `criticality`.
+`node --test --test-name-pattern=criticality tests/*.test.mjs` runs the tests whose names hold `criticality`.
 
-A test's name starts with the field's line of [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) and then says what it
-becomes. `convert` converts a document, `change(xml, xpath, value)` copies it with one place set (or removed, given
+A test's name starts with the field's place, its template's name and the steps to it
+(`CriticalityObservation/value/@code`), and then says what it becomes. `convert` converts a document, `change(xml, xpath, value)` copies it with one place set (or removed, given
 `undefined`), and `add(xml, xpath, fragment)` puts a fragment of XML at the end of an element. A place is XPath 1.0 with
 the default namespace not written and `sdtc:` and `xsi:` keeping their prefix, as in the test file's `CRITICALITY` place,
 `//entry/act/entryRelationship/observation/entryRelationship[observation/templateId/@root='2.16.840.1.113883.10.20.22.4.145']`.
 
-`convert` gives `version`, `record`, `arrival`, `absent` and `notes`. A C-CDA is one source record, so `at` names the
+`convert` gives `version`, `record`, `absent` and `notes`. A C-CDA is one source record, so `at` names the
 clinical statement to read, and a note's place inside it is relative to it, any other from the document element.
 The comments of
-[`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say
-the rest. The tests run from the adapter's root, from `tests/` or from any other folder.
+[`tests/small-tests.mjs`](tests/small-tests.mjs) say
+the rest.
 
 Rules for the tests of the next kind of record:
 
@@ -95,43 +63,21 @@ Rules for the tests of the next kind of record:
 3. Write the expected value out when getting it from the source takes more than a property read.
 4. A test that needs the shared document to have a shape (an order, a count) says so in an assert, or builds the shape with `change`.
 5. One `change` call a line, and never more than two nested.
-6. Remove each alternative of a query in turn: every break must fail the tests named for it, and no others.
-
-## Say what the adapter carries
-
-[`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) lists what the adapter carries
-([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
-
-- **Names.** A template is written once, at the top, as `Name = id`: HL7's name for it (the end of the address of its
-  page in the C-CDA implementation guide) and its id. A name stays only if a line is written on it. An element none of
-  whose template ids the list names is judged by the lines of its schema type (`POCD_MT000040.Section/...` for any
-  section), and is one row only when none of them reaches anything in it. Lines of a schema type are for what every
-  element of that type carries; the list has them only for `ClinicalDocument` and `Section`.
-- **A new template a mapping reads through** needs its `Name = id` line and a line that reaches it, the holder above it
-  (`AllergyConcernAct/entryRelationship`); without the second, its fields count wherever they appear.
-- **Steps** take the schema's prefix (`sdtc:deceasedInd`); an attribute is `@name`.
-- **The two `*` lines** carry every template's version (`*/templateId/@extension`) and every `xsi:type`
-  (`*/@xsi:type`), once, instead of a line for each place.
-- **The data-type lines** (`II/@root`, `II/@nullFlavor`, `IVL_TS/@value`, `ED/reference/@value`) apply inside every
-  field the list reaches whose declared type is that type. A line is written on a type only where every place the list
-  reaches it carries the field. `II/@nullFlavor` is there because every id the adapter reads is read for whether it is
-  used.
-- **`/**`** is on `POCD_MT000040.Section/text` alone: a section's narrative is carried whole, and its markup attributes
-  (`styleCode`, `border`, `width`) are not listed.
+6. Remove each row of a table in turn: every break must fail the tests named for it, and no others.
 
 ## What a pull request must pass
 
-By hand, [`in/CLAUDE.md`](in/CLAUDE.md), [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) and
-[`schema/CLAUDE.md`](schema/CLAUDE.md) each list what CI cannot run for that directory. Say in the commit which of
-them you ran.
+`adapter`, which runs `sh adapter.sh check`, and `ready-to-merge`. The job names are required status checks, so do not rename
+a job in a pull request.
 
 ## A change that spans two repositories
 
-A change that must land here and in another repository is a set of pull requests, each naming the others on a
-`Depends-On: <full URL>` line; the rules, and what is done by hand, are the specification's
-[`compatibility.md`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/compatibility.md).
+A change that must land here and in the converter is a pair of pull requests, each naming the other in its description
+on a line of its own, `Depends-On: <full URL>`. The converter's `compatibility` check then builds this pull request on
+its own. Once the converter's is merged, move `cascade-convert` in [`Cargo.toml`](Cargo.toml) and `Cargo.lock` to the
+merged commit.
 
 ## Licence
 
-Apache-2.0 for the package. HL7's CDA schema is under the 4-clause BSD licence, its notices intact in each file; each
-file's licence is in [`ro-crate-metadata.json`](ro-crate-metadata.json).
+Apache-2.0 for the package. HL7's CDA schema is under the 4-clause BSD licence, its notices intact in each file; 
+[`SOURCES.md`](SOURCES.md) names each file's source.

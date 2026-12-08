@@ -1,0 +1,12 @@
+[workspace]
+members = ["crates/adapter", "crates/cli", "crates/wasm"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda"
+
+[workspace.dependencies]
+cascade-convert = { git = "https://github.com/the-cascade-protocol/cascade-bridge-rs", rev = "41abf4f1d6b65cfc1ad649f2cf1402cd79f8c4d1" }

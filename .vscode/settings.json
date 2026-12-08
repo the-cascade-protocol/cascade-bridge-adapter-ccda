@@ -1,26 +1,12 @@
 {
   "xml.fileAssociations": [
     {
-      "pattern": "fixtures/in/*.xml",
+      "pattern": "tests/*.xml",
       "systemId": "schema/infrastructure/cda/CDA_SDTC.xsd"
     }
   ],
-  "files.eol": "\n",
+  "files.eol": "
+",
   "files.insertFinalNewline": true,
-  "files.trimTrailingWhitespace": true,
-  // A Turtle, SPARQL or XML file is left as written on save: a copied input
-  // keeps its checksum and a Bridge's output is committed unedited (see
-  // .editorconfig). JSON is not overridden: none of it is copied.
-  "[xml]": {
-    "files.insertFinalNewline": false,
-    "files.trimTrailingWhitespace": false
-  },
-  "[turtle]": {
-    "files.insertFinalNewline": false,
-    "files.trimTrailingWhitespace": false
-  },
-  "[sparql]": {
-    "files.insertFinalNewline": false,
-    "files.trimTrailingWhitespace": false
-  }
+  "files.trimTrailingWhitespace": true
 }

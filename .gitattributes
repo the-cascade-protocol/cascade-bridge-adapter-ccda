@@ -1,10 +1,6 @@
 # Text files are stored and checked out with LF line endings on every platform,
-# so the bytes a Linux Bridge reads are the bytes a Windows editor wrote.
+# so the bytes a test reads on Linux are the bytes a Windows editor wrote.
 * text=auto eol=lf
 
-# Their bytes stay as committed, a copied file's matching the checksum recorded in
-# ro-crate-metadata.json, so git must never normalise them.
+# A copied file's bytes must keep matching the checksum SOURCES.md records.
 schema/**             -text
-fixtures/in/**        -text
-fixtures/facts/**     -text
-bench/*.gz            -text

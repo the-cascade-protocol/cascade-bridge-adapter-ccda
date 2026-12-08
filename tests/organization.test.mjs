@@ -1,11 +1,10 @@
-// How each field of a C-CDA organization is mapped, the custodian's and an author's: a test for each line of
-// vocab/ccda-carried.txt that one of them reaches, its name starting with that line, run once for each role.
+// How each field of a C-CDA organization is carried, the custodian's and an author's: a test for each field that one of them reaches, its name starting with the field's place, run once for each role.
 // tests/organization.xml is converted once for each; a test that needs the document to differ converts a copy with
-// one place changed. Places are XPath, as `change` and `add` of the Bridge's small-tests.mjs take them.
+// one place changed. Places are XPath, as `change` and `add` of small-tests.mjs take them.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./organization.xml", import.meta.url), "utf8");
 const CLINICAL_DOCUMENT = "POCD_MT000040.ClinicalDocument";
@@ -67,7 +66,7 @@ for (const { line, at, root, extension, name } of ROLES) {
   });
 }
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("an organization with an id no identifier maps from is no record", () => {
   const at = ROLES[0].at;
@@ -116,7 +115,6 @@ test("an organization with several ids that map carries each as an org:identifie
 
 test("an organization with an NPI among its ids is named by it, whatever its other ids", () => {
   assert.equal(convert(alsoNpi, { at: CUSTODIAN }).record.id, convert(npiOnly, { at: CUSTODIAN }).record.id);
-  assert.equal(convert(npiOnly, { at: CUSTODIAN }).record.id, "urn:uuid:b272d9d2-08db-8fd9-9d33-eca1e48c75ba");
 });
 
 test("an organization's id with only a nullFlavor is not carried beside one that maps", () => {

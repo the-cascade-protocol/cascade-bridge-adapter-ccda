@@ -1,0 +1,33 @@
+# A medication: a Medication Activity of a Medications section, prescribed or on a list of
+# what the person takes.
+kind: MedicationRequest
+from: { type: medication, at: substanceAdministration, when: 2.16.840.1.113883.10.20.22.4.16,
+        with: { section: 2.16.840.1.113883.10.20.22.2.1 2.16.840.1.113883.10.20.22.2.1.1, not: 2.16.840.1.113883.10.20.22.4.52, mood: INT EVN, negated: "no" } }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - mood=@moodCode
+  - drugCode=consumable/manufacturedProduct/manufacturedMaterial/code/@code
+  - drugCodeSystem=consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem
+  - drugName=consumable/manufacturedProduct/manufacturedMaterial/name/text()
+becomes: cascade:PrescribedOrReportedMedication
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  # A medication intended was prescribed; one that happened is on a list of what the person takes.
+  - { path: "@moodCode", predicate: cascade:prescribedOrReported, rule: read-as,
+      with: { values: "INT=prescribed EVN=reportedUse" } }
+  - { path: consumable/manufacturedProduct/manufacturedMaterial, predicate: cascade:drugName, rule: coded-name,
+      together: true, with: { name: name, last: translation } }
+  - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:rxNormCode, rule: drug-codes,
+      with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem },
+      gaps: { ndc-not-normalised: ccda:ndcNotNormalised } }
+  # How it is to be taken, in the source's words: the text of a Medication Free Text Sig.
+  - { path: "entryRelationship/substanceAdministration[templateId/@root=2.16.840.1.113883.10.20.22.4.147]/text[]",
+      predicate: cascade:dosageInstructionText, rule: first-passage, together: true }
+  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
+      with: { map: medication-statuses } }
+  - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time, with: { of: low value } }
+  - { path: "effectiveTime[]", predicate: cascade:medicationUseEndDate, rule: first-time, with: { of: high } }
+  - { predicate: cascade:prescriptionWrittenDate, rule: prescription-written, gap: ccda:listedMedicationAuthorTime }

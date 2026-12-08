@@ -1,14 +1,11 @@
 # workflows — Agent Context
 
-`validate.yml` and `ready.yml` pick no version and judge no report, and must not start to.
-
 `adapter` and `ready-to-merge` are required status checks on `main`, matched by
 name: renaming either silently drops it from the merge gate, and `ready-to-merge`
-is the job of `ready.yml`, not of `validate.yml`. `rerun-when-edited` is not
-required, and must not be. No job `needs:` another; a job skipped
-because its dependency failed counts as passing.
+is the job of `ready.yml`, not of `validate.yml`. Neither `needs:` another job; a job skipped
+because its dependency failed counts as passing. `release` does need `adapter` and `build`: it
+is no required check, and a commit whose check failed must get no build.
 
-`validate.yml` does not run on `edited`: `ready.yml` does, and its
-`rerun-when-edited` job re-runs `validate.yml` only when the edit changed a
-`Depends-On:` line or the base. Keep it a job of its own, with no checkout and no
-`concurrency`.
+The `adapter` job runs `sh adapter.sh check` and nothing else: a step added to the workflow and
+not to the check is one nobody can run before pushing. The steps are cascade-bridge-rs's, at the
+commit `Cargo.toml` names: change the two together.

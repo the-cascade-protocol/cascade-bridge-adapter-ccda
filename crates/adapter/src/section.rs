@@ -1,0 +1,518 @@
+//! What a document says outside its statements: the note a section makes of the text no
+//! statement references, the note an unstructured document's body is, and what of the header
+//! and of the narrative no record carries.
+
+use crate::coded::system_read;
+use crate::entry::{along, descendants, each, said, Around, NoteOf, Statement};
+use crate::naming::{self, attribute};
+use crate::narrative::{is_visible, lines, on_one_line, Anchors};
+use crate::time::read_time;
+use crate::SPACE;
+use cascade_convert::rules::{items, member};
+use cascade_convert::{CodeSystems, Table};
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+
+/// The parts of a table or a list that are about its rows or items, and are kept only beside
+/// one.
+const FURNITURE: [&str; 3] = ["caption", "thead", "tfoot"];
+
+/// What stands beside every record: reported once for the document, at a place from the
+/// document element.
+pub(crate) struct Beside {
+    /// The name the tables give its gap under.
+    pub(crate) gap: &'static str,
+    pub(crate) at: String,
+    pub(crate) holding: Option<String>,
+}
+
+/// What a document's sections and header give beside its statements.
+pub(crate) struct Read<'d> {
+    /// The notes: each section with kept text, and an unstructured document's body.
+    pub(crate) notes: Vec<Statement<'d>>,
+    /// The kept text of each section that is a note, by the section's step.
+    pub(crate) kept: HashMap<String, String>,
+    pub(crate) beside: Vec<Beside>,
+}
+
+/// One thing inside an element of prose: a run of text, or an element by its name.
+enum Child<'d> {
+    Run(&'d str),
+    Element(&'d str, &'d Value),
+}
+
+/// What an element of prose holds, in document order.
+fn children(element: &Value) -> Vec<Child<'_>> {
+    let Some(Value::Array(runs)) = element.get("#runs") else {
+        return Vec::new();
+    };
+    runs.iter()
+        .filter_map(|run| match run {
+            Value::String(written) => Some(Child::Run(written)),
+            Value::Array(child) => {
+                let name = child.first()?.as_str()?;
+                let place = usize::try_from(child.get(1)?.as_u64()?).ok()?;
+                Some(Child::Element(name, element.get(name)?.get(place)?))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The elements an element of prose holds, in document order.
+fn elements(element: &Value) -> impl Iterator<Item = (&str, &Value)> {
+    children(element)
+        .into_iter()
+        .filter_map(|child| match child {
+            Child::Element(name, element) => Some((name, element)),
+            Child::Run(_) => None,
+        })
+}
+
+/// The ID a reference names: its value, trimmed, less its `#`, where it has one and more.
+fn anchor(reference: &Value) -> Option<&str> {
+    attribute(reference, "@value")
+        .and_then(|written| written.trim_matches(SPACE).strip_prefix('#'))
+        .filter(|anchor| !anchor.is_empty())
+}
+
+/// The elements of a statement whose references its rules read: what the rows of its kind's
+/// table read of it, each row by its path and by what its rule says it reads. A statement
+/// nested in one, a reaction or a comment, is read by no rule.
+fn read_by_rules<'d>(statement: &Statement<'d>, tables: &[Table]) -> Vec<&'d Value> {
+    let table = tables
+        .iter()
+        .find(|table| table.source_type.as_deref() == Some(statement.kind.as_str()));
+    let read = table.map_or_else(Vec::new, |table| table.read(statement.element));
+    read.into_iter()
+        .flat_map(|read| match read {
+            Value::Array(items) => items.iter().collect(),
+            one => vec![one],
+        })
+        .collect()
+}
+
+/// The elements of the narrative that the statements' references name.
+struct Targets<'d, 'a> {
+    /// The document's IDs.
+    anchors: &'a Anchors,
+    /// The IDs a reference anywhere in a statement names.
+    referenced: HashSet<&'d str>,
+    /// The IDs a reference a rule reads names.
+    read: HashSet<&'d str>,
+}
+
+impl<'d, 'a> Targets<'d, 'a> {
+    fn of(statements: &[Statement<'d>], tables: &[Table], anchors: &'a Anchors) -> Self {
+        let mut targets = Targets {
+            anchors,
+            referenced: HashSet::new(),
+            read: HashSet::new(),
+        };
+        for statement in statements {
+            let references = descendants("", statement.element)
+                .into_iter()
+                .filter(|(name, _)| *name == "reference");
+            targets
+                .referenced
+                .extend(references.filter_map(|(_, reference)| anchor(reference)));
+            for read in read_by_rules(statement, tables) {
+                let references = items(member(read, "reference"));
+                targets.read.extend(references.iter().filter_map(anchor));
+            }
+        }
+        targets
+    }
+
+    /// The ID an element alone holds, where it holds one.
+    fn id_of(&self, element: &'d Value) -> Option<&'d str> {
+        attribute(element, "@ID").filter(|id| self.anchors.is_alone(id))
+    }
+
+    /// Whether a statement's reference names this element.
+    fn is_referenced(&self, element: &'d Value) -> bool {
+        self.id_of(element)
+            .is_some_and(|id| self.referenced.contains(id))
+    }
+
+    /// Whether a reference a rule reads names this element.
+    fn is_read(&self, element: &'d Value) -> bool {
+        self.id_of(element).is_some_and(|id| self.read.contains(id))
+    }
+
+    /// Whether a statement's reference names an element under this one.
+    fn holds_below(&self, element: &'d Value) -> bool {
+        elements(element).any(|(_, child)| self.holds(child))
+    }
+
+    /// Whether a statement's reference names this element or one under it.
+    fn holds(&self, element: &'d Value) -> bool {
+        self.is_referenced(element) || self.holds_below(element)
+    }
+}
+
+/// A section's kept text: the blocks of its text no statement's reference names, a line feed
+/// between them, in document order.
+///
+/// A text no reference points into is one block, whole. Else a block is a run of text directly
+/// in the text, or an element no reference names, points into or holds, whose parent is the
+/// text or a container with a referenced element under it: a table, its `thead`, `tbody` and
+/// `tfoot`, and a list are containers, and every other element is kept or dropped whole, so a
+/// referenced row goes with its unreferenced cells and a referenced table with its rows. A
+/// table's `thead`, `tfoot` and `caption`, and a list's `caption`, are kept only beside a row
+/// or an item kept.
+fn kept_text<'d>(text: &'d Value, targets: &Targets<'d, '_>) -> Vec<String> {
+    if !targets.holds(text) {
+        return vec![lines(text)];
+    }
+    if targets.is_referenced(text) {
+        return Vec::new();
+    }
+    let mut blocks = Vec::new();
+    for child in children(text) {
+        let (name, element) = match child {
+            Child::Run(run) => {
+                blocks.push(run.trim_matches(SPACE).to_owned());
+                continue;
+            }
+            Child::Element(name, element) => (name, element),
+        };
+        if !targets.holds(element) {
+            if !FURNITURE.contains(&name) {
+                blocks.push(lines(element));
+            }
+            continue;
+        }
+        if targets.is_referenced(element) || !["table", "list"].contains(&name) {
+            continue;
+        }
+        let member_kept = members(name, element).any(|member| !targets.holds(member));
+        for (part_name, part) in elements(element) {
+            if !targets.holds(part) {
+                if member_kept || !FURNITURE.contains(&part_name) {
+                    blocks.push(lines(part));
+                }
+            } else if !targets.is_referenced(part)
+                && name == "table"
+                && ["thead", "tbody", "tfoot"].contains(&part_name)
+            {
+                for (_, row) in elements(part) {
+                    if !targets.holds(row) {
+                        blocks.push(lines(row));
+                    }
+                }
+            }
+        }
+    }
+    blocks.retain(|block| !block.is_empty());
+    blocks
+}
+
+/// The rows of a table's bodies, or the items of a list.
+fn members<'d>(name: &str, holder: &'d Value) -> Box<dyn Iterator<Item = &'d Value> + 'd> {
+    if name == "table" {
+        Box::new(
+            elements(holder)
+                .filter(|(name, _)| *name == "tbody")
+                .flat_map(|(_, body)| elements(body))
+                .filter(|(name, _)| *name == "tr")
+                .map(|(_, row)| row),
+        )
+    } else {
+        Box::new(
+            elements(holder)
+                .filter(|(name, _)| *name == "item")
+                .map(|(_, item)| item),
+        )
+    }
+}
+
+/// The runs of text at and under an element that a reader sees, each on one line, in document
+/// order, but for what stands at or under an element a rule reads.
+fn words<'d>(element: &'d Value, targets: &Targets<'d, '_>, found: &mut Vec<String>) {
+    if targets.is_read(element) {
+        return;
+    }
+    for child in children(element) {
+        match child {
+            Child::Run(run) if is_visible(run) => {
+                let line: Vec<&str> = run.split(SPACE).filter(|word| !word.is_empty()).collect();
+                found.push(line.join(" "));
+            }
+            Child::Run(_) => {}
+            Child::Element(_, child) => words(child, targets, found),
+        }
+    }
+}
+
+/// What of a section's text reaches neither its note nor a record, a line for each run of
+/// text.
+///
+/// A block is out of the note where a statement's reference names it, points into it or holds
+/// it. A record carries of it only what a rule reads through a reference: the element named,
+/// and all under it. What the block holds beside that is carried by nothing: a row's other
+/// cells, the text only a nested statement references, and a table's or a list's caption,
+/// header and footer where every row or item is out. A header or footer row is a block of its
+/// own where a reference names something in its header or footer.
+fn lost_words<'d>(text: &'d Value, targets: &Targets<'d, '_>) -> Vec<String> {
+    let mut found = Vec::new();
+    if targets.is_referenced(text) {
+        words(text, targets, &mut found);
+        return found;
+    }
+    for (name, unit) in elements(text) {
+        if !["table", "list"].contains(&name) {
+            if targets.holds(unit) {
+                words(unit, targets, &mut found);
+            }
+            continue;
+        }
+        if targets.is_read(unit) {
+            continue;
+        }
+        let named = targets.is_referenced(unit);
+        let (count, kept) = members(name, unit).fold((0, 0), |(count, kept), member| {
+            let out = named || targets.holds(member);
+            (count + 1, kept + usize::from(!out))
+        });
+        let all_out = count > 0 && kept == 0;
+        for (part_name, part) in elements(unit) {
+            if targets.is_read(part) {
+                continue;
+            }
+            if name == "table" && part_name == "tbody" {
+                for (_, row) in elements(part) {
+                    if named || targets.is_referenced(part) || targets.holds(row) {
+                        words(row, targets, &mut found);
+                    }
+                }
+                continue;
+            }
+            let related = named || targets.holds(part);
+            let furniture = FURNITURE.contains(&part_name);
+            let rows = furniture && part_name != "caption" && targets.holds_below(part);
+            if rows {
+                // The header's rows are blocks of their own.
+                for (_, row) in elements(part).filter(|(name, _)| *name == "tr") {
+                    if named || targets.is_referenced(part) || targets.holds(row) {
+                        words(row, targets, &mut found);
+                    }
+                }
+            } else if related || (furniture && all_out) {
+                words(part, targets, &mut found);
+            }
+        }
+    }
+    found
+}
+
+/// A title as one line of text.
+fn title_of(section: &Value) -> Option<String> {
+    items(member(section, "title"))
+        .iter()
+        .map(|title| on_one_line(&said(title).collect::<Vec<_>>().join(" ")))
+        .find(|title| !title.is_empty())
+}
+
+/// A note that is no entry's: a section, or an unstructured document's body.
+fn note<'d>(told: NoteOf, step: String, element: &'d Value, section: &str) -> Statement<'d> {
+    Statement {
+        kind: "note".to_owned(),
+        step,
+        element,
+        note: Some(told),
+        around: Around {
+            section: section.to_owned(),
+            entry: String::new(),
+            act: None,
+            first_of_entry: false,
+        },
+    }
+}
+
+/// Reads the sections and the header of a document, given its statements and its IDs.
+///
+/// An unstructured document's `nonXMLBody` is a note, and so is each section `read_section`
+/// makes one of. The document's own id, type and time are reported where no note carries
+/// them, as `report_ids`, `report_type` and `report_time` say.
+pub(crate) fn read<'d>(
+    document: &'d Value,
+    statements: &[Statement<'d>],
+    tables: &[Table],
+    codes: &CodeSystems,
+    anchors: &Anchors,
+) -> Read<'d> {
+    let targets = Targets::of(statements, tables, anchors);
+    let mut read = Read {
+        notes: Vec::new(),
+        kept: HashMap::new(),
+        beside: Vec::new(),
+    };
+    let mut bodies = Vec::new();
+    for (outer_step, outer) in each(document, "component") {
+        for (step, body) in each(outer, "nonXMLBody") {
+            bodies.push(note(NoteOf::Body, format!("{outer_step}{step}"), body, ""));
+        }
+        for (step, section) in along(outer, &["structuredBody", "component", "section"]) {
+            let step = format!("{outer_step}{step}");
+            read_section(step, section, statements, &targets, &mut read);
+        }
+    }
+    let body_id = bodies
+        .first()
+        .and_then(|body| crate::entry::id_of(body, document));
+    let unstructured = !bodies.is_empty();
+    report_ids(document, unstructured, body_id.as_ref(), &mut read.beside);
+    report_type(document, unstructured, codes, &mut read.beside);
+    let dated = unstructured || !read.notes.is_empty();
+    report_time(document, dated, &mut read.beside);
+    read.notes.extend(bodies);
+    read
+}
+
+/// Reads one section of the structured body.
+///
+/// A section with no `nullFlavor` whose kept text is not empty is a note. A section that holds
+/// a Note Activity and makes no note of its own carries its title nowhere, and the title is
+/// reported. What of a section's text reaches neither a note nor a record is reported at the
+/// section.
+fn read_section<'d>(
+    step: String,
+    section: &'d Value,
+    statements: &[Statement<'d>],
+    targets: &Targets<'d, '_>,
+    read: &mut Read<'d>,
+) {
+    let flavored = attribute(section, "@nullFlavor").is_some();
+    let named = targets.is_referenced(section);
+    let mut kept = Vec::new();
+    let mut lost = Vec::new();
+    for text in items(member(section, "text")) {
+        if flavored || named {
+            words(text, targets, &mut lost);
+        } else {
+            kept.extend(kept_text(text, targets));
+            lost.extend(lost_words(text, targets));
+        }
+    }
+    if !lost.is_empty() {
+        read.beside.push(Beside {
+            gap: "narrative",
+            at: step.clone(),
+            holding: Some(lost.join("\n")),
+        });
+    }
+    let kept = kept.join("\n");
+    if kept.is_empty() {
+        let holds_note = statements
+            .iter()
+            .any(|statement| statement.kind == "note" && statement.around.section == step);
+        if let Some(title) = title_of(section).filter(|_| holds_note) {
+            read.beside.push(Beside {
+                gap: "section-title",
+                at: format!("{step}/title/0"),
+                holding: Some(title),
+            });
+        }
+        return;
+    }
+    read.kept.insert(step.clone(), kept);
+    read.notes
+        .push(note(NoteOf::Section, step.clone(), section, &step));
+}
+
+/// Reports each id of the document that no note carries: every id, unless an unstructured
+/// body's note is named by it or carries it as its master identifier.
+fn report_ids(
+    document: &Value,
+    unstructured: bool,
+    body_id: Option<&naming::Id>,
+    beside: &mut Vec<Beside>,
+) {
+    for (step, id) in each(document, "id") {
+        let flavor = attribute(id, "@nullFlavor");
+        let root = attribute(id, "@root");
+        let extension = attribute(id, "@extension").filter(|extension| !extension.is_empty());
+        let stated = naming::identifier_of(id);
+        let carried = unstructured
+            && stated.as_ref().is_some_and(|stated| {
+                naming::as_identifier(stated).is_some() || body_id == Some(stated)
+            });
+        if carried {
+            continue;
+        }
+        let written = root.map(|root| match extension {
+            Some(extension) => format!("{root}|{extension}"),
+            None => root.to_owned(),
+        });
+        let holding = flavor
+            .map(str::to_owned)
+            .or(written)
+            .or(extension.map(str::to_owned))
+            .or(attribute(id, "@assigningAuthorityName").map(str::to_owned));
+        beside.push(Beside {
+            gap: "document-id",
+            at: step,
+            holding,
+        });
+    }
+}
+
+/// Reports each code of the document that no note carries: every code, unless the document
+/// is unstructured, whose body's note reads it, and the code is one that is read.
+fn report_type(
+    document: &Value,
+    unstructured: bool,
+    codes: &CodeSystems,
+    beside: &mut Vec<Beside>,
+) {
+    for (step, code) in each(document, "code") {
+        let stated = attribute(code, "@code");
+        let is_read = stated.is_some_and(|stated| !stated.trim_matches(SPACE).is_empty())
+            && attribute(code, "@codeSystem")
+                .is_some_and(|system| system_read(codes, system).is_some());
+        if unstructured && is_read {
+            continue;
+        }
+        let originals = items(member(code, "originalText"));
+        let holding = stated
+            .or(attribute(code, "@nullFlavor"))
+            .or(attribute(code, "@displayName"))
+            .map(str::to_owned)
+            .or_else(|| {
+                originals
+                    .iter()
+                    .flat_map(|original| cascade_convert::xml::runs(original))
+                    .find(|run| is_visible(run))
+                    .map(on_one_line)
+            })
+            .or_else(|| {
+                originals
+                    .iter()
+                    .flat_map(|original| items(member(original, "reference")))
+                    .find_map(|reference| attribute(reference, "@value"))
+                    .map(str::to_owned)
+            });
+        beside.push(Beside {
+            gap: "document-type",
+            at: step,
+            holding,
+        });
+    }
+}
+
+/// Reports each time of the document that no note carries: every time, unless it is a time
+/// and some note is `dated` by it.
+fn report_time(document: &Value, dated: bool, beside: &mut Vec<Beside>) {
+    for (step, time) in each(document, "effectiveTime") {
+        let value = attribute(time, "@value");
+        if dated && value.is_some_and(|value| read_time(value).is_some()) {
+            continue;
+        }
+        beside.push(Beside {
+            gap: "document-time",
+            at: step,
+            holding: value.or(attribute(time, "@nullFlavor")).map(str::to_owned),
+        });
+    }
+}

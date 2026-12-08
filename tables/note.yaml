@@ -1,0 +1,24 @@
+# A note: a Note Activity, a section's text that no statement references, or the body of an
+# unstructured document.
+kind: DocumentReference
+from: { type: note, at: act, when: 2.16.840.1.113883.10.20.22.4.202 }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - translationCode=code/translation/@code
+  - translationCodeSystem=code/translation/@codeSystem
+  - authorTime=author/time/@value
+becomes: cascade:ClinicalNoteOrDocument
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { predicate: cascade:noteOrDocumentTypeCode, rule: note-type,
+      with: { other: cascade:noteOrDocumentTypeCodeInOtherSystem } }
+  - { predicate: cascade:noteOrDocumentTypeName, rule: note-type-name }
+  - { predicate: cascade:noteOrDocumentTitle, rule: note-title }
+  - { predicate: cascade:noteOrDocumentDate, rule: note-date }
+  - { predicate: cascade:narrativeText, rule: note-text, gap: ccda:noteDataNotRead }
+  - { predicate: cascade:noteOrDocumentMasterIdentifier, rule: note-master-identifier }
+  - { predicate: cascade:workflowStatus, rule: constant, with: { value: current } }

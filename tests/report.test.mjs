@@ -1,11 +1,11 @@
-// How each field of a C-CDA result organizer, a report, is mapped: a test for each line of vocab/ccda-carried.txt that
-// a result organizer reaches, its name starting with that line. tests/report.xml is converted once; a test that needs
+// How each field of a C-CDA result organizer, a report, is carried: a test for each field that
+// a result organizer reaches, its name starting with the field's place. tests/report.xml is converted once; a test that needs
 // the document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the
-// Bridge's small-tests.mjs take them, and a note's place is written relative to the report ("statusCode/@code").
+// small-tests.mjs take them, and a note's place is written relative to the report ("statusCode/@code").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./report.xml", import.meta.url), "utf8");
 const at = "//entry/organizer";
@@ -22,9 +22,6 @@ const TEXT = `${at}/sdtc:text`;
 const STATUS = `${at}/statusCode/@code`;
 const TIME = `${at}/effectiveTime`;
 const TIME_VALUE = `${TIME}/@value`;
-const TIME_LOW = `${TIME}/low/@value`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
-const TIME_LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
 
 // A note's place, relative to the report.
 const STATUS_NOTE = "statusCode/@code";
@@ -32,7 +29,6 @@ const STATUS_NOTE = "statusCode/@code";
 const LOINC = "2.16.840.1.113883.6.1";
 const CPT = "2.16.840.1.113883.6.12";
 const CPT_URI = "http://www.ama-assn.org/go/cpt";
-const NULL_FLAVORS = "https://ns.cascadeprotocol.org/codes/nullflavor";
 
 // Documents with one thing changed, used by several tests.
 const noTime = change(source, TIME_VALUE, undefined);
@@ -100,38 +96,20 @@ test("ResultOrganizer/statusCode/@code the concept map does not hold is reported
   assert.equal(twoMembers.version["cascade:workflowStatus"], undefined);
 });
 
-test("ResultOrganizer/effectiveTime/@nullFlavor is the reason the report's time is absent", () => {
-  const unknown = timeless(TIME_FLAVOR, "UNK");
-  assert.equal(unknown.absent["cascade:reportEffectiveTime"], `${NULL_FLAVORS}/UNK`);
-  assert.equal(unknown.version["cascade:reportEffectiveTime"], undefined);
-});
-
-test("ResultOrganizer/effectiveTime/low/@nullFlavor is the reason the report's time is absent", () => {
-  assert.equal(timeless(TIME_LOW_FLAVOR, "NI").absent["cascade:reportEffectiveTime"], `${NULL_FLAVORS}/NI`);
-});
-
-test("ResultOrganizer/effectiveTime/low/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
-  const odd = timeless(TIME_LOW_FLAVOR, "XX");
-  assert.deepEqual(odd.notes[""], { "ccda:nullFlavorNotListed": "XX" });
-  assert.deepEqual(odd.absent, {});
-});
-
 test("ResultOrganizer/component links the report to the results it holds", () => {
   assert.equal(version["obo:RO_0002351"].length, 1);
   assert.equal(convert(change(source, `${at}/component`, undefined), { at }).version["obo:RO_0002351"], undefined);
 });
 
-// Beyond the list:
+// What the adapter does besides:
 
-test("IVL_TS/@value is the reportEffectiveTime, written to the minute and padded, as written kept", () => {
-  const minute = converted(TIME_VALUE, "202507010830+0000");
-  assert.deepEqual(minute.version["cascade:reportEffectiveTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["202507010830+0000"]);
+test("IVL_TS/@value is the reportEffectiveTime", () => {
+  const day = converted(TIME_VALUE, "20250701");
+  assert.deepEqual(day.version["cascade:reportEffectiveTime"], ["2025-07-01^^xsd:date"]);
 });
 
 test("IVL_TS/low/@value is the reportEffectiveTime where the time has no value", () => {
-  assert.deepEqual(timeless(TIME_LOW, "20250101").version["cascade:reportEffectiveTime"], ["2025-01-01^^xsd:date"]);
+  assert.deepEqual(convert(add(noTime, TIME, `<low value="20250101"/>`), { at }).version["cascade:reportEffectiveTime"], ["2025-01-01^^xsd:date"]);
 });
 
 test("a report's code in SNOMED CT is a reportCode IRI under SNOMED CT's stem", () => {

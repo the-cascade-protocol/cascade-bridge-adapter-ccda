@@ -1,0 +1,13 @@
+# An organization the document names: its custodian's, and each author's represented one.
+# Several elements naming one organization are one record, read from the first of them.
+kind: Organization
+from: { type: organization }
+becomes: cascade:Organization
+alone: true
+
+rows:
+  - { predicate: foaf:name, rule: organization-name }
+  - { predicate: org:identifier, rule: organization-identifiers }
+  - { path: addr, predicate: cascade:organizationAddress, rule: address }
+  - { rule: document-roles }
+  - { rule: duplicate-organizations, gap: ccda:duplicateOrganizationNotCarried }

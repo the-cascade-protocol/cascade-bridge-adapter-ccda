@@ -1,11 +1,11 @@
-// How each field of a C-CDA allergy is mapped: a test for each line of vocab/ccda-carried.txt that an allergy entry
-// reaches, its name starting with that line. tests/allergy.xml is converted once; a test that needs the document to
-// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// How each field of a C-CDA allergy is carried: a test for each field that an allergy entry
+// reaches, its name starting with the field's place. tests/allergy.xml is converted once; a test that needs the document to
+// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the allergy ("value/@code").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./allergy.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
@@ -46,9 +46,6 @@ const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const ONSET = `${TIME}/@value`;
 const LOW = `${TIME}/low/@value`;
 const LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
-const HIGH = `${TIME}/high/@value`;
-const HIGH_FLAVOR = `${TIME}/high/@nullFlavor`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
 const STATUS_VALUE = `${STATUS}/observation/value/@code`;
 const STATUS_SYSTEM = `${STATUS}/observation/value/@codeSystem`;
 const STATUS_DISPLAY = `${STATUS}/observation/value/@displayName`;
@@ -62,7 +59,6 @@ const REACTION_VALUE = `${REACTION}/observation/value/@code`;
 const REACTION_SYSTEM = `${REACTION}/observation/value/@codeSystem`;
 const REACTION_SEVERITY = `${REACTION}/observation/entryRelationship/observation/value/@code`;
 const REACTION_SEVERITY_SYSTEM = `${REACTION}/observation/entryRelationship/observation/value/@codeSystem`;
-const SECOND_PATIENT_ROOT = "/ClinicalDocument/recordTarget[2]/patientRole/id/@root";
 
 // A note's place, relative to the allergy.
 const TYPE_NOTE = "value/@code";
@@ -102,7 +98,7 @@ const noStatus = change(source, STATUS, undefined);
 const noOwnSeverity = change(source, SEVERITY, undefined);
 const noLow = change(source, LOW, undefined);
 const noTime = change(source, TIME, undefined);
-const twoIds = change(source, `${at}/id[2]/@root`, OTHER_ROOT);
+const twoIds = add(source, at, `<id root="${OTHER_ROOT}"/>`);
 const heldAct = change(noStatus, ACT_STATUS, "held");
 const untemplatedAct = change(noStatus, ACT_TEMPLATE, "1.2.3");
 const notConcernAct = change(untemplatedAct, ACT_CODE, "PCPR");
@@ -110,7 +106,10 @@ const unnamedId = convert(noId, { at }).record.id;
 const unnamedWith = (path, value) => convert(change(noId, path, value), { at }).record.id;
 const withId = (root, extension) => convert(change(change(source, ID_ROOT, root), ID_EXTENSION, extension), { at });
 const withStatus = (value) => convert(change(noStatus, ACT_STATUS, value), { at }).version["cascade:clinicalStatus"];
-const reasonOf = (flavor) => convert(change(noTime, TIME_FLAVOR, flavor), { at }).absent;
+const timeOf = (flavor) => convert(add(noTime, at, `<effectiveTime nullFlavor="${flavor}"/>`), { at });
+const reasonOf = (flavor) => timeOf(flavor).absent;
+const SECOND_PATIENT = `<recordTarget><patientRole><id root="2.16.840.1.113883.19.5.99999.8"/></patientRole></recordTarget>`;
+const ENDED = `<high value="20200101"/>`;
 
 // An allergen coded in one code system only, and a reaction coded in one only.
 const alone = change(source, TRANSLATION, undefined);
@@ -372,52 +371,22 @@ test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/co
 });
 
 test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: UNII is carried",
+  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: each the list holds is carried",
   () => {
-    const unii = allergenCoded("804826J2HU", "2.16.840.1.113883.4.9");
-    assert.deepEqual(unii.version["cascade:allergenCode"], ["https://identifiers.org/unii:804826J2HU"]);
-    assert.equal(unii.notes[""], undefined);
+    const systems = [
+      ["804826J2HU", "2.16.840.1.113883.4.9", "https://identifiers.org/unii:804826J2HU"],
+      ["2670", LOINC, "http://loinc.org/rdf/2670"],
+      ["2670", "2.16.840.1.113883.6.90", `${CODES}/icd10cm/2670`],
+      ["2670", "2.16.840.1.113883.6.103", `${CODES}/icd9cm/2670`],
+      ["2670", "2.16.840.1.113883.6.12", `${CODES}/cpt/2670`],
+      ["2670", "2.16.840.1.113883.12.292", `${CODES}/cvx/2670`],
+    ];
+    for (const [code, system, iri] of systems) {
+      const coded = allergenCoded(code, system);
+      assert.deepEqual([coded.version["cascade:allergenCode"], coded.notes[""]], [[iri], undefined]);
+    }
   },
 );
-
-test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: LOINC is carried",
-  () => {
-    const loinc = allergenCoded("2670", LOINC);
-    assert.deepEqual(loinc.version["cascade:allergenCode"], ["http://loinc.org/rdf/2670"]);
-    assert.equal(loinc.notes[""], undefined);
-  },
-);
-
-test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: ICD-10-CM is carried",
-  () => {
-    const icd10 = allergenCoded("2670", "2.16.840.1.113883.6.90");
-    assert.deepEqual(icd10.version["cascade:allergenCode"], [`${CODES}/icd10cm/2670`]);
-    assert.equal(icd10.notes[""], undefined);
-  },
-);
-
-test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: ICD-9-CM is carried",
-  () => {
-    const icd9 = allergenCoded("2670", "2.16.840.1.113883.6.103");
-    assert.deepEqual(icd9.version["cascade:allergenCode"], [`${CODES}/icd9cm/2670`]);
-    assert.equal(icd9.notes[""], undefined);
-  },
-);
-
-test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: CPT is carried", () => {
-  const cpt = allergenCoded("2670", "2.16.840.1.113883.6.12");
-  assert.deepEqual(cpt.version["cascade:allergenCode"], [`${CODES}/cpt/2670`]);
-  assert.equal(cpt.notes[""], undefined);
-});
-
-test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: CVX is carried", () => {
-  const cvx = allergenCoded("2670", "2.16.840.1.113883.12.292");
-  assert.deepEqual(cvx.version["cascade:allergenCode"], [`${CODES}/cvx/2670`]);
-  assert.equal(cvx.notes[""], undefined);
-});
 
 test(
   "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/translation/@code is an allergenCode",
@@ -475,16 +444,36 @@ test("IVL_TS/low/@value written to the second, with an offset, is onsetDate with
   assert.deepEqual(second, ["2019-03-14T09:30:15-05:00^^xsd:dateTime"]);
 });
 
-test("IVL_TS/low/@value written in no time form of the table is no onsetDate", () => {
-  assert.equal(carried(LOW, "2019-03-14", "cascade:onsetDate"), undefined);
+test("IVL_TS/low/@value written in no form of an HL7 time is no onsetDate, and is reported at the value", () => {
+  const dashed = converted(LOW, "2019-03-14");
+  assert.equal(dashed.version["cascade:onsetDate"], undefined);
+  assert.deepEqual(dashed.notes["effectiveTime/low/@value"], { "ccda:timeNotRead": "2019-03-14" });
+});
+
+test("IVL_TS/low/@value naming a month that does not exist is no onsetDate, and is reported at the value", () => {
+  const thirteenth = converted(LOW, "20231301");
+  assert.equal(thirteenth.version["cascade:onsetDate"], undefined);
+  assert.deepEqual(thirteenth.notes["effectiveTime/low/@value"], { "ccda:timeNotRead": "20231301" });
+});
+
+test("IVL_TS/low/@value naming a day that does not exist is no onsetDate, and is reported at the value", () => {
+  const fortyFifth = converted(LOW, "20230145");
+  assert.equal(fortyFifth.version["cascade:onsetDate"], undefined);
+  assert.deepEqual(fortyFifth.notes["effectiveTime/low/@value"], { "ccda:timeNotRead": "20230145" });
+});
+
+test("IVL_TS/@value that is no time is reported, and the low is onsetDate", () => {
+  const odd = converted(ONSET, "20231345");
+  assert.deepEqual(odd.version["cascade:onsetDate"], ["2019-03-14^^xsd:date"]);
+  assert.deepEqual(odd.notes["effectiveTime/@value"], { "ccda:timeNotRead": "20231345" });
 });
 
 test("IVL_TS/high/@value is not an onset", () => {
-  assert.deepEqual(carried(HIGH, "20200101", "cascade:onsetDate"), ["2019-03-14^^xsd:date"]);
+  assert.deepEqual(convert(add(source, TIME, ENDED), { at }).version["cascade:onsetDate"], ["2019-03-14^^xsd:date"]);
 });
 
 test("IVL_TS/high/@value is part of what names an allergy that has no id", () => {
-  assert.notEqual(unnamedWith(HIGH, "20200101"), unnamedId);
+  assert.notEqual(convert(add(noId, TIME, ENDED), { at }).record.id, unnamedId);
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/low/@nullFlavor is why there is no onsetDate", () => {
@@ -494,8 +483,7 @@ test("AllergyIntoleranceObservation/effectiveTime/low/@nullFlavor is why there i
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/@nullFlavor is why there is no onsetDate", () => {
-  const flavoured = convert(change(noTime, TIME_FLAVOR, "NI"), { at });
-  assert.deepEqual(flavoured.absent, { "cascade:onsetDate": `${NULL_FLAVORS}/NI` });
+  assert.deepEqual(reasonOf("NI"), { "cascade:onsetDate": `${NULL_FLAVORS}/NI` });
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/@nullFlavor of every HL7 NullFlavor code is its reason", () => {
@@ -511,12 +499,11 @@ test("AllergyIntoleranceObservation/effectiveTime/low/@nullFlavor that is no HL7
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/high/@nullFlavor that is no HL7 NullFlavor code is reported", () => {
-  assert.deepEqual(converted(HIGH_FLAVOR, "ZZZ").notes[""], { "ccda:nullFlavorNotListed": "ZZZ" });
+  assert.deepEqual(convert(add(source, TIME, `<high nullFlavor="ZZZ"/>`), { at }).notes[""], { "ccda:nullFlavorNotListed": "ZZZ" });
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/@nullFlavor that is no HL7 NullFlavor code is reported", () => {
-  const odd = convert(change(noTime, TIME_FLAVOR, "ZZZ"), { at });
-  assert.deepEqual(odd.notes[""], { "ccda:nullFlavorNotListed": "ZZZ" });
+  assert.deepEqual(timeOf("ZZZ").notes[""], { "ccda:nullFlavorNotListed": "ZZZ" });
 });
 
 test("AllergyStatusObservation = 2.16.840.1.113883.10.20.22.4.28: its value is clinicalStatus", () => {
@@ -786,14 +773,14 @@ test(
   },
 );
 
-// Suspected defect: allergy.rq never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
+// Suspected defect: the allergy table never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
 test("AllergyStatusObservation/value/@code in a reaction that the map lacks is reported", () => {
   const status = nestedObservation("4.28", UNMAPPED);
   const inReaction = convert(add(source, `${REACTION}/observation`, status), { at });
   assert.deepEqual(inReaction.notes[REACTION_ENTRY], { "ccda:allergyStatusNotMapped": "1" });
 });
 
-// Suspected defect: allergy.rq never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
+// Suspected defect: the allergy table never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
 test("CriticalityObservation/value/@code in a reaction that the map lacks is reported", () => {
   const criticality = nestedObservation("4.145", UNMAPPED);
   const inReaction = convert(add(source, `${REACTION}/observation`, criticality), { at });
@@ -814,11 +801,6 @@ test("ReactionObservation/value/@displayName and /@code are carried for every re
   assert.deepEqual(two.version["cascade:reactionManifestationCode"], [SNOMED_RASH, SNOMED_NAUSEA]);
 });
 
-test("ReactionObservation/value/@codeSystem: LOINC is carried", () => {
-  const loinc = carried(REACTION_SYSTEM, LOINC, "cascade:reactionManifestationCode");
-  assert.deepEqual(loinc, ["http://loinc.org/rdf/422587007"]);
-});
-
 test("ReactionObservation/value/@codeSystem: an NDC is not carried as a manifestation, and is reported", () => {
   const ndc = converted(REACTION_SYSTEM, NDC);
   assert.equal(ndc.version["cascade:reactionManifestationCode"], undefined);
@@ -831,40 +813,17 @@ test("ReactionObservation/value/@code of spaces is not carried, and is reported"
   assert.equal(blank.notes[""]["ccda:codeNotCarried"], SNOMED);
 });
 
-test("ReactionObservation/value/@codeSystem: RxNorm is carried", () => {
+test("ReactionObservation/value/translation in a system the list holds is a reactionManifestationCode too", () => {
+  const translated = add(source, `${REACTION}/observation/value`, `<translation code="2670" codeSystem="2.16.840.1.113883.6.88"/>`);
+  const codes = convert(translated, { at }).version["cascade:reactionManifestationCode"];
+  assert.deepEqual([...codes].sort(), [SNOMED_NAUSEA, RXNORM_CODEINE].sort());
+});
+
+// A reaction's code is read as an allergen's is, whose test above goes through the list.
+test("ReactionObservation/value/@codeSystem: a system other than SNOMED CT that the list holds is carried", () => {
   const rxnorm = reactionCoded("2670", "2.16.840.1.113883.6.88");
   assert.deepEqual(rxnorm.version["cascade:reactionManifestationCode"], [RXNORM_CODEINE]);
   assert.equal(rxnorm.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: ICD-10-CM is carried", () => {
-  const icd10 = reactionCoded("2670", "2.16.840.1.113883.6.90");
-  assert.deepEqual(icd10.version["cascade:reactionManifestationCode"], [`${CODES}/icd10cm/2670`]);
-  assert.equal(icd10.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: ICD-9-CM is carried", () => {
-  const icd9 = reactionCoded("2670", "2.16.840.1.113883.6.103");
-  assert.deepEqual(icd9.version["cascade:reactionManifestationCode"], [`${CODES}/icd9cm/2670`]);
-  assert.equal(icd9.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: CPT is carried", () => {
-  const cpt = reactionCoded("2670", "2.16.840.1.113883.6.12");
-  assert.deepEqual(cpt.version["cascade:reactionManifestationCode"], [`${CODES}/cpt/2670`]);
-  assert.equal(cpt.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: CVX is carried", () => {
-  const cvx = reactionCoded("2670", "2.16.840.1.113883.12.292");
-  assert.deepEqual(cvx.version["cascade:reactionManifestationCode"], [`${CODES}/cvx/2670`]);
-  assert.equal(cvx.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: UNII is carried", () => {
-  const unii = reactionCoded("804826J2HU", "2.16.840.1.113883.4.9");
-  assert.deepEqual(unii.version["cascade:reactionManifestationCode"], ["https://identifiers.org/unii:804826J2HU"]);
-  assert.equal(unii.notes[""], undefined);
 });
 
 test("ReactionObservation/entryRelationship holds the reaction's severity", () => {
@@ -872,7 +831,7 @@ test("ReactionObservation/entryRelationship holds the reaction's severity", () =
   assert.deepEqual(mild.version["cascade:allergySeverity"], ["mild"]);
 });
 
-// Beyond the list: what the mapping does that a reader would want stated.
+// What the adapter does besides, that a reader would want stated.
 
 test("An allergy that has no id is named in part by its own status code", () => {
   assert.notEqual(unnamedWith(OBSERVATION_STATUS, "aborted"), unnamedId);
@@ -889,7 +848,7 @@ test("An allergy links to the patient when the document has one recordTarget", (
 });
 
 test("An allergy in a document with two recordTargets links to no patient, and says how many there are", () => {
-  const unlinked = converted(SECOND_PATIENT_ROOT, "2.16.840.1.113883.19.5.99999.8");
+  const unlinked = convert(add(source, "/ClinicalDocument", SECOND_PATIENT), { at });
   assert.equal(unlinked.version["cascade:patient"], undefined);
   assert.equal(unlinked.notes[""]["ccda:patientOfStatementNotStated"], "2^^xsd:integer");
 });

@@ -1,0 +1,13 @@
+# The patient a document is about: each patientRole of a recordTarget.
+kind: Patient
+from: { type: patientRole }
+becomes: cascade:PatientProfile
+
+rows:
+  - { path: patient/name/given, predicate: foaf:givenName, rule: first-said, together: true }
+  - { path: patient/name/family, predicate: foaf:familyName, rule: first-said, together: true }
+  - { path: patient/administrativeGenderCode, predicate: cascade:administrativeGender, rule: administrative-gender,
+      gap: ccda:administrativeGenderNotMapped }
+  - { path: "patient/birthTime[]", predicate: cascade:dateOfBirth, rule: first-time, with: { of: value } }
+  - { path: "patient/sdtc:deceasedTime[]", predicate: cascade:dateOfDeath, rule: first-time, with: { of: value } }
+  - { path: patient, predicate: cascade:deceased, rule: deceased }

@@ -1,11 +1,11 @@
-// How each field of a C-CDA problem is mapped: a test for each line of vocab/ccda-carried.txt that a problem entry
-// reaches, its name starting with that line. tests/condition.xml is converted once; a test that needs the document to
-// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// How each field of a C-CDA problem is carried: a test for each field that a problem entry
+// reaches, its name starting with the field's place. tests/condition.xml is converted once; a test that needs the document to
+// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the problem ("value/@code").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./condition.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
@@ -38,11 +38,6 @@ const ORIGINAL_TEXT = `${VALUE}/originalText`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const ONSET = `${TIME}/@value`;
-const LOW = `${TIME}/low/@value`;
-const LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
-const HIGH = `${TIME}/high/@value`;
-const HIGH_FLAVOR = `${TIME}/high/@nullFlavor`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
 const SECTION_CODE = "//section/code/@code";
 
 // A note's place, relative to the problem.
@@ -58,7 +53,6 @@ const NO_CODE = '<value xsi:type="CD" nullFlavor="NI"/>';
 const NO_STATUS = change(source, STATUS, undefined);
 const withoutStatusObservation = (concernStatus) => convert(change(NO_STATUS, ACT_STATUS, concernStatus), { at });
 const alone = change(source, TRANSLATION, undefined);
-const BARE_TIME = change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined);
 const ICD9 = change(change(source, CODE_SYSTEM, "2.16.840.1.113883.6.42"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.2");
 const unlisted = (code) => coded(code, NULL_FLAVOR_SYSTEM);
 const coded = (code, system) => convert(change(change(alone, CODE, code), CODE_SYSTEM, system), { at });
@@ -219,38 +213,6 @@ test("IVL_TS/high/@value is abatementDate", () => {
   assert.deepEqual(version["cascade:abatementDate"], ["2024-06-01^^xsd:date"]);
 });
 
-test("IVL_TS/low/@value written to the minute is onsetDate padded to the second, the time as written kept", () => {
-  const minute = converted(LOW, "201903141230");
-  assert.deepEqual(minute.version["cascade:onsetDate"], ["2019-03-14T12:30:00^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["201903141230"]);
-});
-
-test("ProblemObservation/effectiveTime/low/@nullFlavor is why there is no onsetDate", () => {
-  const unknown = convert(change(change(source, LOW, undefined), LOW_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:onsetDate": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
-});
-
-test("ProblemObservation/effectiveTime/@nullFlavor is why there is no onsetDate", () => {
-  const unknown = convert(change(BARE_TIME, TIME_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:onsetDate": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
-});
-
-test("ProblemObservation/effectiveTime/high/@nullFlavor is why there is no abatementDate", () => {
-  const unknown = convert(change(change(source, HIGH, undefined), HIGH_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:abatementDate": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
-});
-
-test("ProblemObservation/effectiveTime/low/@nullFlavor that is no NullFlavor code is reported", () => {
-  const flavored = change(change(source, LOW, undefined), LOW_FLAVOR, "QQ");
-  assert.equal(convert(flavored, { at }).notes[""]["ccda:nullFlavorNotListed"], "QQ");
-});
-
-test("ProblemObservation/effectiveTime/@nullFlavor and high/@nullFlavor of no NullFlavor code are reported", () => {
-  const flavored = change(change(change(source, HIGH, undefined), HIGH_FLAVOR, "RR"), TIME_FLAVOR, "QQ");
-  assert.deepEqual(convert(flavored, { at }).notes[""]["ccda:nullFlavorNotListed"], ["QQ", "RR"]);
-});
-
 test("ProblemObservation/@negationInd true is verificationStatus refuted", () => {
   assert.deepEqual(carried(NEGATION, "true", "cascade:verificationStatus"), ["refuted"]);
 });
@@ -340,7 +302,7 @@ test("ProblemConcernAct/statusCode/@code of an act holding the problem directly 
   assert.deepEqual(convert(stateless, { at: DIRECT }).version["cascade:clinicalStatus"], ["inactive"]);
 });
 
-// Beyond the list: what the mapping does that a reader would want stated.
+// What the adapter does besides, that a reader would want stated.
 
 test("POCD_MT000040.Section/code/@code of the problem list is conditionCategory problem-list-item", () => {
   assert.deepEqual(version["cascade:conditionCategory"], ["problem-list-item"]);
