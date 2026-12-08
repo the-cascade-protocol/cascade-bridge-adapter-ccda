@@ -81,6 +81,13 @@ function run(document) {
   return { conversion, get, arrivals, placeOf, detected: adapter.accepts(bytes) };
 }
 
+// What the adapter says the XML text `document` holds that nothing carries, as { place: { count, first } }:
+// how many values stand at the place, and where the first is, as `plain` writes it.
+export function notCarried(document) {
+  const left = adapter.convert(new TextEncoder().encode(document), undefined, undefined, true).notCarried;
+  return Object.fromEntries(left.map(({ place, count, first }) => [place, { count, first: plain(first) }]));
+}
+
 const STEP = /\*\[local-name\(\)='([^']*)' and namespace-uri\(\)='([^']*)'\]/g;
 const isAt = (place, at) =>
   place === at || plain(place) === at || (at.startsWith("//") && plain(place).endsWith(at.slice(1)));

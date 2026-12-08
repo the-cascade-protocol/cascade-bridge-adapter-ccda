@@ -103,6 +103,8 @@ impl Time {
 }
 
 impl Rule for Time {
+    reads!("@value", "@nullFlavor");
+
     fn apply<'t>(&'t self, element: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let written = attribute(element, "@value");
         if let Some(written) = written {

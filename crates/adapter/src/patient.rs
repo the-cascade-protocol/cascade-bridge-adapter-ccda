@@ -37,6 +37,8 @@ impl SourceRecordId {
 }
 
 impl Rule for SourceRecordId {
+    reads!("id");
+
     fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         if let Some(id) = identifier(statement) {
             out.write(&self.predicate, term::text(id.written()));
@@ -48,23 +50,34 @@ impl Rule for SourceRecordId {
 /// the first name that has one. A second name, and a second part of one name, is not carried.
 struct FirstNamePart {
     predicate: String,
-    part: String,
+    part: &'static str,
+    reads: [&'static str; 1],
 }
 
 impl FirstNamePart {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let (part, reads) = match row.text("part")?.as_str() {
+            "given" => ("given", ["name/given"]),
+            "family" => ("family", ["name/family"]),
+            other => return Err(format!("first-name-part reads given or family, not {other}")),
+        };
         Ok(Box::new(FirstNamePart {
-            part: row.text("part")?,
+            part,
+            reads,
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for FirstNamePart {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&self.reads)
+    }
+
     fn apply<'t>(&'t self, person: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let first = items(member(person, "name"))
             .iter()
-            .flat_map(|name| items(member(name, &self.part)))
+            .flat_map(|name| items(member(name, self.part)))
             .find_map(|part| attribute(part, "#text"));
         if let Some(text) = first {
             out.write(&self.predicate, term::text(text));
@@ -91,6 +104,8 @@ impl AdministrativeGender {
 }
 
 impl Rule for AdministrativeGender {
+    reads!("@code", "@codeSystem", "@nullFlavor");
+
     fn apply<'t>(&'t self, element: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let code = attribute(element, "@code");
         if let Some(code) = code {
@@ -127,6 +142,8 @@ impl Deceased {
 }
 
 impl Rule for Deceased {
+    reads!("sdtc:deceasedTime/@value", "sdtc:deceasedInd/@value");
+
     fn apply<'t>(&'t self, patient: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let boolean = |truth: &str| term::typed(truth, format!("{XSD}boolean"));
         let died = items(member(patient, "sdtc:deceasedTime"))

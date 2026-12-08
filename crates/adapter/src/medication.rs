@@ -71,6 +71,8 @@ impl DrugName {
 }
 
 impl Rule for DrugName {
+    reads!("consumable/manufacturedProduct/manufacturedMaterial/code/originalText", "consumable/manufacturedProduct/manufacturedMaterial/name", "consumable/manufacturedProduct/manufacturedMaterial/code/@displayName", "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@displayName");
+
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let codes = along(medication, &MATERIAL_CODE);
         let originals = || {
@@ -132,6 +134,8 @@ impl DrugCodes {
 }
 
 impl Rule for DrugCodes {
+    reads!("consumable/manufacturedProduct/manufacturedMaterial/code/@code", "consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem", "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@code", "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@codeSystem");
+
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let codes = along(medication, &MATERIAL_CODE);
         let codings = codes
@@ -202,6 +206,8 @@ impl Sig {
 }
 
 impl Rule for Sig {
+    reads!("entryRelationship/substanceAdministration/text");
+
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let texts = sig_texts(medication);
         let text = texts
@@ -239,6 +245,8 @@ impl PrescriptionWritten {
 }
 
 impl Rule for PrescriptionWritten {
+    reads!("author/time/@value", "author/time/@nullFlavor", "@moodCode");
+
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let times = along(medication, &["author", "time"]);
         let stated = || {

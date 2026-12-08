@@ -201,6 +201,8 @@ impl Name {
 }
 
 impl Rule for Name {
+    reads!("name");
+
     fn apply<'t>(&'t self, element: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         if let Some(name) = name_of(element) {
             out.write(&self.predicate, term::text(name));
@@ -224,6 +226,8 @@ impl Identifiers {
 }
 
 impl Rule for Identifiers {
+    reads!("id");
+
     fn apply<'t>(&'t self, element: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         for (system, value) in identifiers(element) {
             out.write(&self.predicate, term::typed(value, system));

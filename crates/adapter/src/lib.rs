@@ -8,6 +8,16 @@ macro_rules! cascade {
     };
 }
 
+/// What a rule reads of the value its row gives it: these of its members, each a path of names.
+/// What a document holds that nothing carries is worked out from them.
+macro_rules! reads {
+    ($($member:literal),+ $(,)?) => {
+        fn reads(&self) -> cascade_convert::Reads<'_> {
+            cascade_convert::Reads::Members(&[$($member),+])
+        }
+    };
+}
+
 mod absent;
 mod allergy;
 mod coded;
@@ -132,6 +142,19 @@ const SCHEMA_FILES: &str = "schema/";
 const SCHEMA: &str = "schema/infrastructure/cda/CDA_SDTC.xsd";
 /// Where the document element stands: every record's selector.
 const SELECTOR: &str = "/ClinicalDocument/0";
+/// The children of the document element the adapter reads: what tells a C-CDA, the patients, the
+/// organizations, the body, and the id, type and time that a note carries or `beside-records`
+/// reports.
+const READ_OF_HEADER: [&str; 8] = [
+    "templateId",
+    "recordTarget",
+    "custodian",
+    "author",
+    "component",
+    "id",
+    "code",
+    "effectiveTime",
+];
 
 /// A patient or a statement of a document: what it is named by.
 struct Stated<'a, 'd> {
@@ -239,8 +262,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
 impl cascade_convert::Packaged for Ccda {
     const MEDIA_TYPE: &'static str = "application/cda+xml";
     const PROGRAM: &'static str = "cascade-ccda";
-    /// The adapter does not answer what a document holds that nothing carries.
-    const TELLS_NOT_CARRIED: bool = false;
+    const TELLS_NOT_CARRIED: bool = true;
 
     fn files() -> Vec<String> {
         std::iter::once("tables/".to_owned())
@@ -367,6 +389,68 @@ impl Adapter for Ccda {
 
     fn prose(&self) -> &[&str] {
         &narrative::PROSE
+    }
+
+    /// A statement is found by its templates and named by its ids.
+    fn reads(&self) -> &[&str] {
+        &["templateId", "id"]
+    }
+
+    /// Beside the records, what a document holds that nothing carries is: each child of the
+    /// document element that the adapter reads nothing of, called `ClinicalDocument/<name>`;
+    /// each place `beside-records` reports, called by its names from the document element, a
+    /// section's lost narrative as its `text`; and each statement of a section's entry that is
+    /// no record and holds none, called `entry/<name>`.
+    fn left_beside_records(
+        &self,
+        document: &Value,
+        index: &Index,
+        found: &mut dyn FnMut(&str, &str),
+    ) {
+        let Some(root) = items(member(document, DOCUMENT)).first() else {
+            return;
+        };
+        let Some(said) = index.kept::<entry::Statements>() else {
+            return;
+        };
+        for (name, held) in root.as_object().into_iter().flatten() {
+            if !READ_OF_HEADER.contains(&name.as_str()) {
+                let first = if held.is_array() { "/0" } else { "" };
+                found(
+                    &format!("{DOCUMENT}/{name}"),
+                    &format!("{SELECTOR}/{name}{first}"),
+                );
+            }
+        }
+        for beside in &said.beside {
+            let names: String = beside
+                .at
+                .split('/')
+                .filter(|step| !step.is_empty() && step.parse::<usize>().is_err())
+                .flat_map(|name| ["/", name])
+                .collect();
+            let text = if beside.gap == "narrative" { "/text" } else { "" };
+            found(
+                &format!("{DOCUMENT}{names}{text}"),
+                &format!("{SELECTOR}{}", beside.at),
+            );
+        }
+        let sections = ["component", "structuredBody", "component", "section", "entry"];
+        for (entry_step, entry) in entry::along(root, &sections) {
+            for (name, held) in entry.as_object().into_iter().flatten() {
+                for at in 0..held.as_array().map_or(0, Vec::len) {
+                    let step = format!("{entry_step}/{name}/{at}");
+                    let holds = |record: &String| {
+                        record
+                            .strip_prefix(step.as_str())
+                            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                    };
+                    if !said.records.keys().any(holds) {
+                        found(&format!("entry/{name}"), &format!("{SELECTOR}{step}"));
+                    }
+                }
+            }
+        }
     }
 
     /// A record is each `patientRole` of a `recordTarget`, a patient being in its own scope, each

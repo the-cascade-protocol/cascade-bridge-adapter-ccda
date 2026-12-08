@@ -130,6 +130,8 @@ impl ResultValue {
 }
 
 impl Rule for ResultValue {
+    reads!("value");
+
     fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let values = items(member(result, "value"));
         for _ in values.iter().skip(1) {
@@ -408,6 +410,8 @@ impl ReferenceRange {
 }
 
 impl Rule for ReferenceRange {
+    reads!("referenceRange/observationRange/text", "referenceRange/observationRange/value", "referenceRange/observationRange/interpretationCode/@code");
+
     fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let ranges = items(member(result, "referenceRange"));
         for _ in ranges.iter().skip(1) {

@@ -72,6 +72,8 @@ impl NoteType {
 }
 
 impl Rule for NoteType {
+    reads!("code/@code", "code/@codeSystem", "code/translation/@code", "code/translation/@codeSystem");
+
     fn apply<'t>(&'t self, note: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         for coding in type_codes(note, ctx) {
             let (Some(system), Some(code)) =
@@ -108,6 +110,8 @@ impl NoteTypeName {
 }
 
 impl Rule for NoteTypeName {
+    reads!("code/@displayName", "code/translation/@displayName");
+
     fn apply<'t>(&'t self, note: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         fn name(coded: &Value) -> Option<&str> {
             attribute(coded, "@displayName").filter(|name| !name.is_empty())
@@ -143,6 +147,8 @@ impl NoteTitle {
 }
 
 impl Rule for NoteTitle {
+    reads!("title");
+
     fn apply<'t>(&'t self, note: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         if !matches!(told(ctx), Some(NoteOf::Section)) {
             return;
@@ -174,6 +180,8 @@ impl NoteDate {
 }
 
 impl Rule for NoteDate {
+    reads!("author/time/@value");
+
     fn apply<'t>(&'t self, note: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let of_activity = matches!(told(ctx), Some(NoteOf::Activity));
         let times = match told(ctx) {
@@ -231,6 +239,8 @@ impl NoteText {
 }
 
 impl Rule for NoteText {
+    reads!("text");
+
     fn apply<'t>(&'t self, note: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let told = told(ctx);
         if matches!(told, Some(NoteOf::Section)) {

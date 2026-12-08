@@ -248,6 +248,8 @@ impl Codes {
 }
 
 impl Rule for Codes {
+    reads!("@code", "@codeSystem", "@nullFlavor", "translation/@code", "translation/@codeSystem");
+
     fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mut carried = false;
         let mut reasons: Vec<String> = Vec::new();
@@ -324,6 +326,8 @@ impl CodedName {
 }
 
 impl Rule for CodedName {
+    reads!("originalText", "@displayName");
+
     fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let values = listed(list, at);
         let originals = || {
@@ -357,22 +361,49 @@ struct FirstTime {
     predicate: String,
     of: Vec<String>,
     also: Vec<String>,
+    /// What the rule reads of a time: the value and the nullFlavor at each place of `of`, and
+    /// the nullFlavor at each of `also`.
+    reads: Vec<&'static str>,
 }
 
 impl FirstTime {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let of: Vec<String> = row.text("of")?.split(' ').map(str::to_owned).collect();
+        let also: Vec<String> = row
+            .optional("also")
+            .map(|also| also.split(' ').map(str::to_owned).collect())
+            .unwrap_or_default();
+        let mut reads = Vec::new();
+        for place in &of {
+            reads.extend(match place.as_str() {
+                "value" => ["@value", "@nullFlavor"],
+                "low" => ["low/@value", "low/@nullFlavor"],
+                "high" => ["high/@value", "high/@nullFlavor"],
+                other => return Err(format!("first-time reads value, low or high, not {other}")),
+            });
+        }
+        for place in &also {
+            reads.push(match place.as_str() {
+                "value" => "@nullFlavor",
+                "low" => "low/@nullFlavor",
+                "high" => "high/@nullFlavor",
+                other => return Err(format!("first-time reads value, low or high, not {other}")),
+            });
+        }
         Ok(Box::new(FirstTime {
-            of: row.text("of")?.split(' ').map(str::to_owned).collect(),
-            also: row
-                .optional("also")
-                .map(|also| also.split(' ').map(str::to_owned).collect())
-                .unwrap_or_default(),
+            of,
+            also,
+            reads,
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for FirstTime {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&self.reads)
+    }
+
     fn apply<'t>(&'t self, times: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let at = |place: &str| -> Vec<(String, &Value)> {
             let times = listed(times, pointer);
@@ -457,12 +488,19 @@ struct WorkflowStatus {
     gap: String,
     map: String,
     negated: Option<String>,
+    /// What the rule reads of a statement: its status, and its negation where the row names one.
+    reads: &'static [&'static str],
 }
 
 impl WorkflowStatus {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let negated = row.optional("negated");
         Ok(Box::new(WorkflowStatus {
-            negated: row.optional("negated"),
+            reads: match negated {
+                Some(_) => &["statusCode/@code", "@negationInd"],
+                None => &["statusCode/@code"],
+            },
+            negated,
             map: row.text("map")?,
             gap: row.gap()?,
             predicate: row.predicate()?,
@@ -471,6 +509,10 @@ impl WorkflowStatus {
 }
 
 impl Rule for WorkflowStatus {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(self.reads)
+    }
+
     fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let negated = attribute(statement, "@negationInd") == Some("true");
         if let Some(status) = self.negated.as_deref().filter(|_| negated) {
@@ -498,23 +540,37 @@ impl Rule for WorkflowStatus {
 /// it, as written.
 struct FirstAttribute {
     predicate: String,
-    attribute: String,
+    attribute: [&'static str; 1],
 }
 
 impl FirstAttribute {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let attribute = match row.text("attribute")?.as_str() {
+            "displayName" => "@displayName",
+            "code" => "@code",
+            "value" => "@value",
+            other => {
+                return Err(format!(
+                    "first-attribute reads displayName, code or value, not {other}"
+                ))
+            }
+        };
         Ok(Box::new(FirstAttribute {
-            attribute: format!("@{}", row.text("attribute")?),
+            attribute: [attribute],
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for FirstAttribute {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&self.attribute)
+    }
+
     fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let first = listed(list, at)
             .into_iter()
-            .find_map(|(_, element)| attribute(element, &self.attribute));
+            .find_map(|(_, element)| attribute(element, self.attribute[0]));
         if let Some(first) = first {
             out.write(&self.predicate, term::text(first));
         }
@@ -606,6 +662,8 @@ impl FirstCodeIn {
 }
 
 impl Rule for FirstCodeIn {
+    reads!("@code", "@codeSystem", "translation/@code", "translation/@codeSystem");
+
     fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let coded = listed(list, at);
         let translations = coded
@@ -652,6 +710,8 @@ impl FirstAmount {
 }
 
 impl Rule for FirstAmount {
+    reads!("@value", "@unit");
+
     fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let first = listed(list, at)
             .into_iter()
