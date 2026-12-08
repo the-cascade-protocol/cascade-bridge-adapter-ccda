@@ -1,11 +1,11 @@
 //! The rules the statements of a section share: the patient a statement is about, its codes, its
 //! name, its times and its section's category.
 
-use crate::entry::{said, Statements};
+use crate::entry::{along, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::referenced;
 use crate::patient::{system_key, write_absent, write_time, SPACE};
-use crate::{GAPS, NULL_FLAVORS, NULL_FLAVOR_CODES};
+use crate::{codes_of, GAPS, NULL_FLAVORS, NULL_FLAVOR_CODES};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{CodeSystems, Ctx, Make, Out, Params, Rule};
@@ -22,6 +22,11 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "coded-name" => CodedName::make,
         "first-time" => FirstTime::make,
         "refuted" => Refuted::make,
+        "workflow-status" => WorkflowStatus::make,
+        "first-attribute" => FirstAttribute::make,
+        "first-said" => FirstSaid::make,
+        "first-code-in" => FirstCodeIn::make,
+        "first-amount" => FirstAmount::make,
         "section-category" => SectionCategory::make,
         _ => return None,
     })
@@ -215,7 +220,14 @@ impl Rule for ReferencesReadingNothing {
     }
 }
 
-/// **codes.** Every code of a statement's `value` elements and their translations.
+/// The path a row's `of` names, from the statement: names of elements, a space between them.
+fn path(row: &mut Params, or: &str) -> Vec<String> {
+    let of = row.optional("of").unwrap_or_else(|| or.to_owned());
+    of.split(' ').map(str::to_owned).collect()
+}
+
+/// **codes.** Every code of a statement's coded elements and their translations: its `value`
+/// elements, else the elements at the row's `of`.
 ///
 /// A code read as an IRI is the row's predicate; one typed by its system is the row's `other`.
 /// A code or a code system written with no code that is read, a code with no system, a system
@@ -229,6 +241,7 @@ impl Rule for ReferencesReadingNothing {
 struct Codes {
     predicate: String,
     other: String,
+    of: Vec<String>,
 }
 
 impl Codes {
@@ -237,6 +250,7 @@ impl Codes {
             other: row
                 .optional_iri("other")
                 .ok_or("codes: the row names no `other`")?,
+            of: path(row, "value"),
             predicate: row.predicate()?,
         }))
     }
@@ -247,8 +261,7 @@ impl Rule for Codes {
         let mut carried = false;
         let mut reasons: Vec<String> = Vec::new();
         let mut not_listed: Vec<(String, String)> = Vec::new();
-        for (value_at, value) in items(member(statement, "value")).iter().enumerate() {
-            let value_step = format!("/value/{value_at}");
+        for (value_step, value) in along(statement, &self.of) {
             if let Some(flavor) = attribute(value, "@nullFlavor") {
                 match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
                     Some(reason) => reasons.push(reason.to_owned()),
@@ -308,14 +321,17 @@ impl Rule for Codes {
 
 /// **coded-name.** What a statement's coded value is called, read in this order: the passage
 /// of the narrative the first value's `originalText` that reads one references, on one line;
-/// the first text written in a value's `originalText`; the first value's `displayName`.
+/// the first text written in a value's `originalText`; the first value's `displayName`. The
+/// values are its `value` elements, else the elements at the row's `of`.
 struct CodedName {
     predicate: String,
+    of: Vec<String>,
 }
 
 impl CodedName {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(CodedName {
+            of: path(row, "value"),
             predicate: row.predicate()?,
         }))
     }
@@ -323,11 +339,11 @@ impl CodedName {
 
 impl Rule for CodedName {
     fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let values = items(member(statement, "value"));
+        let values = along(statement, &self.of);
         let originals = || {
             values
                 .iter()
-                .flat_map(|value| items(member(value, "originalText")))
+                .flat_map(|(_, value)| items(member(value, "originalText")))
         };
         let name = originals()
             .find_map(|original| referenced(original, ctx))
@@ -336,7 +352,7 @@ impl Rule for CodedName {
             .or_else(|| {
                 values
                     .iter()
-                    .find_map(|value| attribute(value, "@displayName").map(str::to_owned))
+                    .find_map(|(_, value)| attribute(value, "@displayName").map(str::to_owned))
             });
         if let Some(name) = name {
             out.write(&self.predicate, term::text(name));
@@ -437,6 +453,188 @@ impl Rule for Refuted {
     fn apply<'t>(&'t self, negation: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         if negation.as_str() == Some("true") {
             out.write(&self.predicate, term::text("refuted"));
+        }
+    }
+}
+
+/// **workflow-status.** Whether what a statement describes was done. A statement whose
+/// `negationInd` is `true` was not done, whatever its status says. Else it is the first
+/// `statusCode` the row's `map` reads, and a status the map does not hold is reported at the
+/// status's code, holding it.
+struct WorkflowStatus {
+    predicate: String,
+    gap: String,
+    map: String,
+}
+
+impl WorkflowStatus {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(WorkflowStatus {
+            map: row.text("map")?,
+            gap: row.gap()?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for WorkflowStatus {
+    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if attribute(statement, "@negationInd") == Some("true") {
+            out.write(&self.predicate, term::text("not-done"));
+            return;
+        }
+        let mut read = None;
+        for (step, status) in along(statement, &["statusCode"]) {
+            let Some(code) = attribute(status, "@code") else {
+                continue;
+            };
+            let key = code_key(code);
+            read = read.or_else(|| ctx.codes.mapped(&self.map, &key));
+            if !ctx.codes.is_listed(&codes_of(&self.map), &key) {
+                out.refuse(&self.gap, &format!("{step}/@code"), Some(term::text(code)));
+            }
+        }
+        if let Some(status) = read {
+            out.write(&self.predicate, term::text(status));
+        }
+    }
+}
+
+/// **first-attribute.** The row's `attribute` of the first element at the row's `of` that has
+/// it, as written.
+struct FirstAttribute {
+    predicate: String,
+    of: Vec<String>,
+    attribute: String,
+}
+
+impl FirstAttribute {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstAttribute {
+            attribute: format!("@{}", row.text("attribute")?),
+            of: path(row, ""),
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstAttribute {
+    fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = along(statement, &self.of)
+            .into_iter()
+            .find_map(|(_, element)| attribute(element, &self.attribute));
+        if let Some(first) = first {
+            out.write(&self.predicate, term::text(first));
+        }
+    }
+}
+
+/// **first-said.** The first text written in the elements at the row's `of`.
+struct FirstSaid {
+    predicate: String,
+    of: Vec<String>,
+}
+
+impl FirstSaid {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstSaid {
+            of: path(row, ""),
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstSaid {
+    fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = along(statement, &self.of)
+            .into_iter()
+            .find_map(|(_, element)| said(element).next());
+        if let Some(first) = first {
+            out.write(&self.predicate, term::text(first));
+        }
+    }
+}
+
+/// **first-code-in.** The first code in the row's `system`, a code system's OID, of the coded
+/// elements at the row's `of`, else of their translations. Every other code or code system
+/// they and their translations state is reported at the statement, holding the system, else
+/// the code.
+struct FirstCodeIn {
+    predicate: String,
+    gap: String,
+    of: Vec<String>,
+    system: String,
+}
+
+impl FirstCodeIn {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstCodeIn {
+            system: row.text("system")?,
+            of: path(row, ""),
+            gap: row.gap()?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstCodeIn {
+    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let coded = along(statement, &self.of);
+        let translations = coded
+            .iter()
+            .flat_map(|(_, code)| items(member(code, "translation")));
+        let mut first = None;
+        for coding in coded.iter().map(|(_, code)| *code).chain(translations) {
+            let code = attribute(coding, "@code");
+            let system = attribute(coding, "@codeSystem");
+            let read = match (system, code) {
+                (Some(system), Some(code)) if system_key(system) == self.system => {
+                    read(ctx.codes, system, code)
+                }
+                _ => None,
+            };
+            match read {
+                Some(Read::Carried(term, _)) => first = first.or(Some(term)),
+                _ => {
+                    if let Some(stated) = system.or(code) {
+                        out.refuse(&self.gap, "", Some(term::text(stated)));
+                    }
+                }
+            }
+        }
+        if let Some(first) = first {
+            out.write(&self.predicate, first);
+        }
+    }
+}
+
+/// **first-amount.** The first amount at the row's `of` that states a value, as text: its
+/// value, then a space and its unit where it has one.
+struct FirstAmount {
+    predicate: String,
+    of: Vec<String>,
+}
+
+impl FirstAmount {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstAmount {
+            of: path(row, ""),
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FirstAmount {
+    fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = along(statement, &self.of)
+            .into_iter()
+            .find_map(|(_, amount)| Some((attribute(amount, "@value")?, amount)));
+        if let Some((value, amount)) = first {
+            let text = match attribute(amount, "@unit") {
+                Some(unit) => format!("{value} {unit}"),
+                None => value.to_owned(),
+            };
+            out.write(&self.predicate, term::text(text));
         }
     }
 }

@@ -51,7 +51,7 @@ pub(crate) const NULL_FLAVOR_CODES: &str = "null-flavor-codes";
 const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through: its name, its file and its scheme.
-const MAPS: [(&str, &str, &str); 10] = [
+const MAPS: [(&str, &str, &str); 12] = [
     (
         GENDERS,
         "vocab/ccda-administrative-genders.ttl",
@@ -98,6 +98,16 @@ const MAPS: [(&str, &str, &str); 10] = [
         "criticalities",
     ),
     ("severities", "vocab/ccda-severities.ttl", "severities"),
+    (
+        "procedure-statuses",
+        "vocab/ccda-procedure-statuses.ttl",
+        "procedureStatuses",
+    ),
+    (
+        "immunization-statuses",
+        "vocab/ccda-immunization-statuses.ttl",
+        "immunizationStatuses",
+    ),
 ];
 
 /// The list of the codes a concept map holds, whether or not it reads each as anything.

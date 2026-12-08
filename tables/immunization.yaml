@@ -1,0 +1,22 @@
+# A vaccination: an Immunization Activity, directly in an entry.
+kind: Immunization
+from: { resourceType: immunization }
+becomes: cascade:Vaccination
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { predicate: cascade:vaccineName, rule: coded-name,
+      with: { of: consumable manufacturedProduct manufacturedMaterial code } }
+  - { predicate: cascade:vaccineCode, rule: first-code-in, gap: ccda:codeNotCarried,
+      with: { of: consumable manufacturedProduct manufacturedMaterial code, system: 2.16.840.1.113883.12.292 } }
+  - { predicate: cascade:vaccineLotNumber, rule: first-said,
+      with: { of: consumable manufacturedProduct manufacturedMaterial lotNumberText } }
+  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:immunizationStatusNotMapped,
+      with: { map: immunization-statuses } }
+  - { predicate: cascade:vaccinationOccurrenceTime, rule: first-time, with: { of: value low, also: high } }
+  - { predicate: cascade:vaccineDoseQuantityText, rule: first-amount, with: { of: doseQuantity } }
+  - { predicate: cascade:vaccinationRouteText, rule: first-attribute, with: { of: routeCode, attribute: displayName } }
+  - { predicate: cascade:vaccinationBodySiteText, rule: first-attribute,
+      with: { of: approachSiteCode, attribute: displayName } }

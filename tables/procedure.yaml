@@ -1,0 +1,14 @@
+# A procedure: a Procedure Activity Procedure, directly in an entry.
+kind: Procedure
+from: { resourceType: procedure }
+becomes: cascade:MedicalProcedure
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { predicate: cascade:procedureName, rule: coded-name, with: { of: code } }
+  - { predicate: cascade:procedureCode, rule: codes, with: { of: code, other: cascade:procedureCodeInOtherSystem } }
+  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
+      with: { map: procedure-statuses } }
+  - { predicate: cascade:procedureDate, rule: first-time, with: { of: value low, also: high } }

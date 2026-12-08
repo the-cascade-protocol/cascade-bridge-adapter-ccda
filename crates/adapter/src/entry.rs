@@ -11,6 +11,15 @@ use std::collections::{BTreeSet, HashMap};
 const PROBLEM_CONCERN: &str = "2.16.840.1.113883.10.20.22.4.3";
 const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
 const ALLERGY: &str = "2.16.840.1.113883.10.20.22.4.7";
+const PROCEDURE: &str = "2.16.840.1.113883.10.20.22.4.14";
+const IMMUNIZATION: &str = "2.16.840.1.113883.10.20.22.4.52";
+/// From a substance administration to the code of what was given.
+pub(crate) const MATERIAL_CODE: [&str; 4] = [
+    "consumable",
+    "manufacturedProduct",
+    "manufacturedMaterial",
+    "code",
+];
 pub(crate) const PROBLEM_STATUS: &str = "2.16.840.1.113883.10.20.22.4.6";
 const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 
@@ -75,12 +84,32 @@ pub(crate) fn each<'d>(
         .map(move |(at, child)| (format!("/{name}/{at}"), child))
 }
 
+/// The elements a path of names leads to from an element, each with its step from it.
+pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(String, &'d Value)> {
+    let mut reached = vec![(String::new(), element)];
+    for name in path {
+        let name = name.as_ref();
+        reached = reached
+            .into_iter()
+            .flat_map(|(step, parent)| {
+                items(member(parent, name))
+                    .iter()
+                    .enumerate()
+                    .map(move |(at, child)| (format!("{step}/{name}/{at}"), child))
+            })
+            .collect();
+    }
+    reached
+}
+
 /// The statements of a document that are records, in document order.
 ///
 /// A statement is read in an entry of a section of the structured body. A problem is an
 /// observation with the Problem Observation template, in an act with the Problem Concern Act
 /// template, and an allergy an observation with the Allergy Intolerance Observation template in
-/// any act: under an `entryRelationship` of the act, or directly in it.
+/// any act: under an `entryRelationship` of the act, or directly in it. A procedure is a
+/// `procedure` with the Procedure Activity Procedure template, and an immunization a
+/// `substanceAdministration` with the Immunization Activity template, directly in the entry.
 pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
     let mut found = Vec::new();
     for (outer_step, outer) in each(document, "component") {
@@ -106,6 +135,29 @@ fn in_entry<'d>(
     section_step: &str,
     found: &mut Vec<Statement<'d>>,
 ) {
+    let direct = [
+        ("procedure", PROCEDURE, "procedure"),
+        ("substanceAdministration", IMMUNIZATION, "immunization"),
+    ];
+    for (name, template, kind) in direct {
+        for (step, element) in each(entry, name) {
+            if has_template(element, template) {
+                found.push(Statement {
+                    kind,
+                    step: format!("{entry_step}{step}"),
+                    element,
+                    around: Around {
+                        section: section_step.to_owned(),
+                        entry: entry_step.to_owned(),
+                        act: None,
+                        first_of_entry: !found
+                            .iter()
+                            .any(|other: &Statement| other.around.entry == entry_step),
+                    },
+                });
+            }
+        }
+    }
     for (act_step, act) in each(entry, "act") {
         let act_step = format!("{entry_step}{act_step}");
         let nested =
@@ -214,6 +266,8 @@ fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
 ///
 /// For every kind, its effectiveTime and statusCode. For a problem, also its value's code, code
 /// system and original text, its negationInd, and the value of its Problem Status Observation.
+/// For a procedure, also its code's code, code system and original text, and its negationInd.
+/// For an immunization, the same of the code of what was given, and its lot number.
 /// For an allergy, also its allergen's code, code system and name, its value's code, and the
 /// value of its Allergy Status Observation.
 pub(crate) fn key(statement: &Statement) -> Option<String> {
@@ -253,7 +307,23 @@ pub(crate) fn key(statement: &Statement) -> Option<String> {
         }
         return fingerprint(fields);
     }
-    for value in items(member(element, "value")) {
+    let coded: &[&str] = match statement.kind {
+        "procedure" => &["code"],
+        "immunization" => &MATERIAL_CODE,
+        _ => &["value"],
+    };
+    if statement.kind == "immunization" {
+        let lot = [
+            MATERIAL_CODE[0],
+            MATERIAL_CODE[1],
+            MATERIAL_CODE[2],
+            "lotNumberText",
+        ];
+        for (_, lot) in along(element, &lot) {
+            fields.extend(said(lot).map(|text| format!("lotNumberText={text}")));
+        }
+    }
+    for (_, value) in along(element, coded) {
         for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
             if let Some(held) = attribute(value, attribute_name) {
                 fields.push(format!("{name}={held}"));
