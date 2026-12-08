@@ -17,14 +17,13 @@ prefix `ccda:`. No Cascade term is minted here.
 - A code system's FHIR URI is its `cascade:codingSystemUri`, never a
   `skos:exactMatch`, which would make the system a concept.
 - **A row is transcribed, never invented.** Adding one, removing one or changing
-  what a code maps to changes what this adapter carries; the crate's
-  `schema:isBasedOn` for the file says where the rows came from, HL7's C-CDA on
+  what a code maps to changes what this adapter carries; `../SOURCES.md` says where the rows came from, HL7's C-CDA on
   FHIR concept maps for the statuses and HL7 Terminology for the code systems.
 
 ## A gap is a kind of problem, never an instance of one
 
-`ccda-gaps.ttl` is the scheme the crate names as `bridge:gapScheme`, and the
-only place a findings query may take a body from.
+`ccda-gaps.ttl` is this adapter's scheme of gaps, and the
+only place a rule may take a finding's gap from.
 
 - A `skos:prefLabel` says what the source carries and that nothing carries it
   across. It names no value read from a record, no id, no date and no list: a

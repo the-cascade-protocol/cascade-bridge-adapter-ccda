@@ -1,7 +1,0 @@
-{
-  "@context": "https://ns.cascadeprotocol.org/bridge/v1-draft/compatibility.jsonld",
-  "mustPassWith": [
-    "https://github.com/the-cascade-protocol/cascade-bridge-rs",
-    "https://github.com/the-cascade-protocol/cascade-runtime-js"
-  ]
-}

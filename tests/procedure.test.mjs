@@ -1,11 +1,11 @@
 // How each field of a C-CDA procedure is mapped: a test for each line of vocab/ccda-carried.txt that a procedure entry
 // reaches, its name starting with that line. tests/procedure.xml is converted once; a test that needs the document to
-// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the procedure ("code/@code").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./procedure.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";

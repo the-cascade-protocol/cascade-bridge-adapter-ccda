@@ -1,12 +1,12 @@
-// How in/sparql/coding-table.rq reads a code and its code system, the one way every mapping and findings query reads
+// How a code and its code system are read, the one way every table reads
 // them: a test for each rule of the table, seen through a problem's value. tests/condition.xml is converted once; each
-// test converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's small-tests.mjs
+// test converts a copy with one place changed. Places are XPath, as `change` and `add` of small-tests.mjs
 // take them, and a note's place is written relative to the problem ("value/@code"). The NDC's segmentings are tested
 // in tests/medication.test.mjs, where an NDC is carried.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./condition.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";

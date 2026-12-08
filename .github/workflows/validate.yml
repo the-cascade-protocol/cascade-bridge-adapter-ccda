@@ -5,27 +5,30 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened]
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: validate-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
+  # The name is a required status check on main: a renamed job leaves every
+  # merge waiting on a check that never reports.
   adapter:
     name: adapter
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: the-cascade-protocol/cascade-bridge-spec/.github/actions/start@main
-      # @xmldom/xmldom and xpath, which the Bridge's small-tests.mjs reads a C-CDA document with.
-      - name: install the Bridge's Node host
-        if: ${{ !cancelled() }}
-        working-directory: cascade-bridge-rs/hosts/node
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: the small tests, on the Bridge the check placed beside the adapter
-        if: ${{ !cancelled() }}
-        working-directory: ${{ github.event.repository.name }}
-        run: node --test
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: sh check.sh

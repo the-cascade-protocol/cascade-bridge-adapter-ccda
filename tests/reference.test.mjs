@@ -1,12 +1,12 @@
 // What the adapter reports of a reference an entry makes into the section's narrative and the mappings read nothing
 // through: a test for each way a reference reads nothing, and for the ways that look like it and are read.
 // tests/document.xml is converted at its procedure, whose text references the first row of the section's table; each
-// test converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's small-tests.mjs
+// test converts a copy with one place changed. Places are XPath, as `change` and `add` of small-tests.mjs
 // take them, and a note's place is written from the document element.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";

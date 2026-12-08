@@ -1,24 +1,22 @@
 # cascade-bridge-adapter-ccda
 
-[![compatibility](https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda/actions/workflows/validate.yml?query=branch%3Amain)
+[![adapter](https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda/actions/workflows/validate.yml?query=branch%3Amain)
 
-The **Cascade Bridge Adapter** for C-CDA R2.1 XML: the package of data a
-**Cascade Bridge** runs to turn a C-CDA `ClinicalDocument`, as a patient portal
-hands one out, into Cascade records. Import-only.
+The **Cascade adapter** for C-CDA R2.1 XML: it turns a C-CDA `ClinicalDocument`, as a patient portal hands one out, into Cascade records. Import-only.
 
-Its contract is the
-[Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec);
+An adapter is tables and the rules its format alone needs, built with the converter,
+[cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs), into one WebAssembly module:
 [its crosswalk and what it drops](https://reference.cascadeprotocol.org/adapters/ccda/).
 
 ## The source format
 
-Read on 2026-10-07 from HL7's publications: CDA R2's schema with the SDTC extensions (HL7/CDA-core-2.0, the commit the
-crate names), the C-CDA R2.1 templates as HL7's C-CDA on FHIR guide cites them (HL7/ccda-on-fhir) and HL7's two example
+Read on 2026-10-07 from HL7's publications: CDA R2's schema with the SDTC extensions (HL7/CDA-core-2.0, the commit
+[`SOURCES.md`](SOURCES.md) names), the C-CDA R2.1 templates as HL7's C-CDA on FHIR guide cites them (HL7/ccda-on-fhir) and HL7's two example
 CCDs (HL7/C-CDA-Examples). C-CDA is HL7's, under its own licence; nothing of its text is copied here but the names of the
 templates the list gives, the end of the address of each one's page in HL7's C-CDA R2.1 guide
 (`build.fhir.org/ig/HL7/CDA-ccda-2.1-sd`), read on 2026-11-13. That guide publishes a section
 only by its root ending `.1`; a section's bare root has no name. What each mapping carries is the list in
-`vocab/ccda-carried.txt`, the tests and the comments of the queries in `in/sparql/`.
+`vocab/ccda-carried.txt`, the tests and the tables in `tables/`.
 
 - **A C-CDA** is a CDA, one `ClinicalDocument` in the `urn:hl7-org:v3` namespace, whose header claims the US Realm Header
   template: a `templateId` whose `root` is `2.16.840.1.113883.10.20.22.1.1`, with an `extension` naming the template's
@@ -42,28 +40,26 @@ only by its root ending `.1`; a section's bare root has no name. What each mappi
   portal's next download of one document may number them afresh.
 - **Schema.** HL7's CDA schema with the SDTC extensions, eight files under `schema/`, `infrastructure/cda/CDA_SDTC.xsd`
   its entry point. It checks structure, data types and vocabulary domains, and no C-CDA template: Schematron is out of
-  scope. A Bridge checks a `ts` against only part of its pattern
-  ([cascade-bridge-rs#75](https://github.com/the-cascade-protocol/cascade-bridge-rs/issues/75)).
+  scope.
 
 ## Layout
 
 ```
-ro-crate-metadata.json   the adapter manifest (RO-Crate 1.2)
-compatibility.json       the Bridges that must pass this adapter
-schema/                  HL7's CDA schema with the SDTC extensions, byte for byte
-in/sparql/               the detect rule, the mappings and the findings queries
-vocab/                   this adapter's own namespace: its gap scheme, the list of what it carries and concept maps
-fixtures/                the test manifest and its inputs
-tests/                   the small tests, a file for each kind of record
-views/                   one SELECT for each kind of record, over a Bridge's graph; no Bridge runs them
-bench/                   the large inputs the performance workflow converts, and its manifest
-.github/workflows/       runs the specification's checks, then the small tests
+tables/                  a table for each kind of record: each row a path in the source, a predicate and a rule
+crates/adapter/          the rules C-CDA alone needs, and which parts of a document are records
+crates/wasm/             the module a JavaScript host loads, and build.sh, which builds it into dist/
+vectors/                 what each of this adapter's rules is given and what it must write
+schema/                  HL7's schema, byte for byte, for the check a caller may ask for
+vocab/                   this adapter's own namespace: its gap scheme, the list of what it carries and its lookup tables
+tests/                   the small tests, a file for each kind of record, each test naming one carried field
+fixtures/facts/          facts a caller supplies with a document, for the tests
+SOURCES.md               where each file copied or transcribed from HL7 came from
+check.sh                 the whole check: format, lints, the Rust tests, the module and the small tests
 ```
 
 ## Licence
 
 Apache-2.0 for the package. HL7's CDA schema is under the 4-clause BSD licence,
-its notices intact in each file; each file's licence is in
-`ro-crate-metadata.json`.
+its notices intact in each file; [`SOURCES.md`](SOURCES.md) names each file's source.
 
 This product includes software developed by Health Level Seven.

@@ -1,12 +1,12 @@
 // How each field of a C-CDA note is mapped, a Note Activity or an unstructured document: a test for each line of
 // vocab/ccda-carried.txt that one of them reaches, its name starting with that line. tests/note.xml holds a Note
 // Activity and tests/unstructured-document.xml an unstructured document, each converted once; a test that needs the
-// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
 const at = "//entry/act";

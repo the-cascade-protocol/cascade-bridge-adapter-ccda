@@ -1,12 +1,12 @@
 // What the adapter reports of a C-CDA's header, which no record carries, and what the header decides about the
 // records of the body. tests/document.xml is converted at its procedure, a statement of the body, since `notes` holds
 // every note of the document; a test that needs the document to differ converts a copy with one place changed.
-// Places are XPath, as `change` and `add` of the Bridge's small-tests.mjs take them, and a note's place is written
+// Places are XPath, as `change` and `add` of small-tests.mjs take them, and a note's place is written
 // from the document element.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";

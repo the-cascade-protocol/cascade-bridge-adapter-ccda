@@ -7,7 +7,7 @@ use crate::narrative::{on_one_line, referenced};
 use crate::patient::{write_absent, write_time, SPACE};
 use crate::statement::{code_key, system_read};
 use crate::{GAPS, NULL_FLAVORS};
-use cascade_convert::rules::{items, member};
+use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
 use serde_json::Value;
@@ -27,27 +27,6 @@ const RXNORM: &str = "2.16.840.1.113883.6.88";
 const NDC: &str = "2.16.840.1.113883.6.69";
 const FREE_TEXT_SIG: &str = "2.16.840.1.113883.10.20.22.4.147";
 const MATERIAL: [&str; 3] = [MATERIAL_CODE[0], MATERIAL_CODE[1], MATERIAL_CODE[2]];
-
-/// An NDC as Cascade's 11 digits: the 10-digit label code with its hyphens, in one of the
-/// three segmentings the missing digit tells apart, or 11 digits. Ten digits with no hyphens,
-/// or anything else, are no code.
-fn ndc_digits(code: &str) -> Option<String> {
-    let digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
-    let parts: Vec<&str> = code.split('-').collect();
-    match parts.as_slice() {
-        [whole] if whole.len() == 11 && digits(whole) => Some((*whole).to_owned()),
-        [labeler, product, package] if digits(labeler) && digits(product) && digits(package) => {
-            match (labeler.len(), product.len(), package.len()) {
-                (5, 4, 2) => Some(format!("{labeler}{product}{package}")),
-                (4, 4, 2) => Some(format!("0{labeler}{product}{package}")),
-                (5, 3, 2) => Some(format!("{labeler}0{product}{package}")),
-                (5, 4, 1) => Some(format!("{labeler}{product}0{package}")),
-                _ => None,
-            }
-        }
-        _ => None,
-    }
-}
 
 /// **prescribed-or-reported.** What the statement's mood says of the medication: one intended,
 /// `INT`, was prescribed, and one that happened, `EVN`, is on a list of what the person takes.

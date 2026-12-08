@@ -1,0 +1,42 @@
+# Sources
+
+Where each file copied or transcribed from HL7 or a sibling repository came from. A file under `schema/` is a
+byte-for-byte copy, never edited: to change one, replace it from its source and update its row in the same commit.
+A file under `vocab/` is transcribed from the source named, row for row.
+
+## schema/
+
+Read on 2026-10-07. Licence: [BSD-4-Clause](https://spdx.org/licenses/BSD-4-Clause).
+
+| File | Source | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| `infrastructure/cda/CDA_SDTC.xsd` | <https://github.com/HL7/CDA-core-2.0/blob/e922fc35586fd2629f0c8a021080bca9ab424e18/schema/extensions/SDTC/infrastructure/cda/CDA_SDTC.xsd> | 2439 | `d596141f0a457b7b31c1a5b4e97ae55d16bedf8c08356e644475c339263d76e7` |
+| `infrastructure/cda/POCD_MT000040_SDTC.xsd` | <https://github.com/HL7/CDA-core-2.0/blob/e922fc35586fd2629f0c8a021080bca9ab424e18/schema/extensions/SDTC/infrastructure/cda/POCD_MT000040_SDTC.xsd> | 103074 | `a9d1169721efe71124f2c5f7a7d53441a2129424742336e8324f27bce80e1eaf` |
+| `infrastructure/cda/SDTC.xsd` | <https://github.com/HL7/CDA-core-2.0/blob/e922fc35586fd2629f0c8a021080bca9ab424e18/schema/extensions/SDTC/infrastructure/cda/SDTC.xsd> | 20795 | `3a16dbaa0526005850eaf32f4f061ba4db63ee1f9e1267783c8f734feaf73a58` |
+| `processable/coreschemas/NarrativeBlock.xsd` | <https://github.com/HL7/CDA-core-2.0/blob/e922fc35586fd2629f0c8a021080bca9ab424e18/schema/extensions/SDTC/processable/coreschemas/NarrativeBlock.xsd> | 23929 | `92a9ec2c6c00d10cd40a9afdf4d70f18c823bdec15db9e8b116cb5076d11f66e` |
+| `processable/coreschemas/datatypes-base_SDTC.xsd` | <https://github.com/HL7/CDA-core-2.0/blob/e922fc35586fd2629f0c8a021080bca9ab424e18/schema/extensions/SDTC/processable/coreschemas/datatypes-base_SDTC.xsd> | 78891 | `832527e03eac5cb671880b87c9515e55c2089e8ef3fc82634e69c7337adb440f` |
+| `processable/coreschemas/datatypes.xsd` | <https://github.com/HL7/CDA-core-2.0/blob/e922fc35586fd2629f0c8a021080bca9ab424e18/schema/extensions/SDTC/processable/coreschemas/datatypes.xsd> | 65795 | `0238ba379eec458d9989ff2c2d9012da2964c9d29d5177cf2d74d4c17a7a6be2` |
+| `processable/coreschemas/infrastructureRoot.xsd` | <https://github.com/HL7/CDA-core-2.0/blob/e922fc35586fd2629f0c8a021080bca9ab424e18/schema/extensions/SDTC/processable/coreschemas/infrastructureRoot.xsd> | 1554 | `dff44f710386745645ffe96c1d46629062e07d4f03b82ef26e9ba180082432c9` |
+| `processable/coreschemas/voc.xsd` | <https://github.com/HL7/CDA-core-2.0/blob/e922fc35586fd2629f0c8a021080bca9ab424e18/schema/extensions/SDTC/processable/coreschemas/voc.xsd> | 84321 | `63bacc8e6c0a662fe630b3377950a1bad8fa659242021a5db0d4778762ae8099` |
+
+## vocab/
+
+| File | Transcribed from |
+| --- | --- |
+| `ccda-code-systems.ttl` | <https://terminology.hl7.org/><br><https://terminology.hl7.org/SNOMEDCT.html><br><https://github.com/HL7/UTG/blob/18bfa0662fbf6c9f6f51922e46c534b00d987848/input/sourceOfTruth/external/v3/namingSystems/v3-loinc.xml><br><https://hl7.org/fhir/R4/terminologies-systems.html><br><https://hl7.org/fhir/R4/ndc.html><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/111><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/104><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/290><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/298> |
+| `ccda-problem-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ProblemStatus.xml> |
+| `ccda-concern-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ConditionClinicalStatus.xml> |
+| `ccda-allergy-concern-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ConditionClinicalStatus.xml> |
+| `ccda-problem-categories.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ProblemCategory.xml> |
+| `ccda-immunization-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ImmunizationStatus.xml> |
+| `ccda-procedure-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ProcedureStatus.xml> |
+| `ccda-allergy-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-AllergyStatus.xml> |
+| `ccda-allergy-intolerance-types.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-AllergyIntoleranceType.xml> |
+| `ccda-allergy-intolerance-categories.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-AllergyIntoleranceCategory.xml> |
+| `ccda-criticalities.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-Criticality.xml> |
+| `ccda-severities.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-Severity.xml> |
+| `ccda-administrative-genders.ttl` | <https://hl7.org/fhir/us/ccda/ConceptMap-CF-AdministrativeGender.json> |
+| `ccda-medication-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-MedicationStatus.xml> |
+| `ccda-result-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultStatus.xml> |
+| `ccda-report-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultReportStatus.xml> |
+| `ccda-null-flavors.ttl` | <https://terminology.hl7.org/CodeSystem-v3-NullFlavor.html> |

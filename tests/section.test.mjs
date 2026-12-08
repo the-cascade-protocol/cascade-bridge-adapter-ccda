@@ -1,12 +1,12 @@
 // How a section of a C-CDA is read: the note a section makes of the text no entry references, what of its text stays
 // in the note, and what is reported of the rest. tests/document.xml holds one section of procedures, its text a
 // lead-in, a table, a list and a paragraph, and one procedure whose text references the first row; each test
-// converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's small-tests.mjs
+// converts a copy with one place changed. Places are XPath, as `change` and `add` of small-tests.mjs
 // take them.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const noteSource = readFileSync(new URL("./note.xml", import.meta.url), "utf8");

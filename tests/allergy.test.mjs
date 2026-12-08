@@ -1,11 +1,11 @@
 // How each field of a C-CDA allergy is mapped: a test for each line of vocab/ccda-carried.txt that an allergy entry
 // reaches, its name starting with that line. tests/allergy.xml is converted once; a test that needs the document to
-// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the Bridge's
+// differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the allergy ("value/@code").
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./allergy.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
@@ -786,14 +786,14 @@ test(
   },
 );
 
-// Suspected defect: allergy.rq never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
+// Suspected defect: the allergy table never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
 test("AllergyStatusObservation/value/@code in a reaction that the map lacks is reported", () => {
   const status = nestedObservation("4.28", UNMAPPED);
   const inReaction = convert(add(source, `${REACTION}/observation`, status), { at });
   assert.deepEqual(inReaction.notes[REACTION_ENTRY], { "ccda:allergyStatusNotMapped": "1" });
 });
 
-// Suspected defect: allergy.rq never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
+// Suspected defect: the allergy table never reads a status or criticality nested in a reaction, so this row reports a code that is not read.
 test("CriticalityObservation/value/@code in a reaction that the map lacks is reported", () => {
   const criticality = nestedObservation("4.145", UNMAPPED);
   const inReaction = convert(add(source, `${REACTION}/observation`, criticality), { at });
