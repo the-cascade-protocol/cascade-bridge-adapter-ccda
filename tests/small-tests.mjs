@@ -215,27 +215,12 @@ export function change(text, path, value) {
   return serialize(document, text);
 }
 
-// The missing steps of `path` are made under the nearest element above them that it selects.
+// An attribute its element lacks is set on it.
 function make(document, path, value) {
-  const steps = path.split(/\/(?![^[\]]*\])/);
-  const present = steps.map((_, count) => elementAt(document, steps.slice(0, count).join("/")));
-  const known = present.findLastIndex((element) => element !== undefined);
-  if (known < 0) throw new Error(`${path} selects nothing, and no element of it is in the document`);
-  let parent = present[known];
-  const attribute = steps.at(-1).startsWith("@") ? steps.pop().slice(1) : undefined;
-  steps.slice(known).forEach((step, index) => {
-    const [, name, position] = /^([\w.:-]+)(?:\[(\d+)\])?$/.exec(step) ?? [];
-    const siblings = [...parent.childNodes].filter((child) => child.nodeName === name).length;
-    if (name === undefined || (index === 0 ? Number(position ?? siblings + 1) !== siblings + 1 : position)) {
-      throw new Error(`${path} selects nothing, and ${step} is not a place change can make`);
-    }
-    const [prefix] = name.split(":");
-    parent = parent.appendChild(
-      prefix === name ? document.createElement(name) : document.createElementNS(NAMESPACES[prefix], name),
-    );
-  });
-  if (attribute === undefined) parent.textContent = value;
-  else parent.setAttribute(attribute, value);
+  const [, above, attribute] = /^(.*)\/@([\w.:-]+)$/.exec(path) ?? [];
+  const element = above && elementAt(document, above);
+  if (element === undefined) throw new Error(`${path} selects nothing, and change makes only an attribute`);
+  element.setAttribute(attribute, value);
 }
 
 const elementAt = (document, path) => {
