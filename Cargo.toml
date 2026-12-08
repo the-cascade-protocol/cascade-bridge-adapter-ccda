@@ -9,4 +9,4 @@ license = "Apache-2.0"
 repository = "https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda"
 
 [workspace.dependencies]
-cascade-convert = { git = "https://github.com/the-cascade-protocol/cascade-bridge-rs", rev = "415309a704d899fe4ec1a150eba86e414deb568e" }
+cascade-convert = { git = "https://github.com/the-cascade-protocol/cascade-bridge-rs", rev = "7646e91b200eeb0086f404052b1be1c544e319a5" }

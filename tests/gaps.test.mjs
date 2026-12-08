@@ -13,7 +13,7 @@ const named = (text, pattern) => [...text.matchAll(pattern)].map(([, name]) => n
 
 const scheme = readFileSync(new URL("vocab/ccda-gaps.ttl", root), "utf8");
 const defined = new Set(named(scheme, /^ccda:(\w+) a skos:Concept ;$/gm));
-const reported = new Set(texts("tables/", ".yaml").flatMap((text) => named(text, /ccda:(\w+)/g)));
+const reported = new Set(texts("tables/", ".yaml").flatMap((text) => named(text, /\bccda:(\w+)/g)));
 
 test("every gap the tables name is one the scheme defines", () => {
   assert.deepEqual([...reported].filter((gap) => !defined.has(gap)), []);
