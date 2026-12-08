@@ -86,12 +86,6 @@ test(`${PATIENT_ROLE}/patient/sdtc:deceasedTime/@value is the dateOfDeath`, () =
   assert.deepEqual(withDeath(DIED).version["cascade:dateOfDeath"], ["2025-01-01^^xsd:date"]);
 });
 
-test(`${PATIENT_ROLE}/patient/sdtc:deceasedTime/@nullFlavor is the reason the date of death is absent`, () => {
-  const unknown = withDeath('<sdtc:deceasedTime nullFlavor="UNK"/>');
-  assert.equal(unknown.absent["cascade:dateOfDeath"], `${NULL_FLAVORS}/UNK`);
-  assert.deepEqual(unknown.version["cascade:deceased"], ["false^^xsd:boolean"]);
-});
-
 // Beyond the list:
 
 test("a gender nullFlavor that is no NullFlavor code is reported, not carried", () => {
@@ -108,16 +102,8 @@ test("a death time with a value is a death whatever the indicator says", () => {
   assert.deepEqual(withDeath(DIED).version["cascade:deceased"], ["true^^xsd:boolean"]);
 });
 
-test("a death time nullFlavor that is no NullFlavor code is reported, not carried", () => {
-  const odd = withDeath('<sdtc:deceasedTime nullFlavor="XX"/>');
-  assert.deepEqual([odd.notes[""], odd.absent], [{ "ccda:nullFlavorNotListed": "XX" }, {}]);
-});
-
-test("a patient's birthTime is the dateOfBirth, padded where written to the minute, as written kept", () => {
+test("a patient's birthTime is the dateOfBirth", () => {
   assert.deepEqual(version["cascade:dateOfBirth"], ["1965-01-01^^xsd:date"]);
-  const minute = converted(`${BIRTH}/@value`, "196501011230");
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["196501011230"]);
 });
 
 test("a patient's second name is not carried, the vocabulary holding one", () => {

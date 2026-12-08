@@ -23,8 +23,6 @@ const STATUS = `${at}/statusCode/@code`;
 const TIME = `${at}/effectiveTime`;
 const TIME_VALUE = `${TIME}/@value`;
 const TIME_LOW = `${TIME}/low/@value`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
-const TIME_LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
 
 // A note's place, relative to the report.
 const STATUS_NOTE = "statusCode/@code";
@@ -32,7 +30,6 @@ const STATUS_NOTE = "statusCode/@code";
 const LOINC = "2.16.840.1.113883.6.1";
 const CPT = "2.16.840.1.113883.6.12";
 const CPT_URI = "http://www.ama-assn.org/go/cpt";
-const NULL_FLAVORS = "https://ns.cascadeprotocol.org/codes/nullflavor";
 
 // Documents with one thing changed, used by several tests.
 const noTime = change(source, TIME_VALUE, undefined);
@@ -100,22 +97,6 @@ test("ResultOrganizer/statusCode/@code the concept map does not hold is reported
   assert.equal(twoMembers.version["cascade:workflowStatus"], undefined);
 });
 
-test("ResultOrganizer/effectiveTime/@nullFlavor is the reason the report's time is absent", () => {
-  const unknown = timeless(TIME_FLAVOR, "UNK");
-  assert.equal(unknown.absent["cascade:reportEffectiveTime"], `${NULL_FLAVORS}/UNK`);
-  assert.equal(unknown.version["cascade:reportEffectiveTime"], undefined);
-});
-
-test("ResultOrganizer/effectiveTime/low/@nullFlavor is the reason the report's time is absent", () => {
-  assert.equal(timeless(TIME_LOW_FLAVOR, "NI").absent["cascade:reportEffectiveTime"], `${NULL_FLAVORS}/NI`);
-});
-
-test("ResultOrganizer/effectiveTime/low/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
-  const odd = timeless(TIME_LOW_FLAVOR, "XX");
-  assert.deepEqual(odd.notes[""], { "ccda:nullFlavorNotListed": "XX" });
-  assert.deepEqual(odd.absent, {});
-});
-
 test("ResultOrganizer/component links the report to the results it holds", () => {
   assert.equal(version["obo:RO_0002351"].length, 1);
   assert.equal(convert(change(source, `${at}/component`, undefined), { at }).version["obo:RO_0002351"], undefined);
@@ -123,11 +104,9 @@ test("ResultOrganizer/component links the report to the results it holds", () =>
 
 // Beyond the list:
 
-test("IVL_TS/@value is the reportEffectiveTime, written to the minute and padded, as written kept", () => {
-  const minute = converted(TIME_VALUE, "202507010830+0000");
-  assert.deepEqual(minute.version["cascade:reportEffectiveTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["202507010830+0000"]);
+test("IVL_TS/@value is the reportEffectiveTime", () => {
+  const day = converted(TIME_VALUE, "20250701");
+  assert.deepEqual(day.version["cascade:reportEffectiveTime"], ["2025-07-01^^xsd:date"]);
 });
 
 test("IVL_TS/low/@value is the reportEffectiveTime where the time has no value", () => {

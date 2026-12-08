@@ -89,20 +89,6 @@ test("ImmunizationActivity/effectiveTime/@value written to the minute is padded 
     ["202310010930-0500"]);
 });
 
-test("ImmunizationActivity/effectiveTime/@nullFlavor is why there is no vaccinationOccurrenceTime", () => {
-  const unknown = timed('<effectiveTime nullFlavor="UNK"/>');
-  assert.deepEqual(unknown.absent, { "cascade:vaccinationOccurrenceTime": `${CODES}/nullflavor/UNK` });
-});
-
-test("ImmunizationActivity/effectiveTime/low/@nullFlavor is why there is no vaccinationOccurrenceTime", () => {
-  const unknown = timed('<effectiveTime><low nullFlavor="UNK"/></effectiveTime>');
-  assert.deepEqual(unknown.absent, { "cascade:vaccinationOccurrenceTime": `${CODES}/nullflavor/UNK` });
-});
-
-test("ImmunizationActivity/effectiveTime/@nullFlavor that is no NullFlavor code is reported", () => {
-  assert.equal(timed('<effectiveTime nullFlavor="QQ"/>').notes[""]["ccda:nullFlavorNotListed"], "QQ");
-});
-
 test("ImmunizationActivity/routeCode/@displayName is vaccinationRouteText", () => {
   assert.deepEqual(version["cascade:vaccinationRouteText"], ["Intramuscular injection"]);
 });

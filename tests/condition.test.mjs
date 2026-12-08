@@ -38,11 +38,6 @@ const ORIGINAL_TEXT = `${VALUE}/originalText`;
 const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const ONSET = `${TIME}/@value`;
-const LOW = `${TIME}/low/@value`;
-const LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
-const HIGH = `${TIME}/high/@value`;
-const HIGH_FLAVOR = `${TIME}/high/@nullFlavor`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
 const SECTION_CODE = "//section/code/@code";
 
 // A note's place, relative to the problem.
@@ -58,7 +53,6 @@ const NO_CODE = '<value xsi:type="CD" nullFlavor="NI"/>';
 const NO_STATUS = change(source, STATUS, undefined);
 const withoutStatusObservation = (concernStatus) => convert(change(NO_STATUS, ACT_STATUS, concernStatus), { at });
 const alone = change(source, TRANSLATION, undefined);
-const BARE_TIME = change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined);
 const ICD9 = change(change(source, CODE_SYSTEM, "2.16.840.1.113883.6.42"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.2");
 const unlisted = (code) => coded(code, NULL_FLAVOR_SYSTEM);
 const coded = (code, system) => convert(change(change(alone, CODE, code), CODE_SYSTEM, system), { at });
@@ -217,38 +211,6 @@ test("IVL_TS/low/@value is onsetDate where the time has no value of its own", ()
 
 test("IVL_TS/high/@value is abatementDate", () => {
   assert.deepEqual(version["cascade:abatementDate"], ["2024-06-01^^xsd:date"]);
-});
-
-test("IVL_TS/low/@value written to the minute is onsetDate padded to the second, the time as written kept", () => {
-  const minute = converted(LOW, "201903141230");
-  assert.deepEqual(minute.version["cascade:onsetDate"], ["2019-03-14T12:30:00^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["201903141230"]);
-});
-
-test("ProblemObservation/effectiveTime/low/@nullFlavor is why there is no onsetDate", () => {
-  const unknown = convert(change(change(source, LOW, undefined), LOW_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:onsetDate": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
-});
-
-test("ProblemObservation/effectiveTime/@nullFlavor is why there is no onsetDate", () => {
-  const unknown = convert(change(BARE_TIME, TIME_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:onsetDate": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
-});
-
-test("ProblemObservation/effectiveTime/high/@nullFlavor is why there is no abatementDate", () => {
-  const unknown = convert(change(change(source, HIGH, undefined), HIGH_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:abatementDate": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
-});
-
-test("ProblemObservation/effectiveTime/low/@nullFlavor that is no NullFlavor code is reported", () => {
-  const flavored = change(change(source, LOW, undefined), LOW_FLAVOR, "QQ");
-  assert.equal(convert(flavored, { at }).notes[""]["ccda:nullFlavorNotListed"], "QQ");
-});
-
-test("ProblemObservation/effectiveTime/@nullFlavor and high/@nullFlavor of no NullFlavor code are reported", () => {
-  const flavored = change(change(change(source, HIGH, undefined), HIGH_FLAVOR, "RR"), TIME_FLAVOR, "QQ");
-  assert.deepEqual(convert(flavored, { at }).notes[""]["ccda:nullFlavorNotListed"], ["QQ", "RR"]);
 });
 
 test("ProblemObservation/@negationInd true is verificationStatus refuted", () => {

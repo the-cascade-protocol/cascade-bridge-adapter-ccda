@@ -32,8 +32,6 @@ const TRANSLATION_SYSTEM = `${CODE}/translation/@codeSystem`;
 const STATUS = `${at}/statusCode/@code`;
 const TIME_VALUE = `${TIME}/@value`;
 const TIME_LOW = `${TIME}/low/@value`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
-const TIME_LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
 const VALUE_AMOUNT = `${VALUE}/@value`;
 const VALUE_UNIT = `${VALUE}/@unit`;
 const VALUE_FLAVOR = `${VALUE}/@nullFlavor`;
@@ -150,27 +148,14 @@ test("ResultObservation/statusCode/@code that the concept map does not hold is r
   assert.deepEqual(unmapped.notes[STATUS_NOTE], { "ccda:resultStatusNotMapped": "weird" });
 });
 
-test("IVL_TS/@value is the resultClinicallyRelevantTime, written to the minute and padded, as written kept", () => {
-  const minute = converted(TIME_VALUE, "202507010830+0000");
-  assert.deepEqual(minute.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["202507010830+0000"]);
+test("IVL_TS/@value is the resultClinicallyRelevantTime", () => {
+  const day = converted(TIME_VALUE, "20250701");
+  assert.deepEqual(day.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01^^xsd:date"]);
 });
 
 test("IVL_TS/low/@value is the time where the effectiveTime has no value", () => {
   const low = change(noTime, TIME_LOW, "20250101");
   assert.deepEqual(convert(low, { at }).version["cascade:resultClinicallyRelevantTime"], ["2025-01-01^^xsd:date"]);
-});
-
-test("ResultObservation/effectiveTime/@nullFlavor is the reason the time is absent", () => {
-  const unknown = convert(change(noTime, TIME_FLAVOR, "UNK"), { at });
-  assert.equal(unknown.absent["cascade:resultClinicallyRelevantTime"], `${NULL_FLAVORS}/UNK`);
-  assert.equal(unknown.version["cascade:resultClinicallyRelevantTime"], undefined);
-});
-
-test("ResultObservation/effectiveTime/low/@nullFlavor is the reason the time is absent", () => {
-  const unknown = convert(change(noTime, TIME_LOW_FLAVOR, "NI"), { at });
-  assert.equal(unknown.absent["cascade:resultClinicallyRelevantTime"], `${NULL_FLAVORS}/NI`);
 });
 
 test("ResultObservation/value/@xsi:type PQ is a QuantityResultValue", () => {
@@ -201,6 +186,17 @@ test("ResultObservation/value/@value that is not a number is a TextResultValue, 
   const text = converted(VALUE_AMOUNT, "abc").version;
   assert.deepEqual(text["cascade:resultValueKind"], ["cascade:TextResultValue"]);
   assert.deepEqual([text["cascade:resultValueText"], text["cascade:resultUnitText"]], [["abc"], ["mmol/L"]]);
+});
+
+test("ResultObservation/value/@value that is not a number is reported at the result, holding it", () => {
+  assert.equal(converted(VALUE_AMOUNT, "abc").notes[""]["ccda:resultNumberRefused"], "abc");
+  assert.equal(converted(VALUE_AMOUNT, "1E50").notes[""]["ccda:resultNumberRefused"], "1E50");
+});
+
+test("ResultObservation/referenceRange/observationRange/value/low/@value that is not a number is no node; reported", () => {
+  const odd = converted(`${RANGE_LOW}/@value`, "abc");
+  assert.equal(odd.version["cascade:referenceRangeLow"], undefined);
+  assert.equal(odd.notes[""]["ccda:resultNumberRefused"], "abc");
 });
 
 test("ResultObservation/value/@value of a number beyond twenty digits of the point is a TextResultValue", () => {

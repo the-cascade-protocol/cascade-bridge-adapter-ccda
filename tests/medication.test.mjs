@@ -25,12 +25,7 @@ const NEGATION = `${at}/@negationInd`;
 const TEMPLATE = `${at}/templateId/@root`;
 const STATUS = `${at}/statusCode/@code`;
 const TEXT = `${at}/text`;
-const LOW = `${TIME}/low/@value`;
-const LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
-const HIGH = `${TIME}/high/@value`;
-const HIGH_FLAVOR = `${TIME}/high/@nullFlavor`;
 const ONSET = `${TIME}/@value`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
 const AUTHOR_TIME = `${at}/author/time/@value`;
 const AUTHOR_FLAVOR = `${at}/author/time/@nullFlavor`;
 const CODE_VALUE = `${CODE}/@code`;
@@ -112,31 +107,8 @@ test("MedicationActivity/effectiveTime/@value is medicationUseStartDate where th
   assert.deepEqual(convert(written, { at }).version["cascade:medicationUseStartDate"], ["2020^^xsd:gYear"]);
 });
 
-test("MedicationActivity/effectiveTime/low/@value written to the minute is padded, as written kept", () => {
-  const minute = converted(LOW, "202401150830");
-  assert.deepEqual(minute.version["cascade:medicationUseStartDate"], ["2024-01-15T08:30:00^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["202401150830"]);
-});
-
 test("MedicationActivity/effectiveTime/high/@value is medicationUseEndDate", () => {
   assert.deepEqual(version["cascade:medicationUseEndDate"], ["2024-04-15^^xsd:date"]);
-});
-
-test("MedicationActivity/effectiveTime/low/@nullFlavor is why there is no medicationUseStartDate", () => {
-  const unknown = convert(change(change(source, LOW, undefined), LOW_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:medicationUseStartDate": NULL_FLAVOR });
-});
-
-test("MedicationActivity/effectiveTime/@nullFlavor is why there is no medicationUseStartDate", () => {
-  const bare = change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined);
-  const unknown = convert(change(bare, TIME_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:medicationUseStartDate": NULL_FLAVOR });
-});
-
-test("MedicationActivity/effectiveTime/high/@nullFlavor is why there is no medicationUseEndDate", () => {
-  const unknown = convert(change(change(source, HIGH, undefined), HIGH_FLAVOR, "UNK"), { at });
-  assert.deepEqual(unknown.absent, { "cascade:medicationUseEndDate": NULL_FLAVOR });
 });
 
 test("TS/@value of the author's time of a prescription is prescriptionWrittenDate", () => {

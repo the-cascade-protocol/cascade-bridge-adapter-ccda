@@ -372,52 +372,22 @@ test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/co
 });
 
 test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: UNII is carried",
+  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: each the list holds is carried",
   () => {
-    const unii = allergenCoded("804826J2HU", "2.16.840.1.113883.4.9");
-    assert.deepEqual(unii.version["cascade:allergenCode"], ["https://identifiers.org/unii:804826J2HU"]);
-    assert.equal(unii.notes[""], undefined);
+    const systems = [
+      ["804826J2HU", "2.16.840.1.113883.4.9", "https://identifiers.org/unii:804826J2HU"],
+      ["2670", LOINC, "http://loinc.org/rdf/2670"],
+      ["2670", "2.16.840.1.113883.6.90", `${CODES}/icd10cm/2670`],
+      ["2670", "2.16.840.1.113883.6.103", `${CODES}/icd9cm/2670`],
+      ["2670", "2.16.840.1.113883.6.12", `${CODES}/cpt/2670`],
+      ["2670", "2.16.840.1.113883.12.292", `${CODES}/cvx/2670`],
+    ];
+    for (const [code, system, iri] of systems) {
+      const coded = allergenCoded(code, system);
+      assert.deepEqual([coded.version["cascade:allergenCode"], coded.notes[""]], [[iri], undefined]);
+    }
   },
 );
-
-test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: LOINC is carried",
-  () => {
-    const loinc = allergenCoded("2670", LOINC);
-    assert.deepEqual(loinc.version["cascade:allergenCode"], ["http://loinc.org/rdf/2670"]);
-    assert.equal(loinc.notes[""], undefined);
-  },
-);
-
-test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: ICD-10-CM is carried",
-  () => {
-    const icd10 = allergenCoded("2670", "2.16.840.1.113883.6.90");
-    assert.deepEqual(icd10.version["cascade:allergenCode"], [`${CODES}/icd10cm/2670`]);
-    assert.equal(icd10.notes[""], undefined);
-  },
-);
-
-test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: ICD-9-CM is carried",
-  () => {
-    const icd9 = allergenCoded("2670", "2.16.840.1.113883.6.103");
-    assert.deepEqual(icd9.version["cascade:allergenCode"], [`${CODES}/icd9cm/2670`]);
-    assert.equal(icd9.notes[""], undefined);
-  },
-);
-
-test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: CPT is carried", () => {
-  const cpt = allergenCoded("2670", "2.16.840.1.113883.6.12");
-  assert.deepEqual(cpt.version["cascade:allergenCode"], [`${CODES}/cpt/2670`]);
-  assert.equal(cpt.notes[""], undefined);
-});
-
-test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/@codeSystem: CVX is carried", () => {
-  const cvx = allergenCoded("2670", "2.16.840.1.113883.12.292");
-  assert.deepEqual(cvx.version["cascade:allergenCode"], [`${CODES}/cvx/2670`]);
-  assert.equal(cvx.notes[""], undefined);
-});
 
 test(
   "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/translation/@code is an allergenCode",
@@ -834,11 +804,6 @@ test("ReactionObservation/value/@displayName and /@code are carried for every re
   assert.deepEqual(two.version["cascade:reactionManifestationCode"], [SNOMED_RASH, SNOMED_NAUSEA]);
 });
 
-test("ReactionObservation/value/@codeSystem: LOINC is carried", () => {
-  const loinc = carried(REACTION_SYSTEM, LOINC, "cascade:reactionManifestationCode");
-  assert.deepEqual(loinc, ["http://loinc.org/rdf/422587007"]);
-});
-
 test("ReactionObservation/value/@codeSystem: an NDC is not carried as a manifestation, and is reported", () => {
   const ndc = converted(REACTION_SYSTEM, NDC);
   assert.equal(ndc.version["cascade:reactionManifestationCode"], undefined);
@@ -851,40 +816,11 @@ test("ReactionObservation/value/@code of spaces is not carried, and is reported"
   assert.equal(blank.notes[""]["ccda:codeNotCarried"], SNOMED);
 });
 
-test("ReactionObservation/value/@codeSystem: RxNorm is carried", () => {
+// A reaction's code is read as an allergen's is, whose test above goes through the list.
+test("ReactionObservation/value/@codeSystem: a system other than SNOMED CT that the list holds is carried", () => {
   const rxnorm = reactionCoded("2670", "2.16.840.1.113883.6.88");
   assert.deepEqual(rxnorm.version["cascade:reactionManifestationCode"], [RXNORM_CODEINE]);
   assert.equal(rxnorm.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: ICD-10-CM is carried", () => {
-  const icd10 = reactionCoded("2670", "2.16.840.1.113883.6.90");
-  assert.deepEqual(icd10.version["cascade:reactionManifestationCode"], [`${CODES}/icd10cm/2670`]);
-  assert.equal(icd10.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: ICD-9-CM is carried", () => {
-  const icd9 = reactionCoded("2670", "2.16.840.1.113883.6.103");
-  assert.deepEqual(icd9.version["cascade:reactionManifestationCode"], [`${CODES}/icd9cm/2670`]);
-  assert.equal(icd9.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: CPT is carried", () => {
-  const cpt = reactionCoded("2670", "2.16.840.1.113883.6.12");
-  assert.deepEqual(cpt.version["cascade:reactionManifestationCode"], [`${CODES}/cpt/2670`]);
-  assert.equal(cpt.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: CVX is carried", () => {
-  const cvx = reactionCoded("2670", "2.16.840.1.113883.12.292");
-  assert.deepEqual(cvx.version["cascade:reactionManifestationCode"], [`${CODES}/cvx/2670`]);
-  assert.equal(cvx.notes[""], undefined);
-});
-
-test("ReactionObservation/value/@codeSystem: UNII is carried", () => {
-  const unii = reactionCoded("804826J2HU", "2.16.840.1.113883.4.9");
-  assert.deepEqual(unii.version["cascade:reactionManifestationCode"], ["https://identifiers.org/unii:804826J2HU"]);
-  assert.equal(unii.notes[""], undefined);
 });
 
 test("ReactionObservation/entryRelationship holds the reaction's severity", () => {

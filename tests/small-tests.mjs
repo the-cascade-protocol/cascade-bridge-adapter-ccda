@@ -2,7 +2,8 @@
 // `convert` runs the adapter over one document and gives back what it made as plain objects;
 // `change` copies a document with one place set or removed, and `add` with a fragment put in.
 import { readFileSync, readdirSync } from "node:fs";
-import { createRequire } from "node:module";
+import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
+import xpath from "xpath";
 import init, { Adapter } from "../dist/adapter.js";
 
 const root = new URL("../", import.meta.url);
@@ -22,22 +23,12 @@ const NAMED = {
   "https://ns.cascadeprotocol.org/cascade#": "cascade:",
   "http://www.w3.org/2001/XMLSchema#": "xsd:",
   "http://www.w3.org/ns/prov#": "prov:",
-  "http://purl.org/pav/": "pav:",
   "http://www.w3.org/ns/oa#": "oa:",
   "http://www.w3.org/1999/02/22-rdf-syntax-ns#": "rdf:",
   "https://ns.cascadeprotocol.org/bridge/v1-draft#": "bridge:",
-  "http://www.w3.org/ns/shacl#": "sh:",
-  "http://www.w3.org/2004/02/skos/core#": "skos:",
-  "http://sparql.xyz/facade-x/data/": "xyz:",
-  "urn:hl7-org:v3": "v3:",
   "https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#": "ccda:",
-  "http://rdfs.org/ns/void#": "void:",
-  "http://sparql.xyz/facade-x/ns/": "fx:",
   "http://xmlns.com/foaf/0.1/": "foaf:",
   "http://www.w3.org/ns/org#": "org:",
-  "http://www.w3.org/2001/XMLSchema-instance": "xsi:",
-  "https://dom.spec.whatwg.org/#dom-node-": "dom:",
-  "urn:hl7-org:sdtc": "sdtc:",
   "http://purl.obolibrary.org/obo/": "obo:",
   "http://purl.org/dc/terms/": "dct:",
 };
@@ -80,9 +71,9 @@ function nodes(ntriples) {
   return bySubject;
 }
 
-function run(document, envelope, facts) {
-  const bytes = new TextEncoder().encode(typeof document === "string" ? document : JSON.stringify(document));
-  const conversion = adapter.convert(bytes, facts && readFileSync(new URL(facts, root), "utf8"));
+function run(document) {
+  const bytes = new TextEncoder().encode(document);
+  const conversion = adapter.convert(bytes);
   const made = nodes(new TextDecoder().decode(conversion.graph));
   const get = (id) => made.get(id) ?? {};
   const arrivals = [...made.values()].filter((node) => node["bridge:arrivedAs"]);
@@ -104,17 +95,17 @@ function plain(place) {
 
 // What the adapter makes of the XML text `document` for the record at `at`: the record's XPath as
 // `plain` writes it, or `//` and the end of it where that names one record:
-// - `version`: the facts it wrote; `record`: the record they are a version of; `arrival`: how it
-//   arrived. Each is keyed by term, every value a sorted list; a term not written is undefined.
+// - `version`: the facts it wrote; `record`: the record they are a version of. Each is keyed by
+//   term, every value a sorted list; a term not written is undefined.
 // - `absent`: each value the source said was absent and why, as { property: reason }.
 // - `notes`: what it reported, as { place: { note: value } }: a place inside the record at `at` is
 //   written relative to it ("value/@code", "" for the record itself), any other from the document
 //   element.
 // - `node(term)`: the node a term of the version points at, in the shape of `version`.
 // - `document`: `{ attributedTo, associations }`, what the document says of who wrote it.
-// `facts` is a path in the adapter.
-export function convert(document, { at = "", envelope, facts } = {}) {
-  const { conversion, get, arrivals, placeOf, detected } = run(document, envelope, facts);
+// - `detected`: whether the adapter accepts the document as one it reads.
+export function convert(document, { at = "" } = {}) {
+  const { conversion, get, arrivals, placeOf, detected } = run(document);
   const here = arrivals.filter((node) => isAt(placeOf(node), at));
   const places = () => arrivals.map((node) => JSON.stringify(plain(placeOf(node)))).join(", ") || "none";
   if (here.length === 0) {
@@ -134,7 +125,6 @@ export function convert(document, { at = "", envelope, facts } = {}) {
   return {
     version,
     record,
-    arrival,
     absent,
     notes: notesAt(conversion, placeOf(arrival)),
     node,
@@ -171,14 +161,13 @@ function notesAt(conversion, at) {
   return notes;
 }
 
-// XML documents are read with @xmldom/xmldom and xpath (crates/wasm/package.json), loaded only when a test gives XML.
+// `change` and `add` read a document with @xmldom/xmldom and xpath, which tests/package.json names.
 // A path is XPath 1.0, evaluated as any XPath tool would, with one difference: the document's default namespace
 // urn:hl7-org:v3 is not written (`//entry/act`, never `//cda:entry/cda:act`), and `sdtc:` and `xsi:` are bound.
 // `change` sets an attribute's value or an element's text, removes either, or makes the places a path names that
 // the document lacks (`recordTarget[2]/patientRole/id/@root`, an element only as the next one of its name); a path
 // selecting nothing to set or remove, or several places, throws, naming it. `add` puts an XML fragment at the end
 // of the one element a path selects. The text it gives back is the document serialised, so a byte may differ.
-const require = createRequire(import.meta.url);
 const HL7 = ' xmlns="urn:hl7-org:v3"';
 const HIDDEN = ' hl7-namespace="urn:hl7-org:v3"';
 const NAMESPACES = {
@@ -190,18 +179,16 @@ function parse(text) {
   const onError = (level, message) => {
     if (level !== "warning") throw new Error(`not well formed: ${message}`);
   };
-  const { DOMParser } = require("@xmldom/xmldom");
   return new DOMParser({ onError }).parseFromString(text.replaceAll(HL7, HIDDEN), "text/xml");
 }
 
 function serialize(document, text) {
-  const { XMLSerializer } = require("@xmldom/xmldom");
   const written = new XMLSerializer().serializeToString(document).replaceAll(HIDDEN, HL7);
   return written.trimEnd() + text.slice(text.trimEnd().length);
 }
 
 function select(document, path) {
-  const found = require("xpath").useNamespaces(NAMESPACES)(path, document);
+  const found = xpath.useNamespaces(NAMESPACES)(path, document);
   if (!Array.isArray(found)) throw new Error(`${path} does not select places in the document`);
   if (found.length > 1) throw new Error(`${path} selects ${found.length} places in the document; name one`);
   return found[0];
