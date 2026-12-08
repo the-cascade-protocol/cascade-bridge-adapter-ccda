@@ -10,5 +10,5 @@ rows:
   - { predicate: cascade:procedureName, rule: coded-name, with: { of: code } }
   - { predicate: cascade:procedureCode, rule: codes, with: { of: code, other: cascade:procedureCodeInOtherSystem } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
-      with: { map: procedure-statuses } }
+      with: { map: procedure-statuses, negated: not-done } }
   - { predicate: cascade:procedureDate, rule: first-time, with: { of: value low, also: high } }

@@ -16,6 +16,7 @@ mod naming;
 mod narrative;
 mod organization;
 mod patient;
+mod result;
 mod statement;
 
 use cascade_convert::rules::{items, member};
@@ -35,7 +36,8 @@ pub const NAMESPACES: &Namespaces = &[
     ("http://www.w3.org/2001/XMLSchema-instance", "xsi"),
 ];
 
-const PREFIXES: [(&str, &str); 4] = [
+const PREFIXES: [(&str, &str); 5] = [
+    ("dct", "http://purl.org/dc/terms/"),
     ("foaf", "http://xmlns.com/foaf/0.1/"),
     ("org", "http://www.w3.org/ns/org#"),
     ("cascade", "https://ns.cascadeprotocol.org/cascade#"),
@@ -52,7 +54,7 @@ pub(crate) const NULL_FLAVOR_CODES: &str = "null-flavor-codes";
 const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through: its name, its file and its scheme.
-const MAPS: [(&str, &str, &str); 13] = [
+const MAPS: [(&str, &str, &str); 14] = [
     (
         GENDERS,
         "vocab/ccda-administrative-genders.ttl",
@@ -110,6 +112,11 @@ const MAPS: [(&str, &str, &str); 13] = [
         "medicationStatuses",
     ),
     (
+        "result-statuses",
+        "vocab/ccda-result-statuses.ttl",
+        "resultStatuses",
+    ),
+    (
         "immunization-statuses",
         "vocab/ccda-immunization-statuses.ttl",
         "immunizationStatuses",
@@ -154,6 +161,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| condition::named(name))
         .or_else(|| allergy::named(name))
         .or_else(|| medication::named(name))
+        .or_else(|| result::named(name))
         .or_else(|| cascade_convert::rules::shared(name))
 }
 

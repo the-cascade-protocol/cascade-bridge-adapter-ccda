@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, HashMap};
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "organization-name" => Name::make,
-        "organization-identifiers" => Identifiers::make,
+        "organization-identifiers" | "identifiers" => Identifiers::make,
         "address" => Address::make,
         "document-roles" => DocumentRoles::make,
         "duplicate-organizations" => Duplicates::make,

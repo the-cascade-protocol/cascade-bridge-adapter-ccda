@@ -97,11 +97,15 @@ static PADDED: LazyLock<Regex> = LazyLock::new(|| regex(r"^[0-9]{10}([0-9]{2})?(
 ///
 /// To the hour or finer it is an `xsd:dateTime`, its minutes and seconds `00` where it states
 /// none, which is padding; to the day an `xsd:date`, to the month an `xsd:gYearMonth`, to the
-/// year an `xsd:gYear`. An offset is kept, written with a colon. Anything else is no time.
+/// year an `xsd:gYear`. An offset is kept, written with a colon, and an offset of zero as `Z`.
+/// Anything else is no time.
 pub(crate) fn read_time(written: &str) -> Option<(Term, bool)> {
     let zone = |offset: Option<regex::Match>| {
         offset.map_or(String::new(), |offset| {
             let offset = offset.as_str();
+            if offset.ends_with("0000") {
+                return "Z".to_owned();
+            }
             format!("{}:{}", &offset[..3], &offset[3..])
         })
     };

@@ -26,6 +26,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "first-attribute" => FirstAttribute::make,
         "first-said" => FirstSaid::make,
         "first-code-in" => FirstCodeIn::make,
+        "codes-in" => FirstCodeIn::make_every,
         "first-amount" => FirstAmount::make,
         "section-category" => SectionCategory::make,
         _ => return None,
@@ -236,6 +237,8 @@ fn path(row: &mut Params, or: &str) -> Vec<String> {
 /// elements, else the elements at the row's `of`.
 ///
 /// A code read as an IRI is the row's predicate; one typed by its system is the row's `other`.
+/// Where the row's `only` lists code systems by their OIDs, a code of any other system is the
+/// row's `other`, typed by its system.
 /// A code or a code system written with no code that is read, a code with no system, a system
 /// with no code or a system that is neither listed nor an OID, is reported at the statement,
 /// holding the system, else the code.
@@ -248,6 +251,7 @@ struct Codes {
     predicate: String,
     other: String,
     of: Vec<String>,
+    only: Vec<String>,
 }
 
 impl Codes {
@@ -257,6 +261,10 @@ impl Codes {
                 .optional_iri("other")
                 .ok_or("codes: the row names no `other`")?,
             of: path(row, "value"),
+            only: row
+                .optional("only")
+                .map(|only| only.split(' ').map(str::to_owned).collect())
+                .unwrap_or_default(),
             predicate: row.predicate()?,
         }))
     }
@@ -292,8 +300,17 @@ impl Rule for Codes {
                 match read {
                     Some(Read::Carried(term, is_iri)) => {
                         carried = true;
-                        let predicate = if is_iri { &self.predicate } else { &self.other };
-                        out.write(predicate, term);
+                        let key = system.map(system_key).unwrap_or_default();
+                        let typed = system
+                            .and_then(|system| system_read(ctx.codes, system))
+                            .zip(code);
+                        if !is_iri {
+                            out.write(&self.other, term);
+                        } else if self.only.is_empty() || self.only.contains(&key) {
+                            out.write(&self.predicate, term);
+                        } else if let Some(((_, uri), code)) = typed {
+                            out.write(&self.other, term::typed(code.trim_matches(SPACE), uri));
+                        }
                     }
                     Some(Read::AbsentReason(reason)) => reasons.push(reason),
                     Some(Read::NotListed(code)) => not_listed.push((format!("{step}/@code"), code)),
@@ -463,19 +480,21 @@ impl Rule for Refuted {
     }
 }
 
-/// **workflow-status.** Whether what a statement describes was done. A statement whose
-/// `negationInd` is `true` was not done, whatever its status says. Else it is the first
-/// `statusCode` the row's `map` reads, and a status the map does not hold is reported at the
-/// status's code, holding it.
+/// **workflow-status.** How far what a statement describes has got. Where the row names a
+/// status as `negated`, a statement whose `negationInd` is `true` has that status, whatever
+/// its own says. Else it is the first `statusCode` the row's `map` reads, and a status the map
+/// does not hold is reported at the status's code, holding it.
 struct WorkflowStatus {
     predicate: String,
     gap: String,
     map: String,
+    negated: Option<String>,
 }
 
 impl WorkflowStatus {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(WorkflowStatus {
+            negated: row.optional("negated"),
             map: row.text("map")?,
             gap: row.gap()?,
             predicate: row.predicate()?,
@@ -485,8 +504,9 @@ impl WorkflowStatus {
 
 impl Rule for WorkflowStatus {
     fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        if attribute(statement, "@negationInd") == Some("true") {
-            out.write(&self.predicate, term::text("not-done"));
+        let negated = attribute(statement, "@negationInd") == Some("true");
+        if let Some(status) = self.negated.as_deref().filter(|_| negated) {
+            out.write(&self.predicate, term::text(status));
             return;
         }
         let mut read = None;
@@ -565,16 +585,30 @@ impl Rule for FirstSaid {
 /// elements at the row's `of`, else of their translations. Every other code or code system
 /// they and their translations state is reported at the statement, holding the system, else
 /// the code.
+///
+/// **codes-in.** The same, and every code in the system is carried, not the first alone.
 struct FirstCodeIn {
     predicate: String,
     gap: String,
     of: Vec<String>,
     system: String,
+    every: bool,
 }
 
 impl FirstCodeIn {
+    fn make_every(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstCodeIn {
+            every: true,
+            system: row.text("system")?,
+            of: path(row, ""),
+            gap: row.gap()?,
+            predicate: row.predicate()?,
+        }))
+    }
+
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(FirstCodeIn {
+            every: false,
             system: row.text("system")?,
             of: path(row, ""),
             gap: row.gap()?,
@@ -600,6 +634,7 @@ impl Rule for FirstCodeIn {
                 _ => None,
             };
             match read {
+                Some(Read::Carried(term, _)) if self.every => out.write(&self.predicate, term),
                 Some(Read::Carried(term, _)) => first = first.or(Some(term)),
                 _ => {
                     if let Some(stated) = system.or(code) {

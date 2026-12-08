@@ -1,0 +1,20 @@
+# A laboratory result: a Result Observation of a Result Organizer in a Results section.
+kind: Observation
+from: { resourceType: result }
+becomes: cascade:LaboratoryTestResult
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers }
+  - { predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { predicate: cascade:testName, rule: coded-name, with: { of: code } }
+  - { predicate: cascade:testCode, rule: codes,
+      with: { of: code, other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
+  - { predicate: cascade:resultInterpretationCode, rule: codes-in, gap: ccda:codeNotCarried,
+      with: { of: interpretationCode, system: 2.16.840.1.113883.5.83 } }
+  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:resultStatusNotMapped,
+      with: { map: result-statuses } }
+  - { predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low, also: high } }
+  - { rule: result-value }
+  - { predicate: cascade:referenceRangeText, rule: reference-range }

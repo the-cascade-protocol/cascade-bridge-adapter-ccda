@@ -14,6 +14,13 @@ const ALLERGY: &str = "2.16.840.1.113883.10.20.22.4.7";
 const PROCEDURE: &str = "2.16.840.1.113883.10.20.22.4.14";
 const IMMUNIZATION: &str = "2.16.840.1.113883.10.20.22.4.52";
 const MEDICATION: &str = "2.16.840.1.113883.10.20.22.4.16";
+const RESULT_ORGANIZER: &str = "2.16.840.1.113883.10.20.22.4.1";
+const RESULT: &str = "2.16.840.1.113883.10.20.22.4.2";
+/// The templates of a Results section: with entries optional, and required.
+const RESULTS: [&str; 2] = [
+    "2.16.840.1.113883.10.20.22.2.3",
+    "2.16.840.1.113883.10.20.22.2.3.1",
+];
 /// The templates of a Medications section: with entries optional, and required.
 const MEDICATIONS: [&str; 2] = [
     "2.16.840.1.113883.10.20.22.2.1",
@@ -120,6 +127,9 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
 /// A medication is a `substanceAdministration` with the Medication Activity template directly
 /// in an entry of a Medications section, in a mood a medication can be listed in, `INT` or
 /// `EVN`, and not negated: a medication not taken is no entry on a list of what a person takes.
+///
+/// A result is an observation with the Result Observation template in a `component` of an
+/// `organizer` with the Result Organizer template, directly in an entry of a Results section.
 pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
     let mut found = Vec::new();
     for (outer_step, outer) in each(document, "component") {
@@ -131,6 +141,33 @@ pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
                     for (entry_step, entry) in each(section, "entry") {
                         let entry_step = format!("{section_step}{entry_step}");
                         in_entry(entry, &entry_step, &section_step, &mut found);
+                        let results = RESULTS.iter().any(|root| has_template(section, root));
+                        for (organizer_step, organizer) in each(entry, "organizer") {
+                            if !results || !has_template(organizer, RESULT_ORGANIZER) {
+                                continue;
+                            }
+                            for (step, observation) in
+                                along(organizer, &["component", "observation"])
+                            {
+                                if !has_template(observation, RESULT) {
+                                    continue;
+                                }
+                                let first_of_entry = !found
+                                    .iter()
+                                    .any(|other: &Statement| other.around.entry == entry_step);
+                                found.push(Statement {
+                                    kind: "result",
+                                    step: format!("{entry_step}{organizer_step}{step}"),
+                                    element: observation,
+                                    around: Around {
+                                        section: section_step.clone(),
+                                        entry: entry_step.clone(),
+                                        act: None,
+                                        first_of_entry,
+                                    },
+                                });
+                            }
+                        }
                         let listed = MEDICATIONS.iter().any(|root| has_template(section, root));
                         for (step, element) in each(entry, "substanceAdministration") {
                             if listed
@@ -302,7 +339,8 @@ fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
 /// system and original text, its negationInd, and the value of its Problem Status Observation.
 /// For a procedure, also its code's code, code system and original text, and its negationInd.
 /// For an immunization, the same of the code of what was given, and its lot number. For a
-/// medication, also its mood, its drug's code and code system, and the drug's name.
+/// medication, also its mood, its drug's code and code system, and the drug's name. For a
+/// result, also its code and code system, and each value's value, unit, code and text.
 /// For an allergy, also its allergen's code, code system and name, its value's code, and the
 /// value of its Allergy Status Observation.
 pub(crate) fn key(statement: &Statement) -> Option<String> {
@@ -357,6 +395,29 @@ pub(crate) fn key(statement: &Statement) -> Option<String> {
         let name = [MATERIAL_CODE[0], MATERIAL_CODE[1], MATERIAL_CODE[2], "name"];
         for (_, name) in along(element, &name) {
             fields.extend(said(name).map(|text| format!("drugName={text}")));
+        }
+        return fingerprint(fields);
+    }
+    if statement.kind == "result" {
+        for code in items(member(element, "code")) {
+            for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
+                if let Some(held) = attribute(code, attribute_name) {
+                    fields.push(format!("{name}={held}"));
+                }
+            }
+        }
+        for value in items(member(element, "value")) {
+            let named = [
+                ("value", "@value"),
+                ("unit", "@unit"),
+                ("valueCode", "@code"),
+            ];
+            for (name, attribute_name) in named {
+                if let Some(held) = attribute(value, attribute_name) {
+                    fields.push(format!("{name}={held}"));
+                }
+            }
+            fields.extend(said(value).map(|text| format!("valueText={text}")));
         }
         return fingerprint(fields);
     }

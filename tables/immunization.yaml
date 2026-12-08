@@ -14,7 +14,7 @@ rows:
   - { predicate: cascade:vaccineLotNumber, rule: first-said,
       with: { of: consumable manufacturedProduct manufacturedMaterial lotNumberText } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:immunizationStatusNotMapped,
-      with: { map: immunization-statuses } }
+      with: { map: immunization-statuses, negated: not-done } }
   - { predicate: cascade:vaccinationOccurrenceTime, rule: first-time, with: { of: value low, also: high } }
   - { predicate: cascade:vaccineDoseQuantityText, rule: first-amount, with: { of: doseQuantity } }
   - { predicate: cascade:vaccinationRouteText, rule: first-attribute, with: { of: routeCode, attribute: displayName } }
