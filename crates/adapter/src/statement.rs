@@ -16,6 +16,8 @@ use std::sync::LazyLock;
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "patient" => Patient::make,
+        "how-named" => HowNamed::make,
+        "references-reading-nothing" => ReferencesReadingNothing::make,
         "codes" => Codes::make,
         "coded-name" => CodedName::make,
         "first-time" => FirstTime::make,
@@ -103,6 +105,112 @@ impl Rule for Patient {
             .and_then(|statements| statements.patient.as_deref());
         if let Some(patient) = patient {
             out.write(&self.predicate, term::iri(patient));
+        }
+    }
+}
+
+/// **how-named.** What a record's name does not say of it, reported at the record.
+///
+/// A record whose id is another's of the document with other content is named by the document:
+/// the source broke its own id. It is reported, holding the id. Else a record of a document
+/// that does not state the custodian's scope and the scope of one patient is named by the
+/// document, and is reported, holding its kind.
+///
+/// A record that is no patient, in a document about no patient or about several, is about a
+/// patient the document does not state: it is reported, holding how many patients there are.
+struct HowNamed;
+
+impl HowNamed {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(HowNamed))
+    }
+}
+
+impl Rule for HowNamed {
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(statements) = ctx.index.kept::<Statements>() else {
+            return;
+        };
+        let Some(named) = statements.named.get(&ctx.record.step) else {
+            return;
+        };
+        if let Some(id) = &named.repeated {
+            out.refuse(
+                &format!("{GAPS}entryIdRepeated"),
+                "",
+                Some(term::text(id.as_str())),
+            );
+        } else if !statements.in_scope {
+            out.refuse(
+                &format!("{GAPS}namingScopeNotStated"),
+                "",
+                Some(term::text(named.kind.as_str())),
+            );
+        }
+        if named.kind != "Patient" && statements.patients != 1 {
+            out.refuse(
+                &format!("{GAPS}patientOfStatementNotStated"),
+                "",
+                Some(term::typed(
+                    statements.patients.to_string(),
+                    "http://www.w3.org/2001/XMLSchema#integer",
+                )),
+            );
+        }
+    }
+}
+
+/// **references-reading-nothing.** A reference anywhere in a statement's entry through which
+/// nothing is read, one that names no element of the narrative or an element holding no
+/// visible character, is reported at the entry, holding the reference as written. An entry
+/// reports each once, from the first of its statements that is a record.
+struct ReferencesReadingNothing {
+    gap: String,
+}
+
+impl ReferencesReadingNothing {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(ReferencesReadingNothing { gap: row.gap()? }))
+    }
+}
+
+impl Rule for ReferencesReadingNothing {
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        fn walk<'v>(name: &str, element: &'v Value, written: &mut Vec<&'v str>) {
+            let Some(inside) = element.as_object() else {
+                return;
+            };
+            if name == "reference" {
+                written.extend(attribute(element, "@value"));
+            }
+            for (member, value) in inside {
+                if !member.starts_with(['@', '#']) {
+                    for child in items(Some(value)) {
+                        walk(member, child, written);
+                    }
+                }
+            }
+        }
+        let around = ctx
+            .index
+            .kept::<Statements>()
+            .and_then(|statements| statements.around.get(&ctx.record.step))
+            .filter(|around| around.first_of_entry);
+        let (Some(around), Some(anchors)) = (around, ctx.index.kept::<crate::narrative::Anchors>())
+        else {
+            return;
+        };
+        let Some(entry) = ctx.record.envelope.pointer(&around.entry) else {
+            return;
+        };
+        let mut written = Vec::new();
+        walk("entry", entry, &mut written);
+        written.sort_unstable();
+        written.dedup();
+        for reference in written {
+            if anchors.passage(reference).is_none() {
+                out.refuse_beside(&self.gap, &around.entry, Some(term::text(reference)));
+            }
         }
     }
 }
@@ -240,16 +348,22 @@ impl Rule for CodedName {
 /// row's `of` lists, in their order: `value`, the time's own; `low`; `high`. The first place
 /// where a time states a value that starts with a year gives the time, read as `time` reads
 /// one. Where none does, a `nullFlavor` at one of those places that is a NullFlavor code is why
-/// the time is absent. A nullFlavor there that is no such code is reported at the statement.
+/// the time is absent. A nullFlavor there, or at a place the row's `also` lists, that is no
+/// such code is reported at the statement.
 struct FirstTime {
     predicate: String,
     of: Vec<String>,
+    also: Vec<String>,
 }
 
 impl FirstTime {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(FirstTime {
             of: row.text("of")?.split(' ').map(str::to_owned).collect(),
+            also: row
+                .optional("also")
+                .map(|also| also.split(' ').map(str::to_owned).collect())
+                .unwrap_or_default(),
             predicate: row.predicate()?,
         }))
     }
@@ -278,13 +392,19 @@ impl Rule for FirstTime {
             write_time(&self.predicate, written, out);
         }
         let mut reason = None;
-        for place in &self.of {
+        for (place, read) in self
+            .of
+            .iter()
+            .map(|place| (place, true))
+            .chain(self.also.iter().map(|place| (place, false)))
+        {
             for flavor in at(place)
                 .into_iter()
                 .filter_map(|element| attribute(element, "@nullFlavor"))
             {
                 match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
-                    Some(listed) => reason = reason.or(Some(listed)),
+                    Some(listed) if read => reason = reason.or(Some(listed)),
+                    Some(_) => {}
                     None => out.refuse(
                         &format!("{GAPS}nullFlavorNotListed"),
                         "",

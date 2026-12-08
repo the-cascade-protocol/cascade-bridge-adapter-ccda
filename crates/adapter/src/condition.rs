@@ -4,7 +4,7 @@ use crate::entry::{status_values, Statements, PROBLEM_STATUS};
 use crate::naming::attribute;
 use crate::patient::{system_key, SPACE};
 use crate::statement::code_key;
-use crate::GAPS;
+use crate::{labels_of, GAPS};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -20,8 +20,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 const SNOMED_CT: &str = "2.16.840.1.113883.6.96";
 /// The map from a problem status, a SNOMED CT code, to a clinical status.
 pub(crate) const PROBLEM_STATUSES: &str = "problem-statuses";
-/// The labels of each problem status: its code, a line feed, and the label in lower case.
-pub(crate) const PROBLEM_STATUS_LABELS: &str = "problem-status-labels";
 /// The map from a concern act's status to a clinical status.
 pub(crate) const CONCERN_STATUSES: &str = "concern-statuses";
 
@@ -77,7 +75,7 @@ impl Rule for ProblemStatus {
                 let is_label = mapped.is_some()
                     && key.as_deref().is_some_and(|key| {
                         ctx.codes
-                            .is_listed(PROBLEM_STATUS_LABELS, &format!("{key}\n{label}"))
+                            .is_listed(&labels_of(PROBLEM_STATUSES), &format!("{key}\n{label}"))
                     });
                 if !is_label {
                     out.refuse(

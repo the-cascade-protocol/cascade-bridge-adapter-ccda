@@ -8,6 +8,7 @@ macro_rules! cascade {
     };
 }
 
+mod allergy;
 mod condition;
 mod entry;
 mod naming;
@@ -19,8 +20,8 @@ mod statement;
 use cascade_convert::rules::{items, member};
 use cascade_convert::xml::{xpath, Namespaces};
 use cascade_convert::{
-    exact_matches, labels, matched_notations, Adapter, CodeSystems, Index, Record, Release, Source,
-    Table,
+    exact_matches, labels, matched_notations, notations, Adapter, CodeSystems, Index, Record,
+    Release, Source, Table,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
@@ -50,7 +51,7 @@ pub(crate) const NULL_FLAVOR_CODES: &str = "null-flavor-codes";
 const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through: its name, its file and its scheme.
-const MAPS: [(&str, &str, &str); 4] = [
+const MAPS: [(&str, &str, &str); 10] = [
     (
         GENDERS,
         "vocab/ccda-administrative-genders.ttl",
@@ -71,7 +72,44 @@ const MAPS: [(&str, &str, &str); 4] = [
         "vocab/ccda-problem-categories.ttl",
         "problemCategories",
     ),
+    (
+        "allergy-types",
+        "vocab/ccda-allergy-intolerance-types.ttl",
+        "allergyIntoleranceTypes",
+    ),
+    (
+        "allergy-categories",
+        "vocab/ccda-allergy-intolerance-categories.ttl",
+        "allergyIntoleranceCategories",
+    ),
+    (
+        "allergy-statuses",
+        "vocab/ccda-allergy-statuses.ttl",
+        "allergyStatuses",
+    ),
+    (
+        "allergy-concern-statuses",
+        "vocab/ccda-allergy-concern-statuses.ttl",
+        "allergyConcernStatuses",
+    ),
+    (
+        "criticalities",
+        "vocab/ccda-criticalities.ttl",
+        "criticalities",
+    ),
+    ("severities", "vocab/ccda-severities.ttl", "severities"),
 ];
+
+/// The list of the codes a concept map holds, whether or not it reads each as anything.
+pub(crate) fn codes_of(map: &str) -> String {
+    format!("{map} codes")
+}
+
+/// The list of the labels a concept map gives its codes: a code, a line feed, and a label of
+/// it trimmed and in lower case.
+pub(crate) fn labels_of(map: &str) -> String {
+    format!("{map} labels")
+}
 const NULL_FLAVOR_FILE: &str = "vocab/ccda-null-flavors.ttl";
 
 /// The files of the adapter's folder it is made from, beside its tables.
@@ -98,6 +136,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| statement::named(name))
         .or_else(|| narrative::named(name))
         .or_else(|| condition::named(name))
+        .or_else(|| allergy::named(name))
         .or_else(|| cascade_convert::rules::shared(name))
 }
 
@@ -146,7 +185,8 @@ impl Ccda {
         for (name, file, scheme) in MAPS {
             let scheme = format!("{GAPS}{scheme}");
             codes.map(name, matched_notations(read(file)?, &scheme)?);
-            if name == condition::PROBLEM_STATUSES {
+            codes.list(&codes_of(name), notations(read(file)?, &scheme)?);
+            {
                 let listed = labels(read(file)?, &scheme)?
                     .into_iter()
                     .flat_map(|(code, labels)| {
@@ -158,7 +198,7 @@ impl Ccda {
                         })
                     })
                     .collect();
-                codes.list(condition::PROBLEM_STATUS_LABELS, listed);
+                codes.list(&labels_of(name), listed);
             }
         }
         let files: Vec<String> = files
@@ -261,10 +301,26 @@ impl Adapter for Ccda {
                 })
         };
         let mut patient_record = None;
+        let mut how_named = HashMap::new();
+        let kind_of = |table: usize| self.tables[table].kind.clone();
+        let repeated_id = |at: usize| {
+            stated[at]
+                .1
+                .as_ref()
+                .filter(|_| repeated(at))
+                .map(naming::Id::written)
+        };
         for (at, (step, role)) in patients.iter().enumerate() {
-            if table("patientRole").is_none() {
+            let Some(table) = table("patientRole") else {
                 continue;
-            }
+            };
+            how_named.insert(
+                step.clone(),
+                entry::HowNamed {
+                    kind: kind_of(table),
+                    repeated: repeated_id(at),
+                },
+            );
             let id = naming::identifier(role);
             let repeated = repeated(at);
             let place = format!("{SELECTOR}{step}");
@@ -279,7 +335,7 @@ impl Adapter for Ccda {
             );
             patient_record = Some(named.name.clone());
             records.push(Record {
-                table: table("patientRole").expect("the patient's table"),
+                table,
                 name: named.name,
                 selector: SELECTOR.to_owned(),
                 step: step.clone(),
@@ -316,6 +372,13 @@ impl Adapter for Ccda {
                 Some(&told),
             );
             around.insert(statement.step.clone(), statement.around.clone());
+            how_named.insert(
+                statement.step.clone(),
+                entry::HowNamed {
+                    kind: kind_of(table),
+                    repeated: repeated_id(patients.len() + at),
+                },
+            );
             records.push(Record {
                 table,
                 name: named.name,
@@ -330,6 +393,9 @@ impl Adapter for Ccda {
         index.keep(entry::Statements {
             around,
             patient: one_patient.and(patient_record),
+            patients: patients.len(),
+            in_scope: custodian.is_some() && patient_scope.is_some(),
+            named: how_named,
         });
         index.keep(narrative::Anchors::of(root));
         let (organizations, said) = organization::found(root);

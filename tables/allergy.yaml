@@ -1,0 +1,22 @@
+# An allergy or intolerance: an Allergy Intolerance Observation, in an act.
+kind: AllergyIntolerance
+from: { resourceType: allergy }
+becomes: cascade:AllergyOrIntolerance
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { predicate: cascade:allergenName, rule: allergen-name }
+  - { predicate: cascade:allergenCode, rule: allergen-codes }
+  - { predicate: cascade:allergyType, rule: allergy-kind, with: { map: allergy-types } }
+  - { predicate: cascade:allergyCategory, rule: allergy-kind, with: { map: allergy-categories } }
+  - { rule: allergy-kind-not-mapped, gap: ccda:allergyTypeNotMapped }
+  - { predicate: cascade:clinicalStatus, rule: allergy-status }
+  - { predicate: cascade:allergyCriticality, rule: observed, gap: ccda:criticalityNotMapped,
+      with: { what: criticality, map: criticalities, system: 2.16.840.1.113883.5.1063 } }
+  - { predicate: cascade:allergySeverity, rule: observed, gap: ccda:severityNotMapped,
+      with: { what: severity, map: severities, system: 2.16.840.1.113883.6.96 } }
+  - { predicate: cascade:reactionManifestationText, rule: reaction-text }
+  - { predicate: cascade:reactionManifestationCode, rule: reaction-codes }
+  - { predicate: cascade:onsetDate, rule: first-time, with: { of: value low, also: high } }

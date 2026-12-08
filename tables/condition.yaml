@@ -6,6 +6,7 @@ becomes: cascade:ProblemOrDiagnosis
 rows:
   - { predicate: cascade:patient, rule: patient }
   - { predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:conditionName, rule: coded-name }
   - { predicate: cascade:conditionCode, rule: codes, with: { other: cascade:conditionCodeInOtherSystem } }
   - { predicate: cascade:clinicalStatus, rule: problem-status }

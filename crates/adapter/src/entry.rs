@@ -10,6 +10,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const PROBLEM_CONCERN: &str = "2.16.840.1.113883.10.20.22.4.3";
 const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
+const ALLERGY: &str = "2.16.840.1.113883.10.20.22.4.7";
 pub(crate) const PROBLEM_STATUS: &str = "2.16.840.1.113883.10.20.22.4.6";
 const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 
@@ -27,8 +28,19 @@ pub(crate) struct Statement<'d> {
 #[derive(Clone)]
 pub(crate) struct Around {
     pub(crate) section: String,
+    pub(crate) entry: String,
     /// The act that holds the statement, where one does.
     pub(crate) act: Option<String>,
+    /// Whether the statement is the first of its entry that is a record.
+    pub(crate) first_of_entry: bool,
+}
+
+/// How a patient or a statement came to be named as it is.
+pub(crate) struct HowNamed {
+    /// Its kind, as its table calls it.
+    pub(crate) kind: String,
+    /// Its id, where another of the document states the same id with other content.
+    pub(crate) repeated: Option<String>,
 }
 
 /// Where each statement that is a record stands, by its step. The statements' rules ask it.
@@ -37,6 +49,12 @@ pub(crate) struct Statements {
     pub(crate) around: HashMap<String, Around>,
     /// The record of the document's patient, where it has one patient and no more.
     pub(crate) patient: Option<String>,
+    /// How many patients the document is about.
+    pub(crate) patients: usize,
+    /// Whether the document states the custodian's scope and the patient's.
+    pub(crate) in_scope: bool,
+    /// How each patient and statement was named, by its step.
+    pub(crate) named: HashMap<String, HowNamed>,
 }
 
 /// Whether an element states a template.
@@ -47,7 +65,10 @@ pub(crate) fn has_template(element: &Value, root: &str) -> bool {
 }
 
 /// Each child of a name, with its step from its parent.
-fn each<'d>(parent: &'d Value, name: &'static str) -> impl Iterator<Item = (String, &'d Value)> {
+pub(crate) fn each<'d>(
+    parent: &'d Value,
+    name: &'static str,
+) -> impl Iterator<Item = (String, &'d Value)> {
     items(member(parent, name))
         .iter()
         .enumerate()
@@ -58,7 +79,8 @@ fn each<'d>(parent: &'d Value, name: &'static str) -> impl Iterator<Item = (Stri
 ///
 /// A statement is read in an entry of a section of the structured body. A problem is an
 /// observation with the Problem Observation template, in an act with the Problem Concern Act
-/// template: under an `entryRelationship` of the act, or directly in it.
+/// template, and an allergy an observation with the Allergy Intolerance Observation template in
+/// any act: under an `entryRelationship` of the act, or directly in it.
 pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
     let mut found = Vec::new();
     for (outer_step, outer) in each(document, "component") {
@@ -92,14 +114,25 @@ fn in_entry<'d>(
                     .map(move |(step, held)| (format!("{relationship_step}{step}"), held))
             });
         for (step, observation) in nested.chain(each(act, "observation")) {
-            if has_template(observation, PROBLEM) && has_template(act, PROBLEM_CONCERN) {
+            let kind = if has_template(observation, ALLERGY) {
+                Some("allergy")
+            } else if has_template(observation, PROBLEM) && has_template(act, PROBLEM_CONCERN) {
+                Some("problem")
+            } else {
+                None
+            };
+            if let Some(kind) = kind {
                 found.push(Statement {
-                    kind: "problem",
+                    kind,
                     step: format!("{act_step}{step}"),
                     element: observation,
                     around: Around {
                         section: section_step.to_owned(),
+                        entry: entry_step.to_owned(),
                         act: Some(act_step.clone()),
+                        first_of_entry: !found
+                            .iter()
+                            .any(|other: &Statement| other.around.entry == entry_step),
                     },
                 });
             }
@@ -176,14 +209,50 @@ fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
     }
 }
 
-/// What tells a statement with no id from the others of its kind: for a problem, its value's
-/// code, code system and original text, its effectiveTime, statusCode and negationInd, and the
-/// value of its Problem Status Observation. Values listed in another order, or stated twice,
-/// give one key.
+/// What tells a statement with no id from the others of its kind. Values listed in another
+/// order, or stated twice, give one key.
+///
+/// For every kind, its effectiveTime and statusCode. For a problem, also its value's code, code
+/// system and original text, its negationInd, and the value of its Problem Status Observation.
+/// For an allergy, also its allergen's code, code system and name, its value's code, and the
+/// value of its Allergy Status Observation.
 pub(crate) fn key(statement: &Statement) -> Option<String> {
     let element = statement.element;
     let mut fields = Vec::new();
     times_and_status(element, &mut fields);
+    if statement.kind == "allergy" {
+        let entities = items(member(element, "participant"))
+            .iter()
+            .flat_map(|participant| items(member(participant, "participantRole")))
+            .flat_map(|role| items(member(role, "playingEntity")));
+        for entity in entities {
+            for code in items(member(entity, "code")) {
+                let named = [
+                    ("allergenCode", "@code"),
+                    ("allergenCodeSystem", "@codeSystem"),
+                ];
+                for (name, attribute_name) in named {
+                    if let Some(held) = attribute(code, attribute_name) {
+                        fields.push(format!("{name}={held}"));
+                    }
+                }
+            }
+            for name in items(member(entity, "name")) {
+                fields.extend(said(name).map(|text| format!("allergenName={text}")));
+            }
+        }
+        for value in items(member(element, "value")) {
+            if let Some(code) = attribute(value, "@code") {
+                fields.push(format!("type={code}"));
+            }
+        }
+        for (_, value) in status_values(element, crate::allergy::ALLERGY_STATUS) {
+            if let Some(code) = attribute(value, "@code") {
+                fields.push(format!("status={code}"));
+            }
+        }
+        return fingerprint(fields);
+    }
     for value in items(member(element, "value")) {
         for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
             if let Some(held) = attribute(value, attribute_name) {
