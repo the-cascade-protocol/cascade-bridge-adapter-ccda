@@ -12,6 +12,7 @@ const PROBLEM_CONCERN: &str = "2.16.840.1.113883.10.20.22.4.3";
 const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
 const ALLERGY: &str = "2.16.840.1.113883.10.20.22.4.7";
 const PROCEDURE: &str = "2.16.840.1.113883.10.20.22.4.14";
+const NOTE: &str = "2.16.840.1.113883.10.20.22.4.202";
 const IMMUNIZATION: &str = "2.16.840.1.113883.10.20.22.4.52";
 const MEDICATION: &str = "2.16.840.1.113883.10.20.22.4.16";
 const RESULT_ORGANIZER: &str = "2.16.840.1.113883.10.20.22.4.1";
@@ -79,6 +80,48 @@ pub(crate) struct Statements {
     pub(crate) named: HashMap<String, HowNamed>,
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
+    /// The kept text of each section that is a note, by its step.
+    pub(crate) kept: HashMap<String, String>,
+    /// What stands beside every record, and the step of the record that reports it: the
+    /// document's first.
+    pub(crate) beside: Vec<crate::section::Beside>,
+    pub(crate) first: Option<String>,
+}
+
+/// How a note is told.
+pub(crate) enum NoteOf {
+    /// A Note Activity, an entry's own act.
+    Activity,
+    /// A section, by the text of it no statement references.
+    Section,
+    /// The body of an unstructured document.
+    Body,
+}
+
+/// How the note at a step is told, by the name of its element.
+pub(crate) fn note_of(step: &str) -> Option<NoteOf> {
+    match step.rsplit('/').nth(1)? {
+        "act" => Some(NoteOf::Activity),
+        "section" => Some(NoteOf::Section),
+        "nonXMLBody" => Some(NoteOf::Body),
+        _ => None,
+    }
+}
+
+/// The id a statement is named by: its own first id; for an unstructured document's body, its
+/// document's `setId`, which an amended document keeps, else, where the document states no
+/// `setId` with a root, the document's id.
+pub(crate) fn id_of(statement: &Statement, document: &Value) -> Option<crate::naming::Id> {
+    if statement.kind != "note" || !matches!(note_of(&statement.step), Some(NoteOf::Body)) {
+        return crate::naming::identifier(statement.element);
+    }
+    let sets = items(member(document, "setId"));
+    sets.iter()
+        .find_map(crate::naming::identifier_of)
+        .or_else(|| {
+            let rooted = sets.iter().any(|set| attribute(set, "@root").is_some());
+            crate::naming::identifier(document).filter(|_| !rooted)
+        })
 }
 
 /// Whether an element states a template.
@@ -124,7 +167,8 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
 /// template, and an allergy an observation with the Allergy Intolerance Observation template in
 /// any act: under an `entryRelationship` of the act, or directly in it. A procedure is a
 /// `procedure` with the Procedure Activity Procedure template, and an immunization a
-/// `substanceAdministration` with the Immunization Activity template, directly in the entry.
+/// `substanceAdministration` with the Immunization Activity template, directly in the entry,
+/// and a note an `act` with the Note Activity template there.
 ///
 /// A medication is a `substanceAdministration` with the Medication Activity template directly
 /// in an entry of a Medications section, in a mood a medication can be listed in, `INT` or
@@ -225,6 +269,7 @@ fn in_entry<'d>(
 ) {
     let direct = [
         ("procedure", PROCEDURE, "procedure"),
+        ("act", NOTE, "note"),
         ("substanceAdministration", IMMUNIZATION, "immunization"),
     ];
     for (name, template, kind) in direct {
@@ -358,12 +403,41 @@ fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
 /// For an immunization, the same of the code of what was given, and its lot number. For a
 /// medication, also its mood, its drug's code and code system, and the drug's name. For a
 /// result, also its code and code system, and each value's value, unit, code and text. For a
-/// report, also its code and code system, its translations', and each time an author states.
+/// report and a Note Activity, also its code and code system, its translations', and each
+/// time an author states.
+///
+/// A section that is a note is told by its code and code system and its kept text, so the same
+/// section sent again in a later document is the same note, and one whose kept text has
+/// changed is another. An unstructured document's body is told by its document's code, code
+/// system and time.
 /// For an allergy, also its allergen's code, code system and name, its value's code, and the
 /// value of its Allergy Status Observation.
-pub(crate) fn key(statement: &Statement) -> Option<String> {
+pub(crate) fn key(statement: &Statement, document: &Value, kept: Option<&str>) -> Option<String> {
     let element = statement.element;
     let mut fields = Vec::new();
+    let told = note_of(&statement.step).filter(|_| statement.kind == "note");
+    if let Some(NoteOf::Section | NoteOf::Body) = told {
+        let coded = match told {
+            Some(NoteOf::Body) => document,
+            _ => element,
+        };
+        for code in items(member(coded, "code")) {
+            for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
+                if let Some(held) = attribute(code, attribute_name) {
+                    fields.push(format!("{name}={held}"));
+                }
+            }
+        }
+        if let Some(NoteOf::Body) = told {
+            for time in items(member(document, "effectiveTime")) {
+                if let Some(value) = attribute(time, "@value") {
+                    fields.push(format!("effectiveTime={value}"));
+                }
+            }
+        }
+        fields.extend(kept.map(|kept| format!("text={kept}")));
+        return fingerprint(fields);
+    }
     times_and_status(element, &mut fields);
     if statement.kind == "allergy" {
         let entities = items(member(element, "participant"))
@@ -416,7 +490,7 @@ pub(crate) fn key(statement: &Statement) -> Option<String> {
         }
         return fingerprint(fields);
     }
-    if statement.kind == "report" {
+    if statement.kind == "report" || statement.kind == "note" {
         for code in items(member(element, "code")) {
             for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
                 if let Some(held) = attribute(code, attribute_name) {

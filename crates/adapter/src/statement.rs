@@ -17,6 +17,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "patient" => Patient::make,
         "how-named" => HowNamed::make,
+        "beside-records" => BesideRecords::make,
+        "constant" => Constant::make,
         "references-reading-nothing" => ReferencesReadingNothing::make,
         "codes" => Codes::make,
         "coded-name" => CodedName::make,
@@ -170,6 +172,56 @@ impl Rule for HowNamed {
                 )),
             );
         }
+    }
+}
+
+/// **beside-records.** What a document says that no record carries, of its header and of its
+/// sections' text, as `section::read` finds it: reported once, by the document's first record,
+/// each at its own place from the document element.
+struct BesideRecords;
+
+impl BesideRecords {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(BesideRecords))
+    }
+}
+
+impl Rule for BesideRecords {
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(statements) = ctx.index.kept::<Statements>() else {
+            return;
+        };
+        if statements.first.as_deref() != Some(ctx.record.step.as_str()) {
+            return;
+        }
+        for beside in &statements.beside {
+            out.refuse_beside(
+                &format!("{GAPS}{}", beside.gap),
+                &beside.at,
+                beside.holding.as_deref().map(term::text),
+            );
+        }
+    }
+}
+
+/// **constant.** The row's `value`, whatever the record states.
+struct Constant {
+    predicate: String,
+    value: String,
+}
+
+impl Constant {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Constant {
+            value: row.text("value")?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for Constant {
+    fn apply<'t>(&'t self, _: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        out.write(&self.predicate, term::text(self.value.as_str()));
     }
 }
 

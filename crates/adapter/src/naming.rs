@@ -43,18 +43,23 @@ pub(crate) fn attribute<'v>(element: &'v Value, name: &str) -> Option<&'v str> {
     member(element, name).and_then(Value::as_str)
 }
 
+/// What an `id` element states, where it states a root and no nullFlavor.
+pub(crate) fn identifier_of(id: &Value) -> Option<Id> {
+    let root = attribute(id, "@root").filter(|root| !root.is_empty())?;
+    if member(id, "@nullFlavor").is_some() {
+        return None;
+    }
+    Some(Id {
+        root: root.to_owned(),
+        extension: attribute(id, "@extension").unwrap_or_default().to_owned(),
+    })
+}
+
 /// The `id` elements of an element that state a root and no nullFlavor.
 fn ids(element: &Value) -> impl Iterator<Item = Id> + '_ {
-    items(member(element, "id")).iter().filter_map(|id| {
-        let root = attribute(id, "@root").filter(|root| !root.is_empty())?;
-        if member(id, "@nullFlavor").is_some() {
-            return None;
-        }
-        Some(Id {
-            root: root.to_owned(),
-            extension: attribute(id, "@extension").unwrap_or_default().to_owned(),
-        })
-    })
+    items(member(element, "id"))
+        .iter()
+        .filter_map(identifier_of)
 }
 
 /// A statement's id: the first of its `id` elements that states a root and no nullFlavor.

@@ -4,3 +4,4 @@ kind: all
 rows:
   - { rule: source-record-id, predicate: cascade:sourceRecordId, on: record }
   - { rule: how-named }
+  - { rule: beside-records }

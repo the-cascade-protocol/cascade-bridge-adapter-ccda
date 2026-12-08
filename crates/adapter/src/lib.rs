@@ -14,9 +14,11 @@ mod entry;
 mod medication;
 mod naming;
 mod narrative;
+mod note;
 mod organization;
 mod patient;
 mod result;
+mod section;
 mod statement;
 
 use cascade_convert::rules::{items, member};
@@ -168,6 +170,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| allergy::named(name))
         .or_else(|| medication::named(name))
         .or_else(|| result::named(name))
+        .or_else(|| note::named(name))
         .or_else(|| cascade_convert::rules::shared(name))
 }
 
@@ -296,7 +299,10 @@ impl Adapter for Ccda {
                     })
             })
             .collect();
-        let statements = entry::found(root);
+        let mut statements = entry::found(root);
+        let beside_statements = section::read(root, &statements, &self.codes);
+        statements.extend(beside_statements.notes);
+        let kept = beside_statements.kept;
         // Each patient and statement: its kind, its id, and what it is told by.
         let mut stated: Vec<(&str, Option<naming::Id>, String)> = patients
             .iter()
@@ -308,7 +314,11 @@ impl Adapter for Ccda {
         let told: Vec<(Option<String>, Option<String>)> = statements
             .iter()
             .map(|statement| {
-                let key = entry::key(statement);
+                let key = entry::key(
+                    statement,
+                    root,
+                    kept.get(&statement.step).map(String::as_str),
+                );
                 let members = key
                     .is_none()
                     .then(|| entry::members(statement.element))
@@ -318,11 +328,7 @@ impl Adapter for Ccda {
             .collect();
         for (statement, (key, members)) in statements.iter().zip(&told) {
             let told_by = format!("{key:?} {members:?}");
-            stated.push((
-                statement.kind,
-                naming::identifier(statement.element),
-                told_by,
-            ));
+            stated.push((statement.kind, entry::id_of(statement, root), told_by));
         }
         let repeated = |at: usize| {
             let (kind, id, told_by) = &stated[at];
@@ -388,7 +394,7 @@ impl Adapter for Ccda {
                 continue;
             };
             let place = format!("{SELECTOR}{}", statement.step);
-            let id = naming::identifier(statement.element);
+            let id = entry::id_of(statement, root);
             let told = naming::Told {
                 class: self.tables[table].class.as_deref().unwrap_or_default(),
                 key: key.as_deref(),
@@ -423,14 +429,6 @@ impl Adapter for Ccda {
                 address: named.address,
             });
         }
-        index.keep(entry::Statements {
-            around,
-            patient: one_patient.and(patient_record),
-            patients: patients.len(),
-            in_scope: custodian.is_some() && patient_scope.is_some(),
-            named: how_named,
-            records: record_of,
-        });
         index.keep(narrative::Anchors::of(root));
         let (organizations, said) = organization::found(root);
         if let Some(table) = table("organization") {
@@ -448,6 +446,17 @@ impl Adapter for Ccda {
             }
         }
         index.keep(said);
+        index.keep(entry::Statements {
+            around,
+            patient: one_patient.and(patient_record),
+            patients: patients.len(),
+            in_scope: custodian.is_some() && patient_scope.is_some(),
+            named: how_named,
+            records: record_of,
+            kept,
+            beside: beside_statements.beside,
+            first: records.first().map(|record| record.step.clone()),
+        });
         (records, index)
     }
 
