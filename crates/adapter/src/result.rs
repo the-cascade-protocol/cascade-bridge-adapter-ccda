@@ -123,7 +123,8 @@ fn bounds_text<'v>(
 struct ResultValue;
 
 impl ResultValue {
-    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["value", "value-code", "number", "bound"])?;
         Ok(Box::new(ResultValue))
     }
 }
@@ -132,7 +133,7 @@ impl Rule for ResultValue {
     fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let values = items(member(result, "value"));
         for _ in values.iter().skip(1) {
-            out.refuse(gap!("onlyFirstCarried"), "", Some(term::text("value")));
+            out.refuse(out.gap("only-first"), "", Some(term::text("value")));
         }
         let Some(value) = values.first() else {
             return;
@@ -141,7 +142,7 @@ impl Rule for ResultValue {
             match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
                 Some(reason) => write_absent(KIND, reason, out),
                 None => out.refuse(
-                    gap!("nullFlavorNotListed"),
+                    out.gap("null-flavor"),
                     "/value/0/@nullFlavor",
                     Some(term::text(flavor)),
                 ),
@@ -154,11 +155,7 @@ impl Rule for ResultValue {
             out.write(KIND, term::iri(kind));
         }
         if attribute(value, "@xsi:type").is_some() && !parts.is_taken() {
-            out.refuse(
-                gap!("resultValueNotCarried"),
-                "",
-                Some(term::text(parts.kind)),
-            );
+            out.refuse(out.gap("value"), "", Some(term::text(parts.kind)));
         }
         if refused {
             parts.write_as_text(out);
@@ -236,17 +233,13 @@ impl<'v> Parts<'v> {
         for (_, written) in numbers.into_iter().flatten() {
             if read_decimal(written).is_none() {
                 refused = true;
-                out.refuse(gap!("resultNumberRefused"), "", Some(term::text(written)));
+                out.refuse(out.gap("number"), "", Some(term::text(written)));
             }
         }
         for (bound, written) in [self.low, self.high].into_iter().flatten() {
             if self.bounds() == 2 && is_open(bound) {
                 refused = true;
-                out.refuse(
-                    gap!("resultBoundNotInclusive"),
-                    "",
-                    Some(term::text(written)),
-                );
+                out.refuse(out.gap("bound"), "", Some(term::text(written)));
             }
         }
         refused
@@ -366,18 +359,14 @@ fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
             continue;
         };
         if !ANSWER_SYSTEMS.contains(&system_key(system).as_str()) {
-            out.refuse(
-                gap!("resultValueCodeNotCarried"),
-                "",
-                Some(term::text(code)),
-            );
+            out.refuse(out.gap("value-code"), "", Some(term::text(code)));
         } else if let Some(Read::Carried(term, true)) = read(ctx.codes, system, code) {
             carried = true;
             out.write(VALUE_CODE, term);
         }
     }
     if !named && !carried {
-        out.refuse(gap!("resultValueNotCarried"), "", Some(term::text(kind)));
+        out.refuse(out.gap("value"), "", Some(term::text(kind)));
     }
 }
 
@@ -411,6 +400,7 @@ struct ReferenceRange {
 
 impl ReferenceRange {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["number", "bound"])?;
         Ok(Box::new(ReferenceRange {
             predicate: row.predicate()?,
         }))
@@ -422,7 +412,7 @@ impl Rule for ReferenceRange {
         let ranges = items(member(result, "referenceRange"));
         for _ in ranges.iter().skip(1) {
             out.refuse(
-                gap!("onlyFirstCarried"),
+                out.gap("only-first"),
                 "",
                 Some(term::text("referenceRange")),
             );
@@ -451,14 +441,10 @@ impl Rule for ReferenceRange {
             for (low, high) in bounds_of(range) {
                 for (bound, written) in [low, high].into_iter().flatten() {
                     if read_decimal(written).is_none() {
-                        out.refuse(gap!("resultNumberRefused"), "", Some(term::text(written)));
+                        out.refuse(out.gap("number"), "", Some(term::text(written)));
                     }
                     if is_open(bound) {
-                        out.refuse(
-                            gap!("resultBoundNotInclusive"),
-                            "",
-                            Some(term::text(written)),
-                        );
+                        out.refuse(out.gap("bound"), "", Some(term::text(written)));
                     }
                 }
             }

@@ -25,5 +25,8 @@ rows:
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:resultStatusNotMapped,
       with: { map: result-statuses } }
   - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low, also: high } }
-  - { rule: result-value }
-  - { predicate: cascade:referenceRangeText, rule: reference-range }
+  - { rule: result-value,
+      gaps: { value: ccda:resultValueNotCarried, value-code: ccda:resultValueCodeNotCarried,
+              number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive } }
+  - { predicate: cascade:referenceRangeText, rule: reference-range,
+      gaps: { number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive } }

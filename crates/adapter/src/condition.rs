@@ -39,6 +39,7 @@ struct ProblemStatus {
 
 impl ProblemStatus {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["status", "concern-beside-status", "concern-status"])?;
         Ok(Box::new(ProblemStatus {
             predicate: row.predicate()?,
         }))
@@ -62,7 +63,7 @@ impl Rule for ProblemStatus {
                 match mapped {
                     Some(status) => read = read.or(Some(status)),
                     None => out.refuse(
-                        gap!("problemStatusNotMapped"),
+                        out.gap("status"),
                         &format!("{step}/@code"),
                         Some(term::text(code)),
                     ),
@@ -77,7 +78,7 @@ impl Rule for ProblemStatus {
                     });
                 if !is_label {
                     out.refuse(
-                        gap!("observationValueDisplayNameNotCarried"),
+                        out.gap("display-name"),
                         &format!("{step}/@displayName"),
                         Some(term::text(display)),
                     );
@@ -101,7 +102,7 @@ impl Rule for ProblemStatus {
             if stated {
                 if read.is_none() {
                     out.refuse_beside(
-                        gap!("concernStatusNotCarriedBesideUnmappedStatus"),
+                        out.gap("concern-beside-status"),
                         &at,
                         Some(term::text(code)),
                     );
@@ -110,9 +111,7 @@ impl Rule for ProblemStatus {
             }
             match mapped {
                 Some(status) => read = read.or(Some(status)),
-                None => {
-                    out.refuse_beside(gap!("concernStatusNotMapped"), &at, Some(term::text(code)))
-                }
+                None => out.refuse_beside(out.gap("concern-status"), &at, Some(term::text(code))),
             }
         }
         if let Some(status) = read {

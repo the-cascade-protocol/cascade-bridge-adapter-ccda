@@ -1,5 +1,5 @@
-// The gaps the adapter reports under, and the scheme that defines them, vocab/ccda-gaps.ttl: a rule names a gap
-// with `gap!` and a table row with `gap:`.
+// The gaps the adapter reports under, and the scheme that defines them, vocab/ccda-gaps.ttl: the tables name every gap,
+// on a row or under the name a rule reports it by.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
@@ -13,14 +13,12 @@ const named = (text, pattern) => [...text.matchAll(pattern)].map(([, name]) => n
 
 const scheme = readFileSync(new URL("vocab/ccda-gaps.ttl", root), "utf8");
 const defined = new Set(named(scheme, /^ccda:(\w+) a skos:Concept ;$/gm));
-const byRules = texts("crates/adapter/src/", ".rs").flatMap((text) => named(text, /\bgap!\(\s*"(\w+)"\s*\)/g));
-const byRows = texts("tables/", ".yaml").flatMap((text) => named(text, /\bgap: ccda:(\w+)/g));
-const reported = new Set([...byRules, ...byRows]);
+const reported = new Set(texts("tables/", ".yaml").flatMap((text) => named(text, /ccda:(\w+)/g)));
 
-test("every gap a rule or a table row names is one the scheme defines", () => {
+test("every gap the tables name is one the scheme defines", () => {
   assert.deepEqual([...reported].filter((gap) => !defined.has(gap)), []);
 });
 
-test("every gap the scheme defines is one a rule or a table row names", () => {
+test("every gap the scheme defines is one the tables name", () => {
   assert.deepEqual([...defined].filter((gap) => !reported.has(gap)), []);
 });

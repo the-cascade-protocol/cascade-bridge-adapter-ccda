@@ -21,7 +21,10 @@ rows:
   - { predicate: cascade:allergyType, rule: allergy-kind, with: { map: allergy-intolerance-types } }
   - { predicate: cascade:allergyCategory, rule: allergy-kind, with: { map: allergy-intolerance-categories } }
   - { rule: allergy-kind-not-mapped, gap: ccda:allergyTypeNotMapped }
-  - { predicate: cascade:clinicalStatus, rule: allergy-status }
+  - { predicate: cascade:clinicalStatus, rule: allergy-status,
+      gaps: { status: ccda:allergyStatusNotMapped, act-status: ccda:actStatusNotCarried,
+              concern-status: ccda:allergyConcernStatusNotMapped,
+              concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus } }
   - { predicate: cascade:allergyCriticality, rule: observed, gap: ccda:criticalityNotMapped,
       with: { what: criticality, map: criticalities, system: 2.16.840.1.113883.5.1063 } }
   - { predicate: cascade:allergySeverity, rule: observed, gap: ccda:severityNotMapped,

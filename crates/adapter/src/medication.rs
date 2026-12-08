@@ -121,9 +121,11 @@ impl DrugCodes {
             row.optional_iri(name)
                 .ok_or(format!("drug-codes: the row names no `{name}`"))
         };
+        let (ndc, other) = (iri("ndc")?, iri("other")?);
+        row.reports(&["ndc-not-normalised"])?;
         Ok(Box::new(DrugCodes {
-            ndc: iri("ndc")?,
-            other: iri("other")?,
+            ndc,
+            other,
             predicate: row.predicate()?,
         }))
     }
@@ -146,7 +148,7 @@ impl Rule for DrugCodes {
             };
             let Some(((key, uri), trimmed)) = read else {
                 if let Some(stated) = system.or(code) {
-                    out.refuse(gap!("codeNotCarried"), "", Some(term::text(stated)));
+                    out.refuse(out.gap("code"), "", Some(term::text(stated)));
                 }
                 continue;
             };
@@ -159,7 +161,7 @@ impl Rule for DrugCodes {
                 match iri {
                     Some(iri) => out.write(&self.ndc, term::iri(iri)),
                     None => out.refuse(
-                        gap!("ndcNotNormalised"),
+                        out.gap("ndc-not-normalised"),
                         "",
                         Some(term::text(code.unwrap_or_default())),
                     ),

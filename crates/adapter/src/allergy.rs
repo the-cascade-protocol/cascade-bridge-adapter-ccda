@@ -101,9 +101,9 @@ fn write_as_allergens<'t, 'v>(
             Some(term) => out.write(predicate, term),
             None => {
                 let gap = if code_key(code).is_empty() {
-                    gap!("codeNotCarried")
+                    out.gap("code")
                 } else {
-                    gap!("codeSystemNotMapped")
+                    out.gap("code-system")
                 };
                 out.refuse(gap, "", Some(term::text(system)));
             }
@@ -279,7 +279,7 @@ fn report_display_name(
     });
     if !is_label {
         out.refuse(
-            gap!("observationValueDisplayNameNotCarried"),
+            out.gap("display-name"),
             &format!("{step}/@displayName"),
             Some(term::text(display)),
         );
@@ -385,6 +385,12 @@ struct AllergyStatus {
 
 impl AllergyStatus {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&[
+            "status",
+            "act-status",
+            "concern-beside-status",
+            "concern-status",
+        ])?;
         Ok(Box::new(AllergyStatus {
             predicate: row.predicate()?,
         }))
@@ -393,7 +399,7 @@ impl AllergyStatus {
 
 impl Rule for AllergyStatus {
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let gap = gap!("allergyStatusNotMapped");
+        let gap = out.gap("status");
         let mut stated = false;
         let mut held = false;
         let mut read = None;
@@ -432,15 +438,15 @@ impl Rule for AllergyStatus {
             let at = format!("{}/statusCode/{at}/@code", act_step.unwrap_or_default());
             let key = code_key(code);
             let gap = if !is_concern {
-                Some(gap!("actStatusNotCarried"))
+                Some(out.gap("act-status"))
             } else if stated {
-                (!held).then_some(gap!("concernStatusNotCarriedBesideUnmappedStatus"))
+                (!held).then_some(out.gap("concern-beside-status"))
             } else {
                 read = read.or_else(|| ctx.codes.mapped(ALLERGY_CONCERN_STATUSES, &key));
                 (!ctx
                     .codes
                     .is_listed(&codes_of(ALLERGY_CONCERN_STATUSES), &key))
-                .then_some(gap!("allergyConcernStatusNotMapped"))
+                .then_some(out.gap("concern-status"))
             };
             if let Some(gap) = gap {
                 out.refuse_beside(gap, &at, Some(term::text(code)));

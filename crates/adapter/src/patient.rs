@@ -78,11 +78,13 @@ impl Rule for FirstNamePart {
 /// code states why the gender is absent.
 struct AdministrativeGender {
     predicate: String,
+    gap: String,
 }
 
 impl AdministrativeGender {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(AdministrativeGender {
+            gap: row.gap()?,
             predicate: row.predicate()?,
         }))
     }
@@ -99,7 +101,7 @@ impl Rule for AdministrativeGender {
             match mapped {
                 Some(gender) => out.write(&self.predicate, term::text(gender)),
                 None => out.refuse(
-                    gap!("administrativeGenderNotMapped"),
+                    &self.gap,
                     &format!("{pointer}/@code"),
                     Some(term::text(code)),
                 ),

@@ -77,7 +77,7 @@ pub(crate) fn read_time(written: &str) -> Option<(Term, bool)> {
 /// it as written.
 pub(crate) fn write_time<'t>(predicate: &'t str, written: &str, at: &str, out: &mut Out<'_, 't>) {
     let Some((read, padded)) = read_time(written) else {
-        out.refuse(gap!("timeNotRead"), at, Some(term::text(written)));
+        out.refuse(out.gap("time-not-read"), at, Some(term::text(written)));
         return;
     };
     out.write(predicate, read);

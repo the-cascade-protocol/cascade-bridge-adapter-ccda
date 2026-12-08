@@ -18,7 +18,9 @@ rows:
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { path: "value[]", predicate: cascade:conditionName, rule: coded-name }
   - { path: "value[]", predicate: cascade:conditionCode, rule: codes, with: { other: cascade:conditionCodeInOtherSystem } }
-  - { predicate: cascade:clinicalStatus, rule: problem-status }
+  - { predicate: cascade:clinicalStatus, rule: problem-status,
+      gaps: { status: ccda:problemStatusNotMapped, concern-status: ccda:concernStatusNotMapped,
+              concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus } }
   - { predicate: cascade:conditionCategory, rule: section-category, with: { map: problem-categories } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
   - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high } }

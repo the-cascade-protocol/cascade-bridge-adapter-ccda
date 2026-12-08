@@ -74,7 +74,8 @@ impl Rule for Patient {
 struct HowNamed;
 
 impl HowNamed {
-    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["id-repeated", "scope", "patient"])?;
         Ok(Box::new(HowNamed))
     }
 }
@@ -88,17 +89,13 @@ impl Rule for HowNamed {
             return;
         };
         if let Some(id) = &named.repeated {
-            out.refuse(gap!("entryIdRepeated"), "", Some(term::text(id.as_str())));
+            out.refuse(out.gap("id-repeated"), "", Some(term::text(id.as_str())));
         } else if !statements.in_scope {
-            out.refuse(
-                gap!("namingScopeNotStated"),
-                "",
-                Some(term::text(named.kind.as_str())),
-            );
+            out.refuse(out.gap("scope"), "", Some(term::text(named.kind.as_str())));
         }
         if named.kind != "Patient" && statements.patients != 1 {
             out.refuse(
-                gap!("patientOfStatementNotStated"),
+                out.gap("patient"),
                 "",
                 Some(term::typed(
                     statements.patients.to_string(),
@@ -130,7 +127,7 @@ impl Rule for BesideRecords {
         }
         for beside in &statements.beside {
             out.refuse_beside(
-                beside.gap,
+                out.gap(beside.gap),
                 &beside.at,
                 beside.holding.as_deref().map(term::text),
             );
@@ -259,7 +256,7 @@ impl Rule for Codes {
             if let Some(flavor) = attribute(value, "@nullFlavor") {
                 match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
                     Some(reason) => reasons.push(reason.to_owned()),
-                    None => out.refuse(gap!("nullFlavorNotListed"), "", Some(term::text(flavor))),
+                    None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),
                 }
             }
             let translations = items(member(value, "translation"))
@@ -292,7 +289,7 @@ impl Rule for Codes {
                     Some(Read::NotListed(code)) => not_listed.push((format!("{step}/@code"), code)),
                     None => {
                         if let Some(stated) = system.or(code) {
-                            out.refuse(gap!("codeNotCarried"), "", Some(term::text(stated)));
+                            out.refuse(out.gap("code"), "", Some(term::text(stated)));
                         }
                     }
                 }
@@ -305,7 +302,7 @@ impl Rule for Codes {
             write_absent(&self.predicate, &reason, out);
         }
         for (at, code) in not_listed {
-            out.refuse(gap!("absentReasonNotCarried"), &at, Some(term::text(code)));
+            out.refuse(out.gap("absent-reason"), &at, Some(term::text(code)));
         }
     }
 }
@@ -419,7 +416,7 @@ impl Rule for FirstTime {
                 match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
                     Some(listed) if is_read => reason = reason.or(Some(listed)),
                     Some(_) => {}
-                    None => out.refuse(gap!("nullFlavorNotListed"), "", Some(term::text(flavor))),
+                    None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),
                 }
             }
         }

@@ -6,7 +6,8 @@ becomes: cascade:PatientProfile
 rows:
   - { path: patient, predicate: foaf:givenName, rule: first-name-part, with: { part: given } }
   - { path: patient, predicate: foaf:familyName, rule: first-name-part, with: { part: family } }
-  - { path: patient/administrativeGenderCode, predicate: cascade:administrativeGender, rule: administrative-gender }
+  - { path: patient/administrativeGenderCode, predicate: cascade:administrativeGender, rule: administrative-gender,
+      gap: ccda:administrativeGenderNotMapped }
   - { path: patient/birthTime, predicate: cascade:dateOfBirth, rule: time }
   - { path: patient/sdtc:deceasedTime, predicate: cascade:dateOfDeath, rule: time }
   - { path: patient, predicate: cascade:deceased, rule: deceased }

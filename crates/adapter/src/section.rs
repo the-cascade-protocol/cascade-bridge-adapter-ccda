@@ -22,6 +22,7 @@ const FURNITURE: [&str; 3] = ["caption", "thead", "tfoot"];
 /// What stands beside every record: reported once for the document, at a place from the
 /// document element.
 pub(crate) struct Beside {
+    /// The name the tables give its gap under.
     pub(crate) gap: &'static str,
     pub(crate) at: String,
     pub(crate) holding: Option<String>,
@@ -427,7 +428,7 @@ fn read_section<'d>(
     }
     if !lost.is_empty() {
         read.beside.push(Beside {
-            gap: gap!("narrative"),
+            gap: "narrative",
             at: step.clone(),
             holding: Some(lost.join("\n")),
         });
@@ -439,7 +440,7 @@ fn read_section<'d>(
             .any(|statement| statement.kind == "note" && statement.around.section == step);
         if let Some(title) = title_of(section).filter(|_| holds_note) {
             read.beside.push(Beside {
-                gap: gap!("sectionTitleNotCarried"),
+                gap: "section-title",
                 at: format!("{step}/title/0"),
                 holding: Some(title),
             });
@@ -481,7 +482,7 @@ fn report_ids(
             .or(extension.map(str::to_owned))
             .or(attribute(id, "@assigningAuthorityName").map(str::to_owned));
         beside.push(Beside {
-            gap: gap!("documentId"),
+            gap: "document-id",
             at: step,
             holding,
         });
@@ -524,7 +525,7 @@ fn report_type(
                     .map(str::to_owned)
             });
         beside.push(Beside {
-            gap: gap!("documentType"),
+            gap: "document-type",
             at: step,
             holding,
         });
@@ -540,7 +541,7 @@ fn report_time(document: &Value, dated: bool, beside: &mut Vec<Beside>) {
             continue;
         }
         beside.push(Beside {
-            gap: gap!("documentTime"),
+            gap: "document-time",
             at: step,
             holding: value.or(attribute(time, "@nullFlavor")).map(str::to_owned),
         });

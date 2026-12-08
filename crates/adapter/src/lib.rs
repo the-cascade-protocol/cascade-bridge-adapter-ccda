@@ -8,16 +8,6 @@ macro_rules! cascade {
     };
 }
 
-/// A gap of the adapter's scheme, which `vocab/ccda-gaps.ttl` defines.
-macro_rules! gap {
-    ($local:literal) => {
-        concat!(
-            "https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#",
-            $local
-        )
-    };
-}
-
 mod absent;
 mod allergy;
 mod coded;

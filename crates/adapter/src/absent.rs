@@ -25,7 +25,7 @@ pub(crate) fn null_flavor<'t>(
     match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
         Some(_) if states_value => {}
         Some(reason) => write_absent(predicate, reason, out),
-        None => out.refuse(gap!("nullFlavorNotListed"), "", Some(term::text(flavor))),
+        None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),
     }
 }
 

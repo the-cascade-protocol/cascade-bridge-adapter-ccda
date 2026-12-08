@@ -18,7 +18,8 @@ rows:
   - { path: "@moodCode", predicate: cascade:prescribedOrReported, rule: prescribed-or-reported }
   - { predicate: cascade:drugName, rule: drug-name }
   - { predicate: cascade:rxNormCode, rule: drug-codes,
-      with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem } }
+      with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem },
+      gaps: { ndc-not-normalised: ccda:ndcNotNormalised } }
   - { predicate: cascade:dosageInstructionText, rule: sig }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
       with: { map: medication-statuses } }
