@@ -13,8 +13,13 @@ The adapter for C-CDA R2.1 XML: tables, and the rules the format alone needs, bu
   field's place.** The test's expected answer is written from the rule, never from what the
   module gave. A fact is tested once: what a rule does for every row is tested under the first
   kind that uses it, and each other kind tests its own row.
-- **A gap a rule raises is named with `gap!`, or by its row's `gap:`, and defined in
-  `vocab/ccda-gaps.ttl`.** `tests/gaps.test.mjs` holds the two together.
+- **Every gap is named in the tables and defined in `vocab/ccda-gaps.ttl`.** A row names its
+  rule's gap with `gap:`; a rule that reports more than one reports each under a name of its
+  own, and the row's `gaps:`, else `tables/all.yaml`'s, gives the name its gap.
+  `tests/gaps.test.mjs` holds the tables and the scheme together.
+- **A rule says what it reads.** A rule that does not read the whole of the value its row gives
+  it names the members it reads with `reads!`: what a document holds that nothing carries is
+  worked out from that, so a rule that reads a new member says so.
 - **No Cascade terms are minted here.** The terms this adapter writes are
   [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. A value
   with no term there goes in the adapter's own namespace (`vocab/`) or is reported as a

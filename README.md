@@ -19,6 +19,12 @@ HL7's publications and the day it was read.
 - **Schema.** HL7's CDA schema with the SDTC extensions, under `schema/`, `infrastructure/cda/CDA_SDTC.xsd` its entry
   point. It checks structure, data types and vocabulary domains, and no C-CDA template: Schematron is out of scope.
 
+- **What nothing carries.** Asked, the adapter lists each place of a document that no rule reads. Inside a record
+  a place is called by the statement's kind and its names, `allergy/priorityCode`. Beside the records it is a child
+  of the document element the adapter reads nothing of, `ClinicalDocument/confidentialityCode`, a place
+  `beside-records` reports, or a statement of an entry that is no record and holds none, `entry/encounter`. What an
+  act around a record states is in no record, and is not listed.
+
 How an id, a code, a time and a section's narrative are read is said once, on the rule that reads it in
 `crates/adapter/src/`.
 
