@@ -1,0 +1,5 @@
+# Rows every kind of record has.
+kind: all
+
+rows:
+  - { rule: source-record-id, predicate: cascade:sourceRecordId, on: record }

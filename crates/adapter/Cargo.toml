@@ -1,0 +1,13 @@
+[package]
+name = "cascade-adapter-ccda"
+description = "The C-CDA adapter for cascade-convert: which statements of a document are records, how each is named, and the rules C-CDA alone needs. Its tables are in tables/."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+cascade-convert = { workspace = true }
+regex = "=1.13.1"
+serde_json = { version = "=1.0.151", features = ["arbitrary_precision"] }
+urlencoding = "=2.1.3"

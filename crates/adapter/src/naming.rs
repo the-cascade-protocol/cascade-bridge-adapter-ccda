@@ -1,0 +1,162 @@
+//! How a statement of a C-CDA document is named: by its id in the custodian's and the patient's
+//! scope, else by the document and where it stands.
+
+use cascade_convert::record_name;
+use cascade_convert::rules::{items, member};
+use regex::Regex;
+use serde_json::Value;
+use std::sync::LazyLock;
+
+const FROM_DOCUMENT: &str = "https://ns.cascadeprotocol.org/cascade#RecordFromDocumentNamingRule";
+const FROM_CCDA: &str = "https://ns.cascadeprotocol.org/cascade#RecordFromCcdaNamingRule";
+const NPI_OID: &str = "2.16.840.1.113883.4.6";
+const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
+const ANY_URI: &str = "urn:ietf:rfc:3986";
+
+static OID: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[0-2](\.(0|[1-9][0-9]*))+$").expect("a regular expression"));
+static UUID: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
+        .expect("a regular expression")
+});
+
+/// An instance identifier: its root, and its extension, empty where it has none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Id {
+    pub(crate) root: String,
+    pub(crate) extension: String,
+}
+
+impl Id {
+    /// The id as one text: its root, then a colon and its extension where it has one.
+    pub(crate) fn written(&self) -> String {
+        if self.extension.is_empty() {
+            self.root.clone()
+        } else {
+            format!("{}:{}", self.root, self.extension)
+        }
+    }
+}
+
+pub(crate) fn attribute<'v>(element: &'v Value, name: &str) -> Option<&'v str> {
+    member(element, name).and_then(Value::as_str)
+}
+
+/// The `id` elements of an element that state a root and no nullFlavor.
+fn ids(element: &Value) -> impl Iterator<Item = Id> + '_ {
+    items(member(element, "id")).iter().filter_map(|id| {
+        let root = attribute(id, "@root").filter(|root| !root.is_empty())?;
+        if member(id, "@nullFlavor").is_some() {
+            return None;
+        }
+        Some(Id {
+            root: root.to_owned(),
+            extension: attribute(id, "@extension").unwrap_or_default().to_owned(),
+        })
+    })
+}
+
+/// A statement's id: the first of its `id` elements that states a root and no nullFlavor.
+pub(crate) fn identifier(statement: &Value) -> Option<Id> {
+    ids(statement).next()
+}
+
+/// A root as the IRI it stands for: an OID's `urn:oid:`, a UUID's `urn:uuid:` in lower case.
+fn root_iri(root: &str) -> Option<String> {
+    if OID.is_match(root) {
+        Some(format!("urn:oid:{root}"))
+    } else if UUID.is_match(root) {
+        Some(format!("urn:uuid:{}", root.to_lowercase()))
+    } else {
+        None
+    }
+}
+
+/// The custodian's scope: the id its organization's record is named by, as a root and an
+/// extension. Of the organization's ids, an NPI comes first, then the others by their system
+/// and value, so that ids listed in another order give one scope. A root alone is its own
+/// scope, with no extension. A custodian with no id of these forms states no scope.
+pub(crate) fn custodian(document: &Value) -> Option<Id> {
+    let organizations = items(member(document, "custodian"))
+        .iter()
+        .flat_map(|custodian| items(member(custodian, "assignedCustodian")))
+        .flat_map(|assigned| items(member(assigned, "representedCustodianOrganization")));
+    let (_, system, value) = organizations
+        .flat_map(ids)
+        .filter_map(|id| {
+            let iri = root_iri(&id.root);
+            let (system, value) = if id.extension.is_empty() {
+                (ANY_URI.to_owned(), iri.filter(|_| id.root != NPI_OID)?)
+            } else if id.root == NPI_OID {
+                (NPI.to_owned(), id.extension)
+            } else {
+                (iri?, id.extension)
+            };
+            Some((system != NPI, system, value))
+        })
+        .min()?;
+    let (root, extension) = match system.as_str() {
+        ANY_URI => (value, String::new()),
+        NPI => (format!("urn:oid:{NPI_OID}"), value),
+        _ => (system, value),
+    };
+    let root = root
+        .strip_prefix("urn:oid:")
+        .or_else(|| root.strip_prefix("urn:uuid:"))
+        .unwrap_or_default()
+        .to_owned();
+    Some(Id { root, extension })
+}
+
+/// A record's name, and where its source can be asked for it.
+pub(crate) struct Named {
+    pub(crate) name: String,
+    pub(crate) address: Option<String>,
+}
+
+/// Names a statement that has an id, or that the document gives no scope.
+///
+/// In the custodian's and the patient's scope, a statement with an id is named by the two scopes
+/// and its id (RecordFromCcdaNamingRule), and its address is its id: `urn:hl7ii:` with its root
+/// and extension, or, with no extension, its root's `urn:oid:` or `urn:uuid:`. Where the
+/// document states no custodian's scope or no patient's, or where the id is `repeated`, another
+/// statement's of the document with other content, it is named by the document and `selector`,
+/// where it stands (RecordFromDocumentNamingRule), and has no address.
+pub(crate) fn named(
+    document: &str,
+    selector: &str,
+    custodian: Option<&Id>,
+    patient: Option<&Id>,
+    id: Option<&Id>,
+    repeated: bool,
+) -> Named {
+    let (Some(custodian), Some(patient), Some(id), false) = (custodian, patient, id, repeated)
+    else {
+        return Named {
+            name: record_name(FROM_DOCUMENT, &[document, selector]),
+            address: None,
+        };
+    };
+    let inputs = [
+        &custodian.root,
+        &custodian.extension,
+        &patient.root,
+        &patient.extension,
+        &id.root,
+        &id.extension,
+    ]
+    .map(String::as_str);
+    let address = if id.extension.is_empty() {
+        root_iri(&id.root)
+    } else {
+        Some(format!(
+            "urn:hl7ii:{}:{}",
+            urlencoding::encode(&id.root),
+            urlencoding::encode(&id.extension)
+        ))
+    };
+    Named {
+        name: record_name(FROM_CCDA, &inputs),
+        address,
+    }
+}
