@@ -12,7 +12,6 @@ use serde_json::Value;
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "source-record-id" => SourceRecordId::make,
-        "first-name-part" => FirstNamePart::make,
         "administrative-gender" => AdministrativeGender::make,
         "deceased" => Deceased::make,
         _ => return None,
@@ -42,49 +41,6 @@ impl Rule for SourceRecordId {
     fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         if let Some(id) = identifier(statement) {
             out.write(&self.predicate, term::text(id.written()));
-        }
-    }
-}
-
-/// **first-name-part.** The text of the first part of the row's `part`, `given` or `family`, of
-/// the first name that has one. A second name, and a second part of one name, is not carried.
-struct FirstNamePart {
-    predicate: String,
-    part: &'static str,
-    reads: [&'static str; 1],
-}
-
-impl FirstNamePart {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        let (part, reads) = match row.text("part")?.as_str() {
-            "given" => ("given", ["name/given"]),
-            "family" => ("family", ["name/family"]),
-            other => {
-                return Err(format!(
-                    "first-name-part reads given or family, not {other}"
-                ))
-            }
-        };
-        Ok(Box::new(FirstNamePart {
-            part,
-            reads,
-            predicate: row.predicate()?,
-        }))
-    }
-}
-
-impl Rule for FirstNamePart {
-    fn reads(&self) -> cascade_convert::Reads<'_> {
-        cascade_convert::Reads::Members(&self.reads)
-    }
-
-    fn apply<'t>(&'t self, person: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let first = items(member(person, "name"))
-            .iter()
-            .flat_map(|name| items(member(name, self.part)))
-            .find_map(|part| attribute(part, "#text"));
-        if let Some(text) = first {
-            out.write(&self.predicate, term::text(text));
         }
     }
 }

@@ -43,6 +43,15 @@ pub(crate) fn system_key(written: &str) -> String {
     bare.to_lowercase()
 }
 
+/// A coded element's code where it is written in `system`: the code's key.
+pub(crate) fn key_in(coded: &Value, system: &str) -> Option<String> {
+    let in_system =
+        attribute(coded, "@codeSystem").is_some_and(|written| system_key(written) == system);
+    attribute(coded, "@code")
+        .filter(|_| in_system)
+        .map(code_key)
+}
+
 /// What a code written with a code system is read as.
 pub(crate) enum Read {
     /// A code, as its IRI where its system has a stem for one, else typed by its system, and

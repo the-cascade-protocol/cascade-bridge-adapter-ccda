@@ -16,19 +16,31 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { predicate: cascade:allergenName, rule: allergen-name }
-  - { predicate: cascade:allergenCode, rule: allergen-codes }
-  - { predicate: cascade:allergyType, rule: allergy-kind, with: { map: allergy-intolerance-types } }
-  - { predicate: cascade:allergyCategory, rule: allergy-kind, with: { map: allergy-intolerance-categories } }
-  - { rule: allergy-kind-not-mapped, gap: ccda:allergyTypeNotMapped }
+  - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: coded-name, together: true,
+      with: { name: name } }
+  # The code systems an allergen or a reaction is carried in: RxNorm, SNOMED CT, LOINC, ICD-10-CM,
+  # ICD-9-CM, CPT, CVX and UNII. An NDC names a packaged product, not a substance.
+  - { path: "participant/participantRole/playingEntity/code[]", predicate: cascade:allergenCode, rule: codes-among,
+      with: { systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.4.9" } }
+  - { path: "value[]", predicate: cascade:allergyType, rule: first-mapped,
+      with: { map: allergy-intolerance-types, system: 2.16.840.1.113883.6.96 } }
+  - { path: "value[]", predicate: cascade:allergyCategory, rule: first-mapped,
+      with: { map: allergy-intolerance-categories, system: 2.16.840.1.113883.6.96 } }
+  - { path: "value[]", rule: codes-not-mapped, gap: ccda:allergyTypeNotMapped,
+      with: { maps: allergy-intolerance-types allergy-intolerance-categories, system: 2.16.840.1.113883.6.96 } }
   - { predicate: cascade:clinicalStatus, rule: allergy-status,
       gaps: { status: ccda:allergyStatusNotMapped, act-status: ccda:actStatusNotCarried,
               concern-status: ccda:allergyConcernStatusNotMapped,
               concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus } }
+  # A Criticality Observation's value, and a Severity Observation's, on the allergy or else on a
+  # Reaction Observation.
   - { predicate: cascade:allergyCriticality, rule: observed, gap: ccda:criticalityNotMapped,
-      with: { what: criticality, map: criticalities, system: 2.16.840.1.113883.5.1063 } }
+      with: { template: 2.16.840.1.113883.10.20.22.4.145, map: criticalities, system: 2.16.840.1.113883.5.1063 } }
   - { predicate: cascade:allergySeverity, rule: observed, gap: ccda:severityNotMapped,
-      with: { what: severity, map: severities, system: 2.16.840.1.113883.6.96 } }
-  - { predicate: cascade:reactionManifestationText, rule: reaction-text }
-  - { predicate: cascade:reactionManifestationCode, rule: reaction-codes }
+      with: { template: 2.16.840.1.113883.10.20.22.4.8, else-under: 2.16.840.1.113883.10.20.22.4.9,
+              map: severities, system: 2.16.840.1.113883.6.96 } }
+  # The value of each Reaction Observation.
+  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]/value/@displayName", predicate: cascade:reactionManifestationText, rule: text }
+  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]/value[]", predicate: cascade:reactionManifestationCode, rule: codes-among,
+      with: { systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.4.9" } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low, also: high } }

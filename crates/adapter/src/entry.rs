@@ -9,13 +9,6 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
 
-/// From a substance administration to the code of what was given.
-pub(crate) const MATERIAL_CODE: [&str; 4] = [
-    "consumable",
-    "manufacturedProduct",
-    "manufacturedMaterial",
-    "code",
-];
 pub(crate) const PROBLEM_STATUS: &str = "2.16.840.1.113883.10.20.22.4.6";
 
 /// A statement of a section that is a record.
@@ -278,7 +271,7 @@ pub(crate) fn said(element: &Value) -> impl Iterator<Item = &str> {
 /// step from the statement.
 pub(crate) fn status_values<'d>(
     statement: &'d Value,
-    template: &'static str,
+    template: &'d str,
 ) -> impl Iterator<Item = (String, &'d Value)> {
     each(statement, "entryRelationship").flat_map(move |(relationship_step, relationship)| {
         each(relationship, "observation")

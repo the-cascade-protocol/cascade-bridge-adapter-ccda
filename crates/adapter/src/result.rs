@@ -130,7 +130,7 @@ impl ResultValue {
 }
 
 impl Rule for ResultValue {
-    reads!("value");
+    reads!("value", "value/0/originalText");
 
     fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let values = items(member(result, "value"));
@@ -331,7 +331,7 @@ impl<'v> Parts<'v> {
 }
 
 /// The `originalText` elements a coded value's text is read from.
-pub(crate) fn originals(value: &Value) -> &[Value] {
+fn originals(value: &Value) -> &[Value] {
     items(member(value, "originalText"))
 }
 
@@ -373,7 +373,7 @@ fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
 }
 
 /// The `text` elements a reference range's text is read from.
-pub(crate) fn range_texts(range: &Value) -> Vec<&Value> {
+fn range_texts(range: &Value) -> Vec<&Value> {
     let texts = along(range, &["observationRange", "text"]);
     texts.into_iter().map(|(_, text)| text).collect()
 }
@@ -411,7 +411,7 @@ impl ReferenceRange {
 
 impl Rule for ReferenceRange {
     reads!(
-        "referenceRange/observationRange/text",
+        "referenceRange/0/observationRange/text",
         "referenceRange/observationRange/value",
         "referenceRange/observationRange/interpretationCode/@code"
     );

@@ -474,7 +474,8 @@ impl Adapter for Ccda {
         };
         let anchors = narrative::Anchors::of(root);
         let mut statements = entry::found(root, &self.tables);
-        let beside_statements = section::read(root, &statements, &self.codes, &anchors);
+        let beside_statements =
+            section::read(root, &statements, &self.tables, &self.codes, &anchors);
         statements.extend(beside_statements.notes);
         let kept = beside_statements.kept;
         let of_every_kind = self

@@ -15,12 +15,17 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { path: "@moodCode", predicate: cascade:prescribedOrReported, rule: prescribed-or-reported }
-  - { predicate: cascade:drugName, rule: drug-name }
-  - { predicate: cascade:rxNormCode, rule: drug-codes,
+  # A medication intended was prescribed; one that happened is on a list of what the person takes.
+  - { path: "@moodCode", predicate: cascade:prescribedOrReported, rule: read-as,
+      with: { values: "INT=prescribed EVN=reportedUse" } }
+  - { path: consumable/manufacturedProduct/manufacturedMaterial, predicate: cascade:drugName, rule: coded-name,
+      together: true, with: { name: name } }
+  - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:rxNormCode, rule: drug-codes,
       with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem },
       gaps: { ndc-not-normalised: ccda:ndcNotNormalised } }
-  - { predicate: cascade:dosageInstructionText, rule: sig }
+  # How it is to be taken, in the source's words: the text of a Medication Free Text Sig.
+  - { path: "entryRelationship/substanceAdministration[templateId/@root=2.16.840.1.113883.10.20.22.4.147]/text[]",
+      predicate: cascade:dosageInstructionText, rule: first-passage, together: true }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
       with: { map: medication-statuses } }
   - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time, with: { of: low value } }

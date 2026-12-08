@@ -17,7 +17,7 @@ rows:
   - { predicate: dct:identifier, rule: identifiers }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { path: "code[]", predicate: cascade:testName, rule: coded-name }
+  - { predicate: cascade:testName, rule: coded-name }
   - { path: "code[]", predicate: cascade:testCode, rule: codes,
       with: { other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
   - { path: "interpretationCode[]", predicate: cascade:resultInterpretationCode, rule: codes-in, gap: ccda:codeNotCarried,

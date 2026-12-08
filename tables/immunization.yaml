@@ -15,7 +15,7 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:vaccineName, rule: coded-name }
+  - { path: "consumable/manufacturedProduct/manufacturedMaterial[]", predicate: cascade:vaccineName, rule: coded-name }
   - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:vaccineCode, rule: first-code-in, gap: ccda:codeNotCarried,
       with: { system: 2.16.840.1.113883.12.292 } }
   - { path: "consumable/manufacturedProduct/manufacturedMaterial/lotNumberText[]", predicate: cascade:vaccineLotNumber, rule: first-said }

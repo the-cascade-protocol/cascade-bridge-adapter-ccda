@@ -14,7 +14,7 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { path: "code[]", predicate: cascade:procedureName, rule: coded-name }
+  - { predicate: cascade:procedureName, rule: coded-name }
   - { path: "code[]", predicate: cascade:procedureCode, rule: codes, with: { other: cascade:procedureCodeInOtherSystem } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
       with: { map: procedure-statuses, negated: not-done } }

@@ -4,8 +4,8 @@ from: { type: patientRole }
 becomes: cascade:PatientProfile
 
 rows:
-  - { path: patient, predicate: foaf:givenName, rule: first-name-part, with: { part: given } }
-  - { path: patient, predicate: foaf:familyName, rule: first-name-part, with: { part: family } }
+  - { path: patient/name/given, predicate: foaf:givenName, rule: first-said, together: true }
+  - { path: patient/name/family, predicate: foaf:familyName, rule: first-said, together: true }
   - { path: patient/administrativeGenderCode, predicate: cascade:administrativeGender, rule: administrative-gender,
       gap: ccda:administrativeGenderNotMapped }
   - { path: patient/birthTime, predicate: cascade:dateOfBirth, rule: time }

@@ -2,16 +2,14 @@
 //! statement references, the note an unstructured document's body is, and what of the header
 //! and of the narrative no record carries.
 
-use crate::coded::{is_coded, system_read, type_of};
-use crate::entry::{along, descendants, each, said, Around, NoteOf, Statement, MATERIAL_CODE};
-use crate::medication::sig_texts;
+use crate::coded::system_read;
+use crate::entry::{along, descendants, each, said, Around, NoteOf, Statement};
 use crate::naming::{self, attribute};
 use crate::narrative::{is_visible, lines, on_one_line, Anchors};
-use crate::result::{originals, range_texts};
 use crate::time::read_time;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
-use cascade_convert::CodeSystems;
+use cascade_convert::{CodeSystems, Table};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
@@ -78,50 +76,20 @@ fn anchor(reference: &Value) -> Option<&str> {
         .filter(|anchor| !anchor.is_empty())
 }
 
-/// The elements of a statement whose references its rules read: its own text, a report's
-/// `sdtc:text`, the `originalText` its name is read from, a medication's sig as `sig` reads
-/// it, and of a result its code's `originalText`, its first value's where that is coded, as
-/// `result-value` reads it, and its first reference range's text, as `reference-range` does.
-/// A statement nested in one, a reaction or a comment, is read by no rule.
-fn read_by_rules<'d>(statement: &Statement<'d>) -> Vec<&'d Value> {
-    let element = statement.element;
-    let at = |path: &[&str]| along(element, path).into_iter().map(|(_, held)| held);
-    let mut read: Vec<&Value> = at(&["text"]).collect();
-    let material: Vec<&str> = MATERIAL_CODE
+/// The elements of a statement whose references its rules read: what the rows of its kind's
+/// table read of it, each row by its path and by what its rule says it reads. A statement
+/// nested in one, a reaction or a comment, is read by no rule.
+fn read_by_rules<'d>(statement: &Statement<'d>, tables: &[Table]) -> Vec<&'d Value> {
+    let table = tables
         .iter()
-        .copied()
-        .chain(["originalText"])
-        .collect();
-    match statement.kind.as_str() {
-        "report" => read = at(&["sdtc:text"]).collect(),
-        "allergy" => read.extend(at(&[
-            "participant",
-            "participantRole",
-            "playingEntity",
-            "code",
-            "originalText",
-        ])),
-        "problem" => read.extend(at(&["value", "originalText"])),
-        "procedure" => read.extend(at(&["code", "originalText"])),
-        "immunization" => read.extend(at(&material)),
-        "medication" => {
-            read.extend(at(&material));
-            read.extend(sig_texts(element));
-        }
-        "result" => {
-            read.extend(at(&["code", "originalText"]));
-            if let Some(value) = items(member(element, "value")).first() {
-                if is_coded(type_of(value)) {
-                    read.extend(originals(value));
-                }
-            }
-            if let Some(range) = items(member(element, "referenceRange")).first() {
-                read.extend(range_texts(range));
-            }
-        }
-        _ => {}
-    }
-    read
+        .find(|table| table.source_type.as_deref() == Some(statement.kind.as_str()));
+    let read = table.map_or_else(Vec::new, |table| table.read(statement.element));
+    read.into_iter()
+        .flat_map(|read| match read {
+            Value::Array(items) => items.iter().collect(),
+            one => vec![one],
+        })
+        .collect()
 }
 
 /// The elements of the narrative that the statements' references name.
@@ -135,7 +103,7 @@ struct Targets<'d, 'a> {
 }
 
 impl<'d, 'a> Targets<'d, 'a> {
-    fn of(statements: &[Statement<'d>], anchors: &'a Anchors) -> Self {
+    fn of(statements: &[Statement<'d>], tables: &[Table], anchors: &'a Anchors) -> Self {
         let mut targets = Targets {
             anchors,
             referenced: HashSet::new(),
@@ -148,7 +116,7 @@ impl<'d, 'a> Targets<'d, 'a> {
             targets
                 .referenced
                 .extend(references.filter_map(|(_, reference)| anchor(reference)));
-            for read in read_by_rules(statement) {
+            for read in read_by_rules(statement, tables) {
                 let references = items(member(read, "reference"));
                 targets.read.extend(references.iter().filter_map(anchor));
             }
@@ -370,10 +338,11 @@ fn note<'d>(told: NoteOf, step: String, element: &'d Value, section: &str) -> St
 pub(crate) fn read<'d>(
     document: &'d Value,
     statements: &[Statement<'d>],
+    tables: &[Table],
     codes: &CodeSystems,
     anchors: &Anchors,
 ) -> Read<'d> {
-    let targets = Targets::of(statements, anchors);
+    let targets = Targets::of(statements, tables, anchors);
     let mut read = Read {
         notes: Vec::new(),
         kept: HashMap::new(),

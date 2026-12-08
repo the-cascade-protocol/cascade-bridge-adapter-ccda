@@ -16,7 +16,7 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { path: "value[]", predicate: cascade:conditionName, rule: coded-name }
+  - { predicate: cascade:conditionName, rule: coded-name, with: { code: value } }
   - { path: "value[]", predicate: cascade:conditionCode, rule: codes, with: { other: cascade:conditionCodeInOtherSystem } }
   - { predicate: cascade:clinicalStatus, rule: problem-status,
       gaps: { status: ccda:problemStatusNotMapped, concern-status: ccda:concernStatusNotMapped,
@@ -24,4 +24,4 @@ rows:
   - { predicate: cascade:conditionCategory, rule: section-category, with: { map: problem-categories } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
   - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high } }
-  - { path: "@negationInd", predicate: cascade:verificationStatus, rule: refuted }
+  - { path: "@negationInd", predicate: cascade:verificationStatus, rule: read-as, with: { values: "true=refuted" } }
