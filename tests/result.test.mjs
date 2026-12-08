@@ -31,7 +31,6 @@ const CODE_TEXT = `${CODE}/originalText`;
 const TRANSLATION_SYSTEM = `${CODE}/translation/@codeSystem`;
 const STATUS = `${at}/statusCode/@code`;
 const TIME_VALUE = `${TIME}/@value`;
-const TIME_LOW = `${TIME}/low/@value`;
 const VALUE_AMOUNT = `${VALUE}/@value`;
 const VALUE_UNIT = `${VALUE}/@unit`;
 const VALUE_FLAVOR = `${VALUE}/@nullFlavor`;
@@ -154,7 +153,7 @@ test("IVL_TS/@value is the resultClinicallyRelevantTime", () => {
 });
 
 test("IVL_TS/low/@value is the time where the effectiveTime has no value", () => {
-  const low = change(noTime, TIME_LOW, "20250101");
+  const low = add(noTime, TIME, `<low value="20250101"/>`);
   assert.deepEqual(convert(low, { at }).version["cascade:resultClinicallyRelevantTime"], ["2025-01-01^^xsd:date"]);
 });
 

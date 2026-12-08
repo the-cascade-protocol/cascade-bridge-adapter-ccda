@@ -22,7 +22,6 @@ const TEXT = `${at}/sdtc:text`;
 const STATUS = `${at}/statusCode/@code`;
 const TIME = `${at}/effectiveTime`;
 const TIME_VALUE = `${TIME}/@value`;
-const TIME_LOW = `${TIME}/low/@value`;
 
 // A note's place, relative to the report.
 const STATUS_NOTE = "statusCode/@code";
@@ -110,7 +109,7 @@ test("IVL_TS/@value is the reportEffectiveTime", () => {
 });
 
 test("IVL_TS/low/@value is the reportEffectiveTime where the time has no value", () => {
-  assert.deepEqual(timeless(TIME_LOW, "20250101").version["cascade:reportEffectiveTime"], ["2025-01-01^^xsd:date"]);
+  assert.deepEqual(convert(add(noTime, TIME, `<low value="20250101"/>`), { at }).version["cascade:reportEffectiveTime"], ["2025-01-01^^xsd:date"]);
 });
 
 test("a report's code in SNOMED CT is a reportCode IRI under SNOMED CT's stem", () => {

@@ -102,7 +102,7 @@ const noStatus = change(source, STATUS, undefined);
 const noOwnSeverity = change(source, SEVERITY, undefined);
 const noLow = change(source, LOW, undefined);
 const noTime = change(source, TIME, undefined);
-const twoIds = change(source, `${at}/id[2]/@root`, OTHER_ROOT);
+const twoIds = add(source, at, `<id root="${OTHER_ROOT}"/>`);
 const heldAct = change(noStatus, ACT_STATUS, "held");
 const untemplatedAct = change(noStatus, ACT_TEMPLATE, "1.2.3");
 const notConcernAct = change(untemplatedAct, ACT_CODE, "PCPR");

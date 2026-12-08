@@ -171,9 +171,9 @@ function notesAt(conversion, at) {
 // `change` and `add` read a document with @xmldom/xmldom and xpath, which tests/package.json names.
 // A path is XPath 1.0, evaluated as any XPath tool would, with one difference: the document's default namespace
 // urn:hl7-org:v3 is not written (`//entry/act`, never `//cda:entry/cda:act`), and `sdtc:` and `xsi:` are bound.
-// `change` sets an attribute's value or an element's text, removes either, or makes the places a path names that
-// the document lacks (`recordTarget[2]/patientRole/id/@root`, an element only as the next one of its name); a path
-// selecting nothing to set or remove, or several places, throws, naming it. `add` puts an XML fragment at the end
+// `change` sets an attribute's value or an element's text, removes either, or sets an attribute its element
+// lacks; a path selecting nothing to remove, no element to set an attribute on, or several places, throws, naming
+// it. `add` puts an XML fragment at the end
 // of the one element a path selects. The text it gives back is the document serialised, so a byte may differ.
 const HL7 = ' xmlns="urn:hl7-org:v3"';
 const HIDDEN = ' hl7-namespace="urn:hl7-org:v3"';
