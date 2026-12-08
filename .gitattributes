@@ -4,4 +4,3 @@
 
 # A copied file's bytes must keep matching the checksum SOURCES.md records.
 schema/**             -text
-bench/*.gz            -text
