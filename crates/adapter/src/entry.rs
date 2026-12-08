@@ -13,6 +13,12 @@ const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
 const ALLERGY: &str = "2.16.840.1.113883.10.20.22.4.7";
 const PROCEDURE: &str = "2.16.840.1.113883.10.20.22.4.14";
 const IMMUNIZATION: &str = "2.16.840.1.113883.10.20.22.4.52";
+const MEDICATION: &str = "2.16.840.1.113883.10.20.22.4.16";
+/// The templates of a Medications section: with entries optional, and required.
+const MEDICATIONS: [&str; 2] = [
+    "2.16.840.1.113883.10.20.22.2.1",
+    "2.16.840.1.113883.10.20.22.2.1.1",
+];
 /// From a substance administration to the code of what was given.
 pub(crate) const MATERIAL_CODE: [&str; 4] = [
     "consumable",
@@ -110,6 +116,10 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
 /// any act: under an `entryRelationship` of the act, or directly in it. A procedure is a
 /// `procedure` with the Procedure Activity Procedure template, and an immunization a
 /// `substanceAdministration` with the Immunization Activity template, directly in the entry.
+///
+/// A medication is a `substanceAdministration` with the Medication Activity template directly
+/// in an entry of a Medications section, in a mood a medication can be listed in, `INT` or
+/// `EVN`, and not negated: a medication not taken is no entry on a list of what a person takes.
 pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
     let mut found = Vec::new();
     for (outer_step, outer) in each(document, "component") {
@@ -121,6 +131,30 @@ pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
                     for (entry_step, entry) in each(section, "entry") {
                         let entry_step = format!("{section_step}{entry_step}");
                         in_entry(entry, &entry_step, &section_step, &mut found);
+                        let listed = MEDICATIONS.iter().any(|root| has_template(section, root));
+                        for (step, element) in each(entry, "substanceAdministration") {
+                            if listed
+                                && has_template(element, MEDICATION)
+                                && !has_template(element, IMMUNIZATION)
+                                && matches!(attribute(element, "@moodCode"), Some("INT" | "EVN"))
+                                && attribute(element, "@negationInd") != Some("true")
+                            {
+                                let first_of_entry = !found
+                                    .iter()
+                                    .any(|other: &Statement| other.around.entry == entry_step);
+                                found.push(Statement {
+                                    kind: "medication",
+                                    step: format!("{entry_step}{step}"),
+                                    element,
+                                    around: Around {
+                                        section: section_step.clone(),
+                                        entry: entry_step.clone(),
+                                        act: None,
+                                        first_of_entry,
+                                    },
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -267,7 +301,8 @@ fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
 /// For every kind, its effectiveTime and statusCode. For a problem, also its value's code, code
 /// system and original text, its negationInd, and the value of its Problem Status Observation.
 /// For a procedure, also its code's code, code system and original text, and its negationInd.
-/// For an immunization, the same of the code of what was given, and its lot number.
+/// For an immunization, the same of the code of what was given, and its lot number. For a
+/// medication, also its mood, its drug's code and code system, and the drug's name.
 /// For an allergy, also its allergen's code, code system and name, its value's code, and the
 /// value of its Allergy Status Observation.
 pub(crate) fn key(statement: &Statement) -> Option<String> {
@@ -304,6 +339,24 @@ pub(crate) fn key(statement: &Statement) -> Option<String> {
             if let Some(code) = attribute(value, "@code") {
                 fields.push(format!("status={code}"));
             }
+        }
+        return fingerprint(fields);
+    }
+    if statement.kind == "medication" {
+        if let Some(mood) = attribute(element, "@moodCode") {
+            fields.push(format!("mood={mood}"));
+        }
+        for (_, code) in along(element, &MATERIAL_CODE) {
+            for (name, attribute_name) in [("drugCode", "@code"), ("drugCodeSystem", "@codeSystem")]
+            {
+                if let Some(held) = attribute(code, attribute_name) {
+                    fields.push(format!("{name}={held}"));
+                }
+            }
+        }
+        let name = [MATERIAL_CODE[0], MATERIAL_CODE[1], MATERIAL_CODE[2], "name"];
+        for (_, name) in along(element, &name) {
+            fields.extend(said(name).map(|text| format!("drugName={text}")));
         }
         return fingerprint(fields);
     }

@@ -58,6 +58,14 @@ pub(crate) enum Read {
     NotListed(String),
 }
 
+/// A code system as written, where it is read: its key, and its URI.
+pub(crate) fn system_read(codes: &CodeSystems, system: &str) -> Option<(String, String)> {
+    let key = system_key(system);
+    let unlisted = format!("urn:oid:{key}");
+    let uri = codes.read(&unlisted)?.to_owned();
+    (uri != unlisted || OID.is_match(&key)).then_some((key, uri))
+}
+
 /// Reads a code and the code system it is written with.
 ///
 /// A code is read where, trimmed of white space, it is not empty and its system, trimmed, less
@@ -65,11 +73,9 @@ pub(crate) enum Read {
 /// system's URI, else in `urn:oid:` and the OID. A code of HL7's NullFlavor or FHIR's
 /// data-absent-reason says why a value is absent, and is no code of what the value would be.
 pub(crate) fn read(codes: &CodeSystems, system: &str, code: &str) -> Option<Read> {
-    let key = system_key(system);
+    let (key, system) = system_read(codes, system)?;
     let code = code.trim_matches(SPACE);
-    let unlisted = format!("urn:oid:{key}");
-    let system = codes.read(&unlisted)?;
-    if code.is_empty() || (system == unlisted && !OID.is_match(&key)) {
+    if code.is_empty() {
         return None;
     }
     let iri = codes.code_iri(&system, code);

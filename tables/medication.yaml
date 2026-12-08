@@ -1,0 +1,20 @@
+# A medication: a Medication Activity of a Medications section, prescribed or on a list of
+# what the person takes.
+kind: MedicationRequest
+from: { resourceType: medication }
+becomes: cascade:PrescribedOrReportedMedication
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { path: "@moodCode", predicate: cascade:prescribedOrReported, rule: prescribed-or-reported }
+  - { predicate: cascade:drugName, rule: drug-name }
+  - { predicate: cascade:rxNormCode, rule: drug-codes,
+      with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem } }
+  - { predicate: cascade:dosageInstructionText, rule: sig }
+  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
+      with: { map: medication-statuses } }
+  - { predicate: cascade:medicationUseStartDate, rule: first-time, with: { of: low value } }
+  - { predicate: cascade:medicationUseEndDate, rule: first-time, with: { of: high } }
+  - { predicate: cascade:prescriptionWrittenDate, rule: prescription-written, gap: ccda:listedMedicationAuthorTime }

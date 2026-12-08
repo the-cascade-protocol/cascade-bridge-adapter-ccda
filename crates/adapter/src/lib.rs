@@ -11,6 +11,7 @@ macro_rules! cascade {
 mod allergy;
 mod condition;
 mod entry;
+mod medication;
 mod naming;
 mod narrative;
 mod organization;
@@ -51,7 +52,7 @@ pub(crate) const NULL_FLAVOR_CODES: &str = "null-flavor-codes";
 const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through: its name, its file and its scheme.
-const MAPS: [(&str, &str, &str); 12] = [
+const MAPS: [(&str, &str, &str); 13] = [
     (
         GENDERS,
         "vocab/ccda-administrative-genders.ttl",
@@ -104,6 +105,11 @@ const MAPS: [(&str, &str, &str); 12] = [
         "procedureStatuses",
     ),
     (
+        "medication-statuses",
+        "vocab/ccda-medication-statuses.ttl",
+        "medicationStatuses",
+    ),
+    (
         "immunization-statuses",
         "vocab/ccda-immunization-statuses.ttl",
         "immunizationStatuses",
@@ -147,6 +153,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| narrative::named(name))
         .or_else(|| condition::named(name))
         .or_else(|| allergy::named(name))
+        .or_else(|| medication::named(name))
         .or_else(|| cascade_convert::rules::shared(name))
 }
 
