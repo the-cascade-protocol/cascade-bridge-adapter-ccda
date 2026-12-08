@@ -46,9 +46,6 @@ const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const ONSET = `${TIME}/@value`;
 const LOW = `${TIME}/low/@value`;
 const LOW_FLAVOR = `${TIME}/low/@nullFlavor`;
-const HIGH = `${TIME}/high/@value`;
-const HIGH_FLAVOR = `${TIME}/high/@nullFlavor`;
-const TIME_FLAVOR = `${TIME}/@nullFlavor`;
 const STATUS_VALUE = `${STATUS}/observation/value/@code`;
 const STATUS_SYSTEM = `${STATUS}/observation/value/@codeSystem`;
 const STATUS_DISPLAY = `${STATUS}/observation/value/@displayName`;
@@ -62,7 +59,6 @@ const REACTION_VALUE = `${REACTION}/observation/value/@code`;
 const REACTION_SYSTEM = `${REACTION}/observation/value/@codeSystem`;
 const REACTION_SEVERITY = `${REACTION}/observation/entryRelationship/observation/value/@code`;
 const REACTION_SEVERITY_SYSTEM = `${REACTION}/observation/entryRelationship/observation/value/@codeSystem`;
-const SECOND_PATIENT_ROOT = "/ClinicalDocument/recordTarget[2]/patientRole/id/@root";
 
 // A note's place, relative to the allergy.
 const TYPE_NOTE = "value/@code";
@@ -110,7 +106,10 @@ const unnamedId = convert(noId, { at }).record.id;
 const unnamedWith = (path, value) => convert(change(noId, path, value), { at }).record.id;
 const withId = (root, extension) => convert(change(change(source, ID_ROOT, root), ID_EXTENSION, extension), { at });
 const withStatus = (value) => convert(change(noStatus, ACT_STATUS, value), { at }).version["cascade:clinicalStatus"];
-const reasonOf = (flavor) => convert(change(noTime, TIME_FLAVOR, flavor), { at }).absent;
+const timeOf = (flavor) => convert(add(noTime, at, `<effectiveTime nullFlavor="${flavor}"/>`), { at });
+const reasonOf = (flavor) => timeOf(flavor).absent;
+const SECOND_PATIENT = `<recordTarget><patientRole><id root="2.16.840.1.113883.19.5.99999.8"/></patientRole></recordTarget>`;
+const ENDED = `<high value="20200101"/>`;
 
 // An allergen coded in one code system only, and a reaction coded in one only.
 const alone = change(source, TRANSLATION, undefined);
@@ -470,11 +469,11 @@ test("IVL_TS/@value that is no time is reported, and the low is onsetDate", () =
 });
 
 test("IVL_TS/high/@value is not an onset", () => {
-  assert.deepEqual(carried(HIGH, "20200101", "cascade:onsetDate"), ["2019-03-14^^xsd:date"]);
+  assert.deepEqual(convert(add(source, TIME, ENDED), { at }).version["cascade:onsetDate"], ["2019-03-14^^xsd:date"]);
 });
 
 test("IVL_TS/high/@value is part of what names an allergy that has no id", () => {
-  assert.notEqual(unnamedWith(HIGH, "20200101"), unnamedId);
+  assert.notEqual(convert(add(noId, TIME, ENDED), { at }).record.id, unnamedId);
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/low/@nullFlavor is why there is no onsetDate", () => {
@@ -484,8 +483,7 @@ test("AllergyIntoleranceObservation/effectiveTime/low/@nullFlavor is why there i
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/@nullFlavor is why there is no onsetDate", () => {
-  const flavoured = convert(change(noTime, TIME_FLAVOR, "NI"), { at });
-  assert.deepEqual(flavoured.absent, { "cascade:onsetDate": `${NULL_FLAVORS}/NI` });
+  assert.deepEqual(reasonOf("NI"), { "cascade:onsetDate": `${NULL_FLAVORS}/NI` });
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/@nullFlavor of every HL7 NullFlavor code is its reason", () => {
@@ -501,12 +499,11 @@ test("AllergyIntoleranceObservation/effectiveTime/low/@nullFlavor that is no HL7
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/high/@nullFlavor that is no HL7 NullFlavor code is reported", () => {
-  assert.deepEqual(converted(HIGH_FLAVOR, "ZZZ").notes[""], { "ccda:nullFlavorNotListed": "ZZZ" });
+  assert.deepEqual(convert(add(source, TIME, `<high nullFlavor="ZZZ"/>`), { at }).notes[""], { "ccda:nullFlavorNotListed": "ZZZ" });
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/@nullFlavor that is no HL7 NullFlavor code is reported", () => {
-  const odd = convert(change(noTime, TIME_FLAVOR, "ZZZ"), { at });
-  assert.deepEqual(odd.notes[""], { "ccda:nullFlavorNotListed": "ZZZ" });
+  assert.deepEqual(timeOf("ZZZ").notes[""], { "ccda:nullFlavorNotListed": "ZZZ" });
 });
 
 test("AllergyStatusObservation = 2.16.840.1.113883.10.20.22.4.28: its value is clinicalStatus", () => {
@@ -845,7 +842,7 @@ test("An allergy links to the patient when the document has one recordTarget", (
 });
 
 test("An allergy in a document with two recordTargets links to no patient, and says how many there are", () => {
-  const unlinked = converted(SECOND_PATIENT_ROOT, "2.16.840.1.113883.19.5.99999.8");
+  const unlinked = convert(add(source, "/ClinicalDocument", SECOND_PATIENT), { at });
   assert.equal(unlinked.version["cascade:patient"], undefined);
   assert.equal(unlinked.notes[""]["ccda:patientOfStatementNotStated"], "2^^xsd:integer");
 });
