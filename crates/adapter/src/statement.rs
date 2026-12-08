@@ -28,7 +28,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "first-passage" => FirstPassage::make,
         "first-time" => FirstTime::make,
         "workflow-status" => WorkflowStatus::make,
-        "first-attribute" => FirstAttribute::make,
         "first-said" => FirstSaid::make,
         "members" => Members::make,
         "first-code-in" => FirstCodeIn::make,
@@ -748,47 +747,6 @@ impl Rule for WorkflowStatus {
     }
 }
 
-/// **first-attribute.** The row's `attribute` of the first element at the row's `of` that has
-/// it, as written.
-struct FirstAttribute {
-    predicate: String,
-    attribute: [&'static str; 1],
-}
-
-impl FirstAttribute {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        let attribute = match row.text("attribute")?.as_str() {
-            "displayName" => "@displayName",
-            "code" => "@code",
-            "value" => "@value",
-            other => {
-                return Err(format!(
-                    "first-attribute reads displayName, code or value, not {other}"
-                ))
-            }
-        };
-        Ok(Box::new(FirstAttribute {
-            attribute: [attribute],
-            predicate: row.predicate()?,
-        }))
-    }
-}
-
-impl Rule for FirstAttribute {
-    fn reads(&self) -> cascade_convert::Reads<'_> {
-        cascade_convert::Reads::Members(&self.attribute)
-    }
-
-    fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let first = listed(list, at)
-            .into_iter()
-            .find_map(|(_, element)| attribute(element, self.attribute[0]));
-        if let Some(first) = first {
-            out.write(&self.predicate, term::text(first));
-        }
-    }
-}
-
 /// **members.** The record of each statement at the row's `of` that is a record.
 struct Members {
     predicate: String,
@@ -816,7 +774,8 @@ impl Rule for Members {
     }
 }
 
-/// **first-said.** The first text written in the elements at the row's `of`.
+/// **first-said.** The first text of what the row's path gives that is more than white space:
+/// the text written in an element, or an attribute's value.
 struct FirstSaid {
     predicate: String,
 }
@@ -830,10 +789,13 @@ impl FirstSaid {
 }
 
 impl Rule for FirstSaid {
-    fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let first = listed(list, at)
-            .into_iter()
-            .find_map(|(_, element)| said(element).next());
+    fn apply<'t>(&'t self, list: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let first = items(Some(list)).iter().find_map(|held| match held {
+            Value::String(written) => {
+                Some(written.as_str()).filter(|written| !written.trim_matches(SPACE).is_empty())
+            }
+            element => said(element).next(),
+        });
         if let Some(first) = first {
             out.write(&self.predicate, term::text(first));
         }

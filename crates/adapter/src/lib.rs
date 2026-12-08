@@ -283,7 +283,6 @@ type Schema = (BTreeMap<String, String>, OnceLock<Result<Xsd, String>>);
 /// A rule by its name: one of the adapter's own, else a shared one.
 pub fn rule(name: &str) -> Option<cascade_convert::Make> {
     patient::named(name)
-        .or_else(|| time::named(name))
         .or_else(|| organization::named(name))
         .or_else(|| statement::named(name))
         .or_else(|| narrative::named(name))

@@ -8,6 +8,6 @@ rows:
   - { path: patient/name/family, predicate: foaf:familyName, rule: first-said, together: true }
   - { path: patient/administrativeGenderCode, predicate: cascade:administrativeGender, rule: administrative-gender,
       gap: ccda:administrativeGenderNotMapped }
-  - { path: patient/birthTime, predicate: cascade:dateOfBirth, rule: time }
-  - { path: patient/sdtc:deceasedTime, predicate: cascade:dateOfDeath, rule: time }
+  - { path: "patient/birthTime[]", predicate: cascade:dateOfBirth, rule: first-time, with: { of: value } }
+  - { path: "patient/sdtc:deceasedTime[]", predicate: cascade:dateOfDeath, rule: first-time, with: { of: value } }
   - { path: patient, predicate: cascade:deceased, rule: deceased }

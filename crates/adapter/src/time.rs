@@ -1,21 +1,11 @@
-//! An HL7 time, and the rule that reads one.
+//! An HL7 time, as the rules that read one read it.
 
-use crate::absent::null_flavor;
-use crate::naming::attribute;
 use cascade_convert::term::{self, Term};
-use cascade_convert::{Ctx, Make, Out, Params, Rule};
+use cascade_convert::Out;
 use oxsdatatypes::{Date, DateTime, GYear, GYearMonth};
 use regex::Regex;
-use serde_json::Value;
 use std::str::FromStr;
 use std::sync::LazyLock;
-
-pub(crate) fn named(name: &str) -> Option<Make> {
-    Some(match name {
-        "time" => Time::make,
-        _ => return None,
-    })
-}
 
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 
@@ -83,34 +73,6 @@ pub(crate) fn write_time<'t>(predicate: &'t str, written: &str, at: &str, out: &
     out.write(predicate, read);
     if padded {
         cascade_convert::write::padded_time(predicate, written, out);
-    }
-}
-
-/// **time.** An element's `value`, an HL7 time, as the XSD value it stands for. One padded to
-/// the second is also kept as written, on a node of the version that names the property. A
-/// value that is no time is reported at the value, holding it. An element with a `nullFlavor`
-/// and no `value` states why the time is absent.
-struct Time {
-    predicate: String,
-}
-
-impl Time {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(Time {
-            predicate: row.predicate()?,
-        }))
-    }
-}
-
-impl Rule for Time {
-    reads!("@value", "@nullFlavor");
-
-    fn apply<'t>(&'t self, element: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let written = attribute(element, "@value");
-        if let Some(written) = written {
-            write_time(&self.predicate, written, &format!("{pointer}/@value"), out);
-        }
-        null_flavor(element, written.is_some(), &self.predicate, ctx, out);
     }
 }
 

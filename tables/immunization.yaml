@@ -23,6 +23,5 @@ rows:
       with: { map: immunization-statuses, negated: not-done } }
   - { path: "effectiveTime[]", predicate: cascade:vaccinationOccurrenceTime, rule: first-time, with: { of: value low, also: high } }
   - { path: "doseQuantity[]", predicate: cascade:vaccineDoseQuantityText, rule: first-amount }
-  - { path: "routeCode[]", predicate: cascade:vaccinationRouteText, rule: first-attribute, with: { attribute: displayName } }
-  - { path: "approachSiteCode[]", predicate: cascade:vaccinationBodySiteText, rule: first-attribute,
-      with: { attribute: displayName } }
+  - { path: routeCode/@displayName, predicate: cascade:vaccinationRouteText, rule: first-said, together: true }
+  - { path: approachSiteCode/@displayName, predicate: cascade:vaccinationBodySiteText, rule: first-said, together: true }
