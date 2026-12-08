@@ -33,17 +33,18 @@ mod result;
 mod section;
 mod statement;
 mod time;
+mod xsd;
 
 use cascade_convert::rules::{items, member};
-use cascade_convert::schema::{Xsd, RULE_BROKEN};
+use cascade_convert::schema::RULE_BROKEN;
 use cascade_convert::xml::{xpath, Namespaces};
 use cascade_convert::{
-    exact_matches, labels, matched_notations, notations, Adapter, CodeSystems, Finding, Index,
-    Record, Release, Source, Table,
+    Adapter, CodeSystems, Finding, Index, Record, Release, Scheme, Source, Table,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
+use xsd::Xsd;
 
 /// The namespaces of a C-CDA document's names. A name of HL7 v3 is written bare.
 pub const NAMESPACES: &Namespaces = &[
@@ -126,7 +127,7 @@ pub(crate) fn labels_of(map: &str) -> String {
 const NULL_FLAVOR_FILE: &str = "vocab/ccda-null-flavors.ttl";
 
 /// The files of the adapter's folder it is made from, beside its tables.
-pub fn vocabulary_files() -> Vec<String> {
+fn vocabulary_files() -> Vec<String> {
     let mut files = vec![CODE_SYSTEMS.to_owned(), NULL_FLAVOR_FILE.to_owned()];
     files.extend(MAPS.map(file_of));
     files
@@ -137,7 +138,7 @@ const US_REALM_HEADER: &str = "2.16.840.1.113883.10.20.22.1.1";
 /// The folder of HL7's XML Schema for CDA with the SDTC extensions, and the file of it the
 /// others are included from. The adapter converts without them; they are read only for a
 /// caller who asks for a document to be checked against the schema.
-pub const SCHEMA_FILES: &str = "schema/";
+const SCHEMA_FILES: &str = "schema/";
 const SCHEMA: &str = "schema/infrastructure/cda/CDA_SDTC.xsd";
 /// Where the document element stands: every record's selector.
 const SELECTOR: &str = "/ClinicalDocument/0";
@@ -239,6 +240,28 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| cascade_convert::rules::shared(name))
 }
 
+impl cascade_convert::Packaged for Ccda {
+    const MEDIA_TYPE: &'static str = "application/cda+xml";
+    const PROGRAM: &'static str = "cascade-ccda";
+    /// The adapter does not answer what a document holds that nothing carries.
+    const TELLS_NOT_CARRIED: bool = false;
+
+    fn files() -> Vec<String> {
+        std::iter::once("tables/".to_owned())
+            .chain(vocabulary_files())
+            .collect()
+    }
+
+    /// A folder, for every `.xsd` file in it and its folders.
+    fn schema_files() -> Vec<String> {
+        vec![SCHEMA_FILES.to_owned()]
+    }
+
+    fn from_files(files: &BTreeMap<String, String>) -> Result<Self, String> {
+        Self::from_files(files)
+    }
+}
+
 impl Ccda {
     /// Makes the adapter from its files, each under its path from the adapter's folder:
     /// each of `vocabulary_files`, and one `tables/<kind>.yaml` per kind of record. The `.xsd`
@@ -260,18 +283,21 @@ impl Ccda {
             &scheme("codeSystems"),
             &scheme("dataAbsentReasons"),
         )?;
-        let null_flavors = exact_matches(read(NULL_FLAVOR_FILE)?, &scheme("nullFlavors"))?;
+        let null_flavors =
+            Scheme::read(read(NULL_FLAVOR_FILE)?, &scheme("nullFlavors"))?.exact_matches();
         codes.list(NULL_FLAVOR_CODES, null_flavors.values().cloned().collect());
         codes.map(NULL_FLAVORS, null_flavors);
         for name in MAPS {
             let (file, scheme) = (file_of(name), scheme_of(name));
-            codes.map(name, matched_notations(read(&file)?, &scheme)?);
-            codes.list(&codes_of(name), notations(read(&file)?, &scheme)?);
-            let listed = labels(read(&file)?, &scheme)?
+            let scheme = Scheme::read(read(&file)?, &scheme)?;
+            codes.map(name, scheme.matched_notations());
+            codes.list(&codes_of(name), scheme.notations());
+            let listed = scheme
+                .labels()
                 .into_iter()
                 .flat_map(|(code, labels)| {
                     labels.into_iter().map(move |label| {
-                        format!("{code}\n{}", label.trim_matches(SPACE).to_lowercase())
+                        format!("{code}\n{}", cascade_convert::rules::label(&label))
                     })
                 })
                 .collect();
@@ -286,7 +312,7 @@ impl Ccda {
         let kinds = tables
             .iter()
             .enumerate()
-            .filter_map(|(place, table)| Some((table.resource_type.clone()?, place)))
+            .filter_map(|(place, table)| Some((table.source_type.clone()?, place)))
             .collect();
         Ok(Ccda {
             tables,
@@ -348,12 +374,7 @@ impl Adapter for Ccda {
     /// statement `entry::found` finds, in the custodian's scope and the patient's where the
     /// document is about one patient, each named as `naming::named` says, and each organization
     /// `organization::found` finds. Every record's selector is the document element.
-    fn records<'d>(
-        &self,
-        document: &'d Value,
-        source: &Source,
-        _: &mut BTreeMap<String, usize>,
-    ) -> (Vec<Record<'d>>, Index<'d>) {
+    fn records<'d>(&self, document: &'d Value, source: &Source) -> (Vec<Record<'d>>, Index<'d>) {
         let mut records = Vec::new();
         let mut index = Index::default();
         let Some(root) = items(member(document, DOCUMENT)).first() else {

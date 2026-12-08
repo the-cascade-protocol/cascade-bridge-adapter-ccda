@@ -174,6 +174,10 @@ impl ReferencesReadingNothing {
 }
 
 impl Rule for ReferencesReadingNothing {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Nothing
+    }
+
     fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let around = ctx
             .index

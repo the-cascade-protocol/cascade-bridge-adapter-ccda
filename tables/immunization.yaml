@@ -1,6 +1,6 @@
 # A vaccination: an Immunization Activity, directly in an entry.
 kind: Immunization
-from: { resourceType: immunization }
+from: { type: immunization }
 becomes: cascade:Vaccination
 
 rows:

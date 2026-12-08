@@ -1,6 +1,6 @@
 # A problem: a Problem Observation in a Problem Concern Act.
 kind: Condition
-from: { resourceType: problem }
+from: { type: problem }
 becomes: cascade:ProblemOrDiagnosis
 
 rows:

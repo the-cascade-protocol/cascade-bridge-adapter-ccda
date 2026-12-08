@@ -1,7 +1,7 @@
 # A diagnostic report: a Result Organizer in a Results section. Its results are records of
 # their own.
 kind: DiagnosticReport
-from: { resourceType: report }
+from: { type: report }
 becomes: cascade:DiagnosticReport
 
 rows:

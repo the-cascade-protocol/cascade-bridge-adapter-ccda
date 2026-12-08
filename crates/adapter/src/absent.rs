@@ -4,13 +4,8 @@ use crate::coded::code_key;
 use crate::naming::attribute;
 use crate::NULL_FLAVORS;
 use cascade_convert::term;
-use cascade_convert::{Ctx, Object, Out, Subject};
+use cascade_convert::{Ctx, Out};
 use serde_json::Value;
-
-/// What stands after the `#` of a predicate.
-pub(crate) fn local(predicate: &str) -> &str {
-    predicate.rsplit('#').next().unwrap_or(predicate)
-}
 
 /// What an element's `nullFlavor` says of the property it would have stated.
 ///
@@ -37,20 +32,5 @@ pub(crate) fn null_flavor<'t>(
 /// Why a property has no value: a node of the version that names the property and holds the
 /// reason's code.
 pub(crate) fn write_absent<'t>(predicate: &'t str, reason: &str, out: &mut Out<'_, 't>) {
-    let node = format!("absent-{}", local(predicate));
-    out.write_on(
-        Subject::Version,
-        cascade!("valueAbsentForReason"),
-        Object::Node(node.clone()),
-    );
-    out.write_on(
-        Subject::Node(node.clone()),
-        cascade!("absentValueProperty"),
-        term::iri(predicate),
-    );
-    out.write_on(
-        Subject::Node(node),
-        cascade!("absentReasonCode"),
-        term::iri(reason),
-    );
+    cascade_convert::write::absent_reason(predicate, reason, out);
 }

@@ -1,7 +1,7 @@
 # A medication: a Medication Activity of a Medications section, prescribed or on a list of
 # what the person takes.
 kind: MedicationRequest
-from: { resourceType: medication }
+from: { type: medication }
 becomes: cascade:PrescribedOrReportedMedication
 
 rows:

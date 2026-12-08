@@ -215,6 +215,10 @@ impl AllergyKindNotMapped {
 }
 
 impl Rule for AllergyKindNotMapped {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Nothing
+    }
+
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         for (at, value) in items(member(allergy, "value")).iter().enumerate() {
             let Some(code) = attribute(value, "@code") else {

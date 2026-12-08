@@ -1,7 +1,7 @@
 # A note: a Note Activity, a section's text that no statement references, or the body of an
 # unstructured document.
 kind: DocumentReference
-from: { resourceType: note }
+from: { type: note }
 becomes: cascade:ClinicalNoteOrDocument
 
 rows:

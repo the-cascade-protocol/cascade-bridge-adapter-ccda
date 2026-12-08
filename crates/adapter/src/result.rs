@@ -37,11 +37,6 @@ const RANGE_LOW: &str = cascade!("resultValueRangeLow");
 const RANGE_HIGH: &str = cascade!("resultValueRangeHigh");
 const REFERENCE_LOW: &str = cascade!("referenceRangeLow");
 const REFERENCE_HIGH: &str = cascade!("referenceRangeHigh");
-const DECIMAL_VALUE: &str = cascade!("decimalValue");
-const WRITTEN_VALUE: &str = cascade!("writtenValue");
-const COMPARATOR: &str = cascade!("quantityComparator");
-const UCUM_UNIT: &str = cascade!("ucumUnit");
-const XSD_DECIMAL: &str = "http://www.w3.org/2001/XMLSchema#decimal";
 /// The code systems a coded value's code is carried in: SNOMED CT and LOINC.
 const ANSWER_SYSTEMS: [&str; 2] = [SNOMED_CT, LOINC];
 const NUMBER_TYPES: [&str; 3] = ["PQ", "INT", "REAL"];
@@ -73,44 +68,34 @@ fn write_number(
     let Some(decimal) = read_decimal(written) else {
         return;
     };
-    let node = || Subject::Node(role.to_owned());
     out.write_on(Subject::Version, link, Object::Node(role.to_owned()));
-    out.write_on(node(), DECIMAL_VALUE, term::typed(decimal, XSD_DECIMAL));
-    out.write_on(node(), WRITTEN_VALUE, term::text(written));
-    if let Some(comparator) = comparator {
-        out.write_on(node(), COMPARATOR, term::text(comparator));
-    }
-    if let Some(unit) = attribute(element, "@unit") {
-        out.write_on(node(), UCUM_UNIT, term::text(unit));
-    }
+    let read = cascade_convert::write::Quantity {
+        written,
+        canonical: &decimal,
+        comparator,
+        ucum: attribute(element, "@unit").map(term::text),
+        unit: None,
+    };
+    cascade_convert::write::quantity(role, read, out);
 }
 
 /// An interval's bounds as text: both with a hyphen between, else the one after `>=` or `<=`,
 /// `>` or `<` where `open` and the bound is outside; then a space and the unit of the low
 /// bound, else the high, where `with_unit`.
-fn bounds_text(low: Stated, high: Stated, open: bool, with_unit: bool) -> Option<String> {
-    let sign = |inside: &'static str, outside: &'static str, bound: &Value| {
-        if open && is_open(bound) {
-            outside
-        } else {
-            inside
-        }
-    };
-    let bounds = match (low, high) {
-        (Some((_, low)), Some((_, high))) => format!("{low}-{high}"),
-        (Some((bound, low)), None) => format!("{}{low}", sign(">=", ">", bound)),
-        (None, Some((bound, high))) => format!("{}{high}", sign("<=", "<", bound)),
-        (None, None) => return None,
-    };
+fn bounds_text<'v>(
+    low: Stated<'v>,
+    high: Stated<'v>,
+    open: bool,
+    with_unit: bool,
+) -> Option<String> {
     let unit = [low, high]
         .into_iter()
         .flatten()
         .find_map(|(bound, _)| attribute(bound, "@unit"))
         .filter(|_| with_unit);
-    Some(match unit {
-        Some(unit) => format!("{bounds} {unit}"),
-        None => bounds,
-    })
+    let bound =
+        |stated: Stated<'v>| stated.map(|(bound, written)| (written, open && is_open(bound)));
+    cascade_convert::write::bounds_text(bound(low), bound(high), unit)
 }
 
 /// **result-value.** A result's first value, of one of five kinds by its `xsi:type`: a `PQ`,

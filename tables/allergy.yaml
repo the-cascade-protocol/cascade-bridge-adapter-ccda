@@ -1,6 +1,6 @@
 # An allergy or intolerance: an Allergy Intolerance Observation, in an act.
 kind: AllergyIntolerance
-from: { resourceType: allergy }
+from: { type: allergy }
 becomes: cascade:AllergyOrIntolerance
 
 rows:

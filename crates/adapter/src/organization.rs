@@ -1,9 +1,12 @@
 //! The organizations a document names: its custodian's, and each author's.
 
 use crate::naming::{attribute, identifiers, naming};
+use cascade_convert::organization::{
+    document_roles, duplicates, named_by_identifier, AUTHOR_ROLE, CUSTODIAN_ROLE,
+};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
-use cascade_convert::{record_name, Ctx, Make, Object, Out, Params, Rule, Subject};
+use cascade_convert::{Ctx, Make, Out, Params, Rule};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 
@@ -17,15 +20,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         _ => return None,
     })
 }
-
-const NAMING_RULE: &str = cascade!("OrganizationNamingRule");
-const CUSTODIAN_ROLE: &str = cascade!("CustodianRole");
-const AUTHOR_ROLE: &str = cascade!("AuthorRole");
-const WAS_GENERATED_BY: &str = "http://www.w3.org/ns/prov#wasGeneratedBy";
-const WAS_ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
-const QUALIFIED_ASSOCIATION: &str = "http://www.w3.org/ns/prov#qualifiedAssociation";
-const AGENT: &str = "http://www.w3.org/ns/prov#agent";
-const HAD_ROLE: &str = "http://www.w3.org/ns/prov#hadRole";
 
 /// An organization that is a record: the first element of the document that names it.
 pub(crate) struct Organization<'d> {
@@ -90,42 +84,53 @@ fn elements(document: &Value) -> Vec<(String, &Value, bool, (String, String))> {
 /// naming one record give it one version, read from the first of them, the custodian's before
 /// any author's.
 pub(crate) fn found(document: &Value) -> (Vec<Organization<'_>>, Organizations) {
+    let elements = elements(document);
+    // The elements that name each organization, in the order of the first of each.
+    let mut groups: Vec<(&(String, String), Vec<usize>)> = Vec::new();
+    for (at, (_, _, _, named_by)) in elements.iter().enumerate() {
+        match groups.iter_mut().find(|(named, _)| *named == named_by) {
+            Some((_, members)) => members.push(at),
+            None => groups.push((named_by, vec![at])),
+        }
+    }
     let mut records: Vec<Organization> = Vec::new();
     let mut organizations = Organizations::default();
-    let mut first: HashMap<(String, String), usize> = HashMap::new();
-    for (step, element, author, named_by) in elements(document) {
-        let role = if author { AUTHOR_ROLE } else { CUSTODIAN_ROLE };
-        match first.get(&named_by) {
-            None => {
-                first.insert(named_by.clone(), records.len());
-                records.push(Organization {
-                    name: record_name(NAMING_RULE, &[&named_by.0, &named_by.1]),
-                    step: step.clone(),
-                    element,
-                });
-                organizations.said.insert(
-                    step,
-                    Said {
-                        roles: vec![role],
-                        named_by,
-                        holding_more: Vec::new(),
-                    },
-                );
-            }
-            Some(&at) => {
-                let record = &records[at];
-                let said = organizations
-                    .said
-                    .get_mut(&record.step)
-                    .expect("every record's step is kept");
-                if !said.roles.contains(&role) {
-                    said.roles.push(role);
-                }
-                if !content(element).is_subset(&content(record.element)) {
-                    said.holding_more.push(step);
-                }
+    for (named_by, members) in groups {
+        let contents: Vec<(usize, BTreeSet<String>)> = members
+            .iter()
+            .map(|at| (*at, content(elements[*at].1)))
+            .collect();
+        let Some((kept, holding_more)) = duplicates(&contents) else {
+            continue;
+        };
+        let mut roles = Vec::new();
+        for at in &members {
+            let role = if elements[*at].2 {
+                AUTHOR_ROLE
+            } else {
+                CUSTODIAN_ROLE
+            };
+            if !roles.contains(&role) {
+                roles.push(role);
             }
         }
+        let (step, element, ..) = &elements[members[kept]];
+        records.push(Organization {
+            name: named_by_identifier(&named_by.0, &named_by.1),
+            step: step.clone(),
+            element,
+        });
+        organizations.said.insert(
+            step.clone(),
+            Said {
+                roles,
+                named_by: named_by.clone(),
+                holding_more: holding_more
+                    .into_iter()
+                    .map(|at| elements[members[at]].0.clone())
+                    .collect(),
+            },
+        );
     }
     (records, organizations)
 }
@@ -264,24 +269,7 @@ impl Rule for DocumentRoles {
         let Some(said) = said_of(ctx) else {
             return;
         };
-        let organization = || term::iri(ctx.record.name.as_str());
-        out.write_on(Subject::Document, WAS_ATTRIBUTED_TO, organization());
-        for role in &said.roles {
-            let writing = format!("writing {role}");
-            let association = format!("association {role}");
-            out.write_on(
-                Subject::Document,
-                WAS_GENERATED_BY,
-                Object::Unnamed(writing.clone()),
-            );
-            out.write_on(
-                Subject::Unnamed(writing),
-                QUALIFIED_ASSOCIATION,
-                Object::Unnamed(association.clone()),
-            );
-            out.write_on(Subject::Unnamed(association.clone()), AGENT, organization());
-            out.write_on(Subject::Unnamed(association), HAD_ROLE, term::iri(*role));
-        }
+        document_roles(&ctx.record.name, &said.roles, out);
     }
 }
 
@@ -299,6 +287,10 @@ impl Duplicates {
 }
 
 impl Rule for Duplicates {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Nothing
+    }
+
     fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let Some(said) = said_of(ctx) else {
             return;

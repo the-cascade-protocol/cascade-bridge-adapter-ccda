@@ -4,9 +4,8 @@
 //! finding at the element that breaks it, holding what the library that checked it says. Not asked for, the check is not
 //! made. An adapter made without the schema converts, and refuses the check.
 
-use cascade_adapter_ccda::{vocabulary_files, Ccda};
+use cascade_adapter_ccda::Ccda;
 use cascade_convert::{convert_asking, Asked};
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use cascade_convert::schema::RULE_BROKEN;
@@ -17,34 +16,9 @@ fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The adapter's vocabulary files and every file under each of `folders`, each under its
-/// path from the adapter's folder.
-fn files(folders: &[&str]) -> BTreeMap<String, String> {
-    let mut names = vocabulary_files();
-    let mut folders: Vec<String> = folders.iter().map(|name| (*name).to_owned()).collect();
-    while let Some(inside) = folders.pop() {
-        for entry in std::fs::read_dir(folder().join(&inside)).unwrap() {
-            let entry = entry.unwrap();
-            let name = format!("{inside}/{}", entry.file_name().to_str().unwrap());
-            if entry.path().is_dir() {
-                folders.push(name);
-            } else if name.ends_with(".yaml") || name.ends_with(".xsd") {
-                names.push(name);
-            }
-        }
-    }
-    names
-        .into_iter()
-        .map(|name| {
-            let text = std::fs::read_to_string(folder().join(&name)).unwrap();
-            (name, text)
-        })
-        .collect()
-}
-
 /// The adapter, made with the source schema's files.
 fn with_schema() -> Ccda {
-    Ccda::from_files(&files(&["tables", "schema"])).unwrap()
+    cascade_convert::load::<Ccda>(&folder()).unwrap()
 }
 
 fn document() -> String {
@@ -97,7 +71,7 @@ fn not_asked_for_the_check_is_not_made() {
 
 #[test]
 fn an_adapter_made_without_the_schema_converts_and_refuses_the_check() {
-    let files = files(&["tables"]);
+    let files = cascade_convert::package::files::<Ccda>(&folder(), false).unwrap();
     let adapter = Ccda::from_files(&files).unwrap();
     let document = document();
     let plain = convert_asking(document.as_bytes(), &adapter, None, Asked::default());

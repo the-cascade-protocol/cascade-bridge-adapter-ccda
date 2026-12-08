@@ -1,9 +1,9 @@
 //! An HL7 time, and the rule that reads one.
 
-use crate::absent::{local, null_flavor};
+use crate::absent::null_flavor;
 use crate::naming::attribute;
 use cascade_convert::term::{self, Term};
-use cascade_convert::{Ctx, Make, Object, Out, Params, Rule, Subject};
+use cascade_convert::{Ctx, Make, Out, Params, Rule};
 use oxsdatatypes::{Date, DateTime, GYear, GYearMonth};
 use regex::Regex;
 use serde_json::Value;
@@ -82,22 +82,7 @@ pub(crate) fn write_time<'t>(predicate: &'t str, written: &str, at: &str, out: &
     };
     out.write(predicate, read);
     if padded {
-        let node = format!("padded-{}", local(predicate));
-        out.write_on(
-            Subject::Version,
-            cascade!("paddedDateTime"),
-            Object::Node(node.clone()),
-        );
-        out.write_on(
-            Subject::Node(node.clone()),
-            cascade!("paddedDateTimeProperty"),
-            term::iri(predicate),
-        );
-        out.write_on(
-            Subject::Node(node),
-            cascade!("timeAsWritten"),
-            term::text(written),
-        );
+        cascade_convert::write::padded_time(predicate, written, out);
     }
 }
 

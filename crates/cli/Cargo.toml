@@ -1,0 +1,16 @@
+[package]
+name = "cascade-adapter-ccda-cli"
+description = "Converts one C-CDA document from the command line."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "cascade-ccda"
+path = "src/main.rs"
+
+[dependencies]
+cascade-adapter-ccda = { path = "../adapter" }
+cascade-convert = { workspace = true }
+mimalloc = "=0.1.52"

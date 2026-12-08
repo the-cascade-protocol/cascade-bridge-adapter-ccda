@@ -1,6 +1,6 @@
 # A laboratory result: a Result Observation of a Result Organizer in a Results section.
 kind: Observation
-from: { resourceType: result }
+from: { type: result }
 becomes: cascade:LaboratoryTestResult
 
 rows:

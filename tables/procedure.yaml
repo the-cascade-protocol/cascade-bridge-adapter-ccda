@@ -1,6 +1,6 @@
 # A procedure: a Procedure Activity Procedure, directly in an entry.
 kind: Procedure
-from: { resourceType: procedure }
+from: { type: procedure }
 becomes: cascade:MedicalProcedure
 
 rows:

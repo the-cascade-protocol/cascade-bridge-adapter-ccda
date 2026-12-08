@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/adapter", "crates/wasm"]
+members = ["crates/adapter", "crates/cli", "crates/wasm"]
 resolver = "2"
 
 [workspace.package]
@@ -9,17 +9,4 @@ license = "Apache-2.0"
 repository = "https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda"
 
 [workspace.dependencies]
-cascade-convert = { git = "https://github.com/the-cascade-protocol/cascade-bridge-rs", rev = "ba46e55f4dde02c1c5088d40dfabe4dd1e570ade", features = ["xsd"] }
-
-[profile.wasm]
-inherits = "release"
-opt-level = 3
-lto = true
-codegen-units = 1
-panic = "abort"
-strip = "debuginfo"
-
-[profile.wasm-fast]
-inherits = "wasm"
-lto = false
-codegen-units = 16
+cascade-convert = { git = "https://github.com/the-cascade-protocol/cascade-bridge-rs", rev = "9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88" }

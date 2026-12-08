@@ -138,9 +138,20 @@ dependencies = [
  "cascade-convert",
  "oxsdatatypes",
  "regex",
+ "roxmltree",
  "serde_json",
  "sha2",
  "urlencoding",
+ "xsd-schema",
+]
+
+[[package]]
+name = "cascade-adapter-ccda-cli"
+version = "0.1.0"
+dependencies = [
+ "cascade-adapter-ccda",
+ "cascade-convert",
+ "mimalloc",
 ]
 
 [[package]]
@@ -157,14 +168,13 @@ dependencies = [
 [[package]]
 name = "cascade-convert"
 version = "0.1.0"
-source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=ba46e55f4dde02c1c5088d40dfabe4dd1e570ade#ba46e55f4dde02c1c5088d40dfabe4dd1e570ade"
+source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88#9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
  "oxrdf",
  "oxsdatatypes",
  "oxttl",
- "quick-xml 0.37.5",
  "regex",
  "roxmltree",
  "serde",
@@ -175,7 +185,6 @@ dependencies = [
  "urlencoding",
  "uuid",
  "web-time",
- "xsd-schema",
 ]
 
 [[package]]
@@ -453,6 +462,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
+name = "libmimalloc-sys"
+version = "0.1.49"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a45a52f43e1c16f667ccfe4dd8c85b7f7c204fd5e3bf46c5b0db9a5c3c0b8e9"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -463,6 +481,15 @@ name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
+
+[[package]]
+name = "mimalloc"
+version = "0.1.52"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d4139bb28d14ad1facf21d5eb8825051b326e172d216b39f6d31df53cc97862"
+dependencies = [
+ "libmimalloc-sys",
+]
 
 [[package]]
 name = "minimal-lexical"
@@ -606,15 +633,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "quick-xml"
-version = "0.37.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "331e97a1af0bf59823e6eadffe373d7b27f485be8748f71471c662c1f269b7fb"
-dependencies = [
- "memchr",
 ]
 
 [[package]]
@@ -1232,7 +1250,7 @@ dependencies = [
  "hex",
  "num-bigint",
  "once_cell",
- "quick-xml 0.41.0",
+ "quick-xml",
  "regex",
  "roxmltree",
  "rust_decimal",

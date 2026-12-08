@@ -30,11 +30,7 @@ pub(crate) fn is_coded(data_type: &str) -> bool {
     CODED_TYPES.contains(&data_type)
 }
 
-/// A code as the key a concept map holds it by: trimmed of the white space around it, in lower
-/// case.
-pub(crate) fn code_key(written: &str) -> String {
-    written.trim_matches(SPACE).to_lowercase()
-}
+pub(crate) use cascade_convert::rules::label as code_key;
 
 /// A code system as written, as the key it is compared by: without the white space around it
 /// and a `urn:oid:` before it, in lower case.

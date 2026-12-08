@@ -1,7 +1,7 @@
 # An organization the document names: its custodian's, and each author's represented one.
 # Several elements naming one organization are one record, read from the first of them.
 kind: Organization
-from: { resourceType: organization }
+from: { type: organization }
 becomes: cascade:Organization
 alone: true
 

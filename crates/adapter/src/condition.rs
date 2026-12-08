@@ -2,8 +2,8 @@
 
 use crate::coded::{code_key, system_key, SNOMED_CT};
 use crate::entry::{status_values, Statements, PROBLEM_STATUS};
+use crate::labels_of;
 use crate::naming::attribute;
-use crate::{labels_of, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -69,7 +69,7 @@ impl Rule for ProblemStatus {
                 }
             }
             if let Some(display) = attribute(value, "@displayName") {
-                let label = display.trim_matches(SPACE).to_lowercase();
+                let label = cascade_convert::rules::label(display);
                 let is_label = mapped.is_some()
                     && key.as_deref().is_some_and(|key| {
                         ctx.codes
