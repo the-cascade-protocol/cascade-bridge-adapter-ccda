@@ -7,7 +7,7 @@ use crate::entry::{along, has_template, said, MATERIAL_CODE};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
 use crate::time::write_time;
-use crate::{GAPS, NULL_FLAVORS, SPACE};
+use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -27,7 +27,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 const RXNORM: &str = "2.16.840.1.113883.6.88";
 const NDC: &str = "2.16.840.1.113883.6.69";
 /// The template of a Medication Free Text Sig.
-pub(crate) const FREE_TEXT_SIG: &str = "2.16.840.1.113883.10.20.22.4.147";
+const FREE_TEXT_SIG: &str = "2.16.840.1.113883.10.20.22.4.147";
 const MATERIAL: [&str; 3] = [MATERIAL_CODE[0], MATERIAL_CODE[1], MATERIAL_CODE[2]];
 
 /// **prescribed-or-reported.** What the statement's mood says of the medication: one intended,
@@ -146,11 +146,7 @@ impl Rule for DrugCodes {
             };
             let Some(((key, uri), trimmed)) = read else {
                 if let Some(stated) = system.or(code) {
-                    out.refuse(
-                        &format!("{GAPS}codeNotCarried"),
-                        "",
-                        Some(term::text(stated)),
-                    );
+                    out.refuse(gap!("codeNotCarried"), "", Some(term::text(stated)));
                 }
                 continue;
             };
@@ -163,7 +159,7 @@ impl Rule for DrugCodes {
                 match iri {
                     Some(iri) => out.write(&self.ndc, term::iri(iri)),
                     None => out.refuse(
-                        &format!("{GAPS}ndcNotNormalised"),
+                        gap!("ndcNotNormalised"),
                         "",
                         Some(term::text(code.unwrap_or_default())),
                     ),
@@ -173,6 +169,19 @@ impl Rule for DrugCodes {
             }
         }
     }
+}
+
+/// The `text` elements a medication's sig is read from: those of each Medication Free Text Sig
+/// under an `entryRelationship`.
+pub(crate) fn sig_texts(medication: &Value) -> Vec<&Value> {
+    let sigs = along(
+        medication,
+        &["entryRelationship", "substanceAdministration"],
+    );
+    sigs.into_iter()
+        .filter(|(_, sig)| has_template(sig, FREE_TEXT_SIG))
+        .flat_map(|(_, sig)| items(member(sig, "text")))
+        .collect()
 }
 
 /// **sig.** How the medication is to be taken, in the source's words: the text of the first
@@ -192,19 +201,16 @@ impl Sig {
 
 impl Rule for Sig {
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let sigs = along(
-            medication,
-            &["entryRelationship", "substanceAdministration"],
-        );
-        let texts = || {
-            sigs.iter()
-                .filter(|(_, sig)| has_template(sig, FREE_TEXT_SIG))
-                .flat_map(|(_, sig)| items(member(sig, "text")))
-        };
-        let text = texts()
+        let texts = sig_texts(medication);
+        let text = texts
+            .iter()
             .find_map(|text| referenced(text, ctx))
             .map(on_one_line)
-            .or_else(|| texts().find_map(|text| said(text).next().map(str::to_owned)));
+            .or_else(|| {
+                texts
+                    .iter()
+                    .find_map(|text| said(text).next().map(str::to_owned))
+            });
         if let Some(text) = text {
             out.write(&self.predicate, term::text(text));
         }

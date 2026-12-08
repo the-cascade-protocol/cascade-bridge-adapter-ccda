@@ -2,7 +2,7 @@
 
 use crate::coded::code_key;
 use crate::naming::attribute;
-use crate::{GAPS, NULL_FLAVORS};
+use crate::NULL_FLAVORS;
 use cascade_convert::term;
 use cascade_convert::{Ctx, Object, Out, Subject};
 use serde_json::Value;
@@ -30,11 +30,7 @@ pub(crate) fn null_flavor<'t>(
     match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
         Some(_) if states_value => {}
         Some(reason) => write_absent(predicate, reason, out),
-        None => out.refuse(
-            &format!("{GAPS}nullFlavorNotListed"),
-            "",
-            Some(term::text(flavor)),
-        ),
+        None => out.refuse(gap!("nullFlavorNotListed"), "", Some(term::text(flavor))),
     }
 }
 

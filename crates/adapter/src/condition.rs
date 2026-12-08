@@ -3,7 +3,7 @@
 use crate::coded::{code_key, system_key, SNOMED_CT};
 use crate::entry::{status_values, Statements, PROBLEM_STATUS};
 use crate::naming::attribute;
-use crate::{labels_of, GAPS, SPACE};
+use crate::{labels_of, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -62,7 +62,7 @@ impl Rule for ProblemStatus {
                 match mapped {
                     Some(status) => read = read.or(Some(status)),
                     None => out.refuse(
-                        &format!("{GAPS}problemStatusNotMapped"),
+                        gap!("problemStatusNotMapped"),
                         &format!("{step}/@code"),
                         Some(term::text(code)),
                     ),
@@ -77,7 +77,7 @@ impl Rule for ProblemStatus {
                     });
                 if !is_label {
                     out.refuse(
-                        &format!("{GAPS}observationValueDisplayNameNotCarried"),
+                        gap!("observationValueDisplayNameNotCarried"),
                         &format!("{step}/@displayName"),
                         Some(term::text(display)),
                     );
@@ -101,7 +101,7 @@ impl Rule for ProblemStatus {
             if stated {
                 if read.is_none() {
                     out.refuse_beside(
-                        &format!("{GAPS}concernStatusNotCarriedBesideUnmappedStatus"),
+                        gap!("concernStatusNotCarriedBesideUnmappedStatus"),
                         &at,
                         Some(term::text(code)),
                     );
@@ -110,11 +110,9 @@ impl Rule for ProblemStatus {
             }
             match mapped {
                 Some(status) => read = read.or(Some(status)),
-                None => out.refuse_beside(
-                    &format!("{GAPS}concernStatusNotMapped"),
-                    &at,
-                    Some(term::text(code)),
-                ),
+                None => {
+                    out.refuse_beside(gap!("concernStatusNotMapped"), &at, Some(term::text(code)))
+                }
             }
         }
         if let Some(status) = read {

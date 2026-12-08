@@ -2,7 +2,6 @@
 
 use crate::absent::{local, null_flavor};
 use crate::naming::attribute;
-use crate::GAPS;
 use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Object, Out, Params, Rule, Subject};
 use oxsdatatypes::{Date, DateTime, GYear, GYearMonth};
@@ -78,7 +77,7 @@ pub(crate) fn read_time(written: &str) -> Option<(Term, bool)> {
 /// it as written.
 pub(crate) fn write_time<'t>(predicate: &'t str, written: &str, at: &str, out: &mut Out<'_, 't>) {
     let Some((read, padded)) = read_time(written) else {
-        out.refuse(&format!("{GAPS}timeNotRead"), at, Some(term::text(written)));
+        out.refuse(gap!("timeNotRead"), at, Some(term::text(written)));
         return;
     };
     out.write(predicate, read);

@@ -5,7 +5,7 @@ use crate::coded::{code_key, read, system_key, Read, SNOMED_CT};
 use crate::entry::{each, has_template, said, status_values, Statements};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::{codes_of, labels_of, GAPS};
+use crate::{codes_of, labels_of};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{CodeSystems, Ctx, Make, Out, Params, Rule};
@@ -101,11 +101,11 @@ fn write_as_allergens<'t, 'v>(
             Some(term) => out.write(predicate, term),
             None => {
                 let gap = if code_key(code).is_empty() {
-                    "codeNotCarried"
+                    gap!("codeNotCarried")
                 } else {
-                    "codeSystemNotMapped"
+                    gap!("codeSystemNotMapped")
                 };
-                out.refuse(&format!("{GAPS}{gap}"), "", Some(term::text(system)));
+                out.refuse(gap, "", Some(term::text(system)));
             }
         }
     }
@@ -275,7 +275,7 @@ fn report_display_name(
     });
     if !is_label {
         out.refuse(
-            &format!("{GAPS}observationValueDisplayNameNotCarried"),
+            gap!("observationValueDisplayNameNotCarried"),
             &format!("{step}/@displayName"),
             Some(term::text(display)),
         );
@@ -389,7 +389,7 @@ impl AllergyStatus {
 
 impl Rule for AllergyStatus {
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let gap = format!("{GAPS}allergyStatusNotMapped");
+        let gap = gap!("allergyStatusNotMapped");
         let mut stated = false;
         let mut held = false;
         let mut read = None;
@@ -399,11 +399,11 @@ impl Rule for AllergyStatus {
                 held |= ctx.codes.is_listed(&codes_of(ALLERGY_STATUSES), &key);
                 read = read.or_else(|| ctx.codes.mapped(ALLERGY_STATUSES, &key));
             }
-            report_unmapped(&gap, ALLERGY_STATUSES, SNOMED_CT, &step, value, ctx, out);
+            report_unmapped(gap, ALLERGY_STATUSES, SNOMED_CT, &step, value, ctx, out);
             report_display_name(ALLERGY_STATUSES, SNOMED_CT, &step, value, ctx, out);
         }
         for (step, _, value) in deeper_values(allergy, ALLERGY_STATUS) {
-            report_unmapped(&gap, ALLERGY_STATUSES, SNOMED_CT, &step, value, ctx, out);
+            report_unmapped(gap, ALLERGY_STATUSES, SNOMED_CT, &step, value, ctx, out);
         }
 
         let act_step = ctx
@@ -428,18 +428,18 @@ impl Rule for AllergyStatus {
             let at = format!("{}/statusCode/{at}/@code", act_step.unwrap_or_default());
             let key = code_key(code);
             let gap = if !is_concern {
-                Some("actStatusNotCarried")
+                Some(gap!("actStatusNotCarried"))
             } else if stated {
-                (!held).then_some("concernStatusNotCarriedBesideUnmappedStatus")
+                (!held).then_some(gap!("concernStatusNotCarriedBesideUnmappedStatus"))
             } else {
                 read = read.or_else(|| ctx.codes.mapped(ALLERGY_CONCERN_STATUSES, &key));
                 (!ctx
                     .codes
                     .is_listed(&codes_of(ALLERGY_CONCERN_STATUSES), &key))
-                .then_some("allergyConcernStatusNotMapped")
+                .then_some(gap!("allergyConcernStatusNotMapped"))
             };
             if let Some(gap) = gap {
-                out.refuse_beside(&format!("{GAPS}{gap}"), &at, Some(term::text(code)));
+                out.refuse_beside(gap, &at, Some(term::text(code)));
             }
         }
         if let Some(status) = read {

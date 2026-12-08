@@ -6,7 +6,7 @@ use crate::coded::{code_key, is_coded, read, system_key, type_of, Read, LOINC, S
 use crate::entry::{along, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::{GAPS, NULL_FLAVORS};
+use crate::NULL_FLAVORS;
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -145,10 +145,9 @@ impl ResultValue {
 
 impl Rule for ResultValue {
     fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let gap = |name: &str| format!("{GAPS}{name}");
         let values = items(member(result, "value"));
         for _ in values.iter().skip(1) {
-            out.refuse(&gap("onlyFirstCarried"), "", Some(term::text("value")));
+            out.refuse(gap!("onlyFirstCarried"), "", Some(term::text("value")));
         }
         let Some(value) = values.first() else {
             return;
@@ -157,170 +156,250 @@ impl Rule for ResultValue {
             match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
                 Some(reason) => write_absent(KIND, reason, out),
                 None => out.refuse(
-                    &gap("nullFlavorNotListed"),
+                    gap!("nullFlavorNotListed"),
                     "/value/0/@nullFlavor",
                     Some(term::text(flavor)),
                 ),
             }
             return;
         }
-        let written_type = attribute(value, "@xsi:type");
-        let kind = type_of(value);
-        let is_number = NUMBER_TYPES.contains(&kind);
-        let is_ratio = kind.starts_with("RTO");
-        let is_interval = kind == "IVL_PQ";
-        let is_coded = is_coded(kind);
-        let own: Stated = attribute(value, "@value").map(|written| (value, written));
-        let numerator = stated(value, "numerator");
-        let denominator = stated(value, "denominator");
-        let low = stated(value, "low");
-        let high = stated(value, "high");
-        let bounds = [low, high].into_iter().flatten().count();
+        let parts = Parts::of(value);
+        let refused = parts.report_refused(out);
+        if let Some(kind) = parts.kind_iri(refused) {
+            out.write(KIND, term::iri(kind));
+        }
+        if attribute(value, "@xsi:type").is_some() && !parts.is_taken() {
+            out.refuse(
+                gap!("resultValueNotCarried"),
+                "",
+                Some(term::text(parts.kind)),
+            );
+        }
+        if refused {
+            parts.write_as_text(out);
+        } else if parts.kind == "ST" {
+            if let Some(text) = said(value).next() {
+                out.write(VALUE_TEXT, term::text(text));
+            }
+        } else if is_coded(parts.kind) {
+            write_coded(value, parts.kind, ctx, out);
+        } else {
+            parts.write_numbers(out);
+        }
+    }
+}
 
+/// A value's data type, and the numbers it states.
+struct Parts<'v> {
+    value: &'v Value,
+    /// Its data type, less a prefix.
+    kind: &'v str,
+    own: Stated<'v>,
+    numerator: Stated<'v>,
+    denominator: Stated<'v>,
+    low: Stated<'v>,
+    high: Stated<'v>,
+}
+
+impl<'v> Parts<'v> {
+    fn of(value: &'v Value) -> Self {
+        Parts {
+            value,
+            kind: type_of(value),
+            own: attribute(value, "@value").map(|written| (value, written)),
+            numerator: stated(value, "numerator"),
+            denominator: stated(value, "denominator"),
+            low: stated(value, "low"),
+            high: stated(value, "high"),
+        }
+    }
+
+    fn is_number(&self) -> bool {
+        NUMBER_TYPES.contains(&self.kind)
+    }
+
+    fn is_ratio(&self) -> bool {
+        self.kind.starts_with("RTO")
+    }
+
+    fn is_interval(&self) -> bool {
+        self.kind == "IVL_PQ"
+    }
+
+    /// Whether the value is of a type the rule reads.
+    fn is_taken(&self) -> bool {
+        let numeric = self.is_number() || self.is_ratio() || self.is_interval();
+        numeric || is_coded(self.kind) || self.kind == "ST"
+    }
+
+    /// How many bounds an interval states.
+    fn bounds(&self) -> usize {
+        [self.low, self.high].into_iter().flatten().count()
+    }
+
+    /// Reports each number that is no decimal, and each bound of two that is not inclusive, at
+    /// the result, holding it. Whether there was any.
+    fn report_refused(&self, out: &mut Out) -> bool {
         let mut refused = false;
-        for (_, written) in [own, numerator, denominator, low, high]
-            .into_iter()
-            .flatten()
-        {
+        let numbers = [
+            self.own,
+            self.numerator,
+            self.denominator,
+            self.low,
+            self.high,
+        ];
+        for (_, written) in numbers.into_iter().flatten() {
             if read_decimal(written).is_none() {
                 refused = true;
-                out.refuse(&gap("resultNumberRefused"), "", Some(term::text(written)));
+                out.refuse(gap!("resultNumberRefused"), "", Some(term::text(written)));
             }
         }
-        for (bound, written) in [low, high].into_iter().flatten() {
-            if bounds == 2 && is_open(bound) {
+        for (bound, written) in [self.low, self.high].into_iter().flatten() {
+            if self.bounds() == 2 && is_open(bound) {
                 refused = true;
                 out.refuse(
-                    &gap("resultBoundNotInclusive"),
+                    gap!("resultBoundNotInclusive"),
                     "",
                     Some(term::text(written)),
                 );
             }
         }
+        refused
+    }
 
-        let kind_iri = if refused {
+    /// The kind of the value: text where a number of it was `refused`, else by its type.
+    fn kind_iri(&self, refused: bool) -> Option<&'static str> {
+        if refused {
             Some(TEXT_KIND)
-        } else if is_number || (is_interval && bounds == 1) {
+        } else if self.is_number() || (self.is_interval() && self.bounds() == 1) {
             Some(QUANTITY_KIND)
-        } else if is_ratio {
+        } else if self.is_ratio() {
             Some(RATIO_KIND)
-        } else if is_interval && bounds == 2 {
+        } else if self.is_interval() && self.bounds() == 2 {
             Some(RANGE_KIND)
-        } else if is_coded {
+        } else if is_coded(self.kind) {
             Some(CODED_KIND)
-        } else if kind == "ST" {
+        } else if self.kind == "ST" {
             Some(TEXT_KIND)
         } else {
             None
+        }
+    }
+
+    /// A value holding a refused number, as text: its numbers as the source wrote them, and
+    /// the unit of a quantity as the unit's text.
+    fn write_as_text(&self, out: &mut Out) {
+        let text = if self.is_number() {
+            self.own.map(|(_, written)| written.to_owned())
+        } else if self.is_ratio() {
+            let part = |part: Stated| part.map_or("", |(_, written)| written).to_owned();
+            Some(format!(
+                "{}:{}",
+                part(self.numerator),
+                part(self.denominator)
+            ))
+        } else {
+            bounds_text(self.low, self.high, true, self.bounds() == 2)
         };
-        if let Some(kind_iri) = kind_iri {
-            out.write(KIND, term::iri(kind_iri));
+        if let Some(text) = text {
+            out.write(VALUE_TEXT, term::text(text));
         }
-        let taken = is_number || is_ratio || is_interval || is_coded || kind == "ST";
-        if written_type.is_some() && !taken {
-            out.refuse(&gap("resultValueNotCarried"), "", Some(term::text(kind)));
+        let unit = if self.is_number() {
+            attribute(self.value, "@unit")
+        } else if self.is_interval() && self.bounds() == 1 {
+            [self.low, self.high]
+                .into_iter()
+                .flatten()
+                .find_map(|(bound, _)| attribute(bound, "@unit"))
+        } else {
+            None
+        };
+        if let Some(unit) = unit {
+            out.write(UNIT_TEXT, term::text(unit));
         }
+    }
 
-        if refused {
-            let text = if is_number {
-                own.map(|(_, written)| written.to_owned())
-            } else if is_ratio {
-                let part = |part: Stated| part.map_or("", |(_, written)| written).to_owned();
-                Some(format!("{}:{}", part(numerator), part(denominator)))
-            } else {
-                bounds_text(low, high, true, bounds == 2)
-            };
-            if let Some(text) = text {
-                out.write(VALUE_TEXT, term::text(text));
-            }
-            let unit = if is_number {
-                attribute(value, "@unit")
-            } else if is_interval && bounds == 1 {
-                [low, high]
-                    .into_iter()
-                    .flatten()
-                    .find_map(|(bound, _)| attribute(bound, "@unit"))
-            } else {
-                None
-            };
-            if let Some(unit) = unit {
-                out.write(UNIT_TEXT, term::text(unit));
-            }
-            return;
-        }
-
-        if kind == "ST" {
-            if let Some(text) = said(value).next() {
-                out.write(VALUE_TEXT, term::text(text));
-            }
-        }
-        if is_coded {
-            let originals = items(member(value, "originalText"));
-            let text = originals
-                .iter()
-                .find_map(|original| referenced(original, ctx))
-                .map(on_one_line)
-                .or_else(|| {
-                    originals
-                        .iter()
-                        .find_map(|original| said(original).next().map(str::to_owned))
-                })
-                .or_else(|| attribute(value, "@displayName").map(str::to_owned));
-            let named = !originals.is_empty() || attribute(value, "@displayName").is_some();
-            if let Some(text) = text {
-                out.write(VALUE_TEXT, term::text(text));
-            }
-            let mut carried = false;
-            let codings = std::iter::once(value).chain(items(member(value, "translation")));
-            for coding in codings {
-                let (Some(system), Some(code)) =
-                    (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
-                else {
-                    continue;
-                };
-                if !ANSWER_SYSTEMS.contains(&system_key(system).as_str()) {
-                    out.refuse(
-                        &gap("resultValueCodeNotCarried"),
-                        "",
-                        Some(term::text(code)),
-                    );
-                } else if let Some(Read::Carried(term, true)) = read(ctx.codes, system, code) {
-                    carried = true;
-                    out.write(VALUE_CODE, term);
-                }
-            }
-            if !named && !carried {
-                out.refuse(&gap("resultValueNotCarried"), "", Some(term::text(kind)));
-            }
-        }
-
-        if is_number {
-            if let Some(own) = own {
+    /// Each number of a quantity, a ratio or a range, as a node of the version.
+    fn write_numbers(&self, out: &mut Out) {
+        if self.is_number() {
+            if let Some(own) = self.own {
                 write_number(out, RESULT_QUANTITY, "value", own, None);
             }
-        } else if is_ratio {
-            if let Some(numerator) = numerator {
+        } else if self.is_ratio() {
+            if let Some(numerator) = self.numerator {
                 write_number(out, NUMERATOR, "numerator", numerator, None);
             }
-            if let Some(denominator) = denominator {
+            if let Some(denominator) = self.denominator {
                 write_number(out, DENOMINATOR, "denominator", denominator, None);
             }
-        } else if is_interval && bounds == 2 {
-            if let (Some(low), Some(high)) = (low, high) {
+        } else if self.is_interval() && self.bounds() == 2 {
+            if let (Some(low), Some(high)) = (self.low, self.high) {
                 write_number(out, RANGE_LOW, "range-low", low, None);
                 write_number(out, RANGE_HIGH, "range-high", high, None);
             }
-        } else if is_interval {
-            if let Some(low) = low {
+        } else if self.is_interval() {
+            if let Some(low) = self.low {
                 let comparator = if is_open(low.0) { ">" } else { ">=" };
                 write_number(out, RESULT_QUANTITY, "value", low, Some(comparator));
             }
-            if let Some(high) = high {
+            if let Some(high) = self.high {
                 let comparator = if is_open(high.0) { "<" } else { "<=" };
                 write_number(out, RESULT_QUANTITY, "value", high, Some(comparator));
             }
         }
     }
+}
+
+/// The `originalText` elements a coded value's text is read from.
+pub(crate) fn originals(value: &Value) -> &[Value] {
+    items(member(value, "originalText"))
+}
+
+/// A coded value: its text, and its codes and its translations' in SNOMED CT and LOINC.
+fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
+    let originals = originals(value);
+    let text = originals
+        .iter()
+        .find_map(|original| referenced(original, ctx))
+        .map(on_one_line)
+        .or_else(|| {
+            originals
+                .iter()
+                .find_map(|original| said(original).next().map(str::to_owned))
+        })
+        .or_else(|| attribute(value, "@displayName").map(str::to_owned));
+    let named = !originals.is_empty() || attribute(value, "@displayName").is_some();
+    if let Some(text) = text {
+        out.write(VALUE_TEXT, term::text(text));
+    }
+    let mut carried = false;
+    let codings = std::iter::once(value).chain(items(member(value, "translation")));
+    for coding in codings {
+        let (Some(system), Some(code)) =
+            (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
+        else {
+            continue;
+        };
+        if !ANSWER_SYSTEMS.contains(&system_key(system).as_str()) {
+            out.refuse(
+                gap!("resultValueCodeNotCarried"),
+                "",
+                Some(term::text(code)),
+            );
+        } else if let Some(Read::Carried(term, true)) = read(ctx.codes, system, code) {
+            carried = true;
+            out.write(VALUE_CODE, term);
+        }
+    }
+    if !named && !carried {
+        out.refuse(gap!("resultValueNotCarried"), "", Some(term::text(kind)));
+    }
+}
+
+/// The `text` elements a reference range's text is read from.
+pub(crate) fn range_texts(range: &Value) -> Vec<&Value> {
+    let texts = along(range, &["observationRange", "text"]);
+    texts.into_iter().map(|(_, text)| text).collect()
 }
 
 /// The low and the high of each value of a range's `observationRange` elements.
@@ -355,25 +434,24 @@ impl ReferenceRange {
 
 impl Rule for ReferenceRange {
     fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let gap = |name: &str| format!("{GAPS}{name}");
         let ranges = items(member(result, "referenceRange"));
         for _ in ranges.iter().skip(1) {
             out.refuse(
-                &gap("onlyFirstCarried"),
+                gap!("onlyFirstCarried"),
                 "",
                 Some(term::text("referenceRange")),
             );
         }
         if let Some(first) = ranges.first() {
-            let texts = along(first, &["observationRange", "text"]);
+            let texts = range_texts(first);
             let text = texts
                 .iter()
-                .find_map(|(_, text)| referenced(text, ctx))
+                .find_map(|text| referenced(text, ctx))
                 .map(on_one_line)
                 .or_else(|| {
                     texts
                         .iter()
-                        .find_map(|(_, text)| said(text).next().map(str::to_owned))
+                        .find_map(|text| said(text).next().map(str::to_owned))
                 })
                 .or_else(|| {
                     bounds_of(first)
@@ -388,11 +466,11 @@ impl Rule for ReferenceRange {
             for (low, high) in bounds_of(range) {
                 for (bound, written) in [low, high].into_iter().flatten() {
                     if read_decimal(written).is_none() {
-                        out.refuse(&gap("resultNumberRefused"), "", Some(term::text(written)));
+                        out.refuse(gap!("resultNumberRefused"), "", Some(term::text(written)));
                     }
                     if is_open(bound) {
                         out.refuse(
-                            &gap("resultBoundNotInclusive"),
+                            gap!("resultBoundNotInclusive"),
                             "",
                             Some(term::text(written)),
                         );

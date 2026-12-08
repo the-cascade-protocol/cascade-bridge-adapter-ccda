@@ -8,6 +8,16 @@ macro_rules! cascade {
     };
 }
 
+/// A gap of the adapter's scheme, which `vocab/ccda-gaps.ttl` defines.
+macro_rules! gap {
+    ($local:literal) => {
+        concat!(
+            "https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#",
+            $local
+        )
+    };
+}
+
 mod absent;
 mod allergy;
 mod coded;
@@ -246,10 +256,10 @@ impl Ccda {
             .collect();
         let mut codes = CodeSystems::from_turtle(
             read(CODE_SYSTEMS)?,
-            &format!("{GAPS}codeSystems"),
-            &format!("{GAPS}dataAbsentReasons"),
+            gap!("codeSystems"),
+            gap!("dataAbsentReasons"),
         )?;
-        let null_flavors = exact_matches(read(NULL_FLAVOR_FILE)?, &format!("{GAPS}nullFlavors"))?;
+        let null_flavors = exact_matches(read(NULL_FLAVOR_FILE)?, gap!("nullFlavors"))?;
         codes.list(NULL_FLAVOR_CODES, null_flavors.values().cloned().collect());
         codes.map(NULL_FLAVORS, null_flavors);
         for name in MAPS {

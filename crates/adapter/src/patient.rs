@@ -3,7 +3,7 @@
 use crate::absent::null_flavor;
 use crate::coded::{code_key, system_key};
 use crate::naming::{attribute, identifier};
-use crate::{GAPS, GENDERS, SPACE};
+use crate::{GENDERS, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -99,7 +99,7 @@ impl Rule for AdministrativeGender {
             match mapped {
                 Some(gender) => out.write(&self.predicate, term::text(gender)),
                 None => out.refuse(
-                    &format!("{GAPS}administrativeGenderNotMapped"),
+                    gap!("administrativeGenderNotMapped"),
                     &format!("{pointer}/@code"),
                     Some(term::text(code)),
                 ),

@@ -3,12 +3,11 @@
 //! and of the narrative no record carries.
 
 use crate::coded::{is_coded, system_read, type_of};
-use crate::entry::{
-    along, descendants, each, has_template, said, Around, NoteOf, Statement, MATERIAL_CODE,
-};
-use crate::medication::FREE_TEXT_SIG;
+use crate::entry::{along, descendants, each, said, Around, NoteOf, Statement, MATERIAL_CODE};
+use crate::medication::sig_texts;
 use crate::naming::{self, attribute};
 use crate::narrative::{is_visible, lines, on_one_line, Anchors};
+use crate::result::{originals, range_texts};
 use crate::time::read_time;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -79,9 +78,10 @@ fn anchor(reference: &Value) -> Option<&str> {
 }
 
 /// The elements of a statement whose references its rules read: its own text, a report's
-/// `sdtc:text`, the `originalText` its name is read from, a medication's sig, and of a result
-/// its code's `originalText`, its first value's where that is coded, and its first reference
-/// range's text. A statement nested in one, a reaction or a comment, is read by no rule.
+/// `sdtc:text`, the `originalText` its name is read from, a medication's sig as `sig` reads
+/// it, and of a result its code's `originalText`, its first value's where that is coded, as
+/// `result-value` reads it, and its first reference range's text, as `reference-range` does.
+/// A statement nested in one, a reaction or a comment, is read by no rule.
 fn read_by_rules<'d>(statement: &Statement<'d>) -> Vec<&'d Value> {
     let element = statement.element;
     let at = |path: &[&str]| along(element, path).into_iter().map(|(_, held)| held);
@@ -105,21 +105,17 @@ fn read_by_rules<'d>(statement: &Statement<'d>) -> Vec<&'d Value> {
         "immunization" => read.extend(at(&material)),
         "medication" => {
             read.extend(at(&material));
-            let sigs = at(&["entryRelationship", "substanceAdministration"]);
-            for sig in sigs.filter(|sig| has_template(sig, FREE_TEXT_SIG)) {
-                read.extend(items(member(sig, "text")));
-            }
+            read.extend(sig_texts(element));
         }
         "result" => {
             read.extend(at(&["code", "originalText"]));
             if let Some(value) = items(member(element, "value")).first() {
                 if is_coded(type_of(value)) {
-                    read.extend(items(member(value, "originalText")));
+                    read.extend(originals(value));
                 }
             }
             if let Some(range) = items(member(element, "referenceRange")).first() {
-                let texts = along(range, &["observationRange", "text"]);
-                read.extend(texts.into_iter().map(|(_, text)| text));
+                read.extend(range_texts(range));
             }
         }
         _ => {}
@@ -431,7 +427,7 @@ fn read_section<'d>(
     }
     if !lost.is_empty() {
         read.beside.push(Beside {
-            gap: "narrative",
+            gap: gap!("narrative"),
             at: step.clone(),
             holding: Some(lost.join("\n")),
         });
@@ -443,7 +439,7 @@ fn read_section<'d>(
             .any(|statement| statement.kind == "note" && statement.around.section == step);
         if let Some(title) = title_of(section).filter(|_| holds_note) {
             read.beside.push(Beside {
-                gap: "sectionTitleNotCarried",
+                gap: gap!("sectionTitleNotCarried"),
                 at: format!("{step}/title/0"),
                 holding: Some(title),
             });
@@ -485,7 +481,7 @@ fn report_ids(
             .or(extension.map(str::to_owned))
             .or(attribute(id, "@assigningAuthorityName").map(str::to_owned));
         beside.push(Beside {
-            gap: "documentId",
+            gap: gap!("documentId"),
             at: step,
             holding,
         });
@@ -528,7 +524,7 @@ fn report_type(
                     .map(str::to_owned)
             });
         beside.push(Beside {
-            gap: "documentType",
+            gap: gap!("documentType"),
             at: step,
             holding,
         });
@@ -544,7 +540,7 @@ fn report_time(document: &Value, dated: bool, beside: &mut Vec<Beside>) {
             continue;
         }
         beside.push(Beside {
-            gap: "documentTime",
+            gap: gap!("documentTime"),
             at: step,
             holding: value.or(attribute(time, "@nullFlavor")).map(str::to_owned),
         });

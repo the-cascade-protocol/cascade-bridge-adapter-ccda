@@ -6,7 +6,7 @@ use crate::entry::{along, said, NoteOf, Statements};
 use crate::naming::{attribute, identifiers};
 use crate::narrative::{is_visible, lines, on_one_line, referenced};
 use crate::time::{read_time, write_time};
-use crate::{GAPS, SPACE};
+use crate::SPACE;
 use cascade_convert::rules::{items, member, text_from_base64};
 use cascade_convert::term;
 use cascade_convert::xml;
@@ -218,11 +218,13 @@ fn is_plain(media_type: &str) -> bool {
 /// referenced, is reported at the note, holding its media type.
 struct NoteText {
     predicate: String,
+    gap: String,
 }
 
 impl NoteText {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(NoteText {
+            gap: row.gap()?,
             predicate: row.predicate()?,
         }))
     }
@@ -280,11 +282,7 @@ impl Rule for NoteText {
             out.write_on(node(), ATTACHMENT_URL, term::typed(file, XSD_ANY_URI));
         }
         if !is_read {
-            out.refuse(
-                &format!("{GAPS}noteDataNotRead"),
-                "",
-                content_type.map(term::text),
-            );
+            out.refuse(&self.gap, "", content_type.map(term::text));
         }
     }
 }

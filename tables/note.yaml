@@ -12,6 +12,6 @@ rows:
   - { predicate: cascade:noteOrDocumentTypeName, rule: note-type-name }
   - { predicate: cascade:noteOrDocumentTitle, rule: note-title }
   - { predicate: cascade:noteOrDocumentDate, rule: note-date }
-  - { predicate: cascade:narrativeText, rule: note-text }
+  - { predicate: cascade:narrativeText, rule: note-text, gap: ccda:noteDataNotRead }
   - { predicate: cascade:noteOrDocumentMasterIdentifier, rule: note-master-identifier }
   - { predicate: cascade:workflowStatus, rule: constant, with: { value: current } }
