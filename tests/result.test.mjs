@@ -1,5 +1,5 @@
-// How each field of a C-CDA result is mapped: a test for each line of vocab/ccda-carried.txt that a result
-// observation reaches, its name starting with that line. tests/result.xml is converted once; a test that needs the
+// How each field of a C-CDA result is carried: a test for each field that a result
+// observation reaches, its name starting with the field's place. tests/result.xml is converted once; a test that needs the
 // document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the result ("statusCode/@code").
 import assert from "node:assert/strict";
@@ -422,7 +422,7 @@ test(
 );
 
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("a second value of a result is reported, not carried", () => {
   const twice = convert(add(source, at, '<value xsi:type="ST">second</value>'), { at });

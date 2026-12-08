@@ -1,5 +1,5 @@
-// How each field of a C-CDA procedure is mapped: a test for each line of vocab/ccda-carried.txt that a procedure entry
-// reaches, its name starting with that line. tests/procedure.xml is converted once; a test that needs the document to
+// How each field of a C-CDA procedure is carried: a test for each field that a procedure entry
+// reaches, its name starting with the field's place. tests/procedure.xml is converted once; a test that needs the document to
 // differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the procedure ("code/@code").
 import assert from "node:assert/strict";
@@ -212,7 +212,7 @@ test("ProcedureActivityProcedure/code/@code that is no absent reason of its syst
   assert.equal(unlisted("FOO").notes["code/@code"]["ccda:absentReasonNotCarried"], "FOO");
 });
 
-// Beyond the list: what the mapping does that a reader would want stated.
+// What the adapter does besides, that a reader would want stated.
 
 const bare = change(change(alone, CODE_VALUE, undefined), CODE_SYSTEM, undefined);
 const reasoned = (...codes) => add(bare, CODE, codes.map((code) => `<translation code="${code}" codeSystem="${NULL_FLAVOR_SYSTEM}"/>`).join(""));

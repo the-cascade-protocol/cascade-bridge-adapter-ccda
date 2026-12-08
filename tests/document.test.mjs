@@ -82,7 +82,7 @@ test("a document's effectiveTime that states no value is reported with none", ()
   assert.deepEqual(noted(unstated, "effectiveTime"), { "ccda:documentTime": undefined });
 });
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("a setId inside an entry is not read: the entry is named by its id", () => {
   const set = add(source, at, `<setId root="${ENTRY_SCOPE}" extension="set-1"/>`);

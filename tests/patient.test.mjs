@@ -1,5 +1,5 @@
-// How each field of a C-CDA patient is mapped: a test for each line of vocab/ccda-carried.txt that the document's
-// recordTarget reaches, its name starting with that line. tests/patient.xml is converted once; a test that needs the
+// How each field of a C-CDA patient is carried: a test for each field that the document's
+// recordTarget reaches, its name starting with the field's place. tests/patient.xml is converted once; a test that needs the
 // document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the patientRole ("patient/birthTime").
 import assert from "node:assert/strict";
@@ -86,7 +86,7 @@ test(`${PATIENT_ROLE}/patient/sdtc:deceasedTime/@value is the dateOfDeath`, () =
   assert.deepEqual(withDeath(DIED).version["cascade:dateOfDeath"], ["2025-01-01^^xsd:date"]);
 });
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("a gender nullFlavor that is no NullFlavor code is reported, not carried", () => {
   assert.deepEqual(withGender("XX").notes[""], { "ccda:nullFlavorNotListed": "XX" });

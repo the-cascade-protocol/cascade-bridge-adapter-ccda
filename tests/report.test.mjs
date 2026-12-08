@@ -1,5 +1,5 @@
-// How each field of a C-CDA result organizer, a report, is mapped: a test for each line of vocab/ccda-carried.txt that
-// a result organizer reaches, its name starting with that line. tests/report.xml is converted once; a test that needs
+// How each field of a C-CDA result organizer, a report, is carried: a test for each field that
+// a result organizer reaches, its name starting with the field's place. tests/report.xml is converted once; a test that needs
 // the document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of the
 // small-tests.mjs take them, and a note's place is written relative to the report ("statusCode/@code").
 import assert from "node:assert/strict";
@@ -102,7 +102,7 @@ test("ResultOrganizer/component links the report to the results it holds", () =>
   assert.equal(convert(change(source, `${at}/component`, undefined), { at }).version["obo:RO_0002351"], undefined);
 });
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("IVL_TS/@value is the reportEffectiveTime", () => {
   const day = converted(TIME_VALUE, "20250701");

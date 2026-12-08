@@ -17,7 +17,8 @@ sh check.sh
 ```
 
 It checks the format and the lints, runs the Rust tests, builds the module into `dist/` and runs the small tests on it.
-Its first run installs `wasm-bindgen-cli` with `cargo install`, which needs the network and is slow.
+Its first run fetches the release of `wasm-bindgen` that `Cargo.lock` pins and checks it against a checksum, which
+needs the network.
 
 The small tests read a C-CDA document with `@xmldom/xmldom` and `xpath`, which `check.sh` installs under `tests/`.
 
@@ -38,22 +39,22 @@ header, [`tests/section.test.mjs`](tests/section.test.mjs) for a section's note,
 [`tests/reference.test.mjs`](tests/reference.test.mjs) for the references into its text. They run on the module `sh crates/wasm/build.sh --fast` builds:
 
 ```sh
-node --test
+node --test tests/*.test.mjs
 ```
 
-`node --test --test-name-pattern=criticality` runs the tests whose names hold `criticality`.
+`node --test --test-name-pattern=criticality tests/*.test.mjs` runs the tests whose names hold `criticality`.
 
-A test's name starts with the field's line of [`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) and then says what it
-becomes. `convert` converts a document, `change(xml, xpath, value)` copies it with one place set (or removed, given
+A test's name starts with the field's place, its template's name and the steps to it
+(`CriticalityObservation/value/@code`), and then says what it becomes. `convert` converts a document, `change(xml, xpath, value)` copies it with one place set (or removed, given
 `undefined`), and `add(xml, xpath, fragment)` puts a fragment of XML at the end of an element. A place is XPath 1.0 with
 the default namespace not written and `sdtc:` and `xsi:` keeping their prefix, as in the test file's `CRITICALITY` place,
 `//entry/act/entryRelationship/observation/entryRelationship[observation/templateId/@root='2.16.840.1.113883.10.20.22.4.145']`.
 
-`convert` gives `version`, `record`, `arrival`, `absent` and `notes`. A C-CDA is one source record, so `at` names the
+`convert` gives `version`, `record`, `absent` and `notes`. A C-CDA is one source record, so `at` names the
 clinical statement to read, and a note's place inside it is relative to it, any other from the document element.
 The comments of
 [`tests/small-tests.mjs`](tests/small-tests.mjs) say
-the rest. The tests run from the adapter's root, from `tests/` or from any other folder.
+the rest.
 
 Rules for the tests of the next kind of record:
 
@@ -63,27 +64,6 @@ Rules for the tests of the next kind of record:
 4. A test that needs the shared document to have a shape (an order, a count) says so in an assert, or builds the shape with `change`.
 5. One `change` call a line, and never more than two nested.
 6. Remove each row of a table in turn: every break must fail the tests named for it, and no others.
-
-## Say what the adapter carries
-
-[`vocab/ccda-carried.txt`](vocab/ccda-carried.txt) lists what the adapter carries.
-
-- **Names.** A template is written once, at the top, as `Name = id`: HL7's name for it (the end of the address of its
-  page in the C-CDA implementation guide) and its id. A name stays only if a line is written on it. An element none of
-  whose template ids the list names is judged by the lines of its schema type (`POCD_MT000040.Section/...` for any
-  section), and is one row only when none of them reaches anything in it. Lines of a schema type are for what every
-  element of that type carries; the list has them only for `ClinicalDocument` and `Section`.
-- **A new template a mapping reads through** needs its `Name = id` line and a line that reaches it, the holder above it
-  (`AllergyConcernAct/entryRelationship`); without the second, its fields count wherever they appear.
-- **Steps** take the schema's prefix (`sdtc:deceasedInd`); an attribute is `@name`.
-- **The two `*` lines** carry every template's version (`*/templateId/@extension`) and every `xsi:type`
-  (`*/@xsi:type`), once, instead of a line for each place.
-- **The data-type lines** (`II/@root`, `II/@nullFlavor`, `IVL_TS/@value`, `ED/reference/@value`) apply inside every
-  field the list reaches whose declared type is that type. A line is written on a type only where every place the list
-  reaches it carries the field. `II/@nullFlavor` is there because every id the adapter reads is read for whether it is
-  used.
-- **`/**`** is on `POCD_MT000040.Section/text` alone: a section's narrative is carried whole, and its markup attributes
-  (`styleCode`, `border`, `width`) are not listed.
 
 ## What a pull request must pass
 

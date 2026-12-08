@@ -7,11 +7,14 @@ The adapter for C-CDA R2.1 XML: tables, and the rules the format alone needs, bu
 
 - **A table first; code only for what a table cannot say.** A kind of record is a table in
   `tables/`: each row a path, a predicate and a rule by name. A rule the converter's shared ones
-  do not cover is Rust in `crates/adapter`, with its vectors in `vectors/` written from the
-  rule's sentence. A rule another adapter needs too belongs in the converter.
-- **A change that carries a field adds its line to `vocab/ccda-carried.txt` and a small test in
-  `tests/` whose name starts with that line.** The test's expected answer is written from the
-  rule, never from what the module gave.
+  do not cover is Rust in `crates/adapter`, its sentence on the rule. A rule another adapter
+  needs too belongs in the converter.
+- **A change that carries a field adds a small test in `tests/` whose name starts with the
+  field's place.** The test's expected answer is written from the rule, never from what the
+  module gave. A fact is tested once: what a rule does for every row is tested under the first
+  kind that uses it, and each other kind tests its own row.
+- **A gap a rule raises is named with `gap!`, or by its row's `gap:`, and defined in
+  `vocab/ccda-gaps.ttl`.** `tests/gaps.test.mjs` holds the two together.
 - **No Cascade terms are minted here.** The terms this adapter writes are
   [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. A value
   with no term there goes in the adapter's own namespace (`vocab/`) or is reported as a

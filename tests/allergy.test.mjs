@@ -1,5 +1,5 @@
-// How each field of a C-CDA allergy is mapped: a test for each line of vocab/ccda-carried.txt that an allergy entry
-// reaches, its name starting with that line. tests/allergy.xml is converted once; a test that needs the document to
+// How each field of a C-CDA allergy is carried: a test for each field that an allergy entry
+// reaches, its name starting with the field's place. tests/allergy.xml is converted once; a test that needs the document to
 // differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the allergy ("value/@code").
 import assert from "node:assert/strict";
@@ -828,7 +828,7 @@ test("ReactionObservation/entryRelationship holds the reaction's severity", () =
   assert.deepEqual(mild.version["cascade:allergySeverity"], ["mild"]);
 });
 
-// Beyond the list: what the mapping does that a reader would want stated.
+// What the adapter does besides, that a reader would want stated.
 
 test("An allergy that has no id is named in part by its own status code", () => {
   assert.notEqual(unnamedWith(OBSERVATION_STATUS, "aborted"), unnamedId);

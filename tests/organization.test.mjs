@@ -1,5 +1,4 @@
-// How each field of a C-CDA organization is mapped, the custodian's and an author's: a test for each line of
-// vocab/ccda-carried.txt that one of them reaches, its name starting with that line, run once for each role.
+// How each field of a C-CDA organization is carried, the custodian's and an author's: a test for each field that one of them reaches, its name starting with the field's place, run once for each role.
 // tests/organization.xml is converted once for each; a test that needs the document to differ converts a copy with
 // one place changed. Places are XPath, as `change` and `add` of small-tests.mjs take them.
 import assert from "node:assert/strict";
@@ -67,7 +66,7 @@ for (const { line, at, root, extension, name } of ROLES) {
   });
 }
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("an organization with an id no identifier maps from is no record", () => {
   const at = ROLES[0].at;

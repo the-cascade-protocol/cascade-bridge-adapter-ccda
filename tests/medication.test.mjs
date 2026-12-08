@@ -1,5 +1,5 @@
-// How each field of a C-CDA medication is mapped: a test for each line of vocab/ccda-carried.txt that a medication
-// entry reaches, its name starting with that line. tests/medication.xml is converted once; a test that needs the
+// How each field of a C-CDA medication is carried: a test for each field that a medication
+// entry reaches, its name starting with the field's place. tests/medication.xml is converted once; a test that needs the
 // document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the medication ("statusCode/@code").
 import assert from "node:assert/strict";
@@ -266,7 +266,7 @@ test(
   },
 );
 
-// Beyond the list: what the mapping does that a reader would want stated.
+// What the adapter does besides, that a reader would want stated.
 
 test(
   "MedicationInformation/manufacturedMaterial/code/@codeSystem: a system of the source's own is typed by its OID",

@@ -508,3 +508,43 @@ impl Rule for ReferenceRange {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{bounds_text, stated};
+    use serde_json::json;
+
+    #[test]
+    fn two_bounds_are_written_with_a_hyphen_between_and_the_lows_unit_where_asked() {
+        let value = json!({
+            "low": { "@value": "1", "@unit": "mg" },
+            "high": { "@value": "5", "@unit": "g" },
+        });
+        let (low, high) = (stated(&value, "low"), stated(&value, "high"));
+        assert_eq!(
+            bounds_text(low, high, true, true).as_deref(),
+            Some("1-5 mg")
+        );
+        assert_eq!(bounds_text(low, high, true, false).as_deref(), Some("1-5"));
+    }
+
+    #[test]
+    fn one_bound_is_written_after_its_sign_and_an_outside_bound_after_the_strict_one_where_open() {
+        let value = json!({
+            "low": { "@value": "1", "@inclusive": "false" },
+            "high": { "@value": "5", "@unit": "g" },
+        });
+        let (low, high) = (stated(&value, "low"), stated(&value, "high"));
+        assert_eq!(bounds_text(low, None, true, true).as_deref(), Some(">1"));
+        assert_eq!(bounds_text(low, None, false, true).as_deref(), Some(">=1"));
+        assert_eq!(
+            bounds_text(None, high, true, true).as_deref(),
+            Some("<=5 g")
+        );
+    }
+
+    #[test]
+    fn no_bound_is_no_text() {
+        assert_eq!(bounds_text(None, None, true, true), None);
+    }
+}

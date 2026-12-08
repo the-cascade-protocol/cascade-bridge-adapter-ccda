@@ -1,5 +1,5 @@
-// How each field of a C-CDA problem is mapped: a test for each line of vocab/ccda-carried.txt that a problem entry
-// reaches, its name starting with that line. tests/condition.xml is converted once; a test that needs the document to
+// How each field of a C-CDA problem is carried: a test for each field that a problem entry
+// reaches, its name starting with the field's place. tests/condition.xml is converted once; a test that needs the document to
 // differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the problem ("value/@code").
 import assert from "node:assert/strict";
@@ -302,7 +302,7 @@ test("ProblemConcernAct/statusCode/@code of an act holding the problem directly 
   assert.deepEqual(convert(stateless, { at: DIRECT }).version["cascade:clinicalStatus"], ["inactive"]);
 });
 
-// Beyond the list: what the mapping does that a reader would want stated.
+// What the adapter does besides, that a reader would want stated.
 
 test("POCD_MT000040.Section/code/@code of the problem list is conditionCategory problem-list-item", () => {
   assert.deepEqual(version["cascade:conditionCategory"], ["problem-list-item"]);

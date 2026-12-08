@@ -254,12 +254,13 @@ impl Ccda {
             .filter(|(name, _)| name.starts_with(SCHEMA_FILES) && name.ends_with(".xsd"))
             .map(|(name, text)| (name.clone(), text.clone()))
             .collect();
+        let scheme = |name: &str| format!("{GAPS}{name}");
         let mut codes = CodeSystems::from_turtle(
             read(CODE_SYSTEMS)?,
-            gap!("codeSystems"),
-            gap!("dataAbsentReasons"),
+            &scheme("codeSystems"),
+            &scheme("dataAbsentReasons"),
         )?;
-        let null_flavors = exact_matches(read(NULL_FLAVOR_FILE)?, gap!("nullFlavors"))?;
+        let null_flavors = exact_matches(read(NULL_FLAVOR_FILE)?, &scheme("nullFlavors"))?;
         codes.list(NULL_FLAVOR_CODES, null_flavors.values().cloned().collect());
         codes.map(NULL_FLAVORS, null_flavors);
         for name in MAPS {
@@ -465,5 +466,18 @@ impl Adapter for Ccda {
             label: "ccda".to_owned(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{file_of, scheme_of, GAPS};
+
+    #[test]
+    fn a_concept_maps_file_is_named_by_it_and_its_scheme_is_its_name_in_camel_case() {
+        assert_eq!(file_of("genders"), "vocab/ccda-genders.ttl");
+        assert_eq!(scheme_of("genders"), format!("{GAPS}genders"));
+        let scheme = format!("{GAPS}allergyIntoleranceTypes");
+        assert_eq!(scheme_of("allergy-intolerance-types"), scheme);
     }
 }

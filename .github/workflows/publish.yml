@@ -60,9 +60,16 @@ jobs:
         run: |
           set -eu
           tag="build-$COMMIT"
-          gh release create "$tag" "$RUNNER_TEMP/adapter.tgz"             --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --title "$tag"             --notes "Pull request: ${PULL:-none}" --prerelease --latest=false
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/adapter.tgz" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$RUNNER_TEMP/adapter.tgz" \
+              --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --title "$tag" \
+              --notes "Pull request: ${PULL:-none}" --prerelease --latest=false
+          fi
           [ -n "$PULL" ] || exit 0
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases"             --jq ".[] | select(.prerelease and .tag_name != \"$tag\" and (.body // \"\") == \"Pull request: $PULL\") | .tag_name" |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(.prerelease and .tag_name != \"$tag\" and (.body // \"\") == \"Pull request: $PULL\") | .tag_name" |
             while read -r stale; do
               gh release delete "$stale" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
             done
@@ -80,7 +87,8 @@ jobs:
           PULL: ${{ github.event.pull_request.number }}
         run: |
           set -eu
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases"             --jq ".[] | select(.prerelease and (.body // \"\") == \"Pull request: $PULL\") | .tag_name" |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(.prerelease and (.body // \"\") == \"Pull request: $PULL\") | .tag_name" |
             while read -r stale; do
               gh release delete "$stale" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
             done

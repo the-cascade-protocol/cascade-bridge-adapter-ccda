@@ -1,5 +1,4 @@
-// How each field of a C-CDA note is mapped, a Note Activity or an unstructured document: a test for each line of
-// vocab/ccda-carried.txt that one of them reaches, its name starting with that line. tests/note.xml holds a Note
+// How each field of a C-CDA note is carried, a Note Activity or an unstructured document: a test for each field that one of them reaches, its name starting with the field's place. tests/note.xml holds a Note
 // Activity and tests/unstructured-document.xml an unstructured document, each converted once; a test that needs the
 // document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them.
@@ -202,7 +201,7 @@ test("POCD_MT000040.Section/entry whose text references all of a section's text 
   assert.throws(() => convert(source, { at: "//structuredBody/component/section" }), /no record/);
 });
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("POCD_MT000040.ClinicalDocument/effectiveTime/@value is the noteOrDocumentDate of a section note", () => {
   assert.deepEqual(section.version["cascade:noteOrDocumentDate"], ["2025-07-02T09:00:00Z^^xsd:dateTime"]);

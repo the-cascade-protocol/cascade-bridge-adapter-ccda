@@ -207,7 +207,7 @@ test("POCD_MT000040.Section/title of a section that makes a note is the note's, 
   assert.equal(note(source).notes[`${SECTION_PLACE}/title`], undefined);
 });
 
-// Beyond the list:
+// What the adapter does besides:
 
 test("two sections of one code and one kept text are one note, the second's version not kept", () => {
   const first = change(change(source, `${SECTION}/id`, undefined), "//text[@ID='text1']", "Lead-in.");

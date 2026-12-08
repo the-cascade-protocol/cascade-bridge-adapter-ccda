@@ -239,3 +239,61 @@ pub(crate) fn named(of: &Naming) -> Named {
         address,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{as_identifier, naming, Id, ANY_URI, NPI, NPI_OID};
+
+    fn id(root: &str, extension: &str) -> Id {
+        Id {
+            root: root.to_owned(),
+            extension: extension.to_owned(),
+        }
+    }
+
+    fn pair(system: &str, value: &str) -> Option<(String, String)> {
+        Some((system.to_owned(), value.to_owned()))
+    }
+
+    #[test]
+    fn a_root_and_an_extension_are_the_extension_in_the_system_the_root_names() {
+        assert_eq!(as_identifier(&id("1.2.3", "a")), pair("urn:oid:1.2.3", "a"));
+    }
+
+    #[test]
+    fn a_root_alone_is_its_iri_in_the_system_of_any_uri() {
+        assert_eq!(
+            as_identifier(&id("1.2.3", "")),
+            pair(ANY_URI, "urn:oid:1.2.3")
+        );
+        let uuid = "0A1B2C3D-0000-4000-8000-00000000000F";
+        let iri = "urn:uuid:0a1b2c3d-0000-4000-8000-00000000000f";
+        assert_eq!(as_identifier(&id(uuid, "")), pair(ANY_URI, iri));
+    }
+
+    #[test]
+    fn the_npi_root_gives_fhirs_system_for_an_npi_and_alone_gives_no_identifier() {
+        assert_eq!(
+            as_identifier(&id(NPI_OID, "1234567893")),
+            pair(NPI, "1234567893")
+        );
+        assert_eq!(as_identifier(&id(NPI_OID, "")), None);
+    }
+
+    #[test]
+    fn a_root_that_is_no_oid_and_no_uuid_gives_no_identifier() {
+        assert_eq!(as_identifier(&id("local", "a")), None);
+        assert_eq!(as_identifier(&id("local", "")), None);
+    }
+
+    #[test]
+    fn a_record_is_named_by_an_npi_else_by_the_least_system_then_the_least_value() {
+        let some = |pairs: &[(&str, &str)]| {
+            let pairs: Vec<_> = pairs.iter().filter_map(|(s, v)| pair(s, v)).collect();
+            naming(pairs.into_iter())
+        };
+        assert_eq!(some(&[("a", "1"), (NPI, "9"), ("b", "0")]), pair(NPI, "9"));
+        assert_eq!(some(&[("b", "0"), ("a", "2"), ("a", "1")]), pair("a", "1"));
+        assert_eq!(some(&[]), None);
+    }
+}

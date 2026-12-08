@@ -1,5 +1,5 @@
-// How each field of a C-CDA immunization is mapped: a test for each line of vocab/ccda-carried.txt that an immunization
-// entry reaches, its name starting with that line. tests/immunization.xml is converted once; a test that needs the
+// How each field of a C-CDA immunization is carried: a test for each field that an immunization
+// entry reaches, its name starting with the field's place. tests/immunization.xml is converted once; a test that needs the
 // document to differ converts a copy with one place changed. Places are XPath, as `change` and `add` of
 // small-tests.mjs take them, and a note's place is written relative to the immunization ("statusCode/@code").
 import assert from "node:assert/strict";

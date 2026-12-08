@@ -1,4 +1,4 @@
-// What the adapter reports of a reference an entry makes into the section's narrative and the mappings read nothing
+// What the adapter reports of a reference an entry makes into the section's narrative and the rules read nothing
 // through: a test for each way a reference reads nothing, and for the ways that look like it and are read.
 // tests/document.xml is converted at its procedure, whose text references the first row of the section's table; each
 // test converts a copy with one place changed. Places are XPath, as `change` and `add` of small-tests.mjs
