@@ -20,23 +20,16 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-/// A term of the Cascade vocabulary.
-macro_rules! cascade {
-    ($local:literal) => {
-        concat!("https://ns.cascadeprotocol.org/cascade#", $local)
-    };
-}
-
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 const ADMINISTRATIVE_GENDER: &str = "2.16.840.1.113883.5.1";
-const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
+pub(crate) const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 
 fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a regular expression")
 }
 
 /// What stands after the `#` of a predicate.
-fn local(predicate: &str) -> &str {
+pub(crate) fn local(predicate: &str) -> &str {
     predicate.rsplit('#').next().unwrap_or(predicate)
 }
 
@@ -163,29 +156,60 @@ fn null_flavor<'t>(
     let key = flavor.trim_matches(SPACE).to_lowercase();
     match ctx.codes.mapped(NULL_FLAVORS, &key) {
         Some(_) if states_value => {}
-        Some(reason) => {
-            let node = format!("absent-{}", local(predicate));
-            out.write_on(
-                Subject::Version,
-                cascade!("valueAbsentForReason"),
-                Object::Node(node.clone()),
-            );
-            out.write_on(
-                Subject::Node(node.clone()),
-                cascade!("absentValueProperty"),
-                term::iri(predicate),
-            );
-            out.write_on(
-                Subject::Node(node),
-                cascade!("absentReasonCode"),
-                term::iri(reason),
-            );
-        }
+        Some(reason) => write_absent(predicate, reason, out),
         None => out.refuse(
             &format!("{GAPS}nullFlavorNotListed"),
             "",
             Some(term::text(flavor)),
         ),
+    }
+}
+
+/// Why a property has no value: a node of the version that names the property and holds the
+/// reason's code.
+pub(crate) fn write_absent<'t>(predicate: &'t str, reason: &str, out: &mut Out<'_, 't>) {
+    let node = format!("absent-{}", local(predicate));
+    out.write_on(
+        Subject::Version,
+        cascade!("valueAbsentForReason"),
+        Object::Node(node.clone()),
+    );
+    out.write_on(
+        Subject::Node(node.clone()),
+        cascade!("absentValueProperty"),
+        term::iri(predicate),
+    );
+    out.write_on(
+        Subject::Node(node),
+        cascade!("absentReasonCode"),
+        term::iri(reason),
+    );
+}
+
+/// A time as the XSD value it stands for. One padded to the second is also kept as written, on
+/// a node of the version that names the property. What is no time writes nothing.
+pub(crate) fn write_time<'t>(predicate: &'t str, written: &str, out: &mut Out<'_, 't>) {
+    let Some((read, padded)) = read_time(written) else {
+        return;
+    };
+    out.write(predicate, read);
+    if padded {
+        let node = format!("padded-{}", local(predicate));
+        out.write_on(
+            Subject::Version,
+            cascade!("paddedDateTime"),
+            Object::Node(node.clone()),
+        );
+        out.write_on(
+            Subject::Node(node.clone()),
+            cascade!("paddedDateTimeProperty"),
+            term::iri(predicate),
+        );
+        out.write_on(
+            Subject::Node(node),
+            cascade!("timeAsWritten"),
+            term::text(written),
+        );
     }
 }
 
@@ -207,28 +231,8 @@ impl Time {
 impl Rule for Time {
     fn apply<'t>(&'t self, element: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let written = attribute(element, "@value");
-        if let Some((written, (read, padded))) =
-            written.and_then(|written| Some((written, read_time(written)?)))
-        {
-            out.write(&self.predicate, read);
-            if padded {
-                let node = format!("padded-{}", local(&self.predicate));
-                out.write_on(
-                    Subject::Version,
-                    cascade!("paddedDateTime"),
-                    Object::Node(node.clone()),
-                );
-                out.write_on(
-                    Subject::Node(node.clone()),
-                    cascade!("paddedDateTimeProperty"),
-                    term::iri(self.predicate.as_str()),
-                );
-                out.write_on(
-                    Subject::Node(node),
-                    cascade!("timeAsWritten"),
-                    term::text(written),
-                );
-            }
+        if let Some(written) = written {
+            write_time(&self.predicate, written, out);
         }
         null_flavor(element, written.is_some(), &self.predicate, ctx, out);
     }

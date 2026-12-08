@@ -12,8 +12,10 @@ const root = new URL("../../", import.meta.url);
 await init({ module_or_path: readFileSync(new URL("../../dist/adapter_bg.wasm", import.meta.url)) });
 const adapter = new Adapter(
   new Map(
-    ["vocab/ccda-null-flavors.ttl", "vocab/ccda-administrative-genders.ttl"]
-      .concat(readdirSync(new URL("tables/", root)).map((name) => `tables/${name}`))
+    Adapter.files()
+      .flatMap((path) =>
+        path.endsWith("/") ? readdirSync(new URL(path, root)).map((name) => `${path}${name}`) : [path],
+      )
       .map((name) => [name, readFileSync(new URL(name, root), "utf8")]),
   ),
 );

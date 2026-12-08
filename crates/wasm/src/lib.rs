@@ -64,13 +64,10 @@ impl Ccda {
     /// The files of the adapter's repository it is made from: each a path, or a folder, ending
     /// `/`, for every file in it.
     pub fn files() -> Vec<String> {
-        [
-            "tables/",
-            "vocab/ccda-null-flavors.ttl",
-            "vocab/ccda-administrative-genders.ttl",
-        ]
-        .map(str::to_owned)
-        .into()
+        std::iter::once("tables/")
+            .chain(cascade_adapter_ccda::vocabulary_files())
+            .map(str::to_owned)
+            .collect()
     }
 
     /// Makes the adapter from its files, each file's text under its name.

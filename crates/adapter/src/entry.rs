@@ -1,0 +1,235 @@
+//! The clinical statements of a document's sections that are records, and what tells one with
+//! no id from the others.
+
+use crate::naming::attribute;
+use cascade_convert::rules::{items, member};
+use cascade_convert::xml;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeSet, HashMap};
+
+const PROBLEM_CONCERN: &str = "2.16.840.1.113883.10.20.22.4.3";
+const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
+pub(crate) const PROBLEM_STATUS: &str = "2.16.840.1.113883.10.20.22.4.6";
+const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
+
+/// A statement of a section that is a record.
+pub(crate) struct Statement<'d> {
+    /// The statement's kind, as its table's `from` names it.
+    pub(crate) kind: &'static str,
+    /// From the document element to the statement.
+    pub(crate) step: String,
+    pub(crate) element: &'d Value,
+    pub(crate) around: Around,
+}
+
+/// Where a statement stands, each a step from the document element.
+#[derive(Clone)]
+pub(crate) struct Around {
+    pub(crate) section: String,
+    /// The act that holds the statement, where one does.
+    pub(crate) act: Option<String>,
+}
+
+/// Where each statement that is a record stands, by its step. The statements' rules ask it.
+#[derive(Default)]
+pub(crate) struct Statements {
+    pub(crate) around: HashMap<String, Around>,
+    /// The record of the document's patient, where it has one patient and no more.
+    pub(crate) patient: Option<String>,
+}
+
+/// Whether an element states a template.
+pub(crate) fn has_template(element: &Value, root: &str) -> bool {
+    items(member(element, "templateId"))
+        .iter()
+        .any(|template| attribute(template, "@root") == Some(root))
+}
+
+/// Each child of a name, with its step from its parent.
+fn each<'d>(parent: &'d Value, name: &'static str) -> impl Iterator<Item = (String, &'d Value)> {
+    items(member(parent, name))
+        .iter()
+        .enumerate()
+        .map(move |(at, child)| (format!("/{name}/{at}"), child))
+}
+
+/// The statements of a document that are records, in document order.
+///
+/// A statement is read in an entry of a section of the structured body. A problem is an
+/// observation with the Problem Observation template, in an act with the Problem Concern Act
+/// template: under an `entryRelationship` of the act, or directly in it.
+pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
+    let mut found = Vec::new();
+    for (outer_step, outer) in each(document, "component") {
+        for (body_step, body) in each(outer, "structuredBody") {
+            for (component_step, component) in each(body, "component") {
+                for (section_step, section) in each(component, "section") {
+                    let section_step =
+                        format!("{outer_step}{body_step}{component_step}{section_step}");
+                    for (entry_step, entry) in each(section, "entry") {
+                        let entry_step = format!("{section_step}{entry_step}");
+                        in_entry(entry, &entry_step, &section_step, &mut found);
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+fn in_entry<'d>(
+    entry: &'d Value,
+    entry_step: &str,
+    section_step: &str,
+    found: &mut Vec<Statement<'d>>,
+) {
+    for (act_step, act) in each(entry, "act") {
+        let act_step = format!("{entry_step}{act_step}");
+        let nested =
+            each(act, "entryRelationship").flat_map(|(relationship_step, relationship)| {
+                each(relationship, "observation")
+                    .map(move |(step, held)| (format!("{relationship_step}{step}"), held))
+            });
+        for (step, observation) in nested.chain(each(act, "observation")) {
+            if has_template(observation, PROBLEM) && has_template(act, PROBLEM_CONCERN) {
+                found.push(Statement {
+                    kind: "problem",
+                    step: format!("{act_step}{step}"),
+                    element: observation,
+                    around: Around {
+                        section: section_step.to_owned(),
+                        act: Some(act_step.clone()),
+                    },
+                });
+            }
+        }
+    }
+}
+
+/// Some texts as one number, whatever their order and however often each is stated: the sum of
+/// the first 48 bits of each distinct text's SHA-256. No text gives none.
+pub(crate) fn fingerprint(texts: impl IntoIterator<Item = String>) -> Option<String> {
+    let distinct: BTreeSet<String> = texts.into_iter().collect();
+    if distinct.is_empty() {
+        return None;
+    }
+    let sum: u64 = distinct
+        .iter()
+        .map(|text| {
+            let digest = Sha256::digest(text.as_bytes());
+            digest[..6]
+                .iter()
+                .fold(0u64, |sum, octet| (sum << 8) | u64::from(*octet))
+        })
+        .sum();
+    Some(sum.to_string())
+}
+
+/// The runs of text directly inside an element that hold more than white space.
+pub(crate) fn said(element: &Value) -> impl Iterator<Item = &str> {
+    xml::runs(element)
+        .into_iter()
+        .filter(|run| !run.trim_matches(SPACE).is_empty())
+}
+
+/// The value codes of the status observations a statement holds: each `value` with a code, of
+/// each observation with `template` under an `entryRelationship` of the statement, with its
+/// step from the statement.
+pub(crate) fn status_values<'d>(
+    statement: &'d Value,
+    template: &'static str,
+) -> impl Iterator<Item = (String, &'d Value)> {
+    each(statement, "entryRelationship").flat_map(move |(relationship_step, relationship)| {
+        each(relationship, "observation")
+            .filter(move |(_, observation)| has_template(observation, template))
+            .flat_map(move |(observation_step, observation)| {
+                let relationship_step = relationship_step.clone();
+                each(observation, "value").map(move |(value_step, value)| {
+                    (
+                        format!("{relationship_step}{observation_step}{value_step}"),
+                        value,
+                    )
+                })
+            })
+    })
+}
+
+/// What every entry's key holds: each effectiveTime's value, low and high, and its statusCode.
+fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
+    for time in items(member(statement, "effectiveTime")) {
+        if let Some(value) = attribute(time, "@value") {
+            fields.push(format!("effectiveTime={value}"));
+        }
+        for bound in ["low", "high"] {
+            for held in items(member(time, bound)) {
+                if let Some(value) = attribute(held, "@value") {
+                    fields.push(format!("effectiveTime{bound}={value}"));
+                }
+            }
+        }
+    }
+    for status in items(member(statement, "statusCode")) {
+        if let Some(code) = attribute(status, "@code") {
+            fields.push(format!("statusCode={code}"));
+        }
+    }
+}
+
+/// What tells a statement with no id from the others of its kind: for a problem, its value's
+/// code, code system and original text, its effectiveTime, statusCode and negationInd, and the
+/// value of its Problem Status Observation. Values listed in another order, or stated twice,
+/// give one key.
+pub(crate) fn key(statement: &Statement) -> Option<String> {
+    let element = statement.element;
+    let mut fields = Vec::new();
+    times_and_status(element, &mut fields);
+    for value in items(member(element, "value")) {
+        for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
+            if let Some(held) = attribute(value, attribute_name) {
+                fields.push(format!("{name}={held}"));
+            }
+        }
+        for original in items(member(value, "originalText")) {
+            fields.extend(said(original).map(|text| format!("originalText={text}")));
+        }
+    }
+    if let Some(negation) = attribute(element, "@negationInd") {
+        fields.push(format!("negationInd={negation}"));
+    }
+    for (_, value) in status_values(element, PROBLEM_STATUS) {
+        if let Some(code) = attribute(value, "@code") {
+            fields.push(format!("status={code}"));
+        }
+    }
+    fingerprint(fields)
+}
+
+/// Everything a statement holds, for one with no id whose key holds nothing: each attribute of
+/// each element in it, by the element's name and its own, and each element's text, by the
+/// element's name. Not an `ID`, nor a reference's value: they point into the narrative and move
+/// when nothing else does. Members listed in another order give one number.
+pub(crate) fn members(statement: &Value) -> Option<String> {
+    fn walk(name: &str, element: &Value, held: &mut Vec<String>) {
+        let Some(inside) = element.as_object() else {
+            return;
+        };
+        for (member, value) in inside {
+            match (member.as_str(), value) {
+                ("#runs", _) | ("@ID", _) => {}
+                ("@value", _) if name == "reference" => {}
+                ("#text", Value::String(text)) => held.push(format!("{name}={text}")),
+                (_, Value::String(text)) => held.push(format!("{name}{member}={text}")),
+                (_, Value::Array(children)) => {
+                    for child in children {
+                        walk(member, child, held);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut held = Vec::new();
+    walk("", statement, &mut held);
+    fingerprint(held)
+}

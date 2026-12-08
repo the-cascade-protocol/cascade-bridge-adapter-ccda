@@ -1,14 +1,26 @@
 //! The C-CDA adapter: its tables, which statements of a document are records, how each is named,
 //! and the rules C-CDA alone needs.
 
+/// A term of the Cascade vocabulary.
+macro_rules! cascade {
+    ($local:literal) => {
+        concat!("https://ns.cascadeprotocol.org/cascade#", $local)
+    };
+}
+
+mod condition;
+mod entry;
 mod naming;
+mod narrative;
 mod organization;
 mod patient;
+mod statement;
 
 use cascade_convert::rules::{items, member};
 use cascade_convert::xml::{xpath, Namespaces};
 use cascade_convert::{
-    exact_matches, matched_notations, Adapter, CodeSystems, Index, Record, Release, Source, Table,
+    exact_matches, labels, matched_notations, Adapter, CodeSystems, Index, Record, Release, Source,
+    Table,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
@@ -32,10 +44,42 @@ pub(crate) const GAPS: &str = "https://ns.cascadeprotocol.org/adapter/ccda/v1-dr
 pub(crate) const NULL_FLAVORS: &str = "null-flavors";
 /// The map from an AdministrativeGender code, in lower case, to FHIR's administrative gender.
 pub(crate) const GENDERS: &str = "administrative-genders";
-const FILES: [(&str, &str); 2] = [
-    (NULL_FLAVORS, "vocab/ccda-null-flavors.ttl"),
-    (GENDERS, "vocab/ccda-administrative-genders.ttl"),
+/// The IRIs of the NullFlavor codes.
+pub(crate) const NULL_FLAVOR_CODES: &str = "null-flavor-codes";
+/// The map from a section's code, in lower case, to the category of the problems it lists.
+const PROBLEM_CATEGORIES: &str = "problem-categories";
+const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
+/// Each concept map the rules read a code through: its name, its file and its scheme.
+const MAPS: [(&str, &str, &str); 4] = [
+    (
+        GENDERS,
+        "vocab/ccda-administrative-genders.ttl",
+        "administrativeGenders",
+    ),
+    (
+        condition::PROBLEM_STATUSES,
+        "vocab/ccda-problem-statuses.ttl",
+        "problemStatuses",
+    ),
+    (
+        condition::CONCERN_STATUSES,
+        "vocab/ccda-concern-statuses.ttl",
+        "concernStatuses",
+    ),
+    (
+        PROBLEM_CATEGORIES,
+        "vocab/ccda-problem-categories.ttl",
+        "problemCategories",
+    ),
 ];
+const NULL_FLAVOR_FILE: &str = "vocab/ccda-null-flavors.ttl";
+
+/// The files of the adapter's folder it is made from, beside its tables.
+pub fn vocabulary_files() -> Vec<&'static str> {
+    let mut files = vec![CODE_SYSTEMS, NULL_FLAVOR_FILE];
+    files.extend(MAPS.map(|(_, file, _)| file));
+    files
+}
 const DOCUMENT: &str = "ClinicalDocument";
 /// Where the document element stands: every record's selector.
 const SELECTOR: &str = "/ClinicalDocument/0";
@@ -51,6 +95,9 @@ pub struct Ccda {
 pub fn rule(name: &str) -> Option<cascade_convert::Make> {
     patient::named(name)
         .or_else(|| organization::named(name))
+        .or_else(|| statement::named(name))
+        .or_else(|| narrative::named(name))
+        .or_else(|| condition::named(name))
         .or_else(|| cascade_convert::rules::shared(name))
 }
 
@@ -66,7 +113,7 @@ impl Ccda {
             files.insert(name, text);
             Ok::<(), String>(())
         };
-        for (_, file) in FILES {
+        for file in vocabulary_files() {
             read(file.to_owned())?;
         }
         let tables = folder.join("tables");
@@ -81,23 +128,39 @@ impl Ccda {
     }
 
     /// Makes the adapter from its files, each under its path from the adapter's folder:
-    /// `vocab/ccda-null-flavors.ttl`, `vocab/ccda-administrative-genders.ttl`, and one
-    /// `tables/<kind>.yaml` per kind of record.
+    /// each of `vocabulary_files`, and one `tables/<kind>.yaml` per kind of record.
     pub fn from_files(files: &BTreeMap<String, String>) -> Result<Self, String> {
         let read = |name: &str| {
             files
                 .get(name)
                 .ok_or_else(|| format!("the adapter has no {name}"))
         };
-        let mut codes = CodeSystems::default();
-        codes.map(
-            NULL_FLAVORS,
-            exact_matches(read(FILES[0].1)?, &format!("{GAPS}nullFlavors"))?,
-        );
-        codes.map(
-            GENDERS,
-            matched_notations(read(FILES[1].1)?, &format!("{GAPS}administrativeGenders"))?,
-        );
+        let mut codes = CodeSystems::from_turtle(
+            read(CODE_SYSTEMS)?,
+            &format!("{GAPS}codeSystems"),
+            &format!("{GAPS}dataAbsentReasons"),
+        )?;
+        let null_flavors = exact_matches(read(NULL_FLAVOR_FILE)?, &format!("{GAPS}nullFlavors"))?;
+        codes.list(NULL_FLAVOR_CODES, null_flavors.values().cloned().collect());
+        codes.map(NULL_FLAVORS, null_flavors);
+        for (name, file, scheme) in MAPS {
+            let scheme = format!("{GAPS}{scheme}");
+            codes.map(name, matched_notations(read(file)?, &scheme)?);
+            if name == condition::PROBLEM_STATUSES {
+                let listed = labels(read(file)?, &scheme)?
+                    .into_iter()
+                    .flat_map(|(code, labels)| {
+                        labels.into_iter().map(move |label| {
+                            format!(
+                                "{code}\n{}",
+                                label.trim_matches(patient::SPACE).to_lowercase()
+                            )
+                        })
+                    })
+                    .collect();
+                codes.list(condition::PROBLEM_STATUS_LABELS, listed);
+            }
+        }
         let files: Vec<String> = files
             .iter()
             .filter(|(name, _)| name.starts_with("tables/") && name.ends_with(".yaml"))
@@ -126,9 +189,17 @@ impl Adapter for Ccda {
         Some(NAMESPACES)
     }
 
-    /// A record is each `patientRole` of a `recordTarget`, named as `naming::named` says, a
-    /// patient being in its own scope, and each organization `organization::found` finds. Every
-    /// record's selector is the document element.
+    fn prose(&self) -> &[&str] {
+        &narrative::PROSE
+    }
+
+    /// A record is each `patientRole` of a `recordTarget`, a patient being in its own scope, each
+    /// statement `entry::found` finds, in the custodian's scope and the patient's where the
+    /// document is about one patient, each named as `naming::named` says, and each organization
+    /// `organization::found` finds. Every record's selector is the document element.
+    ///
+    /// An id is repeated where another patient or statement of the document states it and is of
+    /// another kind or is told from this one by another key.
     fn records<'d>(
         &self,
         document: &'d Value,
@@ -154,12 +225,48 @@ impl Adapter for Ccda {
                     })
             })
             .collect();
-        for (step, role) in patients.iter().filter(|_| table("patientRole").is_some()) {
+        let statements = entry::found(root);
+        // Each patient and statement: its kind, its id, and what it is told by.
+        let mut stated: Vec<(&str, Option<naming::Id>, String)> = patients
+            .iter()
+            .map(|(_, role)| {
+                let key = format!("{:?}", patient::key(role));
+                ("patientRole", naming::identifier(role), key)
+            })
+            .collect();
+        let told: Vec<(Option<String>, Option<String>)> = statements
+            .iter()
+            .map(|statement| {
+                let key = entry::key(statement);
+                let members = key
+                    .is_none()
+                    .then(|| entry::members(statement.element))
+                    .flatten();
+                (key, members)
+            })
+            .collect();
+        for (statement, (key, members)) in statements.iter().zip(&told) {
+            let told_by = format!("{key:?} {members:?}");
+            stated.push((
+                statement.kind,
+                naming::identifier(statement.element),
+                told_by,
+            ));
+        }
+        let repeated = |at: usize| {
+            let (kind, id, told_by) = &stated[at];
+            id.is_some()
+                && stated.iter().any(|(other_kind, other_id, other_told_by)| {
+                    other_id == id && (other_kind != kind || other_told_by != told_by)
+                })
+        };
+        let mut patient_record = None;
+        for (at, (step, role)) in patients.iter().enumerate() {
+            if table("patientRole").is_none() {
+                continue;
+            }
             let id = naming::identifier(role);
-            let repeated = id.is_some()
-                && patients.iter().any(|(_, other)| {
-                    naming::identifier(other) == id && patient::key(other) != patient::key(role)
-                });
+            let repeated = repeated(at);
             let place = format!("{SELECTOR}{step}");
             let named = naming::named(
                 source.name,
@@ -168,7 +275,9 @@ impl Adapter for Ccda {
                 id.as_ref(),
                 id.as_ref(),
                 repeated,
+                None,
             );
+            patient_record = Some(named.name.clone());
             records.push(Record {
                 table: table("patientRole").expect("the patient's table"),
                 name: named.name,
@@ -180,6 +289,49 @@ impl Adapter for Ccda {
                 address: named.address,
             });
         }
+        let one_patient = match patients.as_slice() {
+            [(_, role)] => Some(role),
+            _ => None,
+        };
+        let patient_scope = one_patient.and_then(|role| naming::identifier(role));
+        let mut around = HashMap::new();
+        for (at, (statement, (key, members))) in statements.iter().zip(&told).enumerate() {
+            let Some(table) = table(statement.kind) else {
+                continue;
+            };
+            let place = format!("{SELECTOR}{}", statement.step);
+            let id = naming::identifier(statement.element);
+            let told = naming::Told {
+                class: self.tables[table].class.as_deref().unwrap_or_default(),
+                key: key.as_deref(),
+                members: members.as_deref(),
+            };
+            let named = naming::named(
+                source.name,
+                &xpath(&place, NAMESPACES),
+                custodian.as_ref(),
+                patient_scope.as_ref(),
+                id.as_ref(),
+                repeated(patients.len() + at),
+                Some(&told),
+            );
+            around.insert(statement.step.clone(), statement.around.clone());
+            records.push(Record {
+                table,
+                name: named.name,
+                selector: SELECTOR.to_owned(),
+                step: statement.step.clone(),
+                envelope: root,
+                resource: statement.element,
+                place,
+                address: named.address,
+            });
+        }
+        index.keep(entry::Statements {
+            around,
+            patient: one_patient.and(patient_record),
+        });
+        index.keep(narrative::Anchors::of(root));
         let (organizations, said) = organization::found(root);
         if let Some(table) = table("organization") {
             for organization in organizations {

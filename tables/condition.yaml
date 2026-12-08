@@ -1,0 +1,15 @@
+# A problem: a Problem Observation in a Problem Concern Act.
+kind: Condition
+from: { resourceType: problem }
+becomes: cascade:ProblemOrDiagnosis
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: cascade:narrativeText, rule: narrative }
+  - { predicate: cascade:conditionName, rule: coded-name }
+  - { predicate: cascade:conditionCode, rule: codes, with: { other: cascade:conditionCodeInOtherSystem } }
+  - { predicate: cascade:clinicalStatus, rule: problem-status }
+  - { predicate: cascade:conditionCategory, rule: section-category, with: { map: problem-categories } }
+  - { predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
+  - { predicate: cascade:abatementDate, rule: first-time, with: { of: high } }
+  - { path: "@negationInd", predicate: cascade:verificationStatus, rule: refuted }

@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 
 const FROM_DOCUMENT: &str = "https://ns.cascadeprotocol.org/cascade#RecordFromDocumentNamingRule";
 const FROM_CCDA: &str = "https://ns.cascadeprotocol.org/cascade#RecordFromCcdaNamingRule";
+const WITHOUT_ID: &str = "https://ns.cascadeprotocol.org/cascade#RecordFromCcdaWithoutIdNamingRule";
 const NPI_OID: &str = "2.16.840.1.113883.4.6";
 const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
 const ANY_URI: &str = "urn:ietf:rfc:3986";
@@ -129,14 +130,28 @@ pub(crate) struct Named {
     pub(crate) address: Option<String>,
 }
 
-/// Names a statement that has an id, or that the document gives no scope.
+/// What tells a statement with no id from the others in its scope.
+pub(crate) struct Told<'a> {
+    /// The class its record is.
+    pub(crate) class: &'a str,
+    /// Its key, where its key's fields hold anything.
+    pub(crate) key: Option<&'a str>,
+    /// Everything it holds, read where it has no key.
+    pub(crate) members: Option<&'a str>,
+}
+
+/// Names a statement.
 ///
 /// In the custodian's and the patient's scope, a statement with an id is named by the two scopes
 /// and its id (RecordFromCcdaNamingRule), and its address is its id: `urn:hl7ii:` with its root
-/// and extension, or, with no extension, its root's `urn:oid:` or `urn:uuid:`. Where the
-/// document states no custodian's scope or no patient's, or where the id is `repeated`, another
-/// statement's of the document with other content, it is named by the document and `selector`,
-/// where it stands (RecordFromDocumentNamingRule), and has no address.
+/// and extension, or, with no extension, its root's `urn:oid:` or `urn:uuid:`. One with no id is
+/// named by the two scopes, its class and what it is `told` by: its key, else everything it
+/// holds (RecordFromCcdaWithoutIdNamingRule), and has no address.
+///
+/// Where the document states no custodian's scope or no patient's, where the id is `repeated`,
+/// another statement's of the document with other content, or where a statement with no id is
+/// told by nothing, it is named by the document and `selector`, where it stands
+/// (RecordFromDocumentNamingRule), and has no address.
 pub(crate) fn named(
     document: &str,
     selector: &str,
@@ -144,23 +159,55 @@ pub(crate) fn named(
     patient: Option<&Id>,
     id: Option<&Id>,
     repeated: bool,
+    told: Option<&Told>,
 ) -> Named {
-    let (Some(custodian), Some(patient), Some(id), false) = (custodian, patient, id, repeated)
-    else {
-        return Named {
-            name: record_name(FROM_DOCUMENT, &[document, selector]),
-            address: None,
-        };
+    let from_document = || Named {
+        name: record_name(FROM_DOCUMENT, &[document, selector]),
+        address: None,
     };
-    let inputs = [
+    let (Some(custodian), Some(patient), false) = (custodian, patient, repeated) else {
+        return from_document();
+    };
+    let scopes = [
         &custodian.root,
         &custodian.extension,
         &patient.root,
         &patient.extension,
-        &id.root,
-        &id.extension,
     ]
     .map(String::as_str);
+    let Some(id) = id else {
+        let Some(told) = told else {
+            return from_document();
+        };
+        let members = if told.key.is_some() {
+            ""
+        } else {
+            told.members.unwrap_or_default()
+        };
+        let [custodian_root, custodian_extension, patient_root, patient_extension] = scopes;
+        let inputs = [
+            custodian_root,
+            custodian_extension,
+            patient_root,
+            patient_extension,
+            told.class,
+            told.key.unwrap_or_default(),
+            members,
+        ];
+        return Named {
+            name: record_name(WITHOUT_ID, &inputs),
+            address: None,
+        };
+    };
+    let [custodian_root, custodian_extension, patient_root, patient_extension] = scopes;
+    let inputs = [
+        custodian_root,
+        custodian_extension,
+        patient_root,
+        patient_extension,
+        &id.root,
+        &id.extension,
+    ];
     let address = if id.extension.is_empty() {
         root_iri(&id.root)
     } else {

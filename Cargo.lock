@@ -74,6 +74,7 @@ dependencies = [
  "cascade-convert",
  "regex",
  "serde_json",
+ "sha2",
  "urlencoding",
 ]
 
@@ -91,7 +92,7 @@ dependencies = [
 [[package]]
 name = "cascade-convert"
 version = "0.1.0"
-source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?branch=spike%2Ftable-converter#b35ec86fea1007dec8b1b79fb9e7dee566788bfd"
+source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?branch=spike%2Ftable-converter#0dcb29a49ffd50f57ec3dbd02e993d37377f00db"
 dependencies = [
  "base64 0.22.1",
  "getrandom",
