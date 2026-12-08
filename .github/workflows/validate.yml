@@ -1,10 +1,16 @@
 name: validate
 
+# Checks every pull request and every commit of main. A commit that passes gets a build-<commit>
+# pre-release holding adapter.tgz, the module and the files it reads: a runtime takes the adapter
+# from there, so it needs no Rust. A commit of main keeps its build. A pull request keeps the
+# build of its head alone, and loses that too where it is closed without merging.
+#
+# The steps are cascade-bridge-rs's, at the commit Cargo.toml names: change the two together.
 on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 concurrency:
@@ -14,21 +20,61 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   # The name is a required status check on main: a renamed job leaves every
   # merge waiting on a check that never reports.
   adapter:
     name: adapter
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: Swatinem/rust-cache@v2
+      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-check@9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88
+
+  # Runs the pull request's code, so it holds nothing it could write with.
+  build:
+    name: build
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: actions/setup-node@v5
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-build@9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88
+
+  # Checks out no code: it holds the write token, and the jobs above ran the pull request's.
+  # A commit whose check failed is not released.
+  release:
+    name: release
+    needs: [adapter, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-release@9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88
         with:
-          node-version: 24
-      - run: sh check.sh
+          commit: ${{ env.COMMIT }}
+          pull: ${{ github.event.pull_request.number }}
+
+  # A pull request closed without merging leaves no build. A merged one keeps the build of its
+  # head: a pull request elsewhere that names it by Depends-On is still built on it.
+  prune:
+    name: prune
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && !github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: the-cascade-protocol/cascade-bridge-rs/.github/actions/adapter-prune@9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88
+        with:
+          pull: ${{ github.event.pull_request.number }}

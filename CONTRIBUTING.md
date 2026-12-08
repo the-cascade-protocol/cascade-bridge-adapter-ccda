@@ -13,20 +13,20 @@ You need git, Node.js 24 or newer, and Rust through `rustup`; [`rust-toolchain.t
 Rust version, its components and the WebAssembly target.
 
 ```sh
-sh check.sh
+sh adapter.sh check
 ```
 
-It checks the format and the lints, runs the Rust tests, builds the module into `dist/` and runs the small tests on it.
+It checks the format and the lints, runs the Rust tests, builds the module into `dist/` and runs the small tests on it, and holds the native program and the module to one graph for one document.
 Its first run fetches the release of `wasm-bindgen` that `Cargo.lock` pins and checks it against a checksum, which
 needs the network.
 
-The small tests read a C-CDA document with `@xmldom/xmldom` and `xpath`, which `check.sh` installs under `tests/`.
+The small tests read a C-CDA document with `@xmldom/xmldom` and `xpath`, which the check installs under `tests/`.
 
 To try a change to the converter with the adapter, check
 [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs) out and name its crate:
 
 ```sh
-CONVERTER=../cascade-bridge-rs/crates/convert sh check.sh
+CONVERTER=../cascade-bridge-rs sh adapter.sh check
 ```
 
 ## Small tests
@@ -36,7 +36,7 @@ document it reads beside it, [`tests/allergy.xml`](tests/allergy.xml). Each test
 two what the adapter made of the document at that place. Three more files say what the adapter reads of the whole
 document, over [`tests/document.xml`](tests/document.xml): [`tests/document.test.mjs`](tests/document.test.mjs) for the
 header, [`tests/section.test.mjs`](tests/section.test.mjs) for a section's note, and
-[`tests/reference.test.mjs`](tests/reference.test.mjs) for the references into its text. They run on the module `sh crates/wasm/build.sh --fast` builds:
+[`tests/reference.test.mjs`](tests/reference.test.mjs) for the references into its text. They run on the module `sh adapter.sh build --fast` builds:
 
 ```sh
 node --test tests/*.test.mjs
@@ -67,7 +67,7 @@ Rules for the tests of the next kind of record:
 
 ## What a pull request must pass
 
-`adapter`, which runs `sh check.sh`, and `ready-to-merge`. The job names are required status checks, so do not rename
+`adapter`, which runs `sh adapter.sh check`, and `ready-to-merge`. The job names are required status checks, so do not rename
 a job in a pull request.
 
 ## A change that spans two repositories

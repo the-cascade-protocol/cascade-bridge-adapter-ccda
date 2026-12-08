@@ -27,12 +27,13 @@ How an id, a code, a time and a section's narrative are read is said once, on th
 ```
 tables/                  a table for each kind of record: each row a path in the source, a predicate and a rule
 crates/adapter/          the rules C-CDA alone needs, and which parts of a document are records
-crates/wasm/             the module a JavaScript host loads, and build.sh, which builds it into dist/
+crates/cli/              the adapter as a command, for a run outside a JavaScript host
+crates/wasm/             the module a JavaScript host loads, which `sh adapter.sh build` builds into dist/
 schema/                  HL7's schema, byte for byte, for the check a caller may ask for
 vocab/                   this adapter's own namespace: its gap scheme and its lookup tables
 tests/                   the small tests, a file for each kind of record, each test naming one carried field
 SOURCES.md               where each file copied or transcribed from HL7 came from
-check.sh                 the whole check: format, lints, the Rust tests, the module and the small tests
+adapter.sh               runs cascade-bridge-rs's scripts on this adapter: `check`, the whole check; `build`; `pack`
 ```
 
 ## Licence
