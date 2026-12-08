@@ -410,7 +410,11 @@ impl ReferenceRange {
 }
 
 impl Rule for ReferenceRange {
-    reads!("referenceRange/observationRange/text", "referenceRange/observationRange/value", "referenceRange/observationRange/interpretationCode/@code");
+    reads!(
+        "referenceRange/observationRange/text",
+        "referenceRange/observationRange/value",
+        "referenceRange/observationRange/interpretationCode/@code"
+    );
 
     fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let ranges = items(member(result, "referenceRange"));

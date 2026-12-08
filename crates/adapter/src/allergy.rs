@@ -128,7 +128,11 @@ impl AllergenName {
 }
 
 impl Rule for AllergenName {
-    reads!("participant/participantRole/playingEntity/code/originalText", "participant/participantRole/playingEntity/name", "participant/participantRole/playingEntity/code/@displayName");
+    reads!(
+        "participant/participantRole/playingEntity/code/originalText",
+        "participant/participantRole/playingEntity/name",
+        "participant/participantRole/playingEntity/code/@displayName"
+    );
 
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let codes = || allergens(allergy).flat_map(|entity| items(member(entity, "code")));
@@ -168,7 +172,12 @@ impl AllergenCodes {
 }
 
 impl Rule for AllergenCodes {
-    reads!("participant/participantRole/playingEntity/code/@code", "participant/participantRole/playingEntity/code/@codeSystem", "participant/participantRole/playingEntity/code/translation/@code", "participant/participantRole/playingEntity/code/translation/@codeSystem");
+    reads!(
+        "participant/participantRole/playingEntity/code/@code",
+        "participant/participantRole/playingEntity/code/@codeSystem",
+        "participant/participantRole/playingEntity/code/translation/@code",
+        "participant/participantRole/playingEntity/code/translation/@codeSystem"
+    );
 
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let codings = allergens(allergy)
@@ -352,7 +361,13 @@ impl Observed {
 }
 
 impl Rule for Observed {
-    reads!("entryRelationship/observation/value/@code", "entryRelationship/observation/value/@codeSystem", "entryRelationship/observation/value/@displayName", "entryRelationship/observation/entryRelationship/observation/value/@code", "entryRelationship/observation/entryRelationship/observation/value/@codeSystem");
+    reads!(
+        "entryRelationship/observation/value/@code",
+        "entryRelationship/observation/value/@codeSystem",
+        "entryRelationship/observation/value/@displayName",
+        "entryRelationship/observation/entryRelationship/observation/value/@code",
+        "entryRelationship/observation/entryRelationship/observation/value/@codeSystem"
+    );
 
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mapped = |value: &Value| {
@@ -406,7 +421,11 @@ impl AllergyStatus {
 }
 
 impl Rule for AllergyStatus {
-    reads!("entryRelationship/observation/value/@code", "entryRelationship/observation/value/@codeSystem", "entryRelationship/observation/value/@displayName");
+    reads!(
+        "entryRelationship/observation/value/@code",
+        "entryRelationship/observation/value/@codeSystem",
+        "entryRelationship/observation/value/@displayName"
+    );
 
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let gap = out.gap("status");
@@ -508,7 +527,10 @@ impl ReactionCodes {
 }
 
 impl Rule for ReactionCodes {
-    reads!("entryRelationship/observation/value/@code", "entryRelationship/observation/value/@codeSystem");
+    reads!(
+        "entryRelationship/observation/value/@code",
+        "entryRelationship/observation/value/@codeSystem"
+    );
 
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         write_as_allergens(&self.predicate, manifestations(allergy), ctx, out);

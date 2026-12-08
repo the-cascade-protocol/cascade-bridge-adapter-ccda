@@ -248,7 +248,13 @@ impl Codes {
 }
 
 impl Rule for Codes {
-    reads!("@code", "@codeSystem", "@nullFlavor", "translation/@code", "translation/@codeSystem");
+    reads!(
+        "@code",
+        "@codeSystem",
+        "@nullFlavor",
+        "translation/@code",
+        "translation/@codeSystem"
+    );
 
     fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mut carried = false;
@@ -662,7 +668,12 @@ impl FirstCodeIn {
 }
 
 impl Rule for FirstCodeIn {
-    reads!("@code", "@codeSystem", "translation/@code", "translation/@codeSystem");
+    reads!(
+        "@code",
+        "@codeSystem",
+        "translation/@code",
+        "translation/@codeSystem"
+    );
 
     fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let coded = listed(list, at);

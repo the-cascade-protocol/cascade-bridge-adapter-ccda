@@ -72,7 +72,12 @@ impl NoteType {
 }
 
 impl Rule for NoteType {
-    reads!("code/@code", "code/@codeSystem", "code/translation/@code", "code/translation/@codeSystem");
+    reads!(
+        "code/@code",
+        "code/@codeSystem",
+        "code/translation/@code",
+        "code/translation/@codeSystem"
+    );
 
     fn apply<'t>(&'t self, note: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         for coding in type_codes(note, ctx) {

@@ -71,7 +71,12 @@ impl DrugName {
 }
 
 impl Rule for DrugName {
-    reads!("consumable/manufacturedProduct/manufacturedMaterial/code/originalText", "consumable/manufacturedProduct/manufacturedMaterial/name", "consumable/manufacturedProduct/manufacturedMaterial/code/@displayName", "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@displayName");
+    reads!(
+        "consumable/manufacturedProduct/manufacturedMaterial/code/originalText",
+        "consumable/manufacturedProduct/manufacturedMaterial/name",
+        "consumable/manufacturedProduct/manufacturedMaterial/code/@displayName",
+        "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@displayName"
+    );
 
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let codes = along(medication, &MATERIAL_CODE);
@@ -134,7 +139,12 @@ impl DrugCodes {
 }
 
 impl Rule for DrugCodes {
-    reads!("consumable/manufacturedProduct/manufacturedMaterial/code/@code", "consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem", "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@code", "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@codeSystem");
+    reads!(
+        "consumable/manufacturedProduct/manufacturedMaterial/code/@code",
+        "consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem",
+        "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@code",
+        "consumable/manufacturedProduct/manufacturedMaterial/code/translation/@codeSystem"
+    );
 
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let codes = along(medication, &MATERIAL_CODE);

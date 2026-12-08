@@ -429,13 +429,23 @@ impl Adapter for Ccda {
                 .filter(|step| !step.is_empty() && step.parse::<usize>().is_err())
                 .flat_map(|name| ["/", name])
                 .collect();
-            let text = if beside.gap == "narrative" { "/text" } else { "" };
+            let text = if beside.gap == "narrative" {
+                "/text"
+            } else {
+                ""
+            };
             found(
                 &format!("{DOCUMENT}{names}{text}"),
                 &format!("{SELECTOR}{}", beside.at),
             );
         }
-        let sections = ["component", "structuredBody", "component", "section", "entry"];
+        let sections = [
+            "component",
+            "structuredBody",
+            "component",
+            "section",
+            "entry",
+        ];
         for (entry_step, entry) in entry::along(root, &sections) {
             for (name, held) in entry.as_object().into_iter().flatten() {
                 for at in 0..held.as_array().map_or(0, Vec::len) {

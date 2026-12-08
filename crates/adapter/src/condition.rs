@@ -47,7 +47,11 @@ impl ProblemStatus {
 }
 
 impl Rule for ProblemStatus {
-    reads!("entryRelationship/observation/value/@code", "entryRelationship/observation/value/@codeSystem", "entryRelationship/observation/value/@displayName");
+    reads!(
+        "entryRelationship/observation/value/@code",
+        "entryRelationship/observation/value/@codeSystem",
+        "entryRelationship/observation/value/@displayName"
+    );
 
     fn apply<'t>(&'t self, problem: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mut stated = false;

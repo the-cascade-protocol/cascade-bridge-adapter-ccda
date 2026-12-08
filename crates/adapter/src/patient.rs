@@ -59,7 +59,11 @@ impl FirstNamePart {
         let (part, reads) = match row.text("part")?.as_str() {
             "given" => ("given", ["name/given"]),
             "family" => ("family", ["name/family"]),
-            other => return Err(format!("first-name-part reads given or family, not {other}")),
+            other => {
+                return Err(format!(
+                    "first-name-part reads given or family, not {other}"
+                ))
+            }
         };
         Ok(Box::new(FirstNamePart {
             part,
