@@ -813,6 +813,12 @@ test("ReactionObservation/value/@code of spaces is not carried, and is reported"
   assert.equal(blank.notes[""]["ccda:codeNotCarried"], SNOMED);
 });
 
+test("ReactionObservation/value/translation in a system the list holds is a reactionManifestationCode too", () => {
+  const translated = add(source, `${REACTION}/observation/value`, `<translation code="2670" codeSystem="2.16.840.1.113883.6.88"/>`);
+  const codes = convert(translated, { at }).version["cascade:reactionManifestationCode"];
+  assert.deepEqual([...codes].sort(), [SNOMED_NAUSEA, RXNORM_CODEINE].sort());
+});
+
 // A reaction's code is read as an allergen's is, whose test above goes through the list.
 test("ReactionObservation/value/@codeSystem: a system other than SNOMED CT that the list holds is carried", () => {
   const rxnorm = reactionCoded("2670", "2.16.840.1.113883.6.88");
