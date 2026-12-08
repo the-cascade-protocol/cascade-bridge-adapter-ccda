@@ -18,9 +18,9 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-const NAMING_RULE: &str = "https://ns.cascadeprotocol.org/cascade#OrganizationNamingRule";
-const CUSTODIAN_ROLE: &str = "https://ns.cascadeprotocol.org/cascade#CustodianRole";
-const AUTHOR_ROLE: &str = "https://ns.cascadeprotocol.org/cascade#AuthorRole";
+const NAMING_RULE: &str = cascade!("OrganizationNamingRule");
+const CUSTODIAN_ROLE: &str = cascade!("CustodianRole");
+const AUTHOR_ROLE: &str = cascade!("AuthorRole");
 const WAS_GENERATED_BY: &str = "http://www.w3.org/ns/prov#wasGeneratedBy";
 const WAS_ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
 const QUALIFIED_ASSOCIATION: &str = "http://www.w3.org/ns/prov#qualifiedAssociation";

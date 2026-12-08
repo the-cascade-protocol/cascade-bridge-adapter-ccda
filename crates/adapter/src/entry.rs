@@ -44,6 +44,8 @@ pub(crate) struct Statement<'d> {
     /// From the document element to the statement.
     pub(crate) step: String,
     pub(crate) element: &'d Value,
+    /// How a note is told; none for a statement of any other kind.
+    pub(crate) note: Option<NoteOf>,
     pub(crate) around: Around,
 }
 
@@ -80,6 +82,8 @@ pub(crate) struct Statements {
     pub(crate) named: HashMap<String, HowNamed>,
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
+    /// How each note is told, by its step.
+    pub(crate) notes: HashMap<String, NoteOf>,
     /// The kept text of each section that is a note, by its step.
     pub(crate) kept: HashMap<String, String>,
     /// What stands beside every record, and the step of the record that reports it: the
@@ -89,6 +93,7 @@ pub(crate) struct Statements {
 }
 
 /// How a note is told.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NoteOf {
     /// A Note Activity, an entry's own act.
     Activity,
@@ -98,21 +103,11 @@ pub(crate) enum NoteOf {
     Body,
 }
 
-/// How the note at a step is told, by the name of its element.
-pub(crate) fn note_of(step: &str) -> Option<NoteOf> {
-    match step.rsplit('/').nth(1)? {
-        "act" => Some(NoteOf::Activity),
-        "section" => Some(NoteOf::Section),
-        "nonXMLBody" => Some(NoteOf::Body),
-        _ => None,
-    }
-}
-
 /// The id a statement is named by: its own first id; for an unstructured document's body, its
 /// document's `setId`, which an amended document keeps, else, where the document states no
 /// `setId` with a root, the document's id.
 pub(crate) fn id_of(statement: &Statement, document: &Value) -> Option<crate::naming::Id> {
-    if statement.kind != "note" || !matches!(note_of(&statement.step), Some(NoteOf::Body)) {
+    if statement.note != Some(NoteOf::Body) {
         return crate::naming::identifier(statement.element);
     }
     let sets = items(member(document, "setId"));
@@ -179,81 +174,37 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
 /// `component` of it.
 pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
     let mut found = Vec::new();
-    for (outer_step, outer) in each(document, "component") {
-        for (body_step, body) in each(outer, "structuredBody") {
-            for (component_step, component) in each(body, "component") {
-                for (section_step, section) in each(component, "section") {
-                    let section_step =
-                        format!("{outer_step}{body_step}{component_step}{section_step}");
-                    for (entry_step, entry) in each(section, "entry") {
-                        let entry_step = format!("{section_step}{entry_step}");
-                        in_entry(entry, &entry_step, &section_step, &mut found);
-                        let results = RESULTS.iter().any(|root| has_template(section, root));
-                        for (organizer_step, organizer) in each(entry, "organizer") {
-                            if !results || !has_template(organizer, RESULT_ORGANIZER) {
-                                continue;
-                            }
-                            let first_of_entry = !found
-                                .iter()
-                                .any(|other: &Statement| other.around.entry == entry_step);
-                            found.push(Statement {
-                                kind: "report",
-                                step: format!("{entry_step}{organizer_step}"),
-                                element: organizer,
-                                around: Around {
-                                    section: section_step.clone(),
-                                    entry: entry_step.clone(),
-                                    act: None,
-                                    first_of_entry,
-                                },
-                            });
-                            for (step, observation) in
-                                along(organizer, &["component", "observation"])
-                            {
-                                if !has_template(observation, RESULT) {
-                                    continue;
-                                }
-                                let first_of_entry = !found
-                                    .iter()
-                                    .any(|other: &Statement| other.around.entry == entry_step);
-                                found.push(Statement {
-                                    kind: "result",
-                                    step: format!("{entry_step}{organizer_step}{step}"),
-                                    element: observation,
-                                    around: Around {
-                                        section: section_step.clone(),
-                                        entry: entry_step.clone(),
-                                        act: None,
-                                        first_of_entry,
-                                    },
-                                });
-                            }
-                        }
-                        let listed = MEDICATIONS.iter().any(|root| has_template(section, root));
-                        for (step, element) in each(entry, "substanceAdministration") {
-                            if listed
-                                && has_template(element, MEDICATION)
-                                && !has_template(element, IMMUNIZATION)
-                                && matches!(attribute(element, "@moodCode"), Some("INT" | "EVN"))
-                                && attribute(element, "@negationInd") != Some("true")
-                            {
-                                let first_of_entry = !found
-                                    .iter()
-                                    .any(|other: &Statement| other.around.entry == entry_step);
-                                found.push(Statement {
-                                    kind: "medication",
-                                    step: format!("{entry_step}{step}"),
-                                    element,
-                                    around: Around {
-                                        section: section_step.clone(),
-                                        entry: entry_step.clone(),
-                                        act: None,
-                                        first_of_entry,
-                                    },
-                                });
-                            }
-                        }
+    let sections = ["component", "structuredBody", "component", "section"];
+    for (section_step, section) in along(document, &sections) {
+        let results = RESULTS.iter().any(|root| has_template(section, root));
+        let listed = MEDICATIONS.iter().any(|root| has_template(section, root));
+        for (entry_step, entry) in each(section, "entry") {
+            let entry_step = format!("{section_step}{entry_step}");
+            let within = Entry {
+                section: &section_step,
+                step: &entry_step,
+            };
+            in_entry(entry, &within, &mut found);
+            for (organizer_step, organizer) in each(entry, "organizer") {
+                if !results || !has_template(organizer, RESULT_ORGANIZER) {
+                    continue;
+                }
+                within.hold(&mut found, "report", &organizer_step, organizer, None);
+                for (step, observation) in along(organizer, &["component", "observation"]) {
+                    if has_template(observation, RESULT) {
+                        let step = format!("{organizer_step}{step}");
+                        within.hold(&mut found, "result", &step, observation, None);
                     }
+                }
+            }
+            for (step, element) in each(entry, "substanceAdministration") {
+                if listed
+                    && has_template(element, MEDICATION)
+                    && !has_template(element, IMMUNIZATION)
+                    && matches!(attribute(element, "@moodCode"), Some("INT" | "EVN"))
+                    && attribute(element, "@negationInd") != Some("true")
+                {
+                    within.hold(&mut found, "medication", &step, element, None);
                 }
             }
         }
@@ -261,12 +212,40 @@ pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
     found
 }
 
-fn in_entry<'d>(
-    entry: &'d Value,
-    entry_step: &str,
-    section_step: &str,
-    found: &mut Vec<Statement<'d>>,
-) {
+/// An entry: where it and its section stand, each a step from the document element.
+struct Entry<'a> {
+    section: &'a str,
+    step: &'a str,
+}
+
+impl Entry<'_> {
+    /// Adds a statement of the entry, at `step` from it and in the act at `act` where one holds
+    /// it. It is the first of its entry where none found before it is of that entry.
+    fn hold<'d>(
+        &self,
+        found: &mut Vec<Statement<'d>>,
+        kind: &'static str,
+        step: &str,
+        element: &'d Value,
+        act: Option<&str>,
+    ) {
+        let first_of_entry = !found.iter().any(|other| other.around.entry == self.step);
+        found.push(Statement {
+            kind,
+            step: format!("{}{step}", self.step),
+            element,
+            note: (kind == "note").then_some(NoteOf::Activity),
+            around: Around {
+                section: self.section.to_owned(),
+                entry: self.step.to_owned(),
+                act: act.map(|act| format!("{}{act}", self.step)),
+                first_of_entry,
+            },
+        });
+    }
+}
+
+fn in_entry<'d>(entry: &'d Value, within: &Entry, found: &mut Vec<Statement<'d>>) {
     let direct = [
         ("procedure", PROCEDURE, "procedure"),
         ("act", NOTE, "note"),
@@ -275,54 +254,45 @@ fn in_entry<'d>(
     for (name, template, kind) in direct {
         for (step, element) in each(entry, name) {
             if has_template(element, template) {
-                found.push(Statement {
-                    kind,
-                    step: format!("{entry_step}{step}"),
-                    element,
-                    around: Around {
-                        section: section_step.to_owned(),
-                        entry: entry_step.to_owned(),
-                        act: None,
-                        first_of_entry: !found
-                            .iter()
-                            .any(|other: &Statement| other.around.entry == entry_step),
-                    },
-                });
+                within.hold(found, kind, &step, element, None);
             }
         }
     }
     for (act_step, act) in each(entry, "act") {
-        let act_step = format!("{entry_step}{act_step}");
-        let nested =
-            each(act, "entryRelationship").flat_map(|(relationship_step, relationship)| {
-                each(relationship, "observation")
-                    .map(move |(step, held)| (format!("{relationship_step}{step}"), held))
-            });
-        for (step, observation) in nested.chain(each(act, "observation")) {
+        let nested = along(act, &["entryRelationship", "observation"]);
+        for (step, observation) in nested.into_iter().chain(each(act, "observation")) {
             let kind = if has_template(observation, ALLERGY) {
-                Some("allergy")
+                "allergy"
             } else if has_template(observation, PROBLEM) && has_template(act, PROBLEM_CONCERN) {
-                Some("problem")
+                "problem"
             } else {
-                None
+                continue;
             };
-            if let Some(kind) = kind {
-                found.push(Statement {
-                    kind,
-                    step: format!("{act_step}{step}"),
-                    element: observation,
-                    around: Around {
-                        section: section_step.to_owned(),
-                        entry: entry_step.to_owned(),
-                        act: Some(act_step.clone()),
-                        first_of_entry: !found
-                            .iter()
-                            .any(|other: &Statement| other.around.entry == entry_step),
-                    },
-                });
+            let step = format!("{act_step}{step}");
+            within.hold(found, kind, &step, observation, Some(&act_step));
+        }
+    }
+}
+
+/// Every element at or under an element, the element first and under `name`, each with its
+/// name.
+pub(crate) fn descendants<'d>(name: &'d str, element: &'d Value) -> Vec<(&'d str, &'d Value)> {
+    fn walk<'d>(name: &'d str, element: &'d Value, found: &mut Vec<(&'d str, &'d Value)>) {
+        let Some(inside) = element.as_object() else {
+            return;
+        };
+        found.push((name, element));
+        for (member, value) in inside {
+            if !member.starts_with(['@', '#']) {
+                for child in items(Some(value)) {
+                    walk(member, child, found);
+                }
             }
         }
     }
+    let mut found = Vec::new();
+    walk(name, element, &mut found);
+    found
 }
 
 /// Some texts as one number, whatever their order and however often each is stated: the sum of
@@ -415,7 +385,7 @@ fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
 pub(crate) fn key(statement: &Statement, document: &Value, kept: Option<&str>) -> Option<String> {
     let element = statement.element;
     let mut fields = Vec::new();
-    let told = note_of(&statement.step).filter(|_| statement.kind == "note");
+    let told = statement.note;
     if let Some(NoteOf::Section | NoteOf::Body) = told {
         let coded = match told {
             Some(NoteOf::Body) => document,
@@ -581,26 +551,17 @@ pub(crate) fn key(statement: &Statement, document: &Value, kept: Option<&str>) -
 /// element's name. Not an `ID`, nor a reference's value: they point into the narrative and move
 /// when nothing else does. Members listed in another order give one number.
 pub(crate) fn members(statement: &Value) -> Option<String> {
-    fn walk(name: &str, element: &Value, held: &mut Vec<String>) {
-        let Some(inside) = element.as_object() else {
-            return;
-        };
-        for (member, value) in inside {
+    let mut held = Vec::new();
+    for (name, element) in descendants("", statement) {
+        for (member, value) in element.as_object().into_iter().flatten() {
             match (member.as_str(), value) {
-                ("#runs", _) | ("@ID", _) => {}
+                ("@ID", _) => {}
                 ("@value", _) if name == "reference" => {}
                 ("#text", Value::String(text)) => held.push(format!("{name}={text}")),
                 (_, Value::String(text)) => held.push(format!("{name}{member}={text}")),
-                (_, Value::Array(children)) => {
-                    for child in children {
-                        walk(member, child, held);
-                    }
-                }
                 _ => {}
             }
         }
     }
-    let mut held = Vec::new();
-    walk("", statement, &mut held);
     fingerprint(held)
 }

@@ -1,5 +1,6 @@
 //! The narrative of a document's sections, and what a statement reads of it by reference.
 
+use crate::entry::descendants;
 use crate::naming::attribute;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -73,10 +74,8 @@ pub(crate) struct Anchors {
 
 impl Anchors {
     pub(crate) fn of(document: &Value) -> Anchors {
-        fn walk(element: &Value, anchors: &mut Anchors) {
-            let Some(inside) = element.as_object() else {
-                return;
-            };
+        let mut anchors = Anchors::default();
+        for (_, element) in descendants("", document) {
             if let Some(id) = attribute(element, "@ID") {
                 anchors
                     .passages
@@ -84,17 +83,13 @@ impl Anchors {
                     .and_modify(|passage| *passage = None)
                     .or_insert_with(|| Some(lines(element)));
             }
-            for (name, value) in inside {
-                if !name.starts_with(['@', '#']) {
-                    for child in items(Some(value)) {
-                        walk(child, anchors);
-                    }
-                }
-            }
         }
-        let mut anchors = Anchors::default();
-        walk(document, &mut anchors);
         anchors
+    }
+
+    /// Whether one element of the document and no other holds an ID.
+    pub(crate) fn is_alone(&self, id: &str) -> bool {
+        matches!(self.passages.get(id), Some(Some(_)))
     }
 
     /// The passage a reference reads. A reference names an element where, trimmed of spaces, it

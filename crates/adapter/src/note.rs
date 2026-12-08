@@ -2,7 +2,7 @@
 //! section, whose kept text no statement references; and an unstructured document's body.
 
 use crate::coded::{system_read, LOINC};
-use crate::entry::{along, note_of, said, NoteOf, Statements};
+use crate::entry::{along, said, NoteOf, Statements};
 use crate::naming::{attribute, identifiers};
 use crate::narrative::{is_visible, lines, on_one_line, referenced};
 use crate::time::{read_time, write_time};
@@ -32,7 +32,8 @@ const XSD_ANY_URI: &str = "http://www.w3.org/2001/XMLSchema#anyURI";
 
 /// How the note a rule is run for is told.
 fn told(ctx: &Ctx) -> Option<NoteOf> {
-    note_of(&ctx.record.step)
+    let statements = ctx.index.kept::<Statements>()?;
+    statements.notes.get(&ctx.record.step).copied()
 }
 
 /// The codes that say what a note is: a Note Activity's code's translations where it has any,

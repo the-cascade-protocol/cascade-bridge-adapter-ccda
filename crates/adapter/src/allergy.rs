@@ -41,8 +41,8 @@ const ALLERGEN_SYSTEMS: [&str; 8] = [
     "2.16.840.1.113883.12.292",
     "2.16.840.1.113883.4.9",
 ];
-const ALLERGY_TYPES: &str = "allergy-types";
-const ALLERGY_CATEGORIES: &str = "allergy-categories";
+const ALLERGY_TYPES: &str = "allergy-intolerance-types";
+const ALLERGY_CATEGORIES: &str = "allergy-intolerance-categories";
 const ALLERGY_STATUSES: &str = "allergy-statuses";
 const ALLERGY_CONCERN_STATUSES: &str = "allergy-concern-statuses";
 

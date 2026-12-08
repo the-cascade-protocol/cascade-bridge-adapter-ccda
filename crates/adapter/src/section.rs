@@ -3,10 +3,12 @@
 //! and of the narrative no record carries.
 
 use crate::coded::{is_coded, system_read, type_of};
-use crate::entry::{along, each, has_template, said, Around, Statement, MATERIAL_CODE};
+use crate::entry::{
+    along, descendants, each, has_template, said, Around, NoteOf, Statement, MATERIAL_CODE,
+};
 use crate::medication::FREE_TEXT_SIG;
 use crate::naming::{self, attribute};
-use crate::narrative::{is_visible, lines, on_one_line};
+use crate::narrative::{is_visible, lines, on_one_line, Anchors};
 use crate::time::read_time;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -69,28 +71,11 @@ fn elements(element: &Value) -> impl Iterator<Item = (&str, &Value)> {
         })
 }
 
-/// The IDs the references under an element name: each `reference`'s value, trimmed, less its
-/// `#`, where it has one and more.
-fn anchors<'d>(element: &'d Value, found: &mut HashSet<&'d str>) {
-    fn walk<'d>(name: &str, element: &'d Value, found: &mut HashSet<&'d str>) {
-        let Some(inside) = element.as_object() else {
-            return;
-        };
-        if name == "reference" {
-            let anchor = attribute(element, "@value")
-                .and_then(|written| written.trim_matches(SPACE).strip_prefix('#'))
-                .filter(|anchor| !anchor.is_empty());
-            found.extend(anchor);
-        }
-        for (member, value) in inside {
-            if !member.starts_with(['@', '#']) {
-                for child in items(Some(value)) {
-                    walk(member, child, found);
-                }
-            }
-        }
-    }
-    walk("", element, found);
+/// The ID a reference names: its value, trimmed, less its `#`, where it has one and more.
+fn anchor(reference: &Value) -> Option<&str> {
+    attribute(reference, "@value")
+        .and_then(|written| written.trim_matches(SPACE).strip_prefix('#'))
+        .filter(|anchor| !anchor.is_empty())
 }
 
 /// The elements of a statement whose references its rules read: its own text, a report's
@@ -143,47 +128,32 @@ fn read_by_rules<'d>(statement: &Statement<'d>) -> Vec<&'d Value> {
 }
 
 /// The elements of the narrative that the statements' references name.
-struct Targets<'d> {
-    /// How many elements hold each ID.
-    holders: HashMap<&'d str, usize>,
+struct Targets<'d, 'a> {
+    /// The document's IDs.
+    anchors: &'a Anchors,
     /// The IDs a reference anywhere in a statement names.
     referenced: HashSet<&'d str>,
     /// The IDs a reference a rule reads names.
     read: HashSet<&'d str>,
 }
 
-impl<'d> Targets<'d> {
-    fn of(document: &'d Value, statements: &[Statement<'d>]) -> Self {
-        fn count<'d>(element: &'d Value, holders: &mut HashMap<&'d str, usize>) {
-            let Some(inside) = element.as_object() else {
-                return;
-            };
-            if let Some(id) = attribute(element, "@ID") {
-                *holders.entry(id).or_default() += 1;
-            }
-            for (member, value) in inside {
-                if !member.starts_with(['@', '#']) {
-                    for child in items(Some(value)) {
-                        count(child, holders);
-                    }
-                }
-            }
-        }
+impl<'d, 'a> Targets<'d, 'a> {
+    fn of(statements: &[Statement<'d>], anchors: &'a Anchors) -> Self {
         let mut targets = Targets {
-            holders: HashMap::new(),
+            anchors,
             referenced: HashSet::new(),
             read: HashSet::new(),
         };
-        count(document, &mut targets.holders);
         for statement in statements {
-            anchors(statement.element, &mut targets.referenced);
+            let references = descendants("", statement.element)
+                .into_iter()
+                .filter(|(name, _)| *name == "reference");
+            targets
+                .referenced
+                .extend(references.filter_map(|(_, reference)| anchor(reference)));
             for read in read_by_rules(statement) {
-                for reference in items(member(read, "reference")) {
-                    let anchor = attribute(reference, "@value")
-                        .and_then(|written| written.trim_matches(SPACE).strip_prefix('#'))
-                        .filter(|anchor| !anchor.is_empty());
-                    targets.read.extend(anchor);
-                }
+                let references = items(member(read, "reference"));
+                targets.read.extend(references.iter().filter_map(anchor));
             }
         }
         targets
@@ -191,7 +161,7 @@ impl<'d> Targets<'d> {
 
     /// The ID an element alone holds, where it holds one.
     fn id_of(&self, element: &'d Value) -> Option<&'d str> {
-        attribute(element, "@ID").filter(|id| self.holders.get(id) == Some(&1))
+        attribute(element, "@ID").filter(|id| self.anchors.is_alone(id))
     }
 
     /// Whether a statement's reference names this element.
@@ -226,7 +196,7 @@ impl<'d> Targets<'d> {
 /// referenced row goes with its unreferenced cells and a referenced table with its rows. A
 /// table's `thead`, `tfoot` and `caption`, and a list's `caption`, are kept only beside a row
 /// or an item kept.
-fn kept_text<'d>(text: &'d Value, targets: &Targets<'d>) -> Vec<String> {
+fn kept_text<'d>(text: &'d Value, targets: &Targets<'d, '_>) -> Vec<String> {
     if !targets.holds(text) {
         return vec![lines(text)];
     }
@@ -294,7 +264,7 @@ fn members<'d>(name: &str, holder: &'d Value) -> Box<dyn Iterator<Item = &'d Val
 
 /// The runs of text at and under an element that a reader sees, each on one line, in document
 /// order, but for what stands at or under an element a rule reads.
-fn words<'d>(element: &'d Value, targets: &Targets<'d>, found: &mut Vec<String>) {
+fn words<'d>(element: &'d Value, targets: &Targets<'d, '_>, found: &mut Vec<String>) {
     if targets.is_read(element) {
         return;
     }
@@ -319,7 +289,7 @@ fn words<'d>(element: &'d Value, targets: &Targets<'d>, found: &mut Vec<String>)
 /// cells, the text only a nested statement references, and a table's or a list's caption,
 /// header and footer where every row or item is out. A header or footer row is a block of its
 /// own where a reference names something in its header or footer.
-fn lost_words<'d>(text: &'d Value, targets: &Targets<'d>) -> Vec<String> {
+fn lost_words<'d>(text: &'d Value, targets: &Targets<'d, '_>) -> Vec<String> {
     let mut found = Vec::new();
     if targets.is_referenced(text) {
         words(text, targets, &mut found);
@@ -379,92 +349,120 @@ fn title_of(section: &Value) -> Option<String> {
         .find(|title| !title.is_empty())
 }
 
-/// Reads the sections and the header of a document, given its statements.
+/// A note that is no entry's: a section, or an unstructured document's body.
+fn note<'d>(told: NoteOf, step: String, element: &'d Value, section: &str) -> Statement<'d> {
+    Statement {
+        kind: "note",
+        step,
+        element,
+        note: Some(told),
+        around: Around {
+            section: section.to_owned(),
+            entry: String::new(),
+            act: None,
+            first_of_entry: false,
+        },
+    }
+}
+
+/// Reads the sections and the header of a document, given its statements and its IDs.
 ///
-/// A section of the structured body with no `nullFlavor` whose kept text is not empty is a
-/// note. A section that holds a Note Activity and makes no note of its own carries its title
-/// nowhere, and the title is reported. What of a section's text reaches neither a note nor a
-/// record is reported at the section. An unstructured document's `nonXMLBody` is a note.
-///
-/// The document's own id, type and time are reported where no note carries them: an id unless
-/// an unstructured body's note is named by it or carries it as its master identifier, a type
-/// unless such a note reads its code, a time unless it is a time and some note is dated by it.
+/// An unstructured document's `nonXMLBody` is a note, and so is each section `read_section`
+/// makes one of. The document's own id, type and time are reported where no note carries
+/// them, as `report_ids`, `report_type` and `report_time` say.
 pub(crate) fn read<'d>(
     document: &'d Value,
     statements: &[Statement<'d>],
     codes: &CodeSystems,
+    anchors: &Anchors,
 ) -> Read<'d> {
-    let targets = Targets::of(document, statements);
+    let targets = Targets::of(statements, anchors);
     let mut read = Read {
         notes: Vec::new(),
         kept: HashMap::new(),
         beside: Vec::new(),
     };
-    let around = |section: &str| Around {
-        section: section.to_owned(),
-        entry: String::new(),
-        act: None,
-        first_of_entry: false,
-    };
     let mut bodies = Vec::new();
     for (outer_step, outer) in each(document, "component") {
         for (step, body) in each(outer, "nonXMLBody") {
-            bodies.push(Statement {
-                kind: "note",
-                step: format!("{outer_step}{step}"),
-                element: body,
-                around: around(""),
-            });
+            bodies.push(note(NoteOf::Body, format!("{outer_step}{step}"), body, ""));
         }
         for (step, section) in along(outer, &["structuredBody", "component", "section"]) {
             let step = format!("{outer_step}{step}");
-            let flavored = attribute(section, "@nullFlavor").is_some();
-            let named = targets.is_referenced(section);
-            let mut kept = Vec::new();
-            let mut lost = Vec::new();
-            for text in items(member(section, "text")) {
-                if flavored || named {
-                    words(text, &targets, &mut lost);
-                } else {
-                    kept.extend(kept_text(text, &targets));
-                    lost.extend(lost_words(text, &targets));
-                }
-            }
-            if !lost.is_empty() {
-                read.beside.push(Beside {
-                    gap: "narrative",
-                    at: step.clone(),
-                    holding: Some(lost.join("\n")),
-                });
-            }
-            let kept = kept.join("\n");
-            if kept.is_empty() {
-                let holds_note = statements
-                    .iter()
-                    .any(|statement| statement.kind == "note" && statement.around.section == step);
-                if let Some(title) = title_of(section).filter(|_| holds_note) {
-                    read.beside.push(Beside {
-                        gap: "sectionTitleNotCarried",
-                        at: format!("{step}/title/0"),
-                        holding: Some(title),
-                    });
-                }
-                continue;
-            }
-            read.kept.insert(step.clone(), kept);
-            read.notes.push(Statement {
-                kind: "note",
-                step: step.clone(),
-                element: section,
-                around: around(&step),
-            });
+            read_section(step, section, statements, &targets, &mut read);
         }
     }
-
     let body_id = bodies
         .first()
         .and_then(|body| crate::entry::id_of(body, document));
     let unstructured = !bodies.is_empty();
+    report_ids(document, unstructured, body_id.as_ref(), &mut read.beside);
+    report_type(document, unstructured, codes, &mut read.beside);
+    let dated = unstructured || !read.notes.is_empty();
+    report_time(document, dated, &mut read.beside);
+    read.notes.extend(bodies);
+    read
+}
+
+/// Reads one section of the structured body.
+///
+/// A section with no `nullFlavor` whose kept text is not empty is a note. A section that holds
+/// a Note Activity and makes no note of its own carries its title nowhere, and the title is
+/// reported. What of a section's text reaches neither a note nor a record is reported at the
+/// section.
+fn read_section<'d>(
+    step: String,
+    section: &'d Value,
+    statements: &[Statement<'d>],
+    targets: &Targets<'d, '_>,
+    read: &mut Read<'d>,
+) {
+    let flavored = attribute(section, "@nullFlavor").is_some();
+    let named = targets.is_referenced(section);
+    let mut kept = Vec::new();
+    let mut lost = Vec::new();
+    for text in items(member(section, "text")) {
+        if flavored || named {
+            words(text, targets, &mut lost);
+        } else {
+            kept.extend(kept_text(text, targets));
+            lost.extend(lost_words(text, targets));
+        }
+    }
+    if !lost.is_empty() {
+        read.beside.push(Beside {
+            gap: "narrative",
+            at: step.clone(),
+            holding: Some(lost.join("\n")),
+        });
+    }
+    let kept = kept.join("\n");
+    if kept.is_empty() {
+        let holds_note = statements
+            .iter()
+            .any(|statement| statement.kind == "note" && statement.around.section == step);
+        if let Some(title) = title_of(section).filter(|_| holds_note) {
+            read.beside.push(Beside {
+                gap: "sectionTitleNotCarried",
+                at: format!("{step}/title/0"),
+                holding: Some(title),
+            });
+        }
+        return;
+    }
+    read.kept.insert(step.clone(), kept);
+    read.notes
+        .push(note(NoteOf::Section, step.clone(), section, &step));
+}
+
+/// Reports each id of the document that no note carries: every id, unless an unstructured
+/// body's note is named by it or carries it as its master identifier.
+fn report_ids(
+    document: &Value,
+    unstructured: bool,
+    body_id: Option<&naming::Id>,
+    beside: &mut Vec<Beside>,
+) {
     for (step, id) in each(document, "id") {
         let flavor = attribute(id, "@nullFlavor");
         let root = attribute(id, "@root");
@@ -472,7 +470,7 @@ pub(crate) fn read<'d>(
         let stated = naming::identifier_of(id);
         let carried = unstructured
             && stated.as_ref().is_some_and(|stated| {
-                naming::as_identifier(stated).is_some() || body_id.as_ref() == Some(stated)
+                naming::as_identifier(stated).is_some() || body_id == Some(stated)
             });
         if carried {
             continue;
@@ -486,12 +484,22 @@ pub(crate) fn read<'d>(
             .or(written)
             .or(extension.map(str::to_owned))
             .or(attribute(id, "@assigningAuthorityName").map(str::to_owned));
-        read.beside.push(Beside {
+        beside.push(Beside {
             gap: "documentId",
             at: step,
             holding,
         });
     }
+}
+
+/// Reports each code of the document that no note carries: every code, unless the document
+/// is unstructured, whose body's note reads it, and the code is one that is read.
+fn report_type(
+    document: &Value,
+    unstructured: bool,
+    codes: &CodeSystems,
+    beside: &mut Vec<Beside>,
+) {
     for (step, code) in each(document, "code") {
         let stated = attribute(code, "@code");
         let is_read = stated.is_some_and(|stated| !stated.trim_matches(SPACE).is_empty())
@@ -519,24 +527,26 @@ pub(crate) fn read<'d>(
                     .find_map(|reference| attribute(reference, "@value"))
                     .map(str::to_owned)
             });
-        read.beside.push(Beside {
+        beside.push(Beside {
             gap: "documentType",
             at: step,
             holding,
         });
     }
-    let dated = unstructured || !read.notes.is_empty();
+}
+
+/// Reports each time of the document that no note carries: every time, unless it is a time
+/// and some note is `dated` by it.
+fn report_time(document: &Value, dated: bool, beside: &mut Vec<Beside>) {
     for (step, time) in each(document, "effectiveTime") {
         let value = attribute(time, "@value");
         if dated && value.is_some_and(|value| read_time(value).is_some()) {
             continue;
         }
-        read.beside.push(Beside {
+        beside.push(Beside {
             gap: "documentTime",
             at: step,
             holding: value.or(attribute(time, "@nullFlavor")).map(str::to_owned),
         });
     }
-    read.notes.extend(bodies);
-    read
 }

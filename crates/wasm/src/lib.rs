@@ -64,9 +64,8 @@ impl Ccda {
     /// The files of the adapter's repository it is made from: each a path, or a folder, ending
     /// `/`, for every file in it.
     pub fn files() -> Vec<String> {
-        std::iter::once("tables/")
+        std::iter::once("tables/".to_owned())
             .chain(cascade_adapter_ccda::vocabulary_files())
-            .map(str::to_owned)
             .collect()
     }
 

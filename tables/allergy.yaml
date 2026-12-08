@@ -9,8 +9,8 @@ rows:
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:allergenName, rule: allergen-name }
   - { predicate: cascade:allergenCode, rule: allergen-codes }
-  - { predicate: cascade:allergyType, rule: allergy-kind, with: { map: allergy-types } }
-  - { predicate: cascade:allergyCategory, rule: allergy-kind, with: { map: allergy-categories } }
+  - { predicate: cascade:allergyType, rule: allergy-kind, with: { map: allergy-intolerance-types } }
+  - { predicate: cascade:allergyCategory, rule: allergy-kind, with: { map: allergy-intolerance-categories } }
   - { rule: allergy-kind-not-mapped, gap: ccda:allergyTypeNotMapped }
   - { predicate: cascade:clinicalStatus, rule: allergy-status }
   - { predicate: cascade:allergyCriticality, rule: observed, gap: ccda:criticalityNotMapped,

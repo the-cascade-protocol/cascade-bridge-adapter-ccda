@@ -8,9 +8,9 @@ use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
 
-const FROM_DOCUMENT: &str = "https://ns.cascadeprotocol.org/cascade#RecordFromDocumentNamingRule";
-const FROM_CCDA: &str = "https://ns.cascadeprotocol.org/cascade#RecordFromCcdaNamingRule";
-const WITHOUT_ID: &str = "https://ns.cascadeprotocol.org/cascade#RecordFromCcdaWithoutIdNamingRule";
+const FROM_DOCUMENT: &str = cascade!("RecordFromDocumentNamingRule");
+const FROM_CCDA: &str = cascade!("RecordFromCcdaNamingRule");
+const WITHOUT_ID: &str = cascade!("RecordFromCcdaWithoutIdNamingRule");
 const NPI_OID: &str = "2.16.840.1.113883.4.6";
 const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
 const ANY_URI: &str = "urn:ietf:rfc:3986";
@@ -144,7 +144,22 @@ pub(crate) struct Told<'a> {
     pub(crate) members: Option<&'a str>,
 }
 
-/// Names a statement.
+/// What a patient or a statement is named from.
+pub(crate) struct Naming<'a> {
+    /// The document's name, and where the patient or statement stands in it.
+    pub(crate) document: &'a str,
+    pub(crate) selector: &'a str,
+    /// The custodian's scope, and the patient's.
+    pub(crate) custodian: Option<&'a Id>,
+    pub(crate) patient: Option<&'a Id>,
+    pub(crate) id: Option<&'a Id>,
+    /// Whether the id is another's of the document with other content.
+    pub(crate) repeated: bool,
+    /// What tells a statement with no id from the others. A patient has none.
+    pub(crate) told: Option<&'a Told<'a>>,
+}
+
+/// Names a patient or a statement.
 ///
 /// In the custodian's and the patient's scope, a statement with an id is named by the two scopes
 /// and its id (RecordFromCcdaNamingRule), and its address is its id: `urn:hl7ii:` with its root
@@ -153,23 +168,21 @@ pub(crate) struct Told<'a> {
 /// holds (RecordFromCcdaWithoutIdNamingRule), and has no address.
 ///
 /// Where the document states no custodian's scope or no patient's, where the id is `repeated`,
-/// another statement's of the document with other content, or where a statement with no id is
-/// told by nothing, it is named by the document and `selector`, where it stands
-/// (RecordFromDocumentNamingRule), and has no address.
-pub(crate) fn named(
-    document: &str,
-    selector: &str,
-    custodian: Option<&Id>,
-    patient: Option<&Id>,
-    id: Option<&Id>,
-    repeated: bool,
-    told: Option<&Told>,
-) -> Named {
+/// or where a statement with no id is told by nothing, it is named by the document and its
+/// selector (RecordFromDocumentNamingRule), and has no address.
+pub(crate) fn named(of: &Naming) -> Named {
+    let Naming {
+        document,
+        selector,
+        id,
+        told,
+        ..
+    } = *of;
     let from_document = || Named {
         name: record_name(FROM_DOCUMENT, &[document, selector]),
         address: None,
     };
-    let (Some(custodian), Some(patient), false) = (custodian, patient, repeated) else {
+    let (Some(custodian), Some(patient), false) = (of.custodian, of.patient, of.repeated) else {
         return from_document();
     };
     let scopes = [

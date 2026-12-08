@@ -3,7 +3,7 @@
 
 use crate::absent::write_absent;
 use crate::coded::{code_key, read, system_key, system_read, Read};
-use crate::entry::{along, said, Statements};
+use crate::entry::{along, descendants, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::referenced;
 use crate::time::{read_time, write_time};
@@ -179,21 +179,6 @@ impl ReferencesReadingNothing {
 
 impl Rule for ReferencesReadingNothing {
     fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        fn walk<'v>(name: &str, element: &'v Value, written: &mut Vec<&'v str>) {
-            let Some(inside) = element.as_object() else {
-                return;
-            };
-            if name == "reference" {
-                written.extend(attribute(element, "@value"));
-            }
-            for (member, value) in inside {
-                if !member.starts_with(['@', '#']) {
-                    for child in items(Some(value)) {
-                        walk(member, child, written);
-                    }
-                }
-            }
-        }
         let around = ctx
             .index
             .kept::<Statements>()
@@ -206,8 +191,11 @@ impl Rule for ReferencesReadingNothing {
         let Some(entry) = ctx.record.envelope.pointer(&around.entry) else {
             return;
         };
-        let mut written = Vec::new();
-        walk("entry", entry, &mut written);
+        let mut written: Vec<&str> = descendants("entry", entry)
+            .into_iter()
+            .filter(|(name, _)| *name == "reference")
+            .filter_map(|(_, reference)| attribute(reference, "@value"))
+            .collect();
         written.sort_unstable();
         written.dedup();
         for reference in written {
