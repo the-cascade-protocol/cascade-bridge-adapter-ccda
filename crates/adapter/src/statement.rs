@@ -335,16 +335,19 @@ fn kept(path: String) -> &'static str {
 /// **coded-name.** What a coded thing is called. The row's path gives the things that hold a
 /// code, the statement itself where the row names no path. The row's `code` names the coded
 /// element of each, `code` where the row names none, and the row's `name` an element of each
-/// that names it in words, where the source has one.
+/// that names it in words, where the source has one. The row's `last` names an element of a
+/// code that states the code another way, a `translation`, where what that is called is a name
+/// too.
 ///
 /// It is read in this order: the passage of the narrative the first `originalText` of a code
 /// that reads one references, on one line; the first text written in a code's `originalText`;
 /// the first text written in a `name`; the first `displayName` of a code; the first
-/// `displayName` of a code's translations.
+/// `displayName` of a code's `last`.
 struct CodedName {
     predicate: String,
     code: String,
     name: Option<String>,
+    last: Option<String>,
     reads: Vec<&'static str>,
 }
 
@@ -352,15 +355,20 @@ impl CodedName {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         let code = row.optional("code").unwrap_or_else(|| "code".to_owned());
         let name = row.optional("name");
+        let last = row.optional("last");
         let mut reads = vec![
             kept(format!("{code}/originalText")),
             kept(format!("{code}/@displayName")),
-            kept(format!("{code}/translation/@displayName")),
         ];
         reads.extend(name.clone().map(kept));
+        reads.extend(
+            last.iter()
+                .map(|last| kept(format!("{code}/{last}/@displayName"))),
+        );
         Ok(Box::new(CodedName {
             code,
             name,
+            last,
             reads,
             predicate: row.predicate()?,
         }))
@@ -396,8 +404,9 @@ impl Rule for CodedName {
             .or_else(named)
             .or_else(|| codes().find_map(display))
             .or_else(|| {
+                let last = self.last.as_deref()?;
                 codes()
-                    .flat_map(|code| items(member(code, "translation")))
+                    .flat_map(|code| items(member(code, last)))
                     .find_map(display)
             });
         if let Some(name) = name {

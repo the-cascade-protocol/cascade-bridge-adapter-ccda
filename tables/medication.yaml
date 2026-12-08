@@ -19,7 +19,7 @@ rows:
   - { path: "@moodCode", predicate: cascade:prescribedOrReported, rule: read-as,
       with: { values: "INT=prescribed EVN=reportedUse" } }
   - { path: consumable/manufacturedProduct/manufacturedMaterial, predicate: cascade:drugName, rule: coded-name,
-      together: true, with: { name: name } }
+      together: true, with: { name: name, last: translation } }
   - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:rxNormCode, rule: drug-codes,
       with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem },
       gaps: { ndc-not-normalised: ccda:ndcNotNormalised } }
