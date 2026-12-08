@@ -262,7 +262,6 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
 impl cascade_convert::Packaged for Ccda {
     const MEDIA_TYPE: &'static str = "application/cda+xml";
     const PROGRAM: &'static str = "cascade-ccda";
-    const TELLS_NOT_CARRIED: bool = true;
 
     fn files() -> Vec<String> {
         std::iter::once("tables/".to_owned())
