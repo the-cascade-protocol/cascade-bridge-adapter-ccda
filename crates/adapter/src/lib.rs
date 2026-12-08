@@ -36,7 +36,8 @@ pub const NAMESPACES: &Namespaces = &[
     ("http://www.w3.org/2001/XMLSchema-instance", "xsi"),
 ];
 
-const PREFIXES: [(&str, &str); 5] = [
+const PREFIXES: [(&str, &str); 6] = [
+    ("obo", "http://purl.obolibrary.org/obo/"),
     ("dct", "http://purl.org/dc/terms/"),
     ("foaf", "http://xmlns.com/foaf/0.1/"),
     ("org", "http://www.w3.org/ns/org#"),
@@ -54,7 +55,7 @@ pub(crate) const NULL_FLAVOR_CODES: &str = "null-flavor-codes";
 const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through: its name, its file and its scheme.
-const MAPS: [(&str, &str, &str); 14] = [
+const MAPS: [(&str, &str, &str); 15] = [
     (
         GENDERS,
         "vocab/ccda-administrative-genders.ttl",
@@ -115,6 +116,11 @@ const MAPS: [(&str, &str, &str); 14] = [
         "result-statuses",
         "vocab/ccda-result-statuses.ttl",
         "resultStatuses",
+    ),
+    (
+        "report-statuses",
+        "vocab/ccda-report-statuses.ttl",
+        "reportStatuses",
     ),
     (
         "immunization-statuses",
@@ -376,6 +382,7 @@ impl Adapter for Ccda {
         };
         let patient_scope = one_patient.and_then(|role| naming::identifier(role));
         let mut around = HashMap::new();
+        let mut record_of = HashMap::new();
         for (at, (statement, (key, members))) in statements.iter().zip(&told).enumerate() {
             let Some(table) = table(statement.kind) else {
                 continue;
@@ -397,6 +404,7 @@ impl Adapter for Ccda {
                 Some(&told),
             );
             around.insert(statement.step.clone(), statement.around.clone());
+            record_of.insert(statement.step.clone(), named.name.clone());
             how_named.insert(
                 statement.step.clone(),
                 entry::HowNamed {
@@ -421,6 +429,7 @@ impl Adapter for Ccda {
             patients: patients.len(),
             in_scope: custodian.is_some() && patient_scope.is_some(),
             named: how_named,
+            records: record_of,
         });
         index.keep(narrative::Anchors::of(root));
         let (organizations, said) = organization::found(root);

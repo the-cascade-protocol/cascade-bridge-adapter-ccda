@@ -1,0 +1,17 @@
+# A diagnostic report: a Result Organizer in a Results section. Its results are records of
+# their own.
+kind: DiagnosticReport
+from: { resourceType: report }
+becomes: cascade:DiagnosticReport
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: cascade:narrativeText, rule: narrative, with: { of: "sdtc:text" } }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { predicate: cascade:reportName, rule: first-attribute, with: { of: code, attribute: displayName } }
+  - { predicate: cascade:reportCode, rule: codes,
+      with: { of: code, other: cascade:reportCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
+  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:reportStatusNotMapped,
+      with: { map: report-statuses } }
+  - { predicate: cascade:reportEffectiveTime, rule: first-time, with: { of: value low, also: high } }
+  - { predicate: "obo:RO_0002351", rule: members, with: { of: component observation } }

@@ -25,6 +25,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "workflow-status" => WorkflowStatus::make,
         "first-attribute" => FirstAttribute::make,
         "first-said" => FirstSaid::make,
+        "members" => Members::make,
         "first-code-in" => FirstCodeIn::make,
         "codes-in" => FirstCodeIn::make_every,
         "first-amount" => FirstAmount::make,
@@ -551,6 +552,35 @@ impl Rule for FirstAttribute {
             .find_map(|(_, element)| attribute(element, &self.attribute));
         if let Some(first) = first {
             out.write(&self.predicate, term::text(first));
+        }
+    }
+}
+
+/// **members.** The record of each statement at the row's `of` that is a record.
+struct Members {
+    predicate: String,
+    of: Vec<String>,
+}
+
+impl Members {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Members {
+            of: path(row, ""),
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for Members {
+    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(statements) = ctx.index.kept::<Statements>() else {
+            return;
+        };
+        for (step, _) in along(statement, &self.of) {
+            let step = format!("{}{step}", ctx.record.step);
+            if let Some(record) = statements.records.get(&step) {
+                out.write(&self.predicate, term::iri(record.as_str()));
+            }
         }
     }
 }

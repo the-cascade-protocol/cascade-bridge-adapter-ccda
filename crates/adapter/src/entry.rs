@@ -77,6 +77,8 @@ pub(crate) struct Statements {
     pub(crate) in_scope: bool,
     /// How each patient and statement was named, by its step.
     pub(crate) named: HashMap<String, HowNamed>,
+    /// The record of each statement, by its step.
+    pub(crate) records: HashMap<String, String>,
 }
 
 /// Whether an element states a template.
@@ -128,8 +130,9 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
 /// in an entry of a Medications section, in a mood a medication can be listed in, `INT` or
 /// `EVN`, and not negated: a medication not taken is no entry on a list of what a person takes.
 ///
-/// A result is an observation with the Result Observation template in a `component` of an
-/// `organizer` with the Result Organizer template, directly in an entry of a Results section.
+/// A report is an `organizer` with the Result Organizer template directly in an entry of a
+/// Results section, and a result an observation with the Result Observation template in a
+/// `component` of it.
 pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
     let mut found = Vec::new();
     for (outer_step, outer) in each(document, "component") {
@@ -146,6 +149,20 @@ pub(crate) fn found(document: &Value) -> Vec<Statement<'_>> {
                             if !results || !has_template(organizer, RESULT_ORGANIZER) {
                                 continue;
                             }
+                            let first_of_entry = !found
+                                .iter()
+                                .any(|other: &Statement| other.around.entry == entry_step);
+                            found.push(Statement {
+                                kind: "report",
+                                step: format!("{entry_step}{organizer_step}"),
+                                element: organizer,
+                                around: Around {
+                                    section: section_step.clone(),
+                                    entry: entry_step.clone(),
+                                    act: None,
+                                    first_of_entry,
+                                },
+                            });
                             for (step, observation) in
                                 along(organizer, &["component", "observation"])
                             {
@@ -340,7 +357,8 @@ fn times_and_status(statement: &Value, fields: &mut Vec<String>) {
 /// For a procedure, also its code's code, code system and original text, and its negationInd.
 /// For an immunization, the same of the code of what was given, and its lot number. For a
 /// medication, also its mood, its drug's code and code system, and the drug's name. For a
-/// result, also its code and code system, and each value's value, unit, code and text.
+/// result, also its code and code system, and each value's value, unit, code and text. For a
+/// report, also its code and code system, its translations', and each time an author states.
 /// For an allergy, also its allergen's code, code system and name, its value's code, and the
 /// value of its Allergy Status Observation.
 pub(crate) fn key(statement: &Statement) -> Option<String> {
@@ -395,6 +413,32 @@ pub(crate) fn key(statement: &Statement) -> Option<String> {
         let name = [MATERIAL_CODE[0], MATERIAL_CODE[1], MATERIAL_CODE[2], "name"];
         for (_, name) in along(element, &name) {
             fields.extend(said(name).map(|text| format!("drugName={text}")));
+        }
+        return fingerprint(fields);
+    }
+    if statement.kind == "report" {
+        for code in items(member(element, "code")) {
+            for (name, attribute_name) in [("code", "@code"), ("codeSystem", "@codeSystem")] {
+                if let Some(held) = attribute(code, attribute_name) {
+                    fields.push(format!("{name}={held}"));
+                }
+            }
+            for translation in items(member(code, "translation")) {
+                let named = [
+                    ("translationCode", "@code"),
+                    ("translationCodeSystem", "@codeSystem"),
+                ];
+                for (name, attribute_name) in named {
+                    if let Some(held) = attribute(translation, attribute_name) {
+                        fields.push(format!("{name}={held}"));
+                    }
+                }
+            }
+        }
+        for (_, time) in along(element, &["author", "time"]) {
+            if let Some(value) = attribute(time, "@value") {
+                fields.push(format!("authorTime={value}"));
+            }
         }
         return fingerprint(fields);
     }
