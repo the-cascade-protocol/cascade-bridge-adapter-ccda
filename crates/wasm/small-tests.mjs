@@ -90,7 +90,7 @@ function run(document, envelope, facts) {
   const get = (id) => made.get(id) ?? {};
   const arrivals = [...made.values()].filter((node) => node["bridge:arrivedAs"]);
   const placeOf = (node) => get(node["oa:hasSelector"]?.[0])["rdf:value"]?.[0];
-  return { conversion, get, arrivals, placeOf };
+  return { conversion, get, arrivals, placeOf, detected: adapter.accepts(bytes) };
 }
 
 const STEP = /\*\[local-name\(\)='([^']*)' and namespace-uri\(\)='([^']*)'\]/g;
@@ -117,7 +117,7 @@ function plain(place) {
 // - `document`: `{ attributedTo, associations }`, what the document says of who wrote it.
 // `facts` is a path in the adapter.
 export function convert(document, { at = "", envelope, facts } = {}) {
-  const { conversion, get, arrivals, placeOf } = run(document, envelope, facts);
+  const { conversion, get, arrivals, placeOf, detected } = run(document, envelope, facts);
   const here = arrivals.filter((node) => isAt(placeOf(node), at));
   const places = () => arrivals.map((node) => JSON.stringify(plain(placeOf(node)))).join(", ") || "none";
   if (here.length === 0) {
@@ -141,7 +141,7 @@ export function convert(document, { at = "", envelope, facts } = {}) {
     absent,
     notes: notesAt(conversion, placeOf(arrival)),
     node,
-    detected: true,
+    detected,
     document: documentOf(get, arrival),
   };
 }

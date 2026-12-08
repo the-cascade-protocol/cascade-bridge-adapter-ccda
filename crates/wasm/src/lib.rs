@@ -3,7 +3,7 @@
 #[cfg(target_arch = "wasm32")]
 mod allocator;
 
-use cascade_convert::{accepts, convert, Supplied};
+use cascade_convert::{accepts, convert_asking, Asked, Supplied};
 use js_sys::{Array, Map, Object, Reflect, Uint8Array};
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
@@ -70,6 +70,14 @@ impl Ccda {
             .collect()
     }
 
+    /// The files a caller also gives the adapter to have a document checked against the
+    /// schema of its format: a folder, for every `.xsd` file in it and its folders. An adapter
+    /// made without them converts as well, and checks nothing.
+    #[wasm_bindgen(js_name = schemaFiles)]
+    pub fn schema_files() -> Vec<String> {
+        vec![cascade_adapter_ccda::SCHEMA_FILES.to_owned()]
+    }
+
     /// Makes the adapter from its files, each file's text under its name.
     #[wasm_bindgen(constructor)]
     pub fn new(files: Files) -> Result<Ccda, JsError> {
@@ -103,6 +111,9 @@ impl Ccda {
 
     /// Converts one document. `facts` is what the caller says of it beside its octets, as Turtle
     /// about `bridge:thisDocument` and `bridge:thisImport`, read against `facts_iri`.
+    /// `not_carried` stands where every adapter's `convert` has it; this adapter does not answer
+    /// it yet. `source_schema` asks for the rules of the format's schema that the document
+    /// breaks, as findings.
     ///
     /// A failure is thrown as an `Error` named `BridgeError` whose `kind` is `document` where
     /// the adapter does not read the document, and `facts` otherwise.
@@ -111,12 +122,18 @@ impl Ccda {
         document: &[u8],
         facts: Option<String>,
         facts_iri: Option<String>,
+        _not_carried: Option<bool>,
+        source_schema: Option<bool>,
     ) -> Result<Conversion, JsValue> {
         let supplied = facts.as_deref().map(|turtle| Supplied {
             iri: facts_iri.as_deref().unwrap_or("urn:cascade:facts"),
             turtle,
         });
-        let converted = convert(document, &self.0, supplied).map_err(|why| {
+        let asked = Asked {
+            source_schema: source_schema.unwrap_or(false),
+            ..Asked::default()
+        };
+        let converted = convert_asking(document, &self.0, supplied, asked).map_err(|why| {
             let error = js_sys::Error::new(&why);
             error.set_name("BridgeError");
             let kind = if accepts(document, &self.0) {

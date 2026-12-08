@@ -84,10 +84,6 @@ test("a document's effectiveTime that states no value is reported with none", ()
 
 // Beyond the list:
 
-test("a document without the US Realm Header template is converted all the same", () => {
-  assert.equal(converted(change(source, `${DOCUMENT}/templateId/@root`, "1.2.3")).record.id, record.id);
-});
-
 test("a setId inside an entry is not read: the entry is named by its id", () => {
   const set = add(source, at, `<setId root="${ENTRY_SCOPE}" extension="set-1"/>`);
   assert.equal(converted(set).record.id, record.id);
@@ -120,6 +116,6 @@ test("a document whose header claims the US Realm Header is detected as a C-CDA"
   assert.equal(converted(source).detected, true);
 });
 
-test("a CDA whose header does not claim the US Realm Header is not detected, though it is converted", () => {
-  assert.equal(converted(change(source, `${DOCUMENT}/templateId/@root`, "1.2.3")).detected, false);
+test("a CDA whose header does not claim the US Realm Header is not read", () => {
+  assert.throws(() => converted(change(source, `${DOCUMENT}/templateId/@root`, "1.2.3")), /does not read this document/);
 });

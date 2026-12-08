@@ -22,14 +22,16 @@ mod section;
 mod statement;
 
 use cascade_convert::rules::{items, member};
+use cascade_convert::schema::{Xsd, RULE_BROKEN};
 use cascade_convert::xml::{xpath, Namespaces};
 use cascade_convert::{
-    exact_matches, labels, matched_notations, notations, Adapter, CodeSystems, Index, Record,
-    Release, Source, Table,
+    exact_matches, labels, matched_notations, notations, Adapter, CodeSystems, Finding, Index,
+    Record, Release, Source, Table,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+use std::sync::OnceLock;
 
 /// The namespaces of a C-CDA document's names. A name of HL7 v3 is written bare.
 pub const NAMESPACES: &Namespaces = &[
@@ -150,6 +152,13 @@ pub fn vocabulary_files() -> Vec<&'static str> {
     files
 }
 const DOCUMENT: &str = "ClinicalDocument";
+/// The template a C-CDA's header claims, whatever its extension: the US Realm Header.
+const US_REALM_HEADER: &str = "2.16.840.1.113883.10.20.22.1.1";
+/// The folder of HL7's XML Schema for CDA with the SDTC extensions, and the file of it the
+/// others are included from. The adapter converts without them; they are read only for a
+/// caller who asks for a document to be checked against the schema.
+pub const SCHEMA_FILES: &str = "schema/";
+const SCHEMA: &str = "schema/infrastructure/cda/CDA_SDTC.xsd";
 /// Where the document element stands: every record's selector.
 const SELECTOR: &str = "/ClinicalDocument/0";
 
@@ -158,7 +167,13 @@ pub struct Ccda {
     codes: CodeSystems,
     /// The table of each kind of statement, by the name of its element.
     kinds: HashMap<String, usize>,
+    /// The source schema's files where the adapter was given them, and the schema read from
+    /// them, the first time a document is checked.
+    schema: Option<Schema>,
 }
+
+/// The source schema's files, and the schema read from them.
+type Schema = (BTreeMap<String, String>, OnceLock<Result<Xsd, String>>);
 
 /// A rule by its name: one of the adapter's own, else a shared one.
 pub fn rule(name: &str) -> Option<cascade_convert::Make> {
@@ -175,8 +190,8 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
 }
 
 impl Ccda {
-    /// Reads the adapter from its folder: the tables in `tables/`, and the vocabulary files they
-    /// are read with.
+    /// Reads the adapter from its folder: the tables in `tables/`, the vocabulary files they
+    /// are read with, and the source schema's files where the folder has them.
     pub fn load(folder: &Path) -> Result<Self, String> {
         let mut files = BTreeMap::new();
         let mut read = |name: String| {
@@ -197,17 +212,39 @@ impl Ccda {
                 read(format!("tables/{name}"))?;
             }
         }
+        let mut folders = vec![SCHEMA_FILES.trim_end_matches('/').to_owned()];
+        while let Some(inside) = folders.pop() {
+            let Ok(listed) = std::fs::read_dir(folder.join(&inside)) else {
+                continue;
+            };
+            for entry in listed.filter_map(Result::ok) {
+                let Ok(name) = entry.file_name().into_string() else {
+                    continue;
+                };
+                if entry.path().is_dir() {
+                    folders.push(format!("{inside}/{name}"));
+                } else if name.ends_with(".xsd") {
+                    read(format!("{inside}/{name}"))?;
+                }
+            }
+        }
         Self::from_files(&files)
     }
 
     /// Makes the adapter from its files, each under its path from the adapter's folder:
-    /// each of `vocabulary_files`, and one `tables/<kind>.yaml` per kind of record.
+    /// each of `vocabulary_files`, and one `tables/<kind>.yaml` per kind of record. The `.xsd`
+    /// files under `schema/` may be among them, or not.
     pub fn from_files(files: &BTreeMap<String, String>) -> Result<Self, String> {
         let read = |name: &str| {
             files
                 .get(name)
                 .ok_or_else(|| format!("the adapter has no {name}"))
         };
+        let schema: BTreeMap<String, String> = files
+            .iter()
+            .filter(|(name, _)| name.starts_with(SCHEMA_FILES) && name.ends_with(".xsd"))
+            .map(|(name, text)| (name.clone(), text.clone()))
+            .collect();
         let mut codes = CodeSystems::from_turtle(
             read(CODE_SYSTEMS)?,
             &format!("{GAPS}codeSystems"),
@@ -250,13 +287,48 @@ impl Ccda {
             tables,
             codes,
             kinds,
+            schema: schema
+                .contains_key(SCHEMA)
+                .then(|| (schema, OnceLock::new())),
         })
     }
 }
 
 impl Adapter for Ccda {
+    /// A C-CDA is a CDA whose header claims the US Realm Header. Any other CDA, Apple's
+    /// `export_cda.xml` among them, is not one, and is not read.
     fn accepts(&self, document: &Value) -> bool {
-        member(document, DOCUMENT).is_some()
+        items(member(document, DOCUMENT))
+            .iter()
+            .any(|document| entry::has_template(document, US_REALM_HEADER))
+    }
+
+    /// The whole document is held to the schema; what it breaks is at the element that breaks
+    /// it, in the words of the library that checked it.
+    fn broken_schema_rules(
+        &self,
+        bytes: &[u8],
+        _: &Value,
+        _: &[Record],
+    ) -> Result<Vec<Finding>, String> {
+        let (files, read) = self
+            .schema
+            .as_ref()
+            .ok_or_else(|| format!("the adapter was made without {SCHEMA}"))?;
+        let broken = read
+            .get_or_init(|| Xsd::read(files, SCHEMA))
+            .as_ref()
+            .map_err(Clone::clone)?
+            .broken(bytes, NAMESPACES)?;
+        Ok(broken
+            .into_iter()
+            .map(|broken| Finding {
+                gap: RULE_BROKEN.to_owned(),
+                record: SELECTOR.to_owned(),
+                at: broken.at,
+                value: Some(cascade_convert::term::text(broken.message)),
+            })
+            .collect())
     }
 
     fn xml(&self) -> Option<&'static Namespaces> {
