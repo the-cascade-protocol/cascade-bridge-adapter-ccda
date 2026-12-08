@@ -1,4 +1,4 @@
-// What the adapter's small tests in tests/ call, on the module crates/wasm/build.sh builds into dist/:
+// What the adapter's small tests in tests/ call, on the module `sh adapter.sh build` builds into dist/:
 // `convert` runs the adapter over one document and gives back what it made as plain objects;
 // `change` copies a document with one place set or removed, and `add` with a fragment put in.
 import { readFileSync, readdirSync } from "node:fs";
