@@ -231,6 +231,42 @@ fn is_repeated(stated: &[Stated], at: usize) -> bool {
         })
 }
 
+/// What an element around a record states that is read: the templates a statement is found by,
+/// and the status and the code of an act, which the rules of a status read.
+const READ_AROUND: [&str; 3] = ["templateId", "statusCode", "code"];
+
+/// Calls `found` with what stands around the records of an entry and is in none: of the entry
+/// and of each element in it that holds a record, each attribute, and each child that is no
+/// record, holds none and is not read. A place is called by its names from the entry:
+/// `entry/encounter`, `entry/act/effectiveTime`.
+fn around_records(
+    element: &Value,
+    step: &str,
+    names: &str,
+    records: &HashMap<String, String>,
+    found: &mut dyn FnMut(&str, &str),
+) {
+    for (name, held) in element.as_object().into_iter().flatten() {
+        let called = format!("{names}/{name}");
+        let Some(children) = held.as_array() else {
+            found(&called, &format!("{SELECTOR}{step}/{name}"));
+            continue;
+        };
+        for (at, child) in children.iter().enumerate() {
+            let child_step = format!("{step}/{name}/{at}");
+            let below = format!("{child_step}/");
+            if records.contains_key(&child_step) {
+                continue;
+            }
+            if records.keys().any(|record| record.starts_with(&below)) {
+                around_records(child, &child_step, &called, records, found);
+            } else if !READ_AROUND.contains(&name.as_str()) {
+                found(&called, &format!("{SELECTOR}{child_step}"));
+            }
+        }
+    }
+}
+
 pub struct Ccda {
     tables: Vec<Table>,
     codes: CodeSystems,
@@ -398,8 +434,8 @@ impl Adapter for Ccda {
     /// Beside the records, what a document holds that nothing carries is: each child of the
     /// document element that the adapter reads nothing of, called `ClinicalDocument/<name>`;
     /// each place `beside-records` reports, called by its names from the document element, a
-    /// section's lost narrative as its `text`; and each statement of a section's entry that is
-    /// no record and holds none, called `entry/<name>`.
+    /// section's lost narrative as its `text`; and what stands around the records of a section's
+    /// entry, as `around_records` finds it.
     fn left_beside_records(
         &self,
         document: &Value,
@@ -446,19 +482,7 @@ impl Adapter for Ccda {
             "entry",
         ];
         for (entry_step, entry) in entry::along(root, &sections) {
-            for (name, held) in entry.as_object().into_iter().flatten() {
-                for at in 0..held.as_array().map_or(0, Vec::len) {
-                    let step = format!("{entry_step}/{name}/{at}");
-                    let holds = |record: &String| {
-                        record
-                            .strip_prefix(step.as_str())
-                            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-                    };
-                    if !said.records.keys().any(holds) {
-                        found(&format!("entry/{name}"), &format!("{SELECTOR}{step}"));
-                    }
-                }
-            }
+            around_records(entry, &entry_step, "entry", &said.records, found);
         }
     }
 

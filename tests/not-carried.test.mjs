@@ -21,7 +21,7 @@ test("an attribute no rule reads, of an element a rule reads another attribute o
   assert.deepEqual(withName["allergy/value/@codeSystemName"], { count: 1, first: `${at}/value/@codeSystemName` });
 });
 
-test("what a rule says it reads is not listed: value/@code, which allergy-kind reads", () => {
+test("what a rule says it reads is not listed: value/@code, which first-mapped reads", () => {
   assert.equal(left["allergy/value"], undefined);
   assert.equal(left["allergy/value/@code"], undefined);
 });
@@ -49,4 +49,23 @@ test("a statement of an entry that is no record and holds none is listed as entr
 
 test("a statement of an entry that holds a record is not listed: the act around the allergy", () => {
   assert.equal(left["entry/act"], undefined);
+});
+
+test("a member of an act around a record that nothing reads is listed by its names from the entry", () => {
+  const withPriority = notCarried(add(source, `${SECTION}/entry/act`, `<priorityCode code="R"/>`));
+  assert.deepEqual(withPriority["entry/act/priorityCode"], { count: 1, first: `${SECTION}/entry/act/priorityCode` });
+});
+
+test("an attribute of what holds a record is listed by its names from the entry", () => {
+  const typed = notCarried(change(source, `${SECTION}/entry/act/entryRelationship/@contextConductionInd`, "true"));
+  assert.deepEqual(typed["entry/act/entryRelationship/@contextConductionInd"], {
+    count: 1,
+    first: `${SECTION}/entry/act/entryRelationship/@contextConductionInd`,
+  });
+});
+
+test("what is read of an act around a record is not listed: its templates, its status and its code", () => {
+  assert.equal(left["entry/act/templateId"], undefined);
+  assert.equal(left["entry/act/statusCode"], undefined);
+  assert.equal(left["entry/act/code"], undefined);
 });
