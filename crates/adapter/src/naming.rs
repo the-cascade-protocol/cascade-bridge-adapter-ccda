@@ -72,29 +72,44 @@ fn root_iri(root: &str) -> Option<String> {
     }
 }
 
+/// An id as the identifier HL7's CDA-to-FHIR mapping makes of it: its system, and its value.
+///
+/// A root and an extension give the extension, in the system the root's IRI names, an NPI's in
+/// FHIR's own for it. A root alone gives its IRI, in the system of any URI; the NPI's root alone
+/// names a system and no identifier. A root that is neither an OID nor a UUID gives none.
+pub(crate) fn as_identifier(id: &Id) -> Option<(String, String)> {
+    let iri = root_iri(&id.root);
+    if id.extension.is_empty() {
+        Some((ANY_URI.to_owned(), iri.filter(|_| id.root != NPI_OID)?))
+    } else if id.root == NPI_OID {
+        Some((NPI.to_owned(), id.extension.clone()))
+    } else {
+        Some((iri?, id.extension.clone()))
+    }
+}
+
+/// The identifiers an element's ids give, in the order it lists them.
+pub(crate) fn identifiers(element: &Value) -> impl Iterator<Item = (String, String)> + '_ {
+    ids(element).filter_map(|id| as_identifier(&id))
+}
+
+/// Of some identifiers, the one a record is named by: an NPI, else the least by system, then by
+/// value, so that ids listed in another order name one record.
+pub(crate) fn naming(
+    identifiers: impl Iterator<Item = (String, String)>,
+) -> Option<(String, String)> {
+    identifiers.min_by_key(|(system, value)| (system != NPI, system.clone(), value.clone()))
+}
+
 /// The custodian's scope: the id its organization's record is named by, as a root and an
-/// extension. Of the organization's ids, an NPI comes first, then the others by their system
-/// and value, so that ids listed in another order give one scope. A root alone is its own
-/// scope, with no extension. A custodian with no id of these forms states no scope.
+/// extension. A root alone is its own scope, with no extension. A custodian with no id that
+/// gives an identifier states no scope.
 pub(crate) fn custodian(document: &Value) -> Option<Id> {
     let organizations = items(member(document, "custodian"))
         .iter()
         .flat_map(|custodian| items(member(custodian, "assignedCustodian")))
         .flat_map(|assigned| items(member(assigned, "representedCustodianOrganization")));
-    let (_, system, value) = organizations
-        .flat_map(ids)
-        .filter_map(|id| {
-            let iri = root_iri(&id.root);
-            let (system, value) = if id.extension.is_empty() {
-                (ANY_URI.to_owned(), iri.filter(|_| id.root != NPI_OID)?)
-            } else if id.root == NPI_OID {
-                (NPI.to_owned(), id.extension)
-            } else {
-                (iri?, id.extension)
-            };
-            Some((system != NPI, system, value))
-        })
-        .min()?;
+    let (system, value) = naming(organizations.flat_map(identifiers))?;
     let (root, extension) = match system.as_str() {
         ANY_URI => (value, String::new()),
         NPI => (format!("urn:oid:{NPI_OID}"), value),

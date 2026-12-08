@@ -2,6 +2,7 @@
 //! and the rules C-CDA alone needs.
 
 mod naming;
+mod organization;
 mod patient;
 
 use cascade_convert::rules::{items, member};
@@ -20,8 +21,9 @@ pub const NAMESPACES: &Namespaces = &[
     ("http://www.w3.org/2001/XMLSchema-instance", "xsi"),
 ];
 
-const PREFIXES: [(&str, &str); 3] = [
+const PREFIXES: [(&str, &str); 4] = [
     ("foaf", "http://xmlns.com/foaf/0.1/"),
+    ("org", "http://www.w3.org/ns/org#"),
     ("cascade", "https://ns.cascadeprotocol.org/cascade#"),
     ("ccda", GAPS),
 ];
@@ -47,7 +49,9 @@ pub struct Ccda {
 
 /// A rule by its name: one of the adapter's own, else a shared one.
 pub fn rule(name: &str) -> Option<cascade_convert::Make> {
-    patient::named(name).or_else(|| cascade_convert::rules::shared(name))
+    patient::named(name)
+        .or_else(|| organization::named(name))
+        .or_else(|| cascade_convert::rules::shared(name))
 }
 
 impl Ccda {
@@ -122,8 +126,9 @@ impl Adapter for Ccda {
         Some(NAMESPACES)
     }
 
-    /// A record is each `patientRole` of a `recordTarget`. Its selector is the document element,
-    /// and it is named as `naming::named` says, a patient being in its own scope.
+    /// A record is each `patientRole` of a `recordTarget`, named as `naming::named` says, a
+    /// patient being in its own scope, and each organization `organization::found` finds. Every
+    /// record's selector is the document element.
     fn records<'d>(
         &self,
         document: &'d Value,
@@ -131,12 +136,11 @@ impl Adapter for Ccda {
         _: &mut BTreeMap<String, usize>,
     ) -> (Vec<Record<'d>>, Index<'d>) {
         let mut records = Vec::new();
-        let (Some(root), Some(&table)) = (
-            items(member(document, DOCUMENT)).first(),
-            self.kinds.get("patientRole"),
-        ) else {
-            return (records, Index::default());
+        let mut index = Index::default();
+        let Some(root) = items(member(document, DOCUMENT)).first() else {
+            return (records, index);
         };
+        let table = |kind: &str| self.kinds.get(kind).copied();
         let custodian = naming::custodian(root);
         let patients: Vec<(String, &Value)> = items(member(root, "recordTarget"))
             .iter()
@@ -150,7 +154,7 @@ impl Adapter for Ccda {
                     })
             })
             .collect();
-        for (step, role) in &patients {
+        for (step, role) in patients.iter().filter(|_| table("patientRole").is_some()) {
             let id = naming::identifier(role);
             let repeated = id.is_some()
                 && patients.iter().any(|(_, other)| {
@@ -166,7 +170,7 @@ impl Adapter for Ccda {
                 repeated,
             );
             records.push(Record {
-                table,
+                table: table("patientRole").expect("the patient's table"),
                 name: named.name,
                 selector: SELECTOR.to_owned(),
                 step: step.clone(),
@@ -176,7 +180,23 @@ impl Adapter for Ccda {
                 address: named.address,
             });
         }
-        (records, Index::default())
+        let (organizations, said) = organization::found(root);
+        if let Some(table) = table("organization") {
+            for organization in organizations {
+                records.push(Record {
+                    table,
+                    name: organization.name,
+                    selector: SELECTOR.to_owned(),
+                    place: format!("{SELECTOR}{}", organization.step),
+                    step: organization.step,
+                    envelope: root,
+                    resource: organization.element,
+                    address: None,
+                });
+            }
+        }
+        index.keep(said);
+        (records, index)
     }
 
     fn tables(&self) -> &[Table] {
