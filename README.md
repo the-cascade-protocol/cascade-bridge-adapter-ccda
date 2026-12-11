@@ -8,6 +8,8 @@ An adapter is tables and the rules its format alone needs, built with the conver
 [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs), into one WebAssembly module:
 [its crosswalk and what it drops](https://reference.cascadeprotocol.org/adapters/ccda/).
 
+[The Cascade hub](https://reference.cascadeprotocol.org/) says where to go for each thing, and lists every repository.
+
 ## The source format
 
 C-CDA R2.1 is HL7's, under its own licence. [`SOURCES.md`](SOURCES.md) names each file copied or transcribed from
