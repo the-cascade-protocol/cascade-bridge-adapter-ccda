@@ -18,6 +18,7 @@ const TIME = `${at}/effectiveTime`;
 const MATERIAL = `${at}/consumable/manufacturedProduct/manufacturedMaterial`;
 const CODE = `${MATERIAL}/code`;
 const SIG = `${at}/entryRelationship/substanceAdministration`;
+const INDICATION = `${at}/entryRelationship/observation`;
 
 // The places a test sets or removes, written once.
 const MOOD = `${at}/@moodCode`;
@@ -38,6 +39,8 @@ const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const SIG_TEXT = `${SIG}/text`;
 const SIG_TEMPLATE = `${SIG}/templateId/@root`;
+const INDICATION_TEMPLATE = `${INDICATION}/templateId/@root`;
+const REASON_SYSTEM = `${INDICATION}/value/@codeSystem`;
 
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const SNOMED = "2.16.840.1.113883.6.96";
@@ -154,6 +157,23 @@ test("MedicationFreeTextSig/text is dosageInstructionText: the narrative the tex
 
 test("MedicationFreeTextSig/text written in the element is dosageInstructionText as written", () => {
   assert.deepEqual(carried(SIG_TEXT, "Take daily", "cascade:dosageInstructionText"), ["Take daily"]);
+});
+
+test("Indication = 2.16.840.1.113883.10.20.22.4.19: only an observation with this template is a reason", () => {
+  assert.equal(carried(INDICATION_TEMPLATE, "1.2.3", "cascade:reasonCode"), undefined);
+});
+
+test("Indication/value/@code in SNOMED CT is a reasonCode", () => {
+  assert.ok(version["cascade:reasonCode"].includes("http://snomed.info/id/43878008"));
+});
+
+test("Indication/value/translation/@code in ICD-10-CM is a reasonCode", () => {
+  assert.ok(version["cascade:reasonCode"].includes(`${CODES}/icd10cm/J02.0`));
+});
+
+test("Indication/value/@codeSystem: a code in another system is reasonCodeInOtherSystem", () => {
+  const own = carried(REASON_SYSTEM, "2.16.840.1.113883.19.5.99999.8", "cascade:reasonCodeInOtherSystem");
+  assert.deepEqual(own, ["43878008^^urn:oid:2.16.840.1.113883.19.5.99999.8"]);
 });
 
 test("MedicationInformation/manufacturedMaterial/code/originalText is drugName: the narrative it references", () => {

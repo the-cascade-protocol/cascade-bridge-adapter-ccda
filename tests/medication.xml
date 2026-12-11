@@ -83,6 +83,17 @@
                   </consumable>
                 </substanceAdministration>
               </entryRelationship>
+              <entryRelationship typeCode="RSON">
+                <observation classCode="OBS" moodCode="EVN">
+                  <templateId root="2.16.840.1.113883.10.20.22.4.19" extension="2014-06-09"/>
+                  <id root="2.16.840.1.113883.19.5.99999.6" extension="problem-1"/>
+                  <code code="404684003" codeSystem="2.16.840.1.113883.6.96" displayName="Clinical finding"/>
+                  <statusCode code="completed"/>
+                  <value xsi:type="CD" code="43878008" codeSystem="2.16.840.1.113883.6.96" displayName="Streptococcal sore throat">
+                    <translation code="J02.0" codeSystem="2.16.840.1.113883.6.90" displayName="Streptococcal pharyngitis"/>
+                  </value>
+                </observation>
+              </entryRelationship>
             </substanceAdministration>
           </entry>
         </section>

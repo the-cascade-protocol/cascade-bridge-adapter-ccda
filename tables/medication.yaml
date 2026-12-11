@@ -26,6 +26,9 @@ rows:
   # How it is to be taken, in the source's words: the text of a Medication Free Text Sig.
   - { path: "entryRelationship/substanceAdministration[templateId/@root=2.16.840.1.113883.10.20.22.4.147]/text[]",
       predicate: cascade:dosageInstructionText, rule: first-passage, together: true }
+  # What it was given for: the value of an Indication, a problem's code and its translations.
+  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.19]/value[]",
+      predicate: cascade:reasonCode, rule: codes, with: { other: cascade:reasonCodeInOtherSystem } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
       with: { map: medication-statuses } }
   - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time, with: { of: low value } }
