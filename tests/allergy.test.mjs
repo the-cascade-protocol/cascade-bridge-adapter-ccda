@@ -733,6 +733,21 @@ test("SeverityObservation/value/@code of the most severe of two reactions is all
   assert.deepEqual(twoReactions.version["cascade:allergySeverity"], ["severe"]);
 });
 
+test("SeverityObservation/value/@code of a reaction that is not the one carried is reported at its code", () => {
+  const milder = converted(SEVERITY_VALUE, "255604002");
+  assert.deepEqual(milder.version["cascade:allergySeverity"], ["moderate"]);
+  assert.deepEqual(milder.notes[SEVERITY_NOTE], { "ccda:severityNotCarried": "255604002" });
+  const reactionWorse = convert(change(change(source, SEVERITY_VALUE, "255604002"), REACTION_SEVERITY, "24484000"), { at });
+  assert.deepEqual(reactionWorse.version["cascade:allergySeverity"], ["severe"]);
+  assert.deepEqual(reactionWorse.notes[SEVERITY_NOTE], { "ccda:severityNotCarried": "255604002" });
+});
+
+test("SeverityObservation/value/@code held back by one the concept map does not hold is reported, not dropped silently", () => {
+  const held = converted(SEVERITY_VALUE, "1");
+  assert.equal(held.version["cascade:allergySeverity"], undefined);
+  assert.deepEqual(held.notes[REACTION_SEVERITY_NOTE], { "ccda:severityNotCarried": "6736007" });
+});
+
 test(
   "SeverityObservation/value/@code that the concept map does not hold is reported, and no lesser one is carried",
   () => {

@@ -450,8 +450,22 @@ test("a second value of a result is reported, not carried", () => {
   assert.deepEqual(twice.notes[""]["ccda:onlyFirstCarried"], "value");
 });
 
-test("a reference range of a result beside the one interpreted N is reported, not carried", () => {
-  assert.deepEqual(convert(secondNormal, { at }).notes[""]["ccda:referenceRangeNotCarried"], "referenceRange");
+test("a reference range of a result beside the one interpreted N is reported with its text and bounds, not carried", () => {
+  const held = [].concat(convert(secondNormal, { at }).notes[""]["ccda:referenceRangeNotCarried"]);
+  assert.ok(held.includes("3.5") && held.includes("5.1"), `the bounds of the range not carried: ${held}`);
+  assert.ok(held.length > 2, `the text of the range not carried: ${held}`);
+});
+
+test("a lone reference range interpreted other than N is carried, as the only range", () => {
+  const lone = converted(`${RANGE}/interpretationCode/@code`, "H");
+  assert.deepEqual(lone.version["cascade:referenceRangeHigh"] !== undefined, true);
+});
+
+test("a reference range interpreted N in a code system other than ObservationInterpretation is not the normal one", () => {
+  const other = change(secondNormal, SECOND_INTERPRETATION + "/@codeSystem", "2.16.840.1.113883.6.1");
+  const none = convert(other, { at }).version;
+  assert.equal(none["cascade:referenceRangeText"], undefined);
+  assert.equal(none["cascade:referenceRangeHigh"], undefined);
 });
 
 test("an id of a result with a root and no extension is the root's urn:oid: IRI typed urn:ietf:rfc:3986", () => {
