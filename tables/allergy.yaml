@@ -32,13 +32,13 @@ rows:
       gaps: { status: ccda:allergyStatusNotMapped, act-status: ccda:actStatusNotCarried,
               concern-status: ccda:allergyConcernStatusNotMapped,
               concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus } }
-  # A Criticality Observation's value, and a Severity Observation's, on the allergy or else on a
-  # Reaction Observation.
+  # A Criticality Observation's value on the allergy. The most severe Severity Observation's value
+  # on the allergy or on any Reaction Observation: cascade:allergySeverity says why.
   - { predicate: cascade:allergyCriticality, rule: observed, gap: ccda:criticalityNotMapped,
       with: { template: 2.16.840.1.113883.10.20.22.4.145, map: criticalities, system: 2.16.840.1.113883.5.1063 } }
   - { predicate: cascade:allergySeverity, rule: observed, gap: ccda:severityNotMapped,
-      with: { template: 2.16.840.1.113883.10.20.22.4.8, else-under: 2.16.840.1.113883.10.20.22.4.9,
-              map: severities, system: 2.16.840.1.113883.6.96 } }
+      with: { template: 2.16.840.1.113883.10.20.22.4.8, under: 2.16.840.1.113883.10.20.22.4.9,
+              ranked: mild moderate severe, map: severities, system: 2.16.840.1.113883.6.96 } }
   # The value of each Reaction Observation.
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]/value/@displayName", predicate: cascade:reactionManifestationText, rule: text }
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]/value[]", predicate: cascade:reactionManifestationCode, rule: codes-among,

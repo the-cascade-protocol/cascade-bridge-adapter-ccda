@@ -166,6 +166,11 @@ ccda:resultNumberRefused a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:referenceRangeNotCarried a skos:Concept ;
+  skos:prefLabel "A result states several reference ranges and this one is not carried: only the one interpreted N, normal, is, and none where not exactly one is."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 ccda:onlyFirstCarried a skos:Concept ;
   skos:prefLabel "A record states a second value where the vocabulary holds one, and only the first is carried."@en ;
   skos:inScheme ccda:gaps ;
