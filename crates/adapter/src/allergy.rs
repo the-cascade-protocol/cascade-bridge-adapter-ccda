@@ -95,7 +95,9 @@ fn deeper_values<'d>(
 /// The fact is the first value read, or, where the row lists the map's values as `ranked`, least
 /// first, the one ranked last of them. A ranked fact is written only where every value read that
 /// states a code is ranked, or where the one written is ranked last of all: a value it cannot
-/// rank may be the worst. A value's code that is none of the system the map holds is reported
+/// rank may be the worst. Each value read that states a code and is not the fact written is
+/// reported at its code, holding it, as not carried; one whose code the map does not hold is
+/// reported only as below. A value's code that is none of the system the map holds is reported
 /// at the code, holding it, on the allergy and one observation deeper. A value's `displayName`
 /// on the allergy is reported unless it is a label of its code.
 struct Observed {
@@ -110,12 +112,19 @@ struct Observed {
 
 impl Observed {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let ranked = row.optional("ranked").map(|ranked| {
+            ranked
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        });
+        if ranked.is_some() {
+            row.reports(&["not-carried"])?;
+        }
         Ok(Box::new(Observed {
             template: row.text("template")?,
             under: row.optional("under"),
-            ranked: row
-                .optional("ranked")
-                .map(|ranked| ranked.split_whitespace().map(str::to_owned).collect()),
+            ranked,
             map: row.text("map")?,
             system: row.text("system")?,
             gap: row.gap()?,
@@ -138,13 +147,13 @@ impl Rule for Observed {
             key_in(value, &self.system).and_then(|key| ctx.codes.mapped(&self.map, &key))
         };
         let mut read = Vec::new();
-        let mut stated = |value: &Value| {
-            if attribute(value, "@code").is_some() {
-                read.push(mapped(value));
+        let mut stated = |step: &str, value: &Value| {
+            if let Some(code) = attribute(value, "@code") {
+                read.push((format!("{step}/@code"), code.to_owned(), mapped(value)));
             }
         };
         for (step, value) in status_values(allergy, &self.template) {
-            stated(value);
+            stated(&step, value);
             report_unmapped(&self.gap, &self.map, &self.system, &step, value, ctx, out);
             report_display_name(&self.map, &self.system, &step, value, ctx, out);
         }
@@ -154,23 +163,30 @@ impl Rule for Observed {
                 .as_deref()
                 .is_some_and(|under| has_template(outer, under))
             {
-                stated(value);
+                stated(&step, value);
             }
             report_unmapped(&self.gap, &self.map, &self.system, &step, value, ctx, out);
         }
         let fact = match &self.ranked {
-            None => read.into_iter().flatten().next(),
+            None => read.iter().find_map(|(_, _, value)| *value),
             Some(ranked) => {
                 let rank = |value: Option<&str>| {
                     value.and_then(|value| ranked.iter().position(|each| each == value))
                 };
-                let unranked = read.iter().any(|value| rank(*value).is_none());
-                read.into_iter()
-                    .flatten()
-                    .filter_map(|value| Some((rank(Some(value))?, value)))
+                let unranked = read.iter().any(|(_, _, value)| rank(*value).is_none());
+                let written = read
+                    .iter()
+                    .filter_map(|(_, _, value)| Some((rank(*value)?, (*value)?)))
                     .max_by_key(|(place, _)| *place)
                     .filter(|(place, _)| !unranked || place + 1 == ranked.len())
-                    .map(|(_, value)| value)
+                    .map(|(_, value)| value);
+                // A code the map does not hold is already reported at its code, as not mapped.
+                for (at, code, value) in &read {
+                    if value.is_some() && *value != written {
+                        out.refuse(out.gap("not-carried"), at, Some(term::text(code.as_str())));
+                    }
+                }
+                written
             }
         };
         if let Some(fact) = fact {

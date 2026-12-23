@@ -38,7 +38,8 @@ rows:
       with: { template: 2.16.840.1.113883.10.20.22.4.145, map: criticalities, system: 2.16.840.1.113883.5.1063 } }
   - { predicate: cascade:allergySeverity, rule: observed, gap: ccda:severityNotMapped,
       with: { template: 2.16.840.1.113883.10.20.22.4.8, under: 2.16.840.1.113883.10.20.22.4.9,
-              ranked: mild moderate severe, map: severities, system: 2.16.840.1.113883.6.96 } }
+              ranked: mild moderate severe, map: severities, system: 2.16.840.1.113883.6.96 },
+      gaps: { not-carried: ccda:severityNotCarried } }
   # The value of each Reaction Observation.
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]/value/@displayName", predicate: cascade:reactionManifestationText, rule: text }
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]/value[]", predicate: cascade:reactionManifestationCode, rule: codes-among,

@@ -59,6 +59,12 @@ ccda:severityNotMapped a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
 
+ccda:severityNotCarried a skos:Concept ;
+  skos:prefLabel "An allergy or its reaction states a severity that is not the one carried: an allergy has one severity, so only the most severe stated is, and none where one stated cannot be ranked and no other is severe."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:codeSystemNotMapped a skos:Concept ;
   skos:prefLabel "A code is stated in a code system outside the concept map of code systems, so no IRI names it and it is not carried."@en ;
   skos:inScheme ccda:gaps ;

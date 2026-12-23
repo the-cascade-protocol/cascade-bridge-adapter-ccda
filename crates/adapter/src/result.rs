@@ -21,6 +21,9 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
+/// The code system of an `interpretationCode`: HL7 ObservationInterpretation.
+const OBSERVATION_INTERPRETATION: &str = "2.16.840.1.113883.5.83";
+
 const KIND: &str = cascade!("resultValueKind");
 const QUANTITY_KIND: &str = cascade!("QuantityResultValue");
 const RATIO_KIND: &str = cascade!("RatioResultValue");
@@ -386,11 +389,32 @@ fn bounds_of(range: &Value) -> Vec<(Stated<'_>, Stated<'_>)> {
         .collect()
 }
 
+/// The text of a range: the passage its `observationRange`'s `text` references, on one line;
+/// else the text written there; else its value's bounds, with their unit.
+fn text_of(range: &Value, ctx: &Ctx) -> Option<String> {
+    let texts = range_texts(range);
+    texts
+        .iter()
+        .find_map(|text| referenced(text, ctx))
+        .map(on_one_line)
+        .or_else(|| {
+            texts
+                .iter()
+                .find_map(|text| said(text).next().map(str::to_owned))
+        })
+        .or_else(|| {
+            bounds_of(range)
+                .into_iter()
+                .find_map(|(low, high)| bounds_text(low, high, false, true))
+        })
+}
+
 /// **reference-range.** One reference range of a result: its only one, else the only one of
 /// them interpreted `N`, normal, as HL7's C-CDA on FHIR mapping reads them ("If C-CDA includes
 /// multiple reference ranges, only map the one with interpretationCode = N"). Of several with
-/// not exactly one interpreted `N`, none is read. Each range not read is reported at the
-/// result, not carried.
+/// not exactly one interpreted `N` (in the ObservationInterpretation code system), none is read.
+/// Each range not read is reported at the result, holding its text and each bound as written,
+/// not carried.
 ///
 /// The range read is written as text: the passage its `observationRange`'s `text` references,
 /// on one line; else the text written there; else its value's bounds, both with a hyphen
@@ -425,7 +449,12 @@ impl Rule for ReferenceRange {
             .filter(|range| {
                 along(range, &["observationRange", "interpretationCode"])
                     .iter()
-                    .any(|(_, code)| attribute(code, "@code") == Some("N"))
+                    .any(|(_, code)| {
+                        attribute(code, "@code") == Some("N")
+                            && attribute(code, "@codeSystem").is_some_and(|system| {
+                                system_key(system) == OBSERVATION_INTERPRETATION
+                            })
+                    })
             })
             .collect();
         let chosen = match (ranges, normal.as_slice()) {
@@ -434,26 +463,28 @@ impl Rule for ReferenceRange {
             _ => None,
         };
         for range in ranges {
-            if !chosen.is_some_and(|chosen| std::ptr::eq(chosen, range)) {
-                out.refuse(out.gap("range"), "", Some(term::text("referenceRange")));
+            if chosen.is_some_and(|chosen| std::ptr::eq(chosen, range)) {
+                continue;
+            }
+            let mut held = Vec::new();
+            held.extend(text_of(range, ctx));
+            for (low, high) in bounds_of(range) {
+                held.extend(
+                    [low, high]
+                        .into_iter()
+                        .flatten()
+                        .map(|(_, written)| written.to_owned()),
+                );
+            }
+            if held.is_empty() {
+                held.push("referenceRange".to_owned());
+            }
+            for each in held {
+                out.refuse(out.gap("range"), "", Some(term::text(each)));
             }
         }
         if let Some(chosen) = chosen {
-            let texts = range_texts(chosen);
-            let text = texts
-                .iter()
-                .find_map(|text| referenced(text, ctx))
-                .map(on_one_line)
-                .or_else(|| {
-                    texts
-                        .iter()
-                        .find_map(|text| said(text).next().map(str::to_owned))
-                })
-                .or_else(|| {
-                    bounds_of(chosen)
-                        .into_iter()
-                        .find_map(|(low, high)| bounds_text(low, high, false, true))
-                });
+            let text = text_of(chosen, ctx);
             if let Some(text) = text {
                 out.write(&self.predicate, term::text(text));
             }
