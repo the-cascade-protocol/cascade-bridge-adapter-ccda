@@ -89,10 +89,15 @@ fn deeper_values<'d>(
 /// **observed.** One coded fact of an allergy that an observation it holds states, read through
 /// the row's `map` from a value written in the row's `system`.
 ///
-/// It is the first such value of the observations with the row's `template` under an
-/// `entryRelationship` of the allergy. Where the row names a template as `else-under`, it is
-/// else the first on an observation of that template the allergy holds: C-CDA R2.1 puts a
-/// severity on a reaction. A value's code that is none of the system the map holds is reported
+/// The values read are those of the observations with the row's `template` under an
+/// `entryRelationship` of the allergy, and, where the row names a template as `under`, those on
+/// an observation of that template the allergy holds: C-CDA R2.1 puts a severity on a reaction.
+/// The fact is the first value read, or, where the row lists the map's values as `ranked`, least
+/// first, the one ranked last of them. A ranked fact is written only where every value read that
+/// states a code is ranked, or where the one written is ranked last of all: a value it cannot
+/// rank may be the worst. Each value read that states a code and is not the fact written is
+/// reported at its code, holding it, as not carried; one whose code the map does not hold is
+/// reported only as below. A value's code that is none of the system the map holds is reported
 /// at the code, holding it, on the allergy and one observation deeper. A value's `displayName`
 /// on the allergy is reported unless it is a label of its code.
 struct Observed {
@@ -101,14 +106,25 @@ struct Observed {
     template: String,
     map: String,
     system: String,
-    else_under: Option<String>,
+    under: Option<String>,
+    ranked: Option<Vec<String>>,
 }
 
 impl Observed {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let ranked = row.optional("ranked").map(|ranked| {
+            ranked
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        });
+        if ranked.is_some() {
+            row.reports(&["not-carried"])?;
+        }
         Ok(Box::new(Observed {
             template: row.text("template")?,
-            else_under: row.optional("else-under"),
+            under: row.optional("under"),
+            ranked,
             map: row.text("map")?,
             system: row.text("system")?,
             gap: row.gap()?,
@@ -130,24 +146,51 @@ impl Rule for Observed {
         let mapped = |value: &Value| {
             key_in(value, &self.system).and_then(|key| ctx.codes.mapped(&self.map, &key))
         };
-        let mut read = None;
+        let mut read = Vec::new();
+        let mut stated = |step: &str, value: &Value| {
+            if let Some(code) = attribute(value, "@code") {
+                read.push((format!("{step}/@code"), code.to_owned(), mapped(value)));
+            }
+        };
         for (step, value) in status_values(allergy, &self.template) {
-            read = read.or_else(|| mapped(value));
+            stated(&step, value);
             report_unmapped(&self.gap, &self.map, &self.system, &step, value, ctx, out);
             report_display_name(&self.map, &self.system, &step, value, ctx, out);
         }
         for (step, outer, value) in deeper_values(allergy, &self.template) {
             if self
-                .else_under
+                .under
                 .as_deref()
                 .is_some_and(|under| has_template(outer, under))
             {
-                read = read.or_else(|| mapped(value));
+                stated(&step, value);
             }
             report_unmapped(&self.gap, &self.map, &self.system, &step, value, ctx, out);
         }
-        if let Some(read) = read {
-            out.write(&self.predicate, term::text(read));
+        let fact = match &self.ranked {
+            None => read.iter().find_map(|(_, _, value)| *value),
+            Some(ranked) => {
+                let rank = |value: Option<&str>| {
+                    value.and_then(|value| ranked.iter().position(|each| each == value))
+                };
+                let unranked = read.iter().any(|(_, _, value)| rank(*value).is_none());
+                let written = read
+                    .iter()
+                    .filter_map(|(_, _, value)| Some((rank(*value)?, (*value)?)))
+                    .max_by_key(|(place, _)| *place)
+                    .filter(|(place, _)| !unranked || place + 1 == ranked.len())
+                    .map(|(_, value)| value);
+                // A code the map does not hold is already reported at its code, as not mapped.
+                for (at, code, value) in &read {
+                    if value.is_some() && *value != written {
+                        out.refuse(out.gap("not-carried"), at, Some(term::text(code.as_str())));
+                    }
+                }
+                written
+            }
+        };
+        if let Some(fact) = fact {
+            out.write(&self.predicate, term::text(fact));
         }
     }
 }
