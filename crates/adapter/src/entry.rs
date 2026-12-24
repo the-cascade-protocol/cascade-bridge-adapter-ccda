@@ -129,6 +129,21 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
     reached
 }
 
+/// The statements of a document's sections that the tables tell.
+pub(crate) struct Found<'d> {
+    pub(crate) records: Vec<Statement<'d>>,
+    pub(crate) negated: Vec<Negated<'d>>,
+}
+
+/// A statement that is no record because the source negates it.
+pub(crate) struct Negated<'d> {
+    /// Its kind, as its table's `from` names it.
+    pub(crate) kind: String,
+    /// From the document element to it.
+    pub(crate) step: String,
+    pub(crate) element: &'d Value,
+}
+
 /// What a table's `from` may say beside the template in its `when`, under `with`.
 const CONDITIONS: [&str; 5] = ["holder", "section", "not", "mood", "negated"];
 
@@ -155,9 +170,10 @@ pub(crate) fn refused(table: &Table) -> Option<String> {
 /// statement states. Under `with`: `holder` is a template the element directly in the entry
 /// states, where the statement is under it; `section` lists the templates one of which the
 /// section states; `not` is a template the statement does not state; `mood` lists the moods it
-/// is in; and `negated: "no"` leaves out one whose `negationInd` is `true`.
-pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<'d>> {
+/// is in; and `negated: "no"` leaves out one whose `negationInd` is `true`, which is given apart.
+pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Found<'d> {
     let mut found: Vec<Statement> = Vec::new();
+    let mut negated = Vec::new();
     let sections = ["component", "structuredBody", "component", "section"];
     for (section_step, section) in along(document, &sections) {
         for (entry_step, entry) in each_named(section, "entry") {
@@ -185,10 +201,19 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
                             && has_template(element, template)
                             && said("not").is_none_or(|root| !has_template(element, root))
                             && said("mood")
-                                .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")))
-                            && (said("negated") != Some("no")
-                                || attribute(element, "@negationInd") != Some("true"));
+                                .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")));
                         if !told {
+                            continue;
+                        }
+                        let step = format!("{entry_step}{holder_step}{step}");
+                        if said("negated") == Some("no")
+                            && attribute(element, "@negationInd") == Some("true")
+                        {
+                            negated.push(Negated {
+                                kind: kind.clone(),
+                                step,
+                                element,
+                            });
                             continue;
                         }
                         let first_of_entry =
@@ -196,7 +221,7 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
                         let within_act = names.len() > 1 && names[0] == "act";
                         found.push(Statement {
                             kind: kind.clone(),
-                            step: format!("{entry_step}{holder_step}{step}"),
+                            step,
                             element,
                             note: (kind == "note").then_some(NoteOf::Activity),
                             around: Around {
@@ -211,7 +236,10 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
             }
         }
     }
-    found
+    Found {
+        records: found,
+        negated,
+    }
 }
 
 /// Each child of a name, with its step from its parent.

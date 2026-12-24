@@ -2,8 +2,10 @@
 //! and severity.
 
 use crate::coded::{code_key, key_in, system_key, SNOMED_CT};
-use crate::entry::{each, has_template, status_values, Statements};
+use crate::entry::{along, each, has_template, said, status_values, Negated, Statements};
 use crate::naming::attribute;
+use crate::narrative::{is_visible, on_one_line, Anchors};
+use crate::section::Beside;
 use crate::{codes_of, labels_of};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
@@ -246,4 +248,80 @@ impl Rule for AllergyStatus {
             out.write(&self.predicate, term::text(status));
         }
     }
+}
+
+/// What the source says of each allergy it negates, at the place that says it, holding it.
+///
+/// It is each allergen the observation names: by its code, else by its name, else by its code's
+/// text. An observation that names none says that no allergy of a type is known, and is
+/// reported at the type's code; one that states no type either, at the observation.
+pub(crate) fn not_observed<'a>(
+    negated: &'a [Negated],
+    anchors: &'a Anchors,
+) -> impl Iterator<Item = Beside> + 'a {
+    let entity = ["participant", "participantRole", "playingEntity"];
+    let allergies = negated.iter().filter(|one| one.kind == "allergy");
+    allergies.flat_map(move |allergy| {
+        let mut held: Vec<(String, String)> = along(allergy.element, &entity)
+            .into_iter()
+            .filter_map(|(step, entity)| allergen(&step, entity, anchors))
+            .collect();
+        if held.is_empty() {
+            held.extend(code_of(allergy.element, "value"));
+        }
+        let mut found: Vec<Beside> = held
+            .into_iter()
+            .map(|(step, held)| beside(allergy, &step, Some(held)))
+            .collect();
+        if found.is_empty() {
+            found.push(beside(allergy, "", None));
+        }
+        found
+    })
+}
+
+fn beside(allergy: &Negated, step: &str, holding: Option<String>) -> Beside {
+    Beside {
+        gap: "allergy-not-observed",
+        at: format!("{}{step}", allergy.step),
+        holding,
+    }
+}
+
+/// What names an allergen, with its step: its code, else its name, else its code's text, as
+/// written or as its reference reads it.
+fn allergen(step: &str, entity: &Value, anchors: &Anchors) -> Option<(String, String)> {
+    let name = || {
+        each(entity, "name").find_map(|(step, name)| {
+            let text = on_one_line(&said(name).collect::<Vec<_>>().join(" "));
+            is_visible(&text).then_some((step, text))
+        })
+    };
+    let text = || {
+        along(entity, &["code", "originalText"])
+            .into_iter()
+            .find_map(|(step, original)| {
+                let written = said(original).collect::<Vec<_>>().join(" ");
+                let read = || {
+                    items(member(original, "reference"))
+                        .iter()
+                        .filter_map(|reference| attribute(reference, "@value"))
+                        .find_map(|reference| anchors.passage(reference))
+                };
+                let text = Some(written.as_str())
+                    .filter(|written| is_visible(written))
+                    .or_else(read)?;
+                Some((step, on_one_line(text)))
+            })
+    };
+    let (inner, held) = code_of(entity, "code").or_else(name).or_else(text)?;
+    Some((format!("{step}{inner}"), held))
+}
+
+/// The first code the children of a name state, with its step.
+fn code_of(element: &Value, name: &'static str) -> Option<(String, String)> {
+    each(element, name).find_map(|(step, coded)| {
+        let code = attribute(coded, "@code").filter(|code| is_visible(code))?;
+        Some((format!("{step}/@code"), code.to_owned()))
+    })
 }
