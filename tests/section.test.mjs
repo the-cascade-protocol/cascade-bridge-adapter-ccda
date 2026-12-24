@@ -21,11 +21,11 @@ const reported = (document) => note(document).notes[""];
 
 // The words of the section's text, in order, and what the note keeps where the entries leave some out.
 const WORDS = [
-  "Lead-in.", "Table caption", "Table head", "First row", "Beside it", "Second row",
+  "Lead-in.", "Table caption", "Table head", "First row\tBeside it", "Second row",
   "List caption", "First item", "Second item", "Closing words.",
 ];
 const except = (...left) => WORDS.filter((word) => !left.includes(word)).join("\n");
-const FIRST_ROW = ["First row", "Beside it"];
+const FIRST_ROW = ["First row\tBeside it"];
 const LIST = ["List caption", "First item", "Second item"];
 const TABLE = ["Table caption", "Table head", ...FIRST_ROW, "Second row"];
 
@@ -50,6 +50,11 @@ const SECOND_PROCEDURE = `<entry><procedure classCode="PROC" moodCode="EVN">
   <statusCode code="completed"/><text><reference value="none"/></text></procedure></entry>`;
 const COMPONENT = "POCD_MT000040.ClinicalDocument/component/structuredBody/component";
 const TEXT = "POCD_MT000040.Section/text/**";
+
+// A document whose section's text is one table, or one text, and what its note keeps of the table.
+const withText = (text) => add(change(source, `${SECTION}/text`, undefined), SECTION, `<text>${text}</text>`);
+const tabled = (inside) => kept(withText(`<table>${inside}</table>`));
+const ROW = "POCD_MT000040.Section/text/table/tbody/tr";
 
 // A document whose section holds, in place of the procedure, two entries of one kind, one referencing each row of the
 // table: its caption, header and rows are then out of the note, and the caption and header reported as lost, which
@@ -189,6 +194,69 @@ test(`${TEXT} that a report references in a results section is read, not left in
   for (const section of ["2.3", "2.3.1"]) leavesTableOut(withEntries(report, `${ROOT}.${section}`));
 });
 
+test(`${ROW} is one line of the note, a tab between its cells, as a header's row is`, () => {
+  const head = "<thead><tr><th>Code</th><th>Procedure</th><th>Date</th></tr></thead>";
+  const body = "<tbody><tr><td>99999</td><td>Made-up procedure</td><td>1/2/2026</td></tr></tbody>";
+  assert.equal(tabled(head + body), "Code\tProcedure\tDate\n99999\tMade-up procedure\t1/2/2026");
+});
+
+test(`${ROW} beside a row an entry references is one line of the note`, () => {
+  assert.equal(kept(referencing("row2")), except("Second row"));
+});
+
+test(`${ROW} in a table inside a list's item is one line of the note`, () => {
+  const table = "<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>";
+  assert.equal(kept(withText(`<list><item>Before ${table}</item></list>`)), "Before\nA\tB");
+});
+
+test(`${ROW} with nothing in its cells is no line of the note`, () => {
+  assert.equal(tabled("<tbody><tr><td/><td> </td></tr><tr><td>A</td></tr></tbody>"), "A");
+});
+
+test(`${ROW} with text in no cell keeps it, as a cell of its own, or a line before the row`, () => {
+  assert.equal(tabled("<tbody><tr>Loose<td>A</td></tr></tbody>"), "Loose\tA");
+  assert.equal(tabled("<tbody>Loose<tr><td>A</td></tr></tbody>"), "Loose\nA");
+});
+
+test(`${ROW}/td that is empty keeps its place`, () => {
+  assert.equal(tabled("<tbody><tr><td>A</td><td/><td>C</td></tr></tbody>"), "A\t\tC");
+  assert.equal(tabled("<tbody><tr><td/><td>B</td><td/></tr></tbody>"), "\tB\t");
+});
+
+test(`${ROW}/td that holds a break, paragraphs or a list is on its row's line`, () => {
+  const cells = "<td>One<br/>two</td><td><paragraph>Three</paragraph><list><item>four</item></list></td>";
+  assert.equal(tabled(`<tbody><tr>${cells}</tr></tbody>`), "One two\tThree four");
+});
+
+test(`${ROW}/td that holds a tab or a line feed has a space there`, () => {
+  assert.equal(tabled("<tbody><tr><td>One\ttwo\nthree</td><td>B</td></tr></tbody>"), "One two three\tB");
+});
+
+test(`${ROW}/td that holds a table gives a line for each row of that table`, () => {
+  const inner = "<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>";
+  assert.equal(tabled(`<tbody><tr><td>Before</td><td>${inner}</td></tr></tbody>`), "Before\nA\tB\nC\tD");
+});
+
+test(`${ROW}/td/@colspan keeps the next cell in its column`, () => {
+  assert.equal(tabled('<tbody><tr><td colspan="2">A</td><td>C</td></tr></tbody>'), "A\t\tC");
+});
+
+test(`${ROW}/td/@colspan past 1000 is 1000, HTML's most`, () => {
+  const wide = tabled('<tbody><tr><td colspan="4000000000">A</td><td>B</td></tr></tbody>');
+  assert.equal(wide, `A${"\t".repeat(1000)}B`);
+});
+
+test(`${ROW}/td/@rowspan keeps the cells of the rows it covers in their columns`, () => {
+  const rows = '<tr><td>A</td><td rowspan="2">B</td><td>C</td></tr><tr><td>D</td><td>F</td></tr>';
+  const after = "<tr><td>G</td><td>H</td><td>I</td></tr>";
+  assert.equal(tabled(`<tbody>${rows}${after}</tbody>`), "A\tB\tC\nD\t\tF\nG\tH\tI");
+});
+
+test(`${ROW}/td/@rowspan in a row an entry references keeps the next row's cells in their columns`, () => {
+  const rows = '<tr ID="row1"><td rowspan="2">A</td><td>B</td></tr><tr><td>D</td></tr>';
+  assert.equal(tabled(`<tbody>${rows}</tbody>`), "\tD");
+});
+
 test(`${TEXT} of a section with a nullFlavor is no note`, () => {
   assert.throws(() => note(change(source, `${SECTION}/@nullFlavor`, "NI")), /no record/);
 });
@@ -213,6 +281,12 @@ test("two sections of one code and one kept text are one note, the second's vers
   const first = change(change(source, `${SECTION}/id`, undefined), "//text[@ID='text1']", "Lead-in.");
   const same = add(first, "//structuredBody", SAME_WORDS);
   assert.match(note(same).notes[SECOND_PLACE]["bridge:versionNotKept"], /^ni:/);
+});
+
+test("a section with no id is named by its text with a line for each cell, so a table's layout names no other", () => {
+  const unnamed = (text) => note(change(withText(text), `${SECTION}/id`, undefined)).record.id;
+  const table = "<table><tbody><tr><td>One</td><td>Two</td></tr></tbody></table>";
+  assert.equal(unnamed(table), unnamed("<paragraph>One</paragraph><paragraph>Two</paragraph>"));
 });
 
 test("a section with an empty text makes no note", () => {

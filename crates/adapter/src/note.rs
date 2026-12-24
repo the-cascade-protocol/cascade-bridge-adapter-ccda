@@ -219,11 +219,11 @@ fn is_plain(media_type: &str) -> bool {
 
 /// **note-text.** The note's words.
 ///
-/// A section's are its kept text. A Note Activity's and an unstructured document's body's are
-/// read from its first `text`: the passage of the narrative it references, as lines; else the
-/// text written in it, as lines, where it is not base64; else what its base64 holds, where it
-/// states no media type or plain text. HTML or RTF decoded would be markup, not the note's
-/// words, and is left out, as a PDF is.
+/// A section's are its kept text, each row of a table on one line. A Note Activity's and an
+/// unstructured document's body's are read from its first `text`: the passage of the narrative
+/// it references, as lines; else the text written in it, as lines, where it is not base64; else
+/// what its base64 holds, where it states no media type or plain text. HTML or RTF decoded would
+/// be markup, not the note's words, and is left out, as a PDF is.
 ///
 /// A text in base64 is also the note's attachment, with its media type, plain text where it
 /// states none; so is a file a body's text only references, with the file's address. Data not
@@ -254,7 +254,7 @@ impl Rule for NoteText {
                 .kept::<Statements>()
                 .and_then(|statements| statements.kept.get(&ctx.record.step));
             if let Some(kept) = kept {
-                out.write(&self.predicate, term::text(kept.as_str()));
+                out.write(&self.predicate, term::text(kept.text.as_str()));
             }
             return;
         }

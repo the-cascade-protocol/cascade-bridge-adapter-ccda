@@ -22,7 +22,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 /// The elements of a source that keep the order of what they hold.
 pub(crate) const PROSE: [&str; 3] = ["text", "originalText", "sdtc:text"];
 /// The elements whose start and end break the text around them into lines.
-const BREAKS: [&str; 13] = [
+pub(crate) const BREAKS: [&str; 13] = [
     "br",
     "caption",
     "footnote",
