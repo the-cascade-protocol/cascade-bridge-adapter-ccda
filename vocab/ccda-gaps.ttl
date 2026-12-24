@@ -34,6 +34,12 @@ ccda:patientOfStatementNotStated a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:allergyNotObserved a skos:Concept ;
+  skos:prefLabel "An allergy observation is negated: the source states that the allergy to the allergen it names was not observed, or, naming none, that no allergy of its type is known. It is no allergy, and no record is made of it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:elementNotCarried ;
+  sh:resultSeverity sh:Warning .
+
 ccda:allergyTypeNotMapped a skos:Concept ;
   skos:prefLabel "An allergy states a type outside the concept maps of allergy types and categories, and neither is carried."@en ;
   skos:inScheme ccda:gaps ;

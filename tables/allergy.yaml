@@ -1,8 +1,9 @@
-# An allergy or intolerance: an Allergy Intolerance Observation, in an act.
+# An allergy or intolerance: an Allergy Intolerance Observation, in an act. One whose negationInd is
+# true says the allergy was not observed, or that none is known: `beside-records` reports it.
 kind: AllergyIntolerance
 from:
-  - { type: allergy, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.7 }
-  - { type: allergy, at: act/observation, when: 2.16.840.1.113883.10.20.22.4.7 }
+  - { type: allergy, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.7, with: { negated: "no" } }
+  - { type: allergy, at: act/observation, when: 2.16.840.1.113883.10.20.22.4.7, with: { negated: "no" } }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
 key:
   - allergenCode=participant/participantRole/playingEntity/code/@code

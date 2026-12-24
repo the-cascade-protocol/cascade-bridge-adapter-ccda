@@ -33,6 +33,8 @@ const ACT_STATUS = `${ACT}/statusCode/@code`;
 const ACT_CODE = `${ACT}/code/@code`;
 const ACT_CODE_SYSTEM = `${ACT}/code/@codeSystem`;
 const ACT_TEMPLATE = `${ACT}/templateId/@root`;
+const ACT_NEGATION = `${ACT}/@negationInd`;
+const NEGATION = `${at}/@negationInd`;
 const ID_ROOT = `${at}/id/@root`;
 const ID_EXTENSION = `${at}/id/@extension`;
 const OBSERVATION_STATUS = `${at}/statusCode/@code`;
@@ -239,6 +241,105 @@ test("AllergyIntoleranceObservation with no id is named by its type", () => {
 
 test("AllergyIntoleranceObservation with no id is named by its status", () => {
   assert.notEqual(unnamedWith(STATUS_VALUE, "73425007"), unnamedId);
+});
+
+// A negated allergy is no record, so what is said of it is read from the patient's notes, by its place in the document.
+const PATIENT = "//recordTarget/patientRole";
+const OBSERVATION = `${ACT}/entryRelationship/observation`;
+const notObserved = (document) =>
+  Object.fromEntries(
+    Object.entries(convert(document, { at: PATIENT }).notes)
+      .filter(([, note]) => "ccda:allergyNotObserved" in note)
+      .map(([place, note]) => [place, note["ccda:allergyNotObserved"]]),
+  );
+const negated = change(source, NEGATION, "true");
+const noneKnown = change(negated, `${at}/participant`, undefined);
+const ALLERGEN = "participant/participantRole/playingEntity";
+
+test("AllergyIntoleranceObservation/@negationInd true makes no record: the source states it was not observed", () => {
+  assert.throws(() => convert(negated, { at }), /no record/);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true is reported at the allergen's code, holding it", () => {
+  assert.deepEqual(notObserved(negated), { [`${OBSERVATION}/${ALLERGEN}/code/@code`]: "2670" });
+  assert.deepEqual(notObserved(source), {});
+});
+
+test("AllergyIntoleranceObservation/@negationInd true with no allergen is reported at its type", () => {
+  assert.throws(() => convert(noneKnown, { at }), /no record/);
+  assert.deepEqual(notObserved(noneKnown), { [`${OBSERVATION}/value/@code`]: "416098002" });
+});
+
+test("AllergyIntoleranceObservation/@negationInd true, its allergen a nullFlavor alone, is reported at its type", () => {
+  const flavored = add(noneKnown, at, `<participant typeCode="CSM"><participantRole classCode="MANU">
+    <playingEntity classCode="MMAT"><code nullFlavor="NA"/></playingEntity></participantRole></participant>`);
+  assert.throws(() => convert(flavored, { at }), /no record/);
+  assert.deepEqual(notObserved(flavored), { [`${OBSERVATION}/value/@code`]: "416098002" });
+});
+
+test("AllergyIntoleranceObservation/@negationInd true, its allergen a name alone, is reported at the name", () => {
+  const named = change(negated, `${ENTITY}/code`, undefined);
+  assert.throws(() => convert(named, { at }), /no record/);
+  assert.deepEqual(notObserved(named), { [`${OBSERVATION}/${ALLERGEN}/name`]: "Codeine phosphate" });
+});
+
+test("AllergyIntoleranceObservation/@negationInd true, its allergen a text alone, is reported at the text", () => {
+  const worded = change(change(negated, ENTITY_NAME, undefined), ENTITY_CODE, undefined);
+  assert.throws(() => convert(worded, { at }), /no record/);
+  assert.deepEqual(notObserved(worded), { [`${OBSERVATION}/${ALLERGEN}/code/originalText`]: "Codeine" });
+});
+
+test("AllergyIntoleranceObservation/@negationInd true with neither an allergen nor a type is reported at itself", () => {
+  const bare = change(noneKnown, `${at}/value`, undefined);
+  assert.throws(() => convert(bare, { at }), /no record/);
+  assert.deepEqual(notObserved(bare), { [OBSERVATION]: undefined });
+});
+
+test("AllergyIntoleranceObservation/@negationInd true of an observation directly in the act makes no record", () => {
+  const denied = change(direct, `${DIRECT}/@negationInd`, "true");
+  assert.throws(() => convert(denied, { at: DIRECT }), /no record/);
+  assert.equal(Object.values(notObserved(denied)).length, 1);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true leaves its narrative to the section's note", () => {
+  const { version: note } = convert(negated, { at: "/ClinicalDocument/component/structuredBody/component/section" });
+  assert.match(note["cascade:narrativeText"][0], /^Codeine/);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true leaves another allergy of its act a record", () => {
+  const penicillin = `<entryRelationship typeCode="SUBJ"><observation classCode="OBS" moodCode="EVN">
+    <templateId root="${TEMPLATE}.4.7"/><participant><participantRole><playingEntity>
+    <name>Penicillin</name></playingEntity></participantRole></participant></observation></entryRelationship>`;
+  const second = `${ACT}/entryRelationship[2]/observation`;
+  const both = convert(add(negated, ACT, penicillin), { at: second });
+  assert.deepEqual(both.version["cascade:allergenName"], ["Penicillin"]);
+});
+
+test("AllergyIntoleranceObservation/@negationInd false, or no HL7 boolean, leaves the allergy a record", () => {
+  for (const value of ["false", "1", "TRUE", ""]) {
+    assert.deepEqual(converted(NEGATION, value).version, version, value);
+  }
+});
+
+test("AllergyConcernAct/@negationInd is not the allergy's: the allergy is a record, and nothing is reported", () => {
+  assert.deepEqual(converted(ACT_NEGATION, "true").version, version);
+  assert.deepEqual(notObserved(change(source, ACT_NEGATION, "true")), {});
+});
+
+test("ReactionObservation/@negationInd is not the allergy's: the allergy is a record", () => {
+  const denied = converted(`${REACTION}/observation/@negationInd`, "true");
+  assert.deepEqual(denied.version["cascade:allergenName"], version["cascade:allergenName"]);
+});
+
+test("AllergyIntoleranceObservation/@nullFlavor is no negation: the allergy is a record", () => {
+  assert.deepEqual(converted(`${at}/@nullFlavor`, "NI").version, version);
+});
+
+test("AllergyIntoleranceObservation with a code for no known allergy, not negated, is a record of that name", () => {
+  const coded = change(change(alone, ENTITY_CODE, "716186003"), ENTITY_SYSTEM, SNOMED);
+  const stated = convert(change(coded, ENTITY_TEXT, "No known allergy"), { at }).version;
+  assert.deepEqual(stated["cascade:allergenName"], ["No known allergy"]);
+  assert.deepEqual(stated["cascade:allergenCode"], ["http://snomed.info/id/716186003"]);
 });
 
 test("AllergyIntoleranceObservation/text is narrativeText: the narrative the text references", () => {

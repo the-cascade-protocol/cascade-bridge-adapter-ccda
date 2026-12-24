@@ -496,9 +496,15 @@ impl Adapter for Ccda {
             return (records, index);
         };
         let anchors = narrative::Anchors::of(root);
-        let mut statements = entry::found(root, &self.tables);
-        let beside_statements =
+        let entry::Found {
+            records: mut statements,
+            negated,
+        } = entry::found(root, &self.tables);
+        let mut beside_statements =
             section::read(root, &statements, &self.tables, &self.codes, &anchors);
+        beside_statements
+            .beside
+            .extend(allergy::not_observed(&negated, &anchors));
         statements.extend(beside_statements.notes);
         let kept = beside_statements.kept;
         let of_every_kind = self
