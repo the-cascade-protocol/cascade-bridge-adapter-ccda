@@ -71,6 +71,11 @@ test("MedicationActivity/@negationInd true makes no record: the source states th
   assert.throws(() => convert(change(source, NEGATION, "true"), { at }), /no record/);
 });
 
+test("MedicationActivity/@negationInd true is not reported as an allergy that was not observed", () => {
+  const { notes } = convert(change(source, NEGATION, "true"), { at: "//recordTarget/patientRole" });
+  assert.ok(Object.values(notes).every((note) => !("ccda:allergyNotObserved" in note)));
+});
+
 test("MedicationActivity/text is narrativeText: the narrative the text references", () => {
   assert.deepEqual(version["cascade:narrativeText"], ["Amoxicillin 500 mg capsule\nTake one capsule twice a day"]);
 });
