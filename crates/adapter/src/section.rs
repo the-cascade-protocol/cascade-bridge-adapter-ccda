@@ -6,6 +6,7 @@ use crate::coded::system_read;
 use crate::entry::{along, descendants, each, said, Around, NoteOf, Statement};
 use crate::naming::{self, attribute};
 use crate::narrative::{is_visible, lines, on_one_line, Anchors};
+use crate::table::{lines_with_rows, Columns};
 use crate::time::read_time;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -31,18 +32,44 @@ pub(crate) struct Read<'d> {
     /// The notes: each section with kept text, and an unstructured document's body.
     pub(crate) notes: Vec<Statement<'d>>,
     /// The kept text of each section that is a note, by the section's step.
-    pub(crate) kept: HashMap<String, String>,
+    pub(crate) kept: HashMap<String, Kept>,
     pub(crate) beside: Vec<Beside>,
 }
 
+/// A section's kept text, or a block of it, written two ways.
+pub(crate) struct Kept {
+    /// Each cell of a table on a line of its own: what a section with no id is named by.
+    pub(crate) told_by: String,
+    /// Each row of a table on one line: what the note says.
+    pub(crate) text: String,
+}
+
+impl Kept {
+    fn of(element: &Value) -> Kept {
+        Kept {
+            told_by: lines(element),
+            text: lines_with_rows(element),
+        }
+    }
+
+    fn joined(blocks: &[Kept]) -> Kept {
+        let join =
+            |written: fn(&Kept) -> &str| blocks.iter().map(written).collect::<Vec<_>>().join("\n");
+        Kept {
+            told_by: join(|block| &block.told_by),
+            text: join(|block| &block.text),
+        }
+    }
+}
+
 /// One thing inside an element of prose: a run of text, or an element by its name.
-enum Child<'d> {
+pub(crate) enum Child<'d> {
     Run(&'d str),
     Element(&'d str, &'d Value),
 }
 
 /// What an element of prose holds, in document order.
-fn children(element: &Value) -> Vec<Child<'_>> {
+pub(crate) fn children(element: &Value) -> Vec<Child<'_>> {
     let Some(Value::Array(runs)) = element.get("#runs") else {
         return Vec::new();
     };
@@ -161,9 +188,9 @@ impl<'d, 'a> Targets<'d, 'a> {
 /// referenced row goes with its unreferenced cells and a referenced table with its rows. A
 /// table's `thead`, `tfoot` and `caption`, and a list's `caption`, are kept only beside a row
 /// or an item kept.
-fn kept_text<'d>(text: &'d Value, targets: &Targets<'d, '_>) -> Vec<String> {
+fn kept_text<'d>(text: &'d Value, targets: &Targets<'d, '_>) -> Vec<Kept> {
     if !targets.holds(text) {
-        return vec![lines(text)];
+        return vec![Kept::of(text)];
     }
     if targets.is_referenced(text) {
         return Vec::new();
@@ -172,14 +199,18 @@ fn kept_text<'d>(text: &'d Value, targets: &Targets<'d, '_>) -> Vec<String> {
     for child in children(text) {
         let (name, element) = match child {
             Child::Run(run) => {
-                blocks.push(run.trim_matches(SPACE).to_owned());
+                let run = run.trim_matches(SPACE).to_owned();
+                blocks.push(Kept {
+                    told_by: run.clone(),
+                    text: run,
+                });
                 continue;
             }
             Child::Element(name, element) => (name, element),
         };
         if !targets.holds(element) {
             if !FURNITURE.contains(&name) {
-                blocks.push(lines(element));
+                blocks.push(Kept::of(element));
             }
             continue;
         }
@@ -190,21 +221,24 @@ fn kept_text<'d>(text: &'d Value, targets: &Targets<'d, '_>) -> Vec<String> {
         for (part_name, part) in elements(element) {
             if !targets.holds(part) {
                 if member_kept || !FURNITURE.contains(&part_name) {
-                    blocks.push(lines(part));
+                    blocks.push(Kept::of(part));
                 }
             } else if !targets.is_referenced(part)
                 && name == "table"
                 && ["thead", "tbody", "tfoot"].contains(&part_name)
             {
+                let mut columns = Columns::default();
                 for (_, row) in elements(part) {
+                    let text = columns.row(row);
                     if !targets.holds(row) {
-                        blocks.push(lines(row));
+                        let told_by = lines(row);
+                        blocks.push(Kept { told_by, text });
                     }
                 }
             }
         }
     }
-    blocks.retain(|block| !block.is_empty());
+    blocks.retain(|block| !block.told_by.is_empty());
     blocks
 }
 
@@ -402,8 +436,8 @@ fn read_section<'d>(
             holding: Some(lost.join("\n")),
         });
     }
-    let kept = kept.join("\n");
-    if kept.is_empty() {
+    let kept = Kept::joined(&kept);
+    if kept.told_by.is_empty() {
         let holds_note = statements
             .iter()
             .any(|statement| statement.kind == "note" && statement.around.section == step);

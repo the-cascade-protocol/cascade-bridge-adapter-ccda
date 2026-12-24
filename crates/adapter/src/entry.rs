@@ -59,7 +59,7 @@ pub(crate) struct Statements {
     /// How each note is told, by its step.
     pub(crate) notes: HashMap<String, NoteOf>,
     /// The kept text of each section that is a note, by its step.
-    pub(crate) kept: HashMap<String, String>,
+    pub(crate) kept: HashMap<String, crate::section::Kept>,
     /// What stands beside every record, and the step of the record that reports it: the
     /// document's first.
     pub(crate) beside: Vec<crate::section::Beside>,
@@ -327,10 +327,10 @@ fn keyed(element: &Value, lines: &[String], fields: &mut Vec<String>) {
 /// names and those the table of every kind does. Values listed in another order, or stated
 /// twice, give one key.
 ///
-/// A section that is a note is told by its code and code system and its kept text, so the same
-/// section sent again in a later document is the same note, and one whose kept text has
-/// changed is another. An unstructured document's body is told by its document's code, code
-/// system and time.
+/// A section that is a note is told by its code and code system and its kept text, each cell of
+/// a table on a line of its own, so the same section sent again in a later document is the same
+/// note, and one whose kept text has changed is another. An unstructured document's body is told
+/// by its document's code, code system and time.
 pub(crate) fn key(
     statement: &Statement,
     document: &Value,

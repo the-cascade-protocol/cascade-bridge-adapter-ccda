@@ -32,6 +32,7 @@ mod patient;
 mod result;
 mod section;
 mod statement;
+mod table;
 mod time;
 mod xsd;
 
@@ -178,7 +179,7 @@ struct Stated<'a, 'd> {
 fn stated<'a, 'd>(
     root: &'d Value,
     statements: &'a [entry::Statement<'d>],
-    kept: &HashMap<String, String>,
+    kept: &HashMap<String, section::Kept>,
     of_every_kind: &[String],
     keys: &HashMap<&str, &[String]>,
 ) -> Vec<Stated<'a, 'd>> {
@@ -197,7 +198,7 @@ fn stated<'a, 'd>(
         })
         .collect();
     for statement in statements {
-        let kept = kept.get(&statement.step).map(String::as_str);
+        let kept = kept.get(&statement.step).map(|kept| kept.told_by.as_str());
         let of_its_kind = keys
             .get(statement.kind.as_str())
             .copied()
