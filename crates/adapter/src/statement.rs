@@ -28,6 +28,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "first-passage" => FirstPassage::make,
         "first-time" => FirstTime::make,
         "workflow-status" => WorkflowStatus::make,
+        "planned" => TrueInMood::planned,
+        "do-not-perform" => TrueInMood::do_not_perform,
         "first-said" => FirstSaid::make,
         "members" => Members::make,
         "first-code-in" => FirstCodeIn::make,
@@ -690,28 +692,53 @@ impl Rule for FirstTime {
     }
 }
 
-/// **workflow-status.** How far what a statement describes has got. Where the row names a
-/// status as `negated`, a statement whose `negationInd` is `true` has that status, whatever
-/// its own says. Else it is the first `statusCode` the row's `map` reads, and a status the map
-/// does not hold is reported at the status's code, holding it.
+/// **workflow-status.** How far what a statement describes has got.
+///
+/// A statement in a mood the row lists as `planned-in` is a plan, and says no status: where a
+/// plan stands is no status of an act done. What its `statusCode` and its `negationInd` say is
+/// reported at each, holding it.
+///
+/// Where the row names a status as `negated`, a statement whose `negationInd` is `true` has
+/// that status, whatever its own says, in the moods the row lists as `negated-in`, in any
+/// where it lists none. Else the status is the first `statusCode` the row's `map` reads, and a
+/// status the map does not hold is reported at the status's code, holding it.
 struct WorkflowStatus {
     predicate: String,
     gap: String,
     map: String,
     negated: Option<String>,
-    /// What the rule reads of a statement: its status, and its negation where the row names one.
-    reads: &'static [&'static str],
+    negated_in: Option<String>,
+    planned_in: Option<String>,
+    /// What the rule reads of a statement: its status, and its negation and its mood where the
+    /// row names them.
+    reads: Vec<&'static str>,
+}
+
+/// Whether a mood is one of those a row lists, apart by spaces.
+fn in_moods(listed: &str, mood: Option<&str>) -> bool {
+    mood.is_some_and(|mood| listed.split_whitespace().any(|one| one == mood))
 }
 
 impl WorkflowStatus {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         let negated = row.optional("negated");
+        let negated_in = row.optional("negated-in");
+        let planned_in = row.optional("planned-in");
+        if planned_in.is_some() {
+            row.reports(&["planned"])?;
+        }
+        let mut reads = vec!["statusCode/@code"];
+        if negated.is_some() || planned_in.is_some() {
+            reads.push("@negationInd");
+        }
+        if negated_in.is_some() || planned_in.is_some() {
+            reads.push("@moodCode");
+        }
         Ok(Box::new(WorkflowStatus {
-            reads: match negated {
-                Some(_) => &["statusCode/@code", "@negationInd"],
-                None => &["statusCode/@code"],
-            },
+            reads,
             negated,
+            negated_in,
+            planned_in,
             map: row.text("map")?,
             gap: row.gap()?,
             predicate: row.predicate()?,
@@ -721,12 +748,37 @@ impl WorkflowStatus {
 
 impl Rule for WorkflowStatus {
     fn reads(&self) -> cascade_convert::Reads<'_> {
-        cascade_convert::Reads::Members(self.reads)
+        cascade_convert::Reads::Members(&self.reads)
     }
 
     fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let negated = attribute(statement, "@negationInd") == Some("true");
-        if let Some(status) = self.negated.as_deref().filter(|_| negated) {
+        let mood = attribute(statement, "@moodCode");
+        if self
+            .planned_in
+            .as_deref()
+            .is_some_and(|planned| in_moods(planned, mood))
+        {
+            for (step, status) in along(statement, &["statusCode"]) {
+                if let Some(code) = attribute(status, "@code") {
+                    let held = Some(term::text(code));
+                    out.refuse(out.gap("planned"), &format!("{step}/@code"), held);
+                }
+            }
+            if negated {
+                out.refuse(
+                    out.gap("planned"),
+                    "/@negationInd",
+                    Some(term::text("true")),
+                );
+            }
+            return;
+        }
+        let negated_here = self
+            .negated_in
+            .as_deref()
+            .is_none_or(|listed| in_moods(listed, mood));
+        if let Some(status) = self.negated.as_deref().filter(|_| negated && negated_here) {
             out.write(&self.predicate, term::text(status));
             return;
         }
@@ -743,6 +795,54 @@ impl Rule for WorkflowStatus {
         }
         if let Some(status) = read {
             out.write(&self.predicate, term::text(status));
+        }
+    }
+}
+
+const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
+
+/// **planned.** `true` as an `xsd:boolean` where the statement is in a mood the row lists as
+/// `moods`: the source records the act as planned, not as given or done.
+///
+/// **do-not-perform.** The same where the statement's `negationInd` is `true` too: the source
+/// asks that the act not be done. Any other `negationInd`, `false` among them, writes nothing.
+struct TrueInMood {
+    predicate: String,
+    moods: String,
+    negated: bool,
+}
+
+impl TrueInMood {
+    fn made(row: &mut Params, negated: bool) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(TrueInMood {
+            moods: row.text("moods")?,
+            predicate: row.predicate()?,
+            negated,
+        }))
+    }
+
+    fn planned(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        TrueInMood::made(row, false)
+    }
+
+    fn do_not_perform(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        TrueInMood::made(row, true)
+    }
+}
+
+impl Rule for TrueInMood {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(if self.negated {
+            &["@moodCode", "@negationInd"]
+        } else {
+            &["@moodCode"]
+        })
+    }
+
+    fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let negation = !self.negated || attribute(statement, "@negationInd") == Some("true");
+        if negation && in_moods(&self.moods, attribute(statement, "@moodCode")) {
+            out.write(&self.predicate, term::typed("true", XSD_BOOLEAN));
         }
     }
 }
@@ -802,24 +902,33 @@ impl Rule for FirstSaid {
     }
 }
 
-/// **first-code-in.** The first code in the row's `system`, a code system's OID, of the coded
-/// elements at the row's `of`, else of their translations. Every other code or code system
-/// they and their translations state is reported at the statement, holding the system, else
-/// the code.
+/// **first-code-in.** The first code in the row's `system`, a code system's OID, or in any of
+/// several apart by spaces, of the coded elements at the row's `of`, else of their
+/// translations. Every other code or code system they and their translations state is reported
+/// at the statement, holding the system, else the code.
 ///
 /// **codes-in.** The same, and every code in the system is carried, not the first alone.
 struct FirstCodeIn {
     predicate: String,
     gap: String,
-    system: String,
+    systems: Vec<String>,
     every: bool,
+}
+
+/// The code systems a row names as `system`, apart by spaces, each as the key it is compared by.
+fn systems_of(row: &mut Params) -> Result<Vec<String>, String> {
+    Ok(row
+        .text("system")?
+        .split_whitespace()
+        .map(system_key)
+        .collect())
 }
 
 impl FirstCodeIn {
     fn make_every(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(FirstCodeIn {
             every: true,
-            system: row.text("system")?,
+            systems: systems_of(row)?,
             gap: row.gap()?,
             predicate: row.predicate()?,
         }))
@@ -828,7 +937,7 @@ impl FirstCodeIn {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(FirstCodeIn {
             every: false,
-            system: row.text("system")?,
+            systems: systems_of(row)?,
             gap: row.gap()?,
             predicate: row.predicate()?,
         }))
@@ -853,7 +962,7 @@ impl Rule for FirstCodeIn {
             let code = attribute(coding, "@code");
             let system = attribute(coding, "@codeSystem");
             let read = match (system, code) {
-                (Some(system), Some(code)) if system_key(system) == self.system => {
+                (Some(system), Some(code)) if self.systems.contains(&system_key(system)) => {
                     read(ctx.codes, system, code)
                 }
                 _ => None,

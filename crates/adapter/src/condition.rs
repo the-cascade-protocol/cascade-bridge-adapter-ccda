@@ -1,6 +1,6 @@
-//! The rule of a problem alone: its clinical status.
+//! The rules of a problem alone: its clinical status, and what its negation says.
 
-use crate::coded::{code_key, system_key, SNOMED_CT};
+use crate::coded::{code_key, key_in, read, system_key, Read, SNOMED_CT};
 use crate::entry::{status_values, Statements, PROBLEM_STATUS};
 use crate::labels_of;
 use crate::naming::attribute;
@@ -12,6 +12,8 @@ use serde_json::Value;
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "problem-status" => ProblemStatus::make,
+        "problem-codes" => ProblemCodes::make,
+        "problem-refuted" => ProblemRefuted::make,
         _ => return None,
     })
 }
@@ -122,6 +124,103 @@ impl Rule for ProblemStatus {
         }
         if let Some(status) = read {
             out.write(&self.predicate, term::text(status));
+        }
+    }
+}
+
+/// The SNOMED CT codes that a negated problem's value states to say the person has no known
+/// problems: 64572001 Disease, as C-CDA R2.1 says it, and 55607006 Problem, which sources send.
+const NO_KNOWN_PROBLEMS: [&str; 2] = ["64572001", "55607006"];
+
+/// Whether a problem says the person has none known: its `negationInd` is `true` and the code
+/// of a value of it, in SNOMED CT, is one of those above.
+fn says_none_known(problem: &Value) -> bool {
+    attribute(problem, "@negationInd") == Some("true")
+        && items(member(problem, "value")).iter().any(|value| {
+            key_in(value, SNOMED_CT).is_some_and(|key| NO_KNOWN_PROBLEMS.contains(&key.as_str()))
+        })
+}
+
+/// **problem-codes.** The codes of a problem's values, as the rule `codes` reads them, but for
+/// a problem that says none is known.
+///
+/// That one has no condition: the code of its value that says so is written as the row's
+/// `none-known`, a code IRI, and nothing is written as a condition code. Every other code of
+/// its values, and each translation, is reported at the problem, holding its system, else its
+/// code.
+struct ProblemCodes {
+    none_known: String,
+    codes: Box<dyn Rule>,
+}
+
+impl ProblemCodes {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let none_known = row
+            .optional_iri("none-known")
+            .ok_or("problem-codes: the row names no `none-known`")?;
+        let codes = crate::statement::named("codes").ok_or("problem-codes: no rule `codes`")?(row)?;
+        Ok(Box::new(ProblemCodes { none_known, codes }))
+    }
+}
+
+impl Rule for ProblemCodes {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        self.codes.reads()
+    }
+
+    fn apply<'t>(&'t self, values: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if !says_none_known(ctx.record.resource) {
+            return self.codes.apply(values, at, ctx, out);
+        }
+        for value in items(Some(values)) {
+            let own =
+                key_in(value, SNOMED_CT).filter(|key| NO_KNOWN_PROBLEMS.contains(&key.as_str()));
+            let none =
+                own.zip(attribute(value, "@codeSystem"))
+                    .and_then(|(key, system)| match read(ctx.codes, system, &key) {
+                        Some(Read::Carried(term, true)) => Some(term),
+                        _ => None,
+                    });
+            match none {
+                Some(none) => out.write(&self.none_known, none),
+                None => report(value, out),
+            }
+            for translation in items(member(value, "translation")) {
+                report(translation, out);
+            }
+        }
+    }
+}
+
+/// A coded element is reported at the problem, holding its system, else its code.
+fn report(coded: &Value, out: &mut Out) {
+    let stated = attribute(coded, "@codeSystem").or(attribute(coded, "@code"));
+    if let Some(stated) = stated {
+        out.refuse(out.gap("code"), "", Some(term::text(stated)));
+    }
+}
+
+/// **problem-refuted.** `refuted`, the row's predicate's value, for a problem its entry negates
+/// that does not say none is known: it is a condition ruled out. Any other `negationInd`
+/// writes nothing.
+struct ProblemRefuted {
+    predicate: String,
+}
+
+impl ProblemRefuted {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(ProblemRefuted {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for ProblemRefuted {
+    reads!("@negationInd", "value/@code", "value/@codeSystem");
+
+    fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        if attribute(problem, "@negationInd") == Some("true") && !says_none_known(problem) {
+            out.write(&self.predicate, term::text("refuted"));
         }
     }
 }

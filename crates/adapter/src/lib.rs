@@ -75,13 +75,14 @@ const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through, by its name. A map's file is
 /// `vocab/ccda-<name>.ttl`, and its scheme the name in camel case, in the adapter's namespace.
-const MAPS: [&str; 15] = [
+const MAPS: [&str; 16] = [
     GENDERS,
     condition::PROBLEM_STATUSES,
     condition::CONCERN_STATUSES,
     PROBLEM_CATEGORIES,
     "allergy-intolerance-types",
     "allergy-intolerance-categories",
+    "no-known-allergies",
     "allergy-statuses",
     "allergy-concern-statuses",
     "criticalities",

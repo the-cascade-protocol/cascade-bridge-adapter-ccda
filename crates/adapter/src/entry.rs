@@ -130,7 +130,7 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
 }
 
 /// What a table's `from` may say beside the template in its `when`, under `with`.
-const CONDITIONS: [&str; 5] = ["holder", "section", "not", "mood", "negated"];
+const CONDITIONS: [&str; 4] = ["holder", "section", "not", "mood"];
 
 /// Why a table's `from` or `key` cannot be read, where it cannot.
 pub(crate) fn refused(table: &Table) -> Option<String> {
@@ -155,7 +155,7 @@ pub(crate) fn refused(table: &Table) -> Option<String> {
 /// statement states. Under `with`: `holder` is a template the element directly in the entry
 /// states, where the statement is under it; `section` lists the templates one of which the
 /// section states; `not` is a template the statement does not state; `mood` lists the moods it
-/// is in; and `negated: "no"` leaves out one whose `negationInd` is `true`.
+/// is in. A statement the source negates is a record like any other: its rules read the negation.
 pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<'d>> {
     let mut found: Vec<Statement> = Vec::new();
     let sections = ["component", "structuredBody", "component", "section"];
@@ -185,9 +185,7 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
                             && has_template(element, template)
                             && said("not").is_none_or(|root| !has_template(element, root))
                             && said("mood")
-                                .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")))
-                            && (said("negated") != Some("no")
-                                || attribute(element, "@negationInd") != Some("true"));
+                                .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")));
                         if !told {
                             continue;
                         }

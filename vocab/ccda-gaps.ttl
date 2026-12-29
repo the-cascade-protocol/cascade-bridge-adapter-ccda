@@ -85,6 +85,17 @@ ccda:immunizationStatusNotMapped a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
 
+ccda:noKnownAllergyNotMapped a skos:Concept ;
+  skos:prefLabel "An allergy its entry negates names no allergen, and its type is outside the concept map of no known allergies, or it states none: no code says none is known, so it is carried as refuted."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped .
+
+ccda:plannedActStateNotCarried a skos:Concept ;
+  skos:prefLabel "A vaccination or a procedure in a mood of a plan states a status, or its entry negates it, and neither is carried: where a plan stands is no status of an act done, and no term says a plan not to give or do it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:procedureStatusNotMapped a skos:Concept ;
   skos:prefLabel "A procedure states a status outside the concept map of procedure statuses, and it is not carried."@en ;
   skos:inScheme ccda:gaps ;

@@ -1,14 +1,16 @@
 # A medication: a Medication Activity of a Medications section, prescribed or on a list of
-# what the person takes.
+# what the person takes. One its entry negates (negationInd true) is a record too: in INT mood a
+# request that it not be given, in EVN mood one the person did not take.
 kind: MedicationRequest
 from: { type: medication, at: substanceAdministration, when: 2.16.840.1.113883.10.20.22.4.16,
-        with: { section: 2.16.840.1.113883.10.20.22.2.1 2.16.840.1.113883.10.20.22.2.1.1, not: 2.16.840.1.113883.10.20.22.4.52, mood: INT EVN, negated: "no" } }
+        with: { section: 2.16.840.1.113883.10.20.22.2.1 2.16.840.1.113883.10.20.22.2.1.1, not: 2.16.840.1.113883.10.20.22.4.52, mood: INT EVN } }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
 key:
   - mood=@moodCode
   - drugCode=consumable/manufacturedProduct/manufacturedMaterial/code/@code
   - drugCodeSystem=consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem
   - drugName=consumable/manufacturedProduct/manufacturedMaterial/name/text()
+  - negationInd=@negationInd
 becomes: cascade:PrescribedOrReportedMedication
 
 rows:
@@ -27,7 +29,8 @@ rows:
   - { path: "entryRelationship/substanceAdministration[templateId/@root=2.16.840.1.113883.10.20.22.4.147]/text[]",
       predicate: cascade:dosageInstructionText, rule: first-passage, together: true }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
-      with: { map: medication-statuses } }
+      with: { map: medication-statuses, negated: not-taken, negated-in: EVN } }
+  - { predicate: cascade:doNotPerform, rule: do-not-perform, with: { moods: INT } }
   - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time, with: { of: low value } }
   - { path: "effectiveTime[]", predicate: cascade:medicationUseEndDate, rule: first-time, with: { of: high } }
   - { predicate: cascade:prescriptionWrittenDate, rule: prescription-written, gap: ccda:listedMedicationAuthorTime }

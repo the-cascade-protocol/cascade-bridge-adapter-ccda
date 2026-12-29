@@ -1,0 +1,23 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ccda: <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#> .
+
+ccda:noKnownAllergies a skos:ConceptScheme ;
+  skos:prefLabel "C-CDA allergy and intolerance type, negated, to the SNOMED CT code of no known allergy of that type"@en .
+
+ccda:noKnownAllergyToFood a skos:Concept ;
+  skos:inScheme ccda:noKnownAllergies ;
+  skos:notation "414285001" ;
+  skos:prefLabel "Allergy to food"@en ;
+  skos:exactMatch [ skos:notation "429625007" ; skos:inScheme <http://snomed.info/sct> ] .
+
+ccda:noKnownAllergyToDrug a skos:Concept ;
+  skos:inScheme ccda:noKnownAllergies ;
+  skos:notation "416098002" ;
+  skos:prefLabel "Allergy to drug"@en ;
+  skos:exactMatch [ skos:notation "409137002" ; skos:inScheme <http://snomed.info/sct> ] .
+
+ccda:noKnownAllergyToSubstance a skos:Concept ;
+  skos:inScheme ccda:noKnownAllergies ;
+  skos:notation "419199007" ;
+  skos:prefLabel "Allergy to substance"@en ;
+  skos:exactMatch [ skos:notation "716186003" ; skos:inScheme <http://snomed.info/sct> ] .
