@@ -24,7 +24,7 @@ Read on 2026-10-07. Licence: [BSD-4-Clause](https://spdx.org/licenses/BSD-4-Clau
 
 | File | Transcribed from |
 | --- | --- |
-| `ccda-code-systems.ttl` | <https://terminology.hl7.org/><br><https://terminology.hl7.org/SNOMEDCT.html><br><https://github.com/HL7/UTG/blob/18bfa0662fbf6c9f6f51922e46c534b00d987848/input/sourceOfTruth/external/v3/namingSystems/v3-loinc.xml><br><https://hl7.org/fhir/R4/terminologies-systems.html><br><https://hl7.org/fhir/R4/ndc.html><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/111><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/104><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/290><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/298> |
+| `ccda-code-systems.ttl` | <https://terminology.hl7.org/><br><https://terminology.hl7.org/SNOMEDCT.html><br><https://github.com/HL7/UTG/blob/18bfa0662fbf6c9f6f51922e46c534b00d987848/input/sourceOfTruth/external/v3/namingSystems/v3-loinc.xml><br><https://hl7.org/fhir/R4/terminologies-systems.html><br><https://hl7.org/fhir/R4/ndc.html><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/111><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/104><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/290><br><https://github.com/the-cascade-protocol/cascade-vocabulary/issues/298><br><https://oid-base.com/get/2.16.840.1.113883.6.59><br><https://github.com/HL7/CDA-ccda-2.1/blob/6d3ed96160b45a111895da4df5510c7fad9de01f/examples/C-CDA_R2-1_CCD.xml> |
 | `ccda-problem-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ProblemStatus.xml> |
 | `ccda-concern-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ConditionClinicalStatus.xml> |
 | `ccda-allergy-concern-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ConditionClinicalStatus.xml> |
@@ -34,6 +34,7 @@ Read on 2026-10-07. Licence: [BSD-4-Clause](https://spdx.org/licenses/BSD-4-Clau
 | `ccda-allergy-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-AllergyStatus.xml> |
 | `ccda-allergy-intolerance-types.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-AllergyIntoleranceType.xml> |
 | `ccda-allergy-intolerance-categories.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-AllergyIntoleranceCategory.xml> |
+| `ccda-no-known-allergies.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-NoKnownAllergies.xml> |
 | `ccda-criticalities.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-Criticality.xml> |
 | `ccda-severities.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-Severity.xml> |
 | `ccda-administrative-genders.ttl` | <https://hl7.org/fhir/us/ccda/ConceptMap-CF-AdministrativeGender.json> |

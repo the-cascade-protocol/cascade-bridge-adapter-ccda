@@ -9,7 +9,7 @@ import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./immunization.xml", import.meta.url), "utf8");
 const at = "//entry/substanceAdministration";
-const { version, record } = convert(source, { at });
+const { version, record, notes: notesOfSource } = convert(source, { at });
 const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 
@@ -21,6 +21,7 @@ const TIME = `${at}/effectiveTime`;
 // The places a test sets or removes, written once.
 const TEMPLATE = `${at}/templateId/@root`;
 const NEGATION = `${at}/@negationInd`;
+const MOOD = `${at}/@moodCode`;
 const STATUS = `${at}/statusCode/@code`;
 const TEXT = `${at}/text`;
 const ONSET = `${TIME}/@value`;
@@ -35,6 +36,8 @@ const DOSE = `${at}/doseQuantity/@value`;
 const DOSE_UNIT = `${at}/doseQuantity/@unit`;
 
 const CVX = "2.16.840.1.113883.12.292";
+// HL7's own CCD example writes CVX as this OID, in its Immunization Activities.
+const CVX_OF_THE_CCD = "2.16.840.1.113883.6.59";
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const timed = (fragment) => convert(add(change(source, TIME, undefined), at, fragment), { at });
 const vaccineOf = (document) => convert(document, { at }).version["cascade:vaccineName"];
@@ -71,6 +74,34 @@ test("ImmunizationActivity/@negationInd true is workflowStatus not-done, whateve
 
 test("ImmunizationActivity/@negationInd false leaves workflowStatus to the statusCode", () => {
   assert.deepEqual(carried(NEGATION, "false", "cascade:workflowStatus"), ["completed"]);
+});
+
+test("ImmunizationActivity/@moodCode INT is planned true and no workflowStatus: a vaccination planned is none given", () => {
+  const planned = converted(MOOD, "INT").version;
+  assert.deepEqual(planned["cascade:planned"], ["true^^xsd:boolean"]);
+  assert.equal(planned["cascade:workflowStatus"], undefined);
+  assert.deepEqual(planned["cascade:vaccineName"], version["cascade:vaccineName"]);
+  assert.equal(version["cascade:planned"], undefined);
+  assert.deepEqual(version["cascade:workflowStatus"], ["completed"]);
+});
+
+test("ImmunizationActivity/@moodCode INT: its statusCode and its negation are reported, not carried", () => {
+  const planned = converted(MOOD, "INT");
+  assert.equal(planned.notes["statusCode/@code"]["ccda:plannedActStateNotCarried"], "completed");
+  const denied = convert(change(change(source, MOOD, "INT"), NEGATION, "true"), { at });
+  assert.deepEqual(denied.version["cascade:planned"], ["true^^xsd:boolean"]);
+  assert.equal(denied.version["cascade:workflowStatus"], undefined);
+  assert.equal(denied.notes["@negationInd"]["ccda:plannedActStateNotCarried"], "true");
+  assert.equal(version["cascade:planned"], undefined);
+  assert.equal(notesOfSource["statusCode/@code"], undefined);
+});
+
+test("ImmunizationActivity/@moodCode EVN, or anything but INT, is no planned: the vaccination is given", () => {
+  for (const mood of ["EVN", "RQO", "evn", "INT\"^^<urn:x> . <urn:x:a> <urn:x:b> \"c"]) {
+    const read = convert(change(source, MOOD, mood), { at }).version;
+    assert.equal(read["cascade:planned"], undefined, mood);
+    assert.deepEqual(read["cascade:workflowStatus"], ["completed"], mood);
+  }
 });
 
 test(
@@ -144,6 +175,20 @@ test(
 );
 
 test(
+  "ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem 2.16.840.1.113883.6.59 is CVX too: the same vaccineCode",
+  () => {
+    for (const written of [CVX_OF_THE_CCD, `urn:oid:${CVX_OF_THE_CCD}`, ` ${CVX_OF_THE_CCD}\n`]) {
+      const read = converted(CODE_SYSTEM, written);
+      assert.deepEqual(read.version["cascade:vaccineCode"], [`${CODES}/cvx/140`], written);
+      assert.equal(read.notes[""]?.["ccda:codeNotCarried"], undefined, written);
+    }
+    const translated = convert(change(change(source, CODE_SYSTEM, "2.16.840.1.113883.6.88"), TRANSLATION_SYSTEM,
+      CVX_OF_THE_CCD), { at });
+    assert.deepEqual(translated.version["cascade:vaccineCode"], [`${CODES}/cvx/141`]);
+  },
+);
+
+test(
   "ImmunizationMedicationInformation/manufacturedMaterial/code/@codeSystem: a code outside CVX is no vaccineCode",
   () => {
     const rxnorm = "2.16.840.1.113883.6.88";
@@ -202,7 +247,7 @@ test("IVL_TS/@value is part of what names an immunization that has no id", () =>
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
 
-test("an immunization that has no id is named by its vaccine's code, code system, text and lot, and negation", () => {
+test("an immunization that has no id is named by its vaccine's code, code system, text and lot, negation and mood", () => {
   const withoutId = change(source, `${at}/id`, undefined);
   const named = convert(withoutId, { at }).record.id;
   const nameWith = (path, value) => convert(change(withoutId, path, value), { at }).record.id;
@@ -211,4 +256,11 @@ test("an immunization that has no id is named by its vaccine's code, code system
   assert.notEqual(nameWith(ORIGINAL_TEXT, "Flu shot"), named, "text");
   assert.notEqual(nameWith(LOT, "LOT-4472"), named, "lot");
   assert.notEqual(nameWith(NEGATION, "true"), named, "negation");
+  assert.notEqual(nameWith(MOOD, "INT"), named, "mood");
+});
+
+test("an immunization that has no id is named by its mood only where it is not EVN: an EVN keeps the name of one with no mood", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const without = convert(change(withoutId, MOOD, undefined), { at }).record.id;
+  assert.equal(convert(change(withoutId, MOOD, "EVN"), { at }).record.id, without);
 });

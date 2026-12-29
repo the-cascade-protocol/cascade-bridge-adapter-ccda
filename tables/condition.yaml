@@ -1,4 +1,5 @@
-# A problem: a Problem Observation in a Problem Concern Act.
+# A problem: a Problem Observation in a Problem Concern Act. One its entry negates (negationInd true)
+# is a record too: refuted, or, where its value says no known problems, none known.
 kind: Condition
 from:
   - { type: problem, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.4, with: { holder: 2.16.840.1.113883.10.20.22.4.3 } }
@@ -16,12 +17,16 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { predicate: cascade:conditionName, rule: coded-name, with: { code: value } }
-  - { path: "value[]", predicate: cascade:conditionCode, rule: codes, with: { other: cascade:conditionCodeInOtherSystem } }
+  # A problem that says none is known has no name: the name its code gives is no condition's.
+  - { predicate: cascade:conditionName, rule: problem-name, with: { code: value },
+      gaps: { name: ccda:noKnownProblemsNameNotCarried } }
+  - { path: "value[]", predicate: cascade:conditionCode, rule: problem-codes,
+      with: { other: cascade:conditionCodeInOtherSystem, none-known: cascade:noneKnownCode } }
   - { predicate: cascade:clinicalStatus, rule: problem-status,
       gaps: { status: ccda:problemStatusNotMapped, concern-status: ccda:concernStatusNotMapped,
               concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus } }
   - { predicate: cascade:conditionCategory, rule: section-category, with: { map: problem-categories } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
   - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high } }
-  - { path: "@negationInd", predicate: cascade:verificationStatus, rule: read-as, with: { values: "true=refuted" } }
+  - { predicate: cascade:verificationStatus, rule: problem-refuted,
+      gaps: { no-condition: ccda:negatedProblemNamesNoCondition } }

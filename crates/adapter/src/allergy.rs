@@ -1,9 +1,10 @@
 //! The rules of an allergy alone: what the observations it holds say of its status, criticality
 //! and severity.
 
-use crate::coded::{code_key, key_in, system_key, SNOMED_CT};
-use crate::entry::{each, has_template, status_values, Statements};
+use crate::coded::{code_key, key_in, read, system_key, Read, SNOMED_CT};
+use crate::entry::{along, each, has_template, said, status_values, Statements};
 use crate::naming::attribute;
+use crate::narrative::is_visible;
 use crate::{codes_of, labels_of};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
@@ -14,6 +15,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "observed" => Observed::make,
         "allergy-status" => AllergyStatus::make,
+        "negated-allergy" => NegatedAllergy::make,
         _ => return None,
     })
 }
@@ -287,6 +289,109 @@ impl Rule for AllergyStatus {
         }
         if let Some(status) = read {
             out.write(&self.predicate, term::text(status));
+        }
+    }
+}
+
+/// Whether an allergy names an allergen: a playing entity of it states a code, a name or a text
+/// of its code, or a code of its code's translations, that a reader sees. One with no code but a
+/// nullFlavor, and no name or text, names none.
+fn names_allergen(allergy: &Value) -> bool {
+    let entities = ["participant", "participantRole", "playingEntity"];
+    along(allergy, &entities).iter().any(|(_, entity)| {
+        let coded = each(entity, "code").any(|(_, code)| {
+            attribute(code, "@code").is_some_and(is_visible)
+                || each(code, "translation")
+                    .any(|(_, translation)| attribute(translation, "@code").is_some_and(is_visible))
+                || each(code, "originalText").any(|(_, text)| {
+                    said(text).any(is_visible) || !items(member(text, "reference")).is_empty()
+                })
+        });
+        coded || each(entity, "name").any(|(_, name)| said(name).any(is_visible))
+    })
+}
+
+/// **negated-allergy.** What an Allergy - Intolerance Observation with a `negationInd` of
+/// `true` says: the allergy was not observed.
+///
+/// One that names an allergen is the allergy refuted: the row's predicate is `refuted`. One
+/// that names none says none is known, of the kind its value gives: the row's `none-known`
+/// predicate is the code that the row's `map`, C-CDA on FHIR's CF-NoKnownAllergies, gives the
+/// value's code in the row's `system`, and it is not also refuted. A value the map does not
+/// hold, or none, leaves no code of its kind to say it by: the allergy says none is known by the
+/// row's `generic` code of `system`, and is not refuted either. What that loses, the
+/// type, is reported: each code of its value at the code, holding it, else the allergy. Any other
+/// `negationInd` writes nothing.
+struct NegatedAllergy {
+    predicate: String,
+    none_known: String,
+    map: String,
+    generic: String,
+    system: String,
+}
+
+impl NegatedAllergy {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["not-mapped"])?;
+        Ok(Box::new(NegatedAllergy {
+            none_known: row
+                .optional_iri("none-known")
+                .ok_or("negated-allergy: the row names no `none-known`")?,
+            map: row.text("map")?,
+            generic: row.text("generic")?,
+            system: row.text("system")?,
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for NegatedAllergy {
+    reads!(
+        "@negationInd",
+        "participant/participantRole/playingEntity/code/@code",
+        "participant/participantRole/playingEntity/code/originalText",
+        "participant/participantRole/playingEntity/code/translation/@code",
+        "participant/participantRole/playingEntity/name",
+        "value/@code",
+        "value/@codeSystem"
+    );
+
+    fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if attribute(allergy, "@negationInd") != Some("true") {
+            return;
+        }
+        if names_allergen(allergy) {
+            out.write(&self.predicate, term::text("refuted"));
+            return;
+        }
+        let none = each(allergy, "value").find_map(|(_, value)| {
+            let key = key_in(value, &self.system)?;
+            let code = ctx.codes.mapped(&self.map, &key)?;
+            match read(ctx.codes, &self.system, code) {
+                Some(Read::Carried(term, true)) => Some(term),
+                _ => None,
+            }
+        });
+        if let Some(none) = none {
+            out.write(&self.none_known, none);
+            return;
+        }
+        let mut stated = false;
+        for (step, value) in each(allergy, "value") {
+            if let Some(code) = attribute(value, "@code") {
+                stated = true;
+                out.refuse(
+                    out.gap("not-mapped"),
+                    &format!("{step}/@code"),
+                    Some(term::text(code)),
+                );
+            }
+        }
+        if !stated {
+            out.refuse(out.gap("not-mapped"), "", None);
+        }
+        if let Some(Read::Carried(generic, true)) = read(ctx.codes, &self.system, &self.generic) {
+            out.write(&self.none_known, generic);
         }
     }
 }

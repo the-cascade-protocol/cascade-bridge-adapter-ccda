@@ -130,7 +130,7 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
 }
 
 /// What a table's `from` may say beside the template in its `when`, under `with`.
-const CONDITIONS: [&str; 5] = ["holder", "section", "not", "mood", "negated"];
+const CONDITIONS: [&str; 4] = ["holder", "section", "not", "mood"];
 
 /// Why a table's `from` or `key` cannot be read, where it cannot.
 pub(crate) fn refused(table: &Table) -> Option<String> {
@@ -155,7 +155,7 @@ pub(crate) fn refused(table: &Table) -> Option<String> {
 /// statement states. Under `with`: `holder` is a template the element directly in the entry
 /// states, where the statement is under it; `section` lists the templates one of which the
 /// section states; `not` is a template the statement does not state; `mood` lists the moods it
-/// is in; and `negated: "no"` leaves out one whose `negationInd` is `true`.
+/// is in. A statement the source negates is a record like any other: its rules read the negation.
 pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<'d>> {
     let mut found: Vec<Statement> = Vec::new();
     let sections = ["component", "structuredBody", "component", "section"];
@@ -185,9 +185,7 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
                             && has_template(element, template)
                             && said("not").is_none_or(|root| !has_template(element, root))
                             && said("mood")
-                                .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")))
-                            && (said("negated") != Some("no")
-                                || attribute(element, "@negationInd") != Some("true"));
+                                .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")));
                         if !told {
                             continue;
                         }
@@ -290,7 +288,8 @@ pub(crate) fn status_values<'d>(
 
 /// A field of a key as a table writes it, `name=path`: its name, the names of the elements
 /// down to the one that holds it, and what it is there, an attribute or `text()`. None where
-/// the line is not written so.
+/// the line is not written so. An attribute may carry a condition, `@negationInd=true` (the field
+/// is held only where it is `true`) or `@moodCode!=EVN` (only where it is not `EVN`).
 fn field(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let (name, path) = line.split_once('=')?;
     let mut steps: Vec<&str> = path.split('/').collect();
@@ -313,11 +312,22 @@ fn keyed(element: &Value, lines: &[String], fields: &mut Vec<String>) {
                 .filter(|held| template.is_none_or(|root| has_template(held, root)))
                 .collect();
         }
+        // An attribute may be followed by `=value` or `!=value`: the field is then held only
+        // where the attribute is, or is not, that value.
+        let (attribute_name, only) = match last.split_once("!=") {
+            Some((name, other)) => (name, Some((false, other))),
+            None => match last.split_once('=') {
+                Some((name, same)) => (name, Some((true, same))),
+                None => (last, None),
+            },
+        };
         for held in reached {
             if last == "text()" {
                 fields.extend(said(held).map(|text| format!("{name}={text}")));
-            } else if let Some(value) = attribute(held, last) {
-                fields.push(format!("{name}={value}"));
+            } else if let Some(value) = attribute(held, attribute_name) {
+                if only.is_none_or(|(is, listed)| (value == listed) == is) {
+                    fields.push(format!("{name}={value}"));
+                }
             }
         }
     }

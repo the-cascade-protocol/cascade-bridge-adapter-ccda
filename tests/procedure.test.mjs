@@ -20,6 +20,7 @@ const TIME = `${at}/effectiveTime`;
 // The places a test sets or removes, written once.
 const TEMPLATE = `${at}/templateId/@root`;
 const NEGATION = `${at}/@negationInd`;
+const MOOD = `${at}/@moodCode`;
 const ID = `${at}/id`;
 const STATUS = `${at}/statusCode/@code`;
 const TEXT = `${at}/text`;
@@ -86,6 +87,50 @@ test("ProcedureActivityProcedure/@negationInd false leaves workflowStatus to the
   assert.deepEqual(carried(NEGATION, "false", "cascade:workflowStatus"), ["completed"]);
 });
 
+// A Planned Procedure (2.16.840.1.113883.10.20.22.4.41) is a procedure planned: HL7's CCD example writes one in RQO mood.
+const PLANNED_TEMPLATE = "2.16.840.1.113883.10.20.22.4.41";
+const planning = (mood) => change(change(source, TEMPLATE, PLANNED_TEMPLATE), MOOD, mood);
+
+test("ProcedureActivityProcedure/@moodCode INT is planned true and no workflowStatus: a procedure planned is none done", () => {
+  const planned = converted(MOOD, "INT").version;
+  assert.deepEqual(planned["cascade:planned"], ["true^^xsd:boolean"]);
+  assert.equal(planned["cascade:workflowStatus"], undefined);
+  assert.deepEqual(planned["cascade:procedureName"], version["cascade:procedureName"]);
+  assert.equal(version["cascade:planned"], undefined);
+  assert.deepEqual(version["cascade:workflowStatus"], ["completed"]);
+});
+
+test("ProcedureActivityProcedure/@moodCode INT: its statusCode and its negation are reported, not carried", () => {
+  assert.equal(converted(MOOD, "INT").notes["statusCode/@code"]["ccda:plannedActStateNotCarried"], "completed");
+  const denied = convert(change(change(source, MOOD, "INT"), NEGATION, "true"), { at });
+  assert.deepEqual(denied.version["cascade:planned"], ["true^^xsd:boolean"]);
+  assert.equal(denied.version["cascade:workflowStatus"], undefined);
+  assert.equal(denied.notes["@negationInd"]["ccda:plannedActStateNotCarried"], "true");
+});
+
+test("PlannedProcedure = 2.16.840.1.113883.10.20.22.4.41: a procedure planned in any of the moods of a plan or a request", () => {
+  for (const mood of ["INT", "RQO", "PRP", "ARQ", "PRMS"]) {
+    const planned = convert(planning(mood), { at }).version;
+    assert.deepEqual(planned["cascade:planned"], ["true^^xsd:boolean"], mood);
+    assert.equal(planned["cascade:workflowStatus"], undefined, mood);
+    assert.deepEqual(planned["cascade:procedureName"], version["cascade:procedureName"], mood);
+  }
+});
+
+test("PlannedProcedure/@moodCode EVN, or none of a plan's, makes no record; one stating both templates is read once", () => {
+  for (const mood of ["EVN", "DEF", "rqo"]) assert.throws(() => convert(planning(mood), { at }), /no record/, mood);
+  const both = add(planning("RQO"), at, `<templateId root="2.16.840.1.113883.10.20.22.4.14"/>`);
+  assert.deepEqual(convert(both, { at }).version["cascade:planned"], ["true^^xsd:boolean"]);
+});
+
+test("ProcedureActivityProcedure/@moodCode EVN, or anything but a plan's, is no planned: the procedure is done", () => {
+  for (const mood of ["EVN", "DEF", "int", 'INT"^^<urn:x> . <urn:x:a> <urn:x:b> "c']) {
+    const read = convert(change(source, MOOD, mood), { at }).version;
+    assert.equal(read["cascade:planned"], undefined, mood);
+    assert.deepEqual(read["cascade:workflowStatus"], ["completed"], mood);
+  }
+});
+
 test("IVL_TS/low/@value is procedureDate where the time has no value of its own", () => {
   const ranged = timed('<effectiveTime><low value="20240215"/></effectiveTime>');
   assert.deepEqual(ranged.version["cascade:procedureDate"], ["2024-02-15^^xsd:date"]);
@@ -102,13 +147,18 @@ test("IVL_TS/@value is part of what names a procedure that has no id", () => {
   assert.notEqual(unnamedBy(later), unnamedBy(withoutId));
 });
 
-test("a procedure that has no id is named by its code, code system and text", () => {
+test("a procedure that has no id is named by its code, code system, text, negation and mood", () => {
   const named = unnamedBy(withoutId);
   assert.notEqual(unnamedBy(change(withoutId, CODE_VALUE, "310861008")), named, "code");
   assert.notEqual(unnamedBy(change(withoutId, CODE_SYSTEM, "2.16.840.1.113883.6.12")), named, "code system");
   assert.notEqual(unnamedBy(change(withoutId, ORIGINAL_TEXT, "Colonoscopy")), named, "text");
+  assert.notEqual(unnamedBy(change(withoutId, NEGATION, "true")), named, "negation");
+  assert.notEqual(unnamedBy(change(withoutId, MOOD, "INT")), named, "mood");
 });
 
+test("a procedure that has no id is named by its mood only where it is not EVN: an EVN keeps the name of one with no mood", () => {
+  assert.equal(unnamedBy(change(withoutId, MOOD, "EVN")), unnamedBy(change(withoutId, MOOD, undefined)));
+});
 test("ProcedureActivityProcedure/code/originalText is procedureName: the narrative it references", () => {
   assert.deepEqual(version["cascade:procedureName"], ["Screening colonoscopy"]);
 });

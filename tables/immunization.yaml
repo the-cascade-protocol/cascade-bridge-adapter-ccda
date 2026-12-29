@@ -1,4 +1,4 @@
-# A vaccination: an Immunization Activity, directly in an entry.
+# A vaccination: an Immunization Activity, directly in an entry. One in INT mood is planned, not given.
 kind: Immunization
 from: { type: immunization, at: substanceAdministration, when: 2.16.840.1.113883.10.20.22.4.52 }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
@@ -8,6 +8,7 @@ key:
   - codeSystem=consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem
   - originalText=consumable/manufacturedProduct/manufacturedMaterial/code/originalText/text()
   - negationInd=@negationInd
+  - mood=@moodCode!=EVN
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
 becomes: cascade:Vaccination
 
@@ -17,10 +18,12 @@ rows:
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { path: "consumable/manufacturedProduct/manufacturedMaterial[]", predicate: cascade:vaccineName, rule: coded-name }
   - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:vaccineCode, rule: first-code-in, gap: ccda:codeNotCarried,
-      with: { system: 2.16.840.1.113883.12.292 } }
+      with: { system: 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 } }
   - { path: "consumable/manufacturedProduct/manufacturedMaterial/lotNumberText[]", predicate: cascade:vaccineLotNumber, rule: first-said }
+  - { predicate: cascade:planned, rule: planned, with: { moods: INT } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:immunizationStatusNotMapped,
-      with: { map: immunization-statuses, negated: not-done } }
+      with: { map: immunization-statuses, negated: not-done, planned-in: INT },
+      gaps: { planned: ccda:plannedActStateNotCarried } }
   - { path: "effectiveTime[]", predicate: cascade:vaccinationOccurrenceTime, rule: first-time, with: { of: value low, also: high } }
   - { path: "doseQuantity[]", predicate: cascade:vaccineDoseQuantityText, rule: first-amount }
   - { path: routeCode/@displayName, predicate: cascade:vaccinationRouteText, rule: first-said, together: true }

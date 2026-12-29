@@ -46,6 +46,7 @@ const STATUS_NOTE = "entryRelationship/observation/value/@code";
 const STATUS_DISPLAY_NOTE = "entryRelationship/observation/value/@displayName";
 
 const SNOMED = "2.16.840.1.113883.6.96";
+const SNOMED_IRI = "http://snomed.info/id/";
 const NULL_FLAVOR_SYSTEM = "2.16.840.1.113883.5.1008";
 const OTHER_SYSTEM = "2.16.840.1.113883.5.1";
 const CODES = "https://ns.cascadeprotocol.org/codes";
@@ -213,8 +214,63 @@ test("IVL_TS/high/@value is abatementDate", () => {
   assert.deepEqual(version["cascade:abatementDate"], ["2024-06-01^^xsd:date"]);
 });
 
-test("ProblemObservation/@negationInd true is verificationStatus refuted", () => {
+test("ProblemObservation/@negationInd true is verificationStatus refuted, and the condition keeps its code", () => {
   assert.deepEqual(carried(NEGATION, "true", "cascade:verificationStatus"), ["refuted"]);
+  const refuted = converted(NEGATION, "true").version;
+  assert.deepEqual(refuted["cascade:conditionCode"], version["cascade:conditionCode"]);
+  assert.equal(refuted["cascade:noneKnownCode"], undefined);
+});
+
+test("ProblemObservation/@negationInd true with value 64572001 or 55607006 is noneKnownCode, and neither refuted nor a condition code", () => {
+  for (const code of ["64572001", "55607006"]) {
+    const { version: none, notes: lost } = convert(change(change(source, NEGATION, "true"), CODE, code), { at });
+    assert.deepEqual(none["cascade:noneKnownCode"], [`http://snomed.info/id/${code}`], code);
+    assert.equal(none["cascade:verificationStatus"], undefined, code);
+    assert.equal(none["cascade:conditionCode"], undefined, code);
+    assert.equal(none["cascade:conditionCodeInOtherSystem"], undefined, code);
+    assert.equal(none["cascade:conditionName"], undefined, code);
+    assert.equal(lost["value/@displayName"]["ccda:noKnownProblemsNameNotCarried"], "Essential hypertension", code);
+    assert.ok("ccda:noKnownProblemsNameNotCarried" in lost["value/originalText"], code);
+  }
+});
+
+test("ProblemObservation/@negationInd true with a value of no code and no text, or none, is refuted and reports that no condition is named", () => {
+  const empty = change(change(change(source, NEGATION, "true"), CODE, undefined), ORIGINAL_TEXT, undefined);
+  for (const document of [change(empty, CODE_FLAVOR, "UNK"), change(empty, VALUE, undefined)]) {
+    const { version: read, notes: lost } = convert(document, { at });
+    assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
+    assert.equal(read["cascade:noneKnownCode"], undefined);
+    assert.ok("ccda:negatedProblemNamesNoCondition" in lost[""]);
+  }
+  assert.equal(convert(change(source, NEGATION, "true"), { at }).notes[""]?.["ccda:negatedProblemNamesNoCondition"], undefined);
+});
+
+test("ProblemObservation/@negationInd true with value 55607006: its translation is reported, not carried as a none-known code", () => {
+  const none = convert(change(change(source, NEGATION, "true"), CODE, "55607006"), { at });
+  assert.deepEqual(none.version["cascade:noneKnownCode"], [`${SNOMED_IRI}55607006`]);
+  assert.equal(none.notes[""]["ccda:codeNotCarried"], "2.16.840.1.113883.6.90");
+});
+
+test("ProblemObservation/@negationInd true with value 55607006 and a second value: the second is reported, no condition code", () => {
+  const second = add(change(change(source, NEGATION, "true"), CODE, "55607006"), at,
+    `<value xsi:type="CD" code="38341003" codeSystem="${SNOMED}"/>`);
+  const none = convert(second, { at });
+  assert.deepEqual(none.version["cascade:noneKnownCode"], [`${SNOMED_IRI}55607006`]);
+  assert.equal(none.version["cascade:conditionCode"], undefined);
+  assert.equal(none.notes[""]["ccda:codeNotCarried"].includes(SNOMED), true);
+});
+
+test("ProblemObservation/@negationInd not true, or value 64572001 of another system, never says none known", () => {
+  const plain = change(source, CODE, "55607006");
+  for (const value of ["false", "1", "TRUE", ""]) {
+    const read = convert(change(plain, NEGATION, value), { at }).version;
+    assert.equal(read["cascade:noneKnownCode"], undefined, value);
+    assert.ok(read["cascade:conditionCode"].includes(`${SNOMED_IRI}55607006`), value);
+  }
+  const other = change(change(change(source, CODE, "64572001"), CODE_SYSTEM, "2.16.840.1.113883.6.90"), NEGATION, "true");
+  const read = convert(other, { at }).version;
+  assert.equal(read["cascade:noneKnownCode"], undefined);
+  assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
 });
 
 test("ProblemObservation/@negationInd false is no verificationStatus", () => {

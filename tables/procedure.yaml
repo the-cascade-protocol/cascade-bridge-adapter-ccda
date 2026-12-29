@@ -1,12 +1,19 @@
-# A procedure: a Procedure Activity Procedure, directly in an entry.
+# A procedure: a Procedure Activity Procedure, or a Planned Procedure, directly in an entry. One in
+# a mood of a plan or a request is planned, not done. The moods are those of the value set the
+# Planned Procedure template binds for its mood, 2.16.840.1.113883.11.20.9.23: HL7 v3 ActMood's
+# plan and request moods, as C-CDA R2.1 lists them (the set itself not yet checked against HL7).
 kind: Procedure
-from: { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.14 }
+from:
+  - { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.14 }
+  - { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.41,
+      with: { not: 2.16.840.1.113883.10.20.22.4.14, mood: INT RQO PRP ARQ PRMS } }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
 key:
   - code=code/@code
   - codeSystem=code/@codeSystem
   - originalText=code/originalText/text()
   - negationInd=@negationInd
+  - mood=@moodCode!=EVN
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
 becomes: cascade:MedicalProcedure
 
@@ -16,6 +23,8 @@ rows:
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:procedureName, rule: coded-name }
   - { path: "code[]", predicate: cascade:procedureCode, rule: codes, with: { other: cascade:procedureCodeInOtherSystem } }
+  - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
-      with: { map: procedure-statuses, negated: not-done } }
+      with: { map: procedure-statuses, negated: not-done, planned-in: INT RQO PRP ARQ PRMS },
+      gaps: { planned: ccda:plannedActStateNotCarried } }
   - { path: "effectiveTime[]", predicate: cascade:procedureDate, rule: first-time, with: { of: value low, also: high } }

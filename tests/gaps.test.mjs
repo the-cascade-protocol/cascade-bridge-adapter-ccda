@@ -22,3 +22,8 @@ test("every gap the tables name is one the scheme defines", () => {
 test("every gap the scheme defines is one the tables name", () => {
   assert.deepEqual([...defined].filter((gap) => !reported.has(gap)), []);
 });
+
+test("the gap of a planned act's negation cites the vocabulary issue that asks for a term for it", () => {
+  const gap = scheme.slice(scheme.indexOf("ccda:plannedActStateNotCarried a"));
+  assert.match(gap.slice(0, gap.indexOf("\n\n")), /cascade-vocabulary\/issues\/828/);
+});

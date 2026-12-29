@@ -57,6 +57,13 @@ ccda:codeSystemCvx a skos:Concept ;
   void:uriSpace "https://ns.cascadeprotocol.org/codes/cvx/" ;
   dct:source <https://github.com/the-cascade-protocol/cascade-vocabulary/issues/111> .
 
+ccda:codeSystemCvxOfTheCcd a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.6.59" ;
+  cascade:codingSystemUri "http://hl7.org/fhir/sid/cvx"^^xsd:anyURI ;
+  void:uriSpace "https://ns.cascadeprotocol.org/codes/cvx/" ;
+  dct:source <https://oid-base.com/get/2.16.840.1.113883.6.59> , <https://github.com/HL7/CDA-ccda-2.1/blob/6d3ed96160b45a111895da4df5510c7fad9de01f/examples/C-CDA_R2-1_CCD.xml> , <https://github.com/the-cascade-protocol/cascade-bridge-adapter-ccda/issues/146> .
+
 ccda:codeSystemNdc a skos:Concept ;
   skos:inScheme ccda:codeSystems ;
   skos:notation "2.16.840.1.113883.6.69" ;
