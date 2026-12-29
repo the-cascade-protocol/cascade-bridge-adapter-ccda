@@ -19,6 +19,7 @@ gaps:
   code-system: ccda:codeSystemNotMapped
   only-first: ccda:onlyFirstCarried
   negated-names-nothing: ccda:negatedEntryNamesNothing
+  negated-no-known-phrase: ccda:negatedNoKnownPhraseNotGeneral
   display-name: ccda:observationValueDisplayNameNotCarried
   absent-reason: ccda:absentReasonNotCarried
   narrative: ccda:narrative

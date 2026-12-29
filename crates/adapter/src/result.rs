@@ -733,7 +733,7 @@ impl ReferenceRange {
         let mut wrote = false;
         let codings = std::iter::once(coded).chain(items(member(coded, "translation")));
         for coding in codings {
-            match sort_among(coding, &self.systems, true, ctx) {
+            match sort_among(coding, &self.systems, true, ctx.codes) {
                 Some(Among::Listed(code)) => {
                     out.write_on(on.clone(), RANGE_TYPE_CODE, code);
                     wrote = true;
@@ -787,7 +787,7 @@ impl Rule for ReferenceRange {
                 .chain(items(member(coded, "translation")))
                 .any(|coding| {
                     matches!(
-                        sort_among(coding, &self.systems, true, ctx),
+                        sort_among(coding, &self.systems, true, ctx.codes),
                         Some(Among::Listed(_) | Among::Other(_))
                     )
                 });

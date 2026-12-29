@@ -125,6 +125,12 @@ function plain(place) {
   return place.replace(STEP, named).replace(/\[1\]/g, "");
 }
 
+// The values the adapter reports under `gap` anywhere in the XML text `document`.
+export function reported(document, gap) {
+  const conversion = adapter.convert(new TextEncoder().encode(document), undefined, undefined, true);
+  return conversion.findings.filter((finding) => short(finding.gap) === gap).map(({ value }) => term(value));
+}
+
 // What the adapter makes of the XML text `document` for the record at `at`: the record's XPath as
 // `plain` writes it, or `//` and the end of it where that names one record:
 // - `version`: the facts it wrote; `record`: the record they are a version of. Each is keyed by

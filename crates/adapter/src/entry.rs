@@ -1,13 +1,13 @@
 //! The clinical statements of a document's sections that are records, and what tells one with
 //! no id from the others.
 
-use crate::coded::{is_name, names_something, system_key};
+use crate::coded::{system_key, writes_name};
 use crate::condition::says_none_known;
 use crate::naming::attribute;
 use crate::narrative::Anchors;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
-use cascade_convert::{xml, Table};
+use cascade_convert::{xml, CodeSystems, Table};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
@@ -115,25 +115,28 @@ pub(crate) fn is_concern(act: &Value, templates: &[&str]) -> bool {
         })
 }
 
-/// Whether a statement is one its entry negates that names nothing: a problem whose values
-/// name no condition and do not say none is known, or an observation whose `code` and `value`
-/// name no test and nothing observed. It is no record: `statedAbsent` on one would state an
-/// absence of nothing, and without it the record would read as present. A negated allergy that
-/// names nothing says none is known.
-pub(crate) fn names_nothing(statement: &Statement, anchors: &Anchors) -> bool {
+/// Whether a statement is one its entry negates that names nothing the record would write: a
+/// problem whose values name no condition and do not say none is known, or an observation whose
+/// `code` names no test, whatever its `value`. It is no record: `statedAbsent` on one would
+/// state an absence of nothing, and without it the record would read as present. A negated
+/// allergy that names nothing says none is known.
+pub(crate) fn names_nothing(
+    statement: &Statement,
+    anchors: &Anchors,
+    systems: &CodeSystems,
+) -> bool {
     let element = statement.element;
     let named = |name: &'static str| {
-        each(element, name).any(|(_, held)| names_something(held, Some(anchors), &is_name))
+        each(element, name).any(|(_, held)| writes_name(held, anchors, systems))
     };
     attribute(element, "@negationInd") == Some("true")
         && match statement.kind.as_str() {
             "problem" => !says_none_known(element) && !named("value"),
-            "result" | "vital-sign" | "social-history" => !named("code") && !named("value"),
+            "result" | "vital-sign" | "social-history" => !named("code"),
             _ => false,
         }
 }
 
-/// Each child of a name, with its step from its parent.
 pub(crate) fn each<'d>(
     parent: &'d Value,
     name: &'static str,

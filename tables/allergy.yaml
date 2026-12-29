@@ -26,7 +26,7 @@ rows:
       with: { none-known: cascade:noneKnownCode, map: no-known-allergies, generic: "716186003", system: 2.16.840.1.113883.6.96 },
       gaps: { not-mapped: ccda:noKnownAllergyNotMapped } }
   - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: allergen-name, together: true,
-      gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried }, with: { name: name } }
+      gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried }, with: { name: name, translations: under-null-flavor } }
   # The code systems an allergen or a reaction is carried in: RxNorm, SNOMED CT, LOINC, ICD-10-CM,
   # ICD-9-CM, CPT, CVX (under either OID) and UNII. An NDC names a packaged product, not a substance.
   # A code in a system that has no IRI form for its codes is the allergen's code in another system.

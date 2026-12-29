@@ -112,7 +112,13 @@ ccda:noKnownProblemsNameNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 ccda:negatedEntryNamesNothing a skos:Concept ;
-  skos:prefLabel "A problem, result, vital sign or social history observation its entry negates names nothing (no code, translation or words but those of a nullFlavor), and no problem of it says none is known, so it makes no record: stated absent it would be an absence of nothing, and without that it would read as present."@en ;
+  skos:prefLabel "An allergy, problem, result, vital sign or social history observation its entry negates names nothing the record would write (of an observation, by its code, whatever its value), and no allergy or problem of it says none is known, so it makes no record: stated absent it would be an absence of nothing, and without that it would read as present."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:negatedNoKnownPhraseNotGeneral a skos:Concept ;
+  skos:prefLabel "An allergy its entry negates says \"no known\" of one thing by name and names no allergen otherwise, so it makes no record: none known of its type would say more than the source. Its words are reported."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

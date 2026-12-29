@@ -52,37 +52,74 @@ pub(crate) fn is_name(words: &str) -> bool {
         && !NULL_FLAVOR_DISPLAYS.contains(&words.trim_matches(SPACE).to_lowercase().as_str())
 }
 
-/// Whether an element, a `code` or a `value`, names something, whatever its `nullFlavor`: a
-/// code of it or of a translation that is not blank and is of no code system that says why a
-/// value is absent, or words `is_word` takes: its own text or a translation's, a `displayName`,
-/// or an `originalText`, written or read in the narrative.
-pub(crate) fn names_something(
-    element: &Value,
-    anchors: Option<&Anchors>,
-    is_word: &dyn Fn(&str) -> bool,
-) -> bool {
-    let coded = attribute(element, "@code").is_some_and(is_visible)
-        && !says_why_absent(attribute(element, "@codeSystem"));
-    let written = |element: &Value| said(element).any(is_word);
-    coded
-        || attribute(element, "@displayName").is_some_and(is_word)
-        || written(element)
-        || items(member(element, "originalText")).iter().any(|text| {
-            written(text)
-                || items(member(text, "reference"))
-                    .iter()
-                    .filter_map(|reference| attribute(reference, "@value"))
-                    .filter_map(|held| anchors?.passage(held))
-                    .any(is_word)
-        })
-        || items(member(element, "reference"))
+/// Whether a record writes anything that names what an element, a `code` or a `value`, states:
+/// a code of it or of a translation that is read, or words that are a name, as the rule
+/// `coded-name` takes them: an `originalText`, written or read in the narrative, or a
+/// `displayName`, of the element; of a translation where the element has a `nullFlavor`.
+pub(crate) fn writes_name(element: &Value, anchors: &Anchors, systems: &CodeSystems) -> bool {
+    let translations = items(member(element, "translation"));
+    let coded = std::iter::once(element).chain(translations).any(|coding| {
+        let system = attribute(coding, "@codeSystem");
+        system
+            .zip(attribute(coding, "@code"))
+            .is_some_and(|(system, code)| {
+                matches!(read(systems, system, code), Some(Read::Carried(..)))
+            })
+    });
+    let flavored = attribute(element, "@nullFlavor").is_some();
+    let named = std::iter::once(element)
+        .chain(translations.iter().filter(|_| flavored))
+        .any(|coding| {
+            let originals = items(member(coding, "originalText"));
+            let written = originals.iter().any(|text| {
+                said(text).any(is_name)
+                    || items(member(text, "reference"))
+                        .iter()
+                        .filter_map(|reference| attribute(reference, "@value"))
+                        .filter_map(|held| anchors.passage(held))
+                        .any(is_name)
+            });
+            written || attribute(coding, "@displayName").is_some_and(is_name)
+        });
+    coded || named
+}
+
+/// An element and its translations, and theirs.
+pub(crate) fn codings(element: &Value) -> Vec<&Value> {
+    let mut found = vec![element];
+    for translation in items(member(element, "translation")) {
+        found.extend(codings(translation));
+    }
+    found
+}
+
+/// Whether a coding states a code: one that is not blank, of no code system that says why a
+/// value is absent.
+pub(crate) fn is_stated_code(coding: &Value) -> bool {
+    attribute(coding, "@code").is_some_and(is_visible)
+        && !says_why_absent(attribute(coding, "@codeSystem"))
+}
+
+/// The words of an element and of its translations: each one's own text, `displayName`, and
+/// `originalText`, written or read in the narrative.
+pub(crate) fn words_of<'a>(element: &'a Value, anchors: Option<&'a Anchors>) -> Vec<&'a str> {
+    let read = |holder: &'a Value| {
+        items(member(holder, "reference"))
             .iter()
             .filter_map(|reference| attribute(reference, "@value"))
-            .filter_map(|held| anchors?.passage(held))
-            .any(is_word)
-        || items(member(element, "translation"))
-            .iter()
-            .any(|translation| names_something(translation, anchors, is_word))
+            .filter_map(move |held| anchors?.passage(held))
+    };
+    let mut words = Vec::new();
+    for coding in codings(element) {
+        words.extend(attribute(coding, "@displayName"));
+        words.extend(said(coding));
+        words.extend(read(coding));
+        for text in items(member(coding, "originalText")) {
+            words.extend(said(text));
+            words.extend(read(text));
+        }
+    }
+    words
 }
 
 /// The data types of a value that is a code.

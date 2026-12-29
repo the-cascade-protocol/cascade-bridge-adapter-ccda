@@ -618,7 +618,29 @@ impl Adapter for Ccda {
         let anchors = narrative::Anchors::of(root);
         let (nameless, mut statements): (Vec<_>, Vec<_>) = entry::found(root, &self.tables)
             .into_iter()
-            .partition(|statement| entry::names_nothing(statement, &anchors));
+            .partition(|statement| entry::names_nothing(statement, &anchors, &self.codes));
+        // Nor is a negated allergy that denies one thing by name, or names one it cannot write.
+        let mut denied = Vec::new();
+        statements.retain(|statement| {
+            let why = (statement.kind == "allergy")
+                .then(|| allergy::unrecorded(statement.element, &anchors, &self.codes))
+                .flatten();
+            let record = why.is_none();
+            denied.extend(why.map(|why| {
+                let (gap, holding) = match why {
+                    allergy::Unrecorded::NarrowDenial(words) => {
+                        ("negated-no-known-phrase", Some(words.to_owned()))
+                    }
+                    allergy::Unrecorded::Unwritten => ("negated-names-nothing", None),
+                };
+                section::Beside {
+                    gap,
+                    at: statement.step.clone(),
+                    holding,
+                }
+            }));
+            record
+        });
         // An entry's first record is the first of the statements that are one.
         let mut entries = HashSet::new();
         for statement in &mut statements {
@@ -657,6 +679,7 @@ impl Adapter for Ccda {
                     at: statement.step,
                     holding: None,
                 })
+                .chain(denied)
                 .chain(beside_statements.beside)
                 .collect(),
             ..entry::Statements::default()

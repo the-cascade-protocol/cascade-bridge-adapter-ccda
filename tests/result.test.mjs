@@ -753,6 +753,24 @@ test("a result observation in a Results section of the template without entries 
   assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
 });
 
+test("ResultObservation with a name only in a translation, under a nullFlavor, keeps it", () => {
+  const named = change(source, CODE, undefined);
+  const test = add(named, at, '<code nullFlavor="OTH"><translation displayName="Potassium"/></code>');
+  assert.deepEqual(convert(test, { at }).version["cascade:testName"], ["Potassium"]);
+});
+
+test("ResultObservation/@negationInd true whose code names nothing the record writes makes no record, whatever its value", () => {
+  const negated = add(change(change(noValue, CODE, undefined), `${at}/@negationInd`, "true"), at, coded(""));
+  for (const code of [
+    "",
+    '<code nullFlavor="UNK"/>',
+    '<code code="2823-3"/>',
+    '<code code="UNK" codeSystem="2.16.840.1.113883.5.1008"/>',
+  ]) {
+    namesNothing(code ? add(negated, at, code) : negated, at);
+  }
+});
+
 // CDA: negationInd "is a positive assertion that the Observation as a whole is negated". The value stays: it is what was
 // not observed.
 test("ResultObservation/@negationInd true is statedAbsent, with its value; anything else states none", () => {

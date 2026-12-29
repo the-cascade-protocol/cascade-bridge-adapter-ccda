@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, namesNothing } from "./small-tests.mjs";
+import { add, audit, change, convert, namesNothing } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./condition.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
@@ -271,6 +271,19 @@ test("ProblemObservation/@negationInd true with words or a translation's code, a
   statedAbsent(translated.version);
   assert.ok(translated.version["cascade:conditionCode"]);
   assert.equal(translated.version["cascade:noneKnownCode"], undefined);
+});
+
+test("ProblemObservation with a name only in a translation, under a nullFlavor, keeps it", () => {
+  for (const inside of [
+    '<translation displayName="Asthma"/>',
+    '<translation><originalText>Asthma</originalText></translation>',
+  ]) {
+    const document = valued(`<value xsi:type="CD" nullFlavor="OTH">${inside}</value>`);
+    const read = convert(document, { at }).version;
+    statedAbsent(read);
+    assert.deepEqual(read["cascade:conditionName"], ["Asthma"], inside);
+    assert.ok(!audit(document).notCarried.some((place) => /value.*translation/.test(place)), inside);
+  }
 });
 
 test("ProblemObservation/@negationInd true with 64572001 only in a translation is noneKnownCode", () => {

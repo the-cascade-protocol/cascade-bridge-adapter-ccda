@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, audit, change, convert, namesNothing, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./allergy.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
@@ -424,6 +424,66 @@ test("AllergyIntoleranceObservation/@negationInd true, of an observation directl
   statedAbsent(denied);
   const none = convert(change(change(direct, `${DIRECT}/@negationInd`, "true"), `${DIRECT}/participant`, undefined), { at: DIRECT });
   assert.deepEqual(none.version["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
+});
+
+const LOCAL = `code="NKA" codeSystem="1.2.3.4"`;
+
+test("AllergyIntoleranceObservation/@negationInd true with a local code and a general none-known phrase is noneKnownCode, never an allergen", () => {
+  for (const phrase of [
+    "No Known Allergies", "no known allergy", "No known drug allergies", "No Known Medication Allergy",
+    "No known food allergies", "No known environmental allergy.",
+  ]) {
+    const { version: read, notes: noted } = convert(entity(`<code ${LOCAL} displayName="${phrase}"/>`), { at });
+    assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`], phrase);
+    for (const term of ["statedAbsent", "allergenName", "allergenCode", "allergenCodeInOtherSystem"]) {
+      assert.equal(read[`cascade:${term}`], undefined, `${phrase} ${term}`);
+    }
+    assert.ok(JSON.stringify(noted).includes("ccda:noneKnownAllergyDetailNotCarried"), phrase);
+  }
+});
+
+test("AllergyIntoleranceObservation/@negationInd true with a local code and words that name a substance keeps the allergen", () => {
+  const read = convert(entity(`<code ${LOCAL} displayName="Penicillin"/>`), { at }).version;
+  statedAbsent(read);
+  assert.deepEqual(read["cascade:allergenName"], ["Penicillin"]);
+  assert.equal(read["cascade:noneKnownCode"], undefined);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true saying no known of one thing makes no record and is reported with its words", () => {
+  for (const [inside, words] of [
+    [`<code ${LOCAL} displayName="No known penicillin allergy"/>`, "No known penicillin allergy"],
+    ['<code nullFlavor="NA"/><name>No known penicillin allergy</name>', "No known penicillin allergy"],
+    ['<code nullFlavor="NA"><originalText>No known latex allergy</originalText></code>', "No known latex allergy"],
+    ['<code nullFlavor="OTH"><translation displayName="No known sulfa allergies"/></code>', "No known sulfa allergies"],
+  ]) {
+    const document = entity(inside);
+    assert.throws(() => convert(document, { at }), /made no record/, inside);
+    const told = audit(document).findings.filter(({ gap }) => gap === "ccda:negatedNoKnownPhraseNotGeneral");
+    assert.equal(told.length, 1, inside);
+    assert.deepEqual(reported(document, "ccda:negatedNoKnownPhraseNotGeneral"), [words], inside);
+  }
+});
+
+test("AllergyIntoleranceObservation/@negationInd true with a name only in a translation, under a nullFlavor, keeps it", () => {
+  for (const code of [
+    '<code nullFlavor="OTH"><translation displayName="Penicillin"/></code>',
+    '<code nullFlavor="OTH"><translation><originalText>Penicillin</originalText></translation></code>',
+    '<code nullFlavor="OTH" displayName="Other"><translation displayName="Penicillin"/></code>',
+  ]) {
+    const read = convert(entity(code), { at }).version;
+    statedAbsent(read);
+    assert.deepEqual(read["cascade:allergenName"], ["Penicillin"], code);
+  }
+});
+
+test("AllergyIntoleranceObservation/@negationInd true naming an allergen only by what the record cannot write makes no record", () => {
+  for (const inside of [
+    `<code code="1" codeSystem="${NDC}"/>`,
+    '<code code="X"/>',
+    '<code nullFlavor="NA"><translation code="1" codeSystem="2.16.840.1.113883.6.69"/></code>',
+  ]) {
+    namesNothing(entity(inside), at);
+  }
 });
 
 // CF-allergies: a negated allergy may state the negated concept itself, "no known latex allergy" and the like. The code

@@ -2,7 +2,7 @@
 //! name, its times and its section's category.
 
 use crate::absent::write_absent;
-use crate::coded::{code_key, key_in, read, system_key, system_read, Read, SNOMED_CT};
+use crate::coded::{code_key, is_name, key_in, read, system_key, system_read, Read, SNOMED_CT};
 use crate::dosage::{self, DOSAGE};
 use crate::entry::{along, descendants, each, is_concern, said, Statements};
 use crate::naming::attribute;
@@ -11,7 +11,7 @@ use crate::time::{read_time, write_earliest};
 use crate::{codes_of, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
-use cascade_convert::{Ctx, Make, Object, Out, Params, Rule, Subject};
+use cascade_convert::{CodeSystems, Ctx, Make, Object, Out, Params, Rule, Subject};
 use serde_json::Value;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
@@ -320,7 +320,8 @@ fn kept(path: String) -> &'static str {
 /// element of each, `code` where the row names none, and the row's `name` an element of each
 /// that names it in words, where the source has one. The row's `last` names an element of a
 /// code that states the code another way, a `translation`, where what that is called is a name
-/// too.
+/// too. Where the row says `under-null-flavor` as its `translations`, and nothing of a code but
+/// a translation holds words that name it, those of a code with a `nullFlavor` are its name.
 ///
 /// It is read in this order: the passage of the narrative the first `originalText` of a code
 /// that reads one references, on one line; the first text written in a code's `originalText`;
@@ -331,6 +332,7 @@ struct CodedName {
     code: String,
     name: Option<String>,
     last: Option<String>,
+    translated: bool,
     reads: Vec<&'static str>,
 }
 
@@ -339,6 +341,7 @@ impl CodedName {
         let code = row.optional("code").unwrap_or_else(|| "code".to_owned());
         let name = row.optional("name");
         let last = row.optional("last");
+        let translated = row.optional("translations").as_deref() == Some("under-null-flavor");
         let mut reads = vec![
             kept(format!("{code}/originalText")),
             kept(format!("{code}/@displayName")),
@@ -352,10 +355,69 @@ impl CodedName {
             code,
             name,
             last,
+            translated,
             reads,
             predicate: row.predicate()?,
         }))
     }
+}
+
+impl CodedName {
+    /// The first words that name something in a translation of a code with a `nullFlavor`, its
+    /// `originalText` before its `displayName`, marked as carried.
+    fn translation(
+        &self,
+        holders: &[&Value],
+        listed: bool,
+        at: &str,
+        ctx: &Ctx,
+        out: &mut Out,
+    ) -> Option<String> {
+        for (holder_at, holder) in holders.iter().enumerate() {
+            for (code_at, code) in items(member(holder, &self.code)).iter().enumerate() {
+                if attribute(code, "@nullFlavor").is_none() {
+                    continue;
+                }
+                let held = if listed {
+                    format!("{at}/{holder_at}")
+                } else {
+                    at.to_owned()
+                };
+                let translations = items(member(code, "translation"));
+                for (translation_at, translation) in translations.iter().enumerate() {
+                    let below = format!(
+                        "{held}/{}/{code_at}/translation/{translation_at}",
+                        self.code
+                    );
+                    if let Some((member, words)) = translation_words(translation, ctx) {
+                        out.carried(&format!("{below}/{member}"));
+                        return Some(words);
+                    }
+                }
+            }
+        }
+        None
+    }
+}
+
+/// The words of a translation that name something, and the member that holds them.
+fn translation_words(translation: &Value, ctx: &Ctx) -> Option<(&'static str, String)> {
+    let originals = items(member(translation, "originalText"));
+    originals
+        .iter()
+        .find_map(|original| referenced(original, ctx).map(on_one_line))
+        .or_else(|| {
+            originals
+                .iter()
+                .find_map(|original| said(original).next().map(str::to_owned))
+        })
+        .filter(|words| is_name(words))
+        .map(|words| ("originalText", words))
+        .or_else(|| {
+            attribute(translation, "@displayName")
+                .filter(|words| is_name(words))
+                .map(|words| ("@displayName", words.to_owned()))
+        })
 }
 
 impl Rule for CodedName {
@@ -363,7 +425,8 @@ impl Rule for CodedName {
         cascade_convert::Reads::Members(&self.reads)
     }
 
-    fn apply<'t>(&'t self, holders: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, holders: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let listed = holders.is_array();
         let holders = each_of(holders);
         let codes = || {
             holders
@@ -392,6 +455,11 @@ impl Rule for CodedName {
                     .flat_map(|code| items(member(code, last)))
                     .find_map(display)
             });
+        let name = match name {
+            Some(name) if !self.translated || is_name(&name) => Some(name),
+            other if self.translated => self.translation(&holders, listed, at, ctx, out).or(other),
+            other => other,
+        };
         if let Some(name) = name {
             out.write(&self.predicate, term::text(name));
         }
@@ -444,7 +512,7 @@ pub(crate) fn sort_among(
     coding: &Value,
     systems: &[String],
     takes_other: bool,
-    ctx: &Ctx,
+    codes: &CodeSystems,
 ) -> Option<Among> {
     let (system, code) = (
         attribute(coding, "@codeSystem")?,
@@ -456,7 +524,7 @@ pub(crate) fn sort_among(
             .trim_matches(SPACE)
             .bytes()
             .all(|byte| byte.is_ascii_digit());
-    Some(match read(ctx.codes, system, code) {
+    Some(match read(codes, system, code) {
         _ if no_number => Among::Not("code", system.to_owned()),
         Some(Read::Carried(term, _)) if among => Among::Listed(term),
         Some(Read::Carried(term, false)) if takes_other => Among::Other(term),
@@ -478,7 +546,7 @@ impl Rule for CodesAmong {
             .iter()
             .flat_map(|coded| std::iter::once(coded).chain(items(member(coded, "translation"))));
         for coding in codings {
-            match sort_among(coding, &self.systems, self.other.is_some(), ctx) {
+            match sort_among(coding, &self.systems, self.other.is_some(), ctx.codes) {
                 Some(Among::Listed(term)) => out.write(&self.predicate, term),
                 Some(Among::Other(term)) => {
                     if let Some(other) = &self.other {
