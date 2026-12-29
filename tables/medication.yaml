@@ -66,7 +66,7 @@ rows:
   - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time,
       with: { of: low, moods: EVN } }
   - { path: "effectiveTime[]", predicate: cascade:medicationUseTime, rule: first-time,
-      with: { of: value, moods: EVN } }
+      with: { of: value, moods: EVN, moment: "true" } }
   - { path: "effectiveTime[]", predicate: cascade:medicationUseEndDate, rule: first-time,
       with: { of: high, moods: EVN } }
   - { path: "effectiveTime[]", predicate: cascade:dosageBoundsPeriodStart, rule: first-time,

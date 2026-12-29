@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, namesNothing } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./condition.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
@@ -242,43 +242,48 @@ test("ProblemObservation/@negationInd true with value 64572001 or 55607006 is no
   }
 });
 
-test("ProblemObservation/@negationInd true with a value of no code and no text, or none, is statedAbsent and reports that no condition is named", () => {
-  const empty = change(change(change(change(source, NEGATION, "true"), CODE, undefined), ORIGINAL_TEXT, undefined), DISPLAY, undefined);
-  for (const document of [change(empty, CODE_FLAVOR, "UNK"), change(empty, VALUE, undefined)]) {
-    const { version: read, notes: lost } = convert(document, { at });
-    statedAbsent(read);
-    assert.equal(read["cascade:noneKnownCode"], undefined);
-    assert.ok("ccda:negatedProblemNamesNoCondition" in lost[""]);
+const negatedProblem = change(source, NEGATION, "true");
+const unworded = change(change(change(negatedProblem, ORIGINAL_TEXT, undefined), DISPLAY, undefined), TRANSLATION, undefined);
+const valueless = change(negatedProblem, VALUE, undefined);
+const valued = (inside) => add(valueless, at, inside);
+
+test("ProblemObservation/@negationInd true that names nothing makes no record and is reported at the entry", () => {
+  for (const document of [
+    change(change(unworded, CODE, undefined), CODE_FLAVOR, "UNK"),
+    change(unworded, CODE, ""),
+    change(unworded, CODE, "  "),
+    change(change(unworded, CODE, undefined), DISPLAY, "  "),
+    valueless,
+    valued('<value xsi:type="CD" nullFlavor="UNK" displayName="Unknown"/>'),
+    valued('<value xsi:type="CD" nullFlavor="UNK"><originalText>no information</originalText></value>'),
+    valued('<value xsi:type="CD" code="UNK" codeSystem="2.16.840.1.113883.5.1008" displayName="UNKNOWN"/>'),
+    valued('<value xsi:type="CD" nullFlavor="UNK"><originalText><reference value="#nowhere"/></originalText></value>'),
+  ]) {
+    namesNothing(document, at);
   }
-  assert.equal(convert(change(source, NEGATION, "true"), { at }).notes[""]?.["ccda:negatedProblemNamesNoCondition"], undefined);
 });
 
-test("ProblemObservation/@negationInd true with a blank code and a displayName names the condition by it; a blank displayName names none", () => {
-  const named = change(change(change(change(source, NEGATION, "true"), CODE, ""), ORIGINAL_TEXT, undefined), DISPLAY, "Asthma");
-  const { version: read, notes: lost } = convert(named, { at });
-  statedAbsent(read);
-  assert.deepEqual(read["cascade:conditionName"], ["Asthma"]);
-  assert.equal("ccda:negatedProblemNamesNoCondition" in (lost[""] ?? {}), false);
-  const blank = convert(change(named, DISPLAY, "  "), { at });
-  assert.ok("ccda:negatedProblemNamesNoCondition" in blank.notes[""]);
+test("ProblemObservation/@negationInd true with words or a translation's code, also under a nullFlavor, is statedAbsent", () => {
+  const asthma = convert(valued('<value xsi:type="CD" nullFlavor="OTH" displayName="Asthma"/>'), { at }).version;
+  statedAbsent(asthma);
+  assert.deepEqual(asthma["cascade:conditionName"], ["Asthma"]);
+  const translated = convert(valued(`<value xsi:type="CD" nullFlavor="OTH"><translation code="I10" codeSystem="2.16.840.1.113883.6.90"/></value>`), { at });
+  statedAbsent(translated.version);
+  assert.ok(translated.version["cascade:conditionCode"]);
+  assert.equal(translated.version["cascade:noneKnownCode"], undefined);
 });
 
-test("ProblemObservation/@negationInd true with a value whose code is blank and that holds no text names no condition", () => {
-  const noText = change(change(change(source, NEGATION, "true"), ORIGINAL_TEXT, undefined), DISPLAY, undefined);
-  for (const blank of ["", "  "]) {
-    const { version: read, notes: lost } = convert(change(noText, CODE, blank), { at });
-    statedAbsent(read, JSON.stringify(blank));
-    assert.ok("ccda:negatedProblemNamesNoCondition" in lost[""], JSON.stringify(blank));
-  }
+test("ProblemObservation/@negationInd true with 64572001 only in a translation is noneKnownCode", () => {
+  const read = convert(valued(`<value xsi:type="CD" nullFlavor="OTH"><translation code="64572001" codeSystem="${SNOMED}"/></value>`), { at }).version;
+  assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}64572001`]);
+  assert.equal(read["cascade:statedAbsent"], undefined);
+  assert.equal(read["cascade:conditionCode"], undefined);
 });
 
 test("ProblemObservation/@negationInd true with an originalText that is only a reference: it names a condition where the reference resolves", () => {
-  const referenced = change(change(change(source, NEGATION, "true"), CODE, undefined), DISPLAY, undefined);
-  const { version: read, notes: lost } = convert(referenced, { at });
-  statedAbsent(read);
-  assert.equal("ccda:negatedProblemNamesNoCondition" in (lost[""] ?? {}), false);
-  const nowhere = change(referenced, `${ORIGINAL_TEXT}/reference/@value`, "#nowhere");
-  assert.ok("ccda:negatedProblemNamesNoCondition" in convert(nowhere, { at }).notes[""]);
+  const referenced = change(change(change(change(source, NEGATION, "true"), CODE, undefined), DISPLAY, undefined), TRANSLATION, undefined);
+  statedAbsent(convert(referenced, { at }).version);
+  namesNothing(change(referenced, `${ORIGINAL_TEXT}/reference/@value`, "#nowhere"), at);
 });
 
 test("ProblemObservation/@negationInd true with value 55607006: its translation is reported, not carried as a none-known code", () => {

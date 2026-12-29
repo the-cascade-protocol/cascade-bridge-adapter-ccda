@@ -628,6 +628,10 @@ impl Rule for FirstPassage {
 /// time is absent. A nullFlavor there, or at a place the row's `also` lists, that is no such
 /// code is reported at the statement.
 ///
+/// Where the row says `moment`, the time is one moment of an event: each further time its places
+/// give is reported at the value, under the `only-first` gap, and a `low` or a `high` that any
+/// `effectiveTime` states makes the time known, so no `nullFlavor` is why it is absent.
+///
 /// Where the row lists `moods`, it writes only for a statement in one of them; where it lists
 /// `not-moods`, for none in one of those. Where it names a
 /// link as `node`, the time is a member of the medication's one dosage node, which the link
@@ -646,6 +650,7 @@ pub(crate) struct FirstTime {
     moods: Option<String>,
     not_moods: Option<String>,
     node: Option<String>,
+    moment: bool,
     /// What the rule reads of a time: the value and the nullFlavor at each place of `of`, and
     /// the nullFlavor at each of `also`.
     reads: Vec<&'static str>,
@@ -662,6 +667,7 @@ impl FirstTime {
         let moods = row.optional("moods");
         let not_moods = row.optional("not-moods");
         let node = row.optional_iri("node");
+        let moment = row.optional("moment").is_some();
         let mut rule = FirstTime::new(row.predicate()?, of, also, differing_from)?;
         // A row for some moods says what it read where it applies, not for every statement.
         if moods.is_some() || not_moods.is_some() {
@@ -670,6 +676,7 @@ impl FirstTime {
         rule.moods = moods;
         rule.not_moods = not_moods;
         rule.node = node;
+        rule.moment = moment;
         Ok(Box::new(rule))
     }
 
@@ -712,6 +719,7 @@ impl FirstTime {
             moods: None,
             not_moods: None,
             node: None,
+            moment: false,
             reads,
             predicate,
         })
@@ -840,6 +848,14 @@ impl FirstTime {
                 };
                 match read_time(written) {
                     Some((read, padded)) => {
+                        let other = time.as_ref().is_some_and(|(first, _)| *first != read);
+                        if self.moment && other {
+                            out.refuse(
+                                out.gap("only-first"),
+                                &format!("{step}/@value"),
+                                Some(term::text(written)),
+                            );
+                        }
                         time = time.or(Some((read, padded.then(|| written.to_owned()))));
                     }
                     None => out.refuse(
@@ -868,8 +884,16 @@ impl FirstTime {
                 }
             }
         }
+        let bounded = self.moment
+            && ["low", "high"].into_iter().any(|place| {
+                at(place)
+                    .iter()
+                    .any(|(_, _, end)| attribute(end, "@value").is_some())
+            });
         Timed {
-            reason: reason.filter(|_| time.is_none()).map(str::to_owned),
+            reason: reason
+                .filter(|_| time.is_none() && !bounded)
+                .map(str::to_owned),
             time,
         }
     }
@@ -1097,6 +1121,10 @@ const CONCERN_ACTS: [&str; 2] = [
 /// author of it states, as `earliest-time` takes one. A statement with no author of its own, in a
 /// concern act, takes the earliest of the act's authors: C-CDA on FHIR's CF-allergies and
 /// CF-problems, "it is recommended that those data be mapped".
+///
+/// Where the row says `moment`, the time is one moment of an event: each further time its places
+/// give is reported at the value, under the `only-first` gap, and a `low` or a `high` that any
+/// `effectiveTime` states makes the time known, so no `nullFlavor` is why it is absent.
 ///
 /// Where the row lists `moods`, it writes only for a statement in one of them.
 struct RecordedDate {

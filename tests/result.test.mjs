@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, notCarried } from "./small-tests.mjs";
+import { add, change, convert, namesNothing, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./result.xml", import.meta.url), "utf8");
 const at = "//entry/organizer/component/observation";
@@ -839,12 +839,37 @@ test("a criterion on age is the range's age, a quantity with no comparator for e
   assert.deepEqual(appliesTo(aged), [undefined, undefined, undefined]);
 });
 
-test("an age the age terms cannot hold is carried as its criterion's text, and with no text refuses the range", () => {
+test("an age the age terms cannot hold refuses the range, with a text or without", () => {
   const age = (bound) => `<value xsi:type="IVL_PQ">${bound}</value>`;
   for (const bound of ['<low value="18" unit="a" inclusive="false"/>', '<low value="18" unit="mg"/>', '<low value="old" unit="a"/>', '<low value="18" unit="a"/><width value="5" unit="a"/>']) {
     unconditional(conditional(precondition(`${AGE}${age(bound)}`)), "30525-0");
-    const worded = conditional(precondition(`${AGE}<text>Adults</text>${age(bound)}`));
-    assert.deepEqual(appliesTo(worded)[2], ["Adults"], bound);
-    assert.equal(rangeOf(worded)["cascade:referenceRangeAgeLow"], undefined, bound);
+    unconditional(conditional(precondition(`${AGE}<text>Age</text>${age(bound)}`)), "30525-0");
   }
 });
+
+test("a criterion with an age and a text carries both", () => {
+  const made = conditional(precondition(`${AGE}<text>Adults, not pregnant</text><value xsi:type="IVL_PQ"><low value="18" unit="a"/></value>`));
+  assert.deepEqual(boundOf(made, rangeOf(made), "cascade:referenceRangeAgeLow")["cascade:writtenValue"], ["18"]);
+  assert.deepEqual(appliesTo(made)[2], ["Adults, not pregnant"]);
+});
+
+test("a criterion with a text and a value no term can hold refuses the range", () => {
+  const creatinine = `<code code="2160-0" codeSystem="${LOINC}"/><text>Creatinine</text><value xsi:type="IVL_PQ"><high value="2" unit="mg/dL"/></value>`;
+  unconditional(conditional(precondition(creatinine)), "2160-0");
+  unconditional(conditional(precondition(`${SEX}<text>Sex</text><value xsi:type="CD" nullFlavor="UNK"/>`)), "46098-0");
+});
+
+test("more than one criterion with no conjunctionCode, or a nullFlavor one, refuses the range", () => {
+  const joined = (conjunction, value) => `<sdtc:precondition1>${conjunction}<sdtc:criterion1>${SEX}${value}</sdtc:criterion1></sdtc:precondition1>`;
+  const both = (conjunction) => conditional(joined(conjunction, FEMALE), joined(conjunction, sexed("77386006")));
+  unconditional(both(""), undefined);
+  unconditional(both('<sdtc:conjunctionCode nullFlavor="OTH"/>'), "OTH");
+  assert.deepEqual(appliesTo(conditional(joined("", FEMALE)))[0], ["http://snomed.info/id/248152002"]);
+});
+
+test("ResultObservation/@negationInd true that names no test and no value makes no record and is reported at the entry", () => {
+  const flavored = add(add(change(change(change(source, `${at}/@negationInd`, "true"), CODE, undefined), VALUE, undefined),
+    at, '<code nullFlavor="UNK"/>'), at, '<value xsi:type="PQ" nullFlavor="UNK"/>');
+  namesNothing(flavored, at);
+});
+

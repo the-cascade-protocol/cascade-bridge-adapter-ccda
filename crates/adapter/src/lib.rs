@@ -45,7 +45,7 @@ use cascade_convert::{
     Adapter, CodeSystems, Finding, Index, Record, Release, Scheme, Source, Table,
 };
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 use xsd::Xsd;
 
@@ -616,7 +616,14 @@ impl Adapter for Ccda {
             return (records, index);
         };
         let anchors = narrative::Anchors::of(root);
-        let mut statements = entry::found(root, &self.tables);
+        let (nameless, mut statements): (Vec<_>, Vec<_>) = entry::found(root, &self.tables)
+            .into_iter()
+            .partition(|statement| entry::names_nothing(statement, &anchors));
+        // An entry's first record is the first of the statements that are one.
+        let mut entries = HashSet::new();
+        for statement in &mut statements {
+            statement.around.first_of_entry = entries.insert(statement.around.entry.clone());
+        }
         let beside_statements =
             section::read(root, &statements, &self.tables, &self.codes, &anchors);
         statements.extend(beside_statements.notes);
@@ -643,7 +650,15 @@ impl Adapter for Ccda {
             patients: patients.len(),
             in_scope: custodian.is_some() && patient_scope.is_some(),
             kept,
-            beside: beside_statements.beside,
+            beside: nameless
+                .into_iter()
+                .map(|statement| section::Beside {
+                    gap: "negated-names-nothing",
+                    at: statement.step,
+                    holding: None,
+                })
+                .chain(beside_statements.beside)
+                .collect(),
             ..entry::Statements::default()
         };
         for (at, one) in stated.iter().enumerate() {

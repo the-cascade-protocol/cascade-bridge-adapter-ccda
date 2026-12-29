@@ -2,10 +2,10 @@
 //! and severity, and its reactions.
 
 use crate::absent::write_node_absent;
-use crate::coded::{code_key, key_in, read, Read, SNOMED_CT};
+use crate::coded::{code_key, is_name, key_in, names_something, read, Read, SNOMED_CT};
 use crate::entry::{along, each, has_template, is_concern, said, status_values, Statements};
 use crate::naming::attribute;
-use crate::narrative::{is_visible, on_one_line, own_text, referenced};
+use crate::narrative::{is_visible, on_one_line, own_text, referenced, Anchors};
 use crate::statement::{sort_among, write_true, Among, FirstTime, Timed};
 use crate::time::write_node_padded_time;
 use crate::{codes_of, labels_of, SPACE};
@@ -549,20 +549,23 @@ impl Rule for AllergyStatus {
     }
 }
 
-/// Whether an allergy names an allergen: a playing entity of it states a code, a name or a text
-/// of its code, or a code of its code's translations, that a reader sees; a text that only references the narrative
-/// counts where the reference reads a passage. One with no code but a nullFlavor, and no name or text, names none.
+/// Whether words name an allergen: they name something, and do not say that none is known.
+fn is_allergen_name(words: &str) -> bool {
+    is_name(words)
+        && !words
+            .trim_matches(SPACE)
+            .to_lowercase()
+            .starts_with("no known ")
+}
+
+/// Whether an allergy names an allergen: a playing entity of it states a `name` that is one, or
+/// a `code` that `names_something`.
 fn names_allergen(allergy: &Value, ctx: &Ctx) -> bool {
     let entities = ["participant", "participantRole", "playingEntity"];
+    let anchors = ctx.index.kept::<Anchors>();
     along(allergy, &entities).iter().any(|(_, entity)| {
-        let coded = each(entity, "code").any(|(_, code)| {
-            attribute(code, "@code").is_some_and(is_visible)
-                || each(code, "translation")
-                    .any(|(_, translation)| attribute(translation, "@code").is_some_and(is_visible))
-                || each(code, "originalText")
-                    .any(|(_, text)| said(text).any(is_visible) || referenced(text, ctx).is_some())
-        });
-        coded || each(entity, "name").any(|(_, name)| said(name).any(is_visible))
+        each(entity, "code").any(|(_, code)| names_something(code, anchors, &is_allergen_name))
+            || each(entity, "name").any(|(_, name)| said(name).any(is_allergen_name))
     })
 }
 
@@ -662,6 +665,8 @@ impl Rule for NegatedAllergy {
     reads!(
         "@negationInd",
         "participant/participantRole/playingEntity/code/@code",
+        "participant/participantRole/playingEntity/code/@codeSystem",
+        "participant/participantRole/playingEntity/code/@displayName",
         "participant/participantRole/playingEntity/code/originalText",
         "participant/participantRole/playingEntity/code/translation/@code",
         "participant/participantRole/playingEntity/name",

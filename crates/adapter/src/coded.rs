@@ -1,7 +1,10 @@
 //! A code and the code system it is written with, as every rule reads them.
 
+use crate::entry::said;
 use crate::naming::attribute;
+use crate::narrative::{is_visible, Anchors};
 use crate::{NULL_FLAVOR_CODES, SPACE};
+use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::CodeSystems;
 use regex::Regex;
@@ -13,6 +16,75 @@ pub(crate) const LOINC: &str = "2.16.840.1.113883.6.1";
 /// The code systems whose codes say why a value is absent: HL7's NullFlavor, and FHIR's
 /// data-absent-reason.
 const SAYING_WHY_ABSENT: [&str; 2] = ["2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"];
+/// Whether a code system as written is one whose codes say why a value is absent.
+pub(crate) fn says_why_absent(system: Option<&str>) -> bool {
+    system.is_some_and(|system| SAYING_WHY_ABSENT.contains(&system_key(system).as_str()))
+}
+
+/// The displays of HL7 v3's NullFlavor codes (CodeSystem v3-NullFlavor, read 2026-12-29), in
+/// lower case: words that say why there is no name, and are none.
+const NULL_FLAVOR_DISPLAYS: [&str; 20] = [
+    "noinformation",
+    "no information",
+    "invalid",
+    "derived",
+    "other",
+    "negative infinity",
+    "positive infinity",
+    "un-encoded",
+    "unencoded",
+    "masked",
+    "not applicable",
+    "unknown",
+    "asked but unknown",
+    "temporarily unavailable",
+    "temporarily not available",
+    "not asked",
+    "not available",
+    "not present",
+    "sufficient quantity",
+    "trace",
+];
+
+/// Whether words name something: a reader sees them, and they are no display of a NullFlavor.
+pub(crate) fn is_name(words: &str) -> bool {
+    is_visible(words)
+        && !NULL_FLAVOR_DISPLAYS.contains(&words.trim_matches(SPACE).to_lowercase().as_str())
+}
+
+/// Whether an element, a `code` or a `value`, names something, whatever its `nullFlavor`: a
+/// code of it or of a translation that is not blank and is of no code system that says why a
+/// value is absent, or words `is_word` takes: its own text or a translation's, a `displayName`,
+/// or an `originalText`, written or read in the narrative.
+pub(crate) fn names_something(
+    element: &Value,
+    anchors: Option<&Anchors>,
+    is_word: &dyn Fn(&str) -> bool,
+) -> bool {
+    let coded = attribute(element, "@code").is_some_and(is_visible)
+        && !says_why_absent(attribute(element, "@codeSystem"));
+    let written = |element: &Value| said(element).any(is_word);
+    coded
+        || attribute(element, "@displayName").is_some_and(is_word)
+        || written(element)
+        || items(member(element, "originalText")).iter().any(|text| {
+            written(text)
+                || items(member(text, "reference"))
+                    .iter()
+                    .filter_map(|reference| attribute(reference, "@value"))
+                    .filter_map(|held| anchors?.passage(held))
+                    .any(is_word)
+        })
+        || items(member(element, "reference"))
+            .iter()
+            .filter_map(|reference| attribute(reference, "@value"))
+            .filter_map(|held| anchors?.passage(held))
+            .any(is_word)
+        || items(member(element, "translation"))
+            .iter()
+            .any(|translation| names_something(translation, anchors, is_word))
+}
+
 /// The data types of a value that is a code.
 const CODED_TYPES: [&str; 4] = ["CD", "CE", "CV", "CO"];
 

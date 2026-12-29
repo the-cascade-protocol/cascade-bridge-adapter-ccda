@@ -2,6 +2,7 @@
 // `convert` runs the adapter over one document and gives back what it made as plain objects;
 // `audit` lists what it loses of a whole document; `change` copies a document with one place set or removed, and
 // `add` with a fragment put in.
+import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import xpath from "xpath";
@@ -80,6 +81,15 @@ function run(document) {
   const arrivals = [...made.values()].filter((node) => node["bridge:arrivedAs"]);
   const placeOf = (node) => get(node["oa:hasSelector"]?.[0])["rdf:value"]?.[0];
   return { conversion, get, arrivals, placeOf, detected: adapter.accepts(bytes) };
+}
+
+// That the XML text `document` makes no record at `at`, a negated entry that names nothing, and is told so there.
+export function namesNothing(document, at) {
+  assert.throws(() => convert(document, { at }), /made no record/);
+  const told = audit(document).findings.filter(({ gap }) => gap === "ccda:negatedEntryNamesNothing");
+  const places = told.map(({ record, at: within }) => (within ? `${record}/${within}` : record));
+  assert.equal(told.length, 1, JSON.stringify(told));
+  assert.ok(places[0].endsWith(at.slice(1).split("/").pop()), places[0]);
 }
 
 // What the adapter says the XML text `document` holds that nothing carries, as { place: { count, first } }:

@@ -545,16 +545,25 @@ fn ages(value: &Value) -> Option<(Stated<'_>, Stated<'_>)> {
 ///
 /// FHIR's `appliesTo` is an AND, so preconditions joined by any other conjunction cannot. Each
 /// criterion is carried as its age, where its code asks one and the age terms hold its `value`;
-/// else as the codes of its `value` and of its translations; and as its `text`, beside those codes
-/// or alone. One whose `value` is a yes or a no, or that gives none of these, cannot.
+/// else as the codes of its `value` and of its translations; and as its `text`, beside either or,
+/// where it has no `value`, alone. One whose `value` is a yes or a no or is held by no term, or
+/// that gives none of these, cannot; and no precondition can where there are several and one
+/// states no conjunction, which CDA makes 1..1.
 fn population<'v>(range: &'v Value, ctx: &Ctx) -> Result<Population<'v>, Option<String>> {
     let mut population = Population::default();
-    for precondition in items(member(range, "sdtc:precondition1")) {
+    let preconditions = items(member(range, "sdtc:precondition1"));
+    for precondition in preconditions {
         let joined = items(member(precondition, "sdtc:conjunctionCode"))
             .iter()
             .find_map(|conjunction| attribute(conjunction, "@code"));
         if let Some(other) = joined.filter(|joined| *joined != "AND") {
             return Err(Some(other.to_owned()));
+        }
+        if joined.is_none() && preconditions.len() > 1 {
+            return Err(items(member(precondition, "sdtc:conjunctionCode"))
+                .iter()
+                .find_map(|conjunction| attribute(conjunction, "@nullFlavor"))
+                .map(str::to_owned));
         }
         let Some(criterion) = items(member(precondition, "sdtc:criterion1")).first() else {
             return Err(None);
@@ -591,22 +600,23 @@ fn population<'v>(range: &'v Value, ctx: &Ctx) -> Result<Population<'v>, Option<
             }
             population.age_low = population.age_low.or(low);
             population.age_high = population.age_high.or(high);
-            continue;
-        }
-        let mut coded = false;
-        for coding in codings {
-            let (Some(system), Some(code)) =
-                (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
-            else {
-                continue;
-            };
-            if let Some(Read::Carried(term, iri)) = read(ctx.codes, system, code) {
-                population.codes.push((term, iri));
-                coded = true;
+        } else {
+            let mut coded = false;
+            for coding in codings {
+                let (Some(system), Some(code)) =
+                    (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
+                else {
+                    continue;
+                };
+                if let Some(Read::Carried(term, iri)) = read(ctx.codes, system, code) {
+                    population.codes.push((term, iri));
+                    coded = true;
+                }
             }
-        }
-        if !coded && text.is_none() {
-            return Err(held);
+            // A value no term holds is part of the criterion: its text alone would read wider.
+            if !coded && (value.is_some() || text.is_none()) {
+                return Err(held);
+            }
         }
         population.texts.extend(text);
     }

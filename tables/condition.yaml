@@ -28,8 +28,7 @@ rows:
   - { predicate: cascade:conditionCategory, rule: section-category, with: { map: problem-categories } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
   - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high } }
-  - { predicate: cascade:statedAbsent, rule: problem-stated-absent,
-      gaps: { no-condition: ccda:negatedProblemNamesNoCondition } }
+  - { predicate: cascade:statedAbsent, rule: problem-stated-absent }
   # CF-problems: the earliest author/time is the recorded date, and the Date of Diagnosis act's effectiveTime the
   # asserted date.
   - { predicate: cascade:recordedDate, rule: recorded-date }

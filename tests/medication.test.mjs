@@ -148,6 +148,20 @@ test("MedicationActivity/effectiveTime/@value of an event is medicationUseTime, 
   assert.equal(version["cascade:medicationUseTime"], undefined);
 });
 
+test("MedicationActivity/effectiveTime/@nullFlavor of an event that states a low or a high is no reason for a use time", () => {
+  for (const written of [change(taken, `${PERIODIC}/period`, undefined), taken]) {
+    assert.deepEqual(convert(change(written, `${PERIODIC}/@nullFlavor`, "UNK"), { at }).absent, {});
+    assert.deepEqual(convert(change(change(written, `${TIME}/high`, undefined), `${TIME}/@nullFlavor`, "UNK"), { at }).absent, {});
+  }
+});
+
+test("MedicationActivity/effectiveTime/@value: of several single times of an event, the first is medicationUseTime and each other is reported", () => {
+  const first = change(change(change(taken, `${TIME}/low`, undefined), `${TIME}/high`, undefined), ONSET, "20240101");
+  const read = convert(add(first, at, '<effectiveTime value="20240201"/>'), { at });
+  assert.deepEqual(read.version["cascade:medicationUseTime"], ["2024-01-01^^xsd:date"]);
+  assert.deepEqual(read.notes["effectiveTime[3]/@value"], { "ccda:onlyFirstCarried": "20240201" });
+});
+
 test("MedicationActivity/effectiveTime/high/@value of an event is medicationUseEndDate, and no bounds", () => {
   const read = convert(taken, { at });
   assert.deepEqual(read.version["cascade:medicationUseEndDate"], ["2024-04-15^^xsd:date"]);

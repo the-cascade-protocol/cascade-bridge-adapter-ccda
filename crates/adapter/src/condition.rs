@@ -1,10 +1,10 @@
 //! The rules of a problem alone: its clinical status, and what its negation says.
 
-use crate::coded::{code_key, key_in, read, system_key, Read, LOINC, SNOMED_CT};
+use crate::coded::{code_key, key_in, read, says_why_absent, system_key, Read, LOINC, SNOMED_CT};
 use crate::entry::{along, each, said, status_values, Statements, PROBLEM_STATUS};
 use crate::labels_of;
 use crate::naming::attribute;
-use crate::narrative::{is_visible, referenced};
+use crate::narrative::is_visible;
 use crate::statement::write_true;
 use crate::time::write_earliest;
 use cascade_convert::rules::{items, member};
@@ -137,12 +137,31 @@ impl Rule for ProblemStatus {
 /// problems: 64572001 Disease, as C-CDA R2.1 says it, and 55607006 Problem, which sources send.
 const NO_KNOWN_PROBLEMS: [&str; 2] = ["64572001", "55607006"];
 
-/// Whether a problem says the person has none known: its `negationInd` is `true` and the code
-/// of a value of it, in SNOMED CT, is one of those above.
-fn says_none_known(problem: &Value) -> bool {
+/// The codings a problem's value states its concept by: itself, where its own code names
+/// something; else its translations.
+fn stating(value: &Value) -> Vec<&Value> {
+    let own = attribute(value, "@code").is_some_and(is_visible)
+        && !says_why_absent(attribute(value, "@codeSystem"));
+    if own {
+        vec![value]
+    } else {
+        items(member(value, "translation")).iter().collect()
+    }
+}
+
+/// The key of a coding's code where it is one of those above, in SNOMED CT.
+fn no_known_problems(coding: &Value) -> Option<String> {
+    key_in(coding, SNOMED_CT).filter(|key| NO_KNOWN_PROBLEMS.contains(&key.as_str()))
+}
+
+/// Whether a problem says the person has none known: its `negationInd` is `true` and a coding
+/// that states a value of it is one of those above.
+pub(crate) fn says_none_known(problem: &Value) -> bool {
     attribute(problem, "@negationInd") == Some("true")
         && items(member(problem, "value")).iter().any(|value| {
-            key_in(value, SNOMED_CT).is_some_and(|key| NO_KNOWN_PROBLEMS.contains(&key.as_str()))
+            stating(value)
+                .into_iter()
+                .any(|coding| no_known_problems(coding).is_some())
         })
 }
 
@@ -178,20 +197,21 @@ impl Rule for ProblemCodes {
             return self.codes.apply(values, at, ctx, out);
         }
         for value in items(Some(values)) {
-            let own =
-                key_in(value, SNOMED_CT).filter(|key| NO_KNOWN_PROBLEMS.contains(&key.as_str()));
-            let none =
-                own.zip(attribute(value, "@codeSystem"))
+            let stated = stating(value);
+            let translations = items(member(value, "translation"));
+            for coding in std::iter::once(value).chain(translations) {
+                let own = no_known_problems(coding)
+                    .filter(|_| stated.iter().any(|one| std::ptr::eq(*one, coding)));
+                let none = own
+                    .zip(attribute(coding, "@codeSystem"))
                     .and_then(|(key, system)| match read(ctx.codes, system, &key) {
                         Some(Read::Carried(term, true)) => Some(term),
                         _ => None,
                     });
-            match none {
-                Some(none) => out.write(&self.none_known, none),
-                None => report(value, out),
-            }
-            for translation in items(member(value, "translation")) {
-                report(translation, out);
+                match none {
+                    Some(none) => out.write(&self.none_known, none),
+                    None => report(coding, out),
+                }
             }
         }
     }
@@ -256,17 +276,14 @@ impl Rule for ProblemName {
 /// **problem-stated-absent.** `true`, the row's predicate's value, for a problem its entry
 /// negates that does not say none is known: the source says the person does not have the
 /// condition. It is no `refuted`, which says the condition was ruled out by evidence, and a
-/// negation states none. One names a condition by a value whose code is not blank, or whose
-/// `originalText` holds a text a reader sees or a reference that reads a passage of the
-/// narrative. One whose values name none, or that has none, names no condition as absent: the
-/// row's `no-condition` gap reports it at the problem. Any other `negationInd` writes nothing.
+/// negation states none. One that names no condition is no record, so is not read here. Any
+/// other `negationInd` writes nothing.
 struct ProblemStatedAbsent {
     predicate: String,
 }
 
 impl ProblemStatedAbsent {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["no-condition"])?;
         Ok(Box::new(ProblemStatedAbsent {
             predicate: row.predicate()?,
         }))
@@ -278,23 +295,13 @@ impl Rule for ProblemStatedAbsent {
         "@negationInd",
         "value/@code",
         "value/@codeSystem",
-        "value/@displayName",
-        "value/originalText"
+        "value/translation/@code",
+        "value/translation/@codeSystem"
     );
 
-    fn apply<'t>(&'t self, problem: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         if attribute(problem, "@negationInd") == Some("true") && !says_none_known(problem) {
             write_true(&self.predicate, out);
-            let names_condition = each(problem, "value").any(|(_, value)| {
-                attribute(value, "@code").is_some_and(is_visible)
-                    || attribute(value, "@displayName").is_some_and(is_visible)
-                    || each(value, "originalText").any(|(_, text)| {
-                        said(text).any(is_visible) || referenced(text, ctx).is_some()
-                    })
-            });
-            if !names_condition {
-                out.refuse(out.gap("no-condition"), "", None);
-            }
         }
     }
 }

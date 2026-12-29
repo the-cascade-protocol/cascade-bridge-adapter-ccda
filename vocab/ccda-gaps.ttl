@@ -111,10 +111,11 @@ ccda:noKnownProblemsNameNotCarried a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-ccda:negatedProblemNamesNoCondition a skos:Concept ;
-  skos:prefLabel "A problem its entry negates states no value with a code or a text, and does not say none is known: it is carried as stated absent, with no condition named."@en ;
+ccda:negatedEntryNamesNothing a skos:Concept ;
+  skos:prefLabel "A problem, result, vital sign or social history observation its entry negates names nothing (no code, translation or words but those of a nullFlavor), and no problem of it says none is known, so it makes no record: stated absent it would be an absence of nothing, and without that it would read as present."@en ;
   skos:inScheme ccda:gaps ;
-  skos:broader bridge:carriedWithLoss .
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
 
 ccda:plannedActStateNotCarried a skos:Concept ;
   skos:prefLabel "A vaccination or a procedure in a mood of a plan states a status, or its entry negates it, and neither is carried: where a plan stands is no status of an act done, and no term says a plan not to give or do it."@en ;
@@ -218,7 +219,7 @@ ccda:referenceRangeTypeNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:referenceRangeCriterionNotCarried a skos:Concept ;
-  skos:prefLabel "A reference range of a result is conditional, by sdtc:precondition1, on a criterion that cannot be carried (criteria joined by OR or XOR, a yes or a no, or one that names no code, text or age), so the range is not carried: written without it the range would read as applying to everyone."@en ;
+  skos:prefLabel "A reference range of a result is conditional, by sdtc:precondition1, on a criterion that cannot be carried (criteria joined by OR or XOR or by no stated conjunction, a yes or a no, a value or a bound no term holds, or one that names no code, text or age), so the range is not carried: written without it the range would read as applying to everyone."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -278,13 +279,13 @@ ccda:noteDataNotRead a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:vitalSignsMemberNotVitalSign a skos:Concept ;
-  skos:prefLabel "A Vital Signs Organizer holds a component that is no Vital Sign Observation read as a record: it states another template or a nullFlavor, so the panel names no member for it and nothing of it is carried."@en ;
+  skos:prefLabel "A Vital Signs Organizer holds a component that is no Vital Sign Observation read as a record: it states another template or a nullFlavor, or is negated and names nothing, so the panel names no member for it and nothing of it is carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 ccda:resultsMemberNotResult a skos:Concept ;
-  skos:prefLabel "A Result Organizer holds a component that is no Result Observation read as a record: it states another template or a nullFlavor, so the report names no member for it and nothing of it is carried."@en ;
+  skos:prefLabel "A Result Organizer holds a component that is no Result Observation read as a record: it states another template or a nullFlavor, or is negated and names nothing, so the report names no member for it and nothing of it is carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

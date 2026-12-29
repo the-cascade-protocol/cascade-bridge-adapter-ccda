@@ -278,3 +278,12 @@ test("Vital Signs and Social History sections: once their entries are read, none
     assert.deepEqual(convert(document, { at }).record["rdf:type"], ["cascade:ClinicalNoteOrDocument"]);
   }
 });
+
+test("a negated vital sign or social history observation that names nothing makes no record and is reported at the entry", () => {
+  for (const [place, end] of [[SYSTOLIC_AT, "observation"], [SMOKING_AT, "observation"]]) {
+    let document = change(change(change(source, `${place}/@negationInd`, "true"), `${place}/code`, undefined), `${place}/value`, undefined);
+    document = add(add(document, place, '<code nullFlavor="UNK" displayName="Unknown"/>'), place, '<value xsi:type="CD" nullFlavor="UNK"/>');
+    assert.throws(() => convert(document, { at: place.endsWith("'smoking-1']") ? SMOKING : SYSTOLIC }), /made no record|names \d+ records/, end);
+    assert.equal(audit(document).findings.filter(({ gap }) => gap === "ccda:negatedEntryNamesNothing").length, 1);
+  }
+});

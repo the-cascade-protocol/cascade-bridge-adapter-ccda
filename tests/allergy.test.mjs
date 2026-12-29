@@ -340,6 +340,35 @@ test("AllergyIntoleranceObservation/@negationInd true with an allergen of a null
   assert.equal(read["cascade:allergenCode"], undefined);
 });
 
+const unnamed = change(change(change(negated, ENTITY_NAME, undefined), ENTITY_CODE, undefined), ENTITY_TEXT, undefined);
+const codeless = change(change(change(negated, ENTITY_NAME, undefined), `${ENTITY}/code`, undefined), ACT_STATUS, "active");
+const entity = (inside) => add(codeless, ENTITY, inside);
+
+test("AllergyIntoleranceObservation/@negationInd true with a name under a nullFlavor keeps it, statedAbsent, never none known", () => {
+  for (const code of ['<code nullFlavor="OTH" displayName="Penicillin"/>', '<code nullFlavor="OTH"><originalText>Penicillin</originalText></code>']) {
+    const read = convert(entity(code), { at }).version;
+    statedAbsent(read);
+    assert.deepEqual(read["cascade:allergenName"], ["Penicillin"], code);
+    assert.equal(read["cascade:noneKnownCode"], undefined, code);
+  }
+});
+
+test("AllergyIntoleranceObservation/@negationInd true whose words name nothing, or say no known, is noneKnownCode", () => {
+  for (const inside of [
+    '<code nullFlavor="UNK"/><name>Unknown</name>',
+    '<code nullFlavor="UNK"><originalText>asked but unknown</originalText></code>',
+    '<code nullFlavor="NI" displayName="No Information"/>',
+    '<code code="UNK" codeSystem="2.16.840.1.113883.5.1008" displayName="Unknown"/>',
+    '<code nullFlavor="NA"><originalText>No Known Allergies</originalText></code>',
+    '<code nullFlavor="NA"/><name>no known drug allergies</name>',
+  ]) {
+    const read = convert(entity(inside), { at }).version;
+    assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`], inside);
+    assert.equal(read["cascade:statedAbsent"], undefined, inside);
+    assert.equal(read["cascade:allergenName"], undefined, inside);
+  }
+});
+
 test("AllergyIntoleranceObservation/@negationInd true naming no allergen, of a type CF-NoKnownAllergies leaves unmapped, is noneKnownCode 716186003 and reported, never statedAbsent", () => {
   for (const type of ["235719002", "418038007", "420134006", "1"]) {
     const { version: read, notes: noted } = noneKnown(type);
@@ -370,7 +399,7 @@ test("AllergyIntoleranceObservation/playingEntity/code/translation/@code alone n
 });
 
 test("AllergyIntoleranceObservation/@negationInd true with an allergen text that only references the narrative names it where the reference reads", () => {
-  const onlyText = change(change(change(negated, ENTITY_NAME, undefined), TRANSLATION, undefined), ENTITY_CODE, undefined);
+  const onlyText = change(change(change(change(negated, ENTITY_NAME, undefined), TRANSLATION, undefined), ENTITY_CODE, undefined), `${ENTITY}/code/@displayName`, undefined);
   const referenced = (anchor) =>
     convert(add(change(onlyText, ENTITY_TEXT, undefined), `${ENTITY}/code`, `<originalText><reference value="${anchor}"/></originalText>`), { at }).version;
   statedAbsent(referenced("#reaction1"));
