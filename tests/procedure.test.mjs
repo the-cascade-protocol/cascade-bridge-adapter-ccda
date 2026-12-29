@@ -156,6 +156,9 @@ test("a procedure that has no id is named by its code, code system, text, negati
   assert.notEqual(unnamedBy(change(withoutId, MOOD, "INT")), named, "mood");
 });
 
+test("a procedure that has no id is named by its mood only where it is not EVN: an EVN keeps the name of one with no mood", () => {
+  assert.equal(unnamedBy(change(withoutId, MOOD, "EVN")), unnamedBy(change(withoutId, MOOD, undefined)));
+});
 test("ProcedureActivityProcedure/code/originalText is procedureName: the narrative it references", () => {
   assert.deepEqual(version["cascade:procedureName"], ["Screening colonoscopy"]);
 });

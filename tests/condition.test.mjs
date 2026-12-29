@@ -223,13 +223,26 @@ test("ProblemObservation/@negationInd true is verificationStatus refuted, and th
 
 test("ProblemObservation/@negationInd true with value 64572001 or 55607006 is noneKnownCode, and neither refuted nor a condition code", () => {
   for (const code of ["64572001", "55607006"]) {
-    const none = convert(change(change(source, NEGATION, "true"), CODE, code), { at }).version;
+    const { version: none, notes: lost } = convert(change(change(source, NEGATION, "true"), CODE, code), { at });
     assert.deepEqual(none["cascade:noneKnownCode"], [`http://snomed.info/id/${code}`], code);
     assert.equal(none["cascade:verificationStatus"], undefined, code);
     assert.equal(none["cascade:conditionCode"], undefined, code);
     assert.equal(none["cascade:conditionCodeInOtherSystem"], undefined, code);
-    assert.deepEqual(none["cascade:conditionName"], version["cascade:conditionName"], code);
+    assert.equal(none["cascade:conditionName"], undefined, code);
+    assert.equal(lost["value/@displayName"]["ccda:noKnownProblemsNameNotCarried"], "Essential hypertension", code);
+    assert.ok("ccda:noKnownProblemsNameNotCarried" in lost["value/originalText"], code);
   }
+});
+
+test("ProblemObservation/@negationInd true with a value of no code and no text, or none, is refuted and reports that no condition is named", () => {
+  const empty = change(change(change(source, NEGATION, "true"), CODE, undefined), ORIGINAL_TEXT, undefined);
+  for (const document of [change(empty, CODE_FLAVOR, "UNK"), change(empty, VALUE, undefined)]) {
+    const { version: read, notes: lost } = convert(document, { at });
+    assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
+    assert.equal(read["cascade:noneKnownCode"], undefined);
+    assert.ok("ccda:negatedProblemNamesNoCondition" in lost[""]);
+  }
+  assert.equal(convert(change(source, NEGATION, "true"), { at }).notes[""]?.["ccda:negatedProblemNamesNoCondition"], undefined);
 });
 
 test("ProblemObservation/@negationInd true with value 55607006: its translation is reported, not carried as a none-known code", () => {

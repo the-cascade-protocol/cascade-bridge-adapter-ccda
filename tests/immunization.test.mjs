@@ -258,3 +258,9 @@ test("an immunization that has no id is named by its vaccine's code, code system
   assert.notEqual(nameWith(NEGATION, "true"), named, "negation");
   assert.notEqual(nameWith(MOOD, "INT"), named, "mood");
 });
+
+test("an immunization that has no id is named by its mood only where it is not EVN: an EVN keeps the name of one with no mood", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const without = convert(change(withoutId, MOOD, undefined), { at }).record.id;
+  assert.equal(convert(change(withoutId, MOOD, "EVN"), { at }).record.id, without);
+});

@@ -10,7 +10,7 @@ key:
   - allergenCodeSystem=participant/participantRole/playingEntity/code/@codeSystem
   - allergenName=participant/participantRole/playingEntity/name/text()
   - type=value/@code
-  - negationInd=@negationInd
+  - negationInd=@negationInd=true
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.28]/value/@code
 becomes: cascade:AllergyOrIntolerance
 
@@ -19,9 +19,10 @@ rows:
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   # One that names an allergen is refuted. One that names none says none is known, by the code of
-  # C-CDA on FHIR's CF-NoKnownAllergies for its type, and is not also refuted.
+  # C-CDA on FHIR's CF-NoKnownAllergies for its type, and is not also refuted. Where the map holds
+  # no code for its type, or it has none, it says so by 716186003, and the type lost is reported.
   - { predicate: cascade:verificationStatus, rule: negated-allergy,
-      with: { none-known: cascade:noneKnownCode, map: no-known-allergies, system: 2.16.840.1.113883.6.96 },
+      with: { none-known: cascade:noneKnownCode, map: no-known-allergies, generic: "716186003", system: 2.16.840.1.113883.6.96 },
       gaps: { not-mapped: ccda:noKnownAllergyNotMapped } }
   - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: coded-name, together: true,
       with: { name: name } }

@@ -288,7 +288,8 @@ pub(crate) fn status_values<'d>(
 
 /// A field of a key as a table writes it, `name=path`: its name, the names of the elements
 /// down to the one that holds it, and what it is there, an attribute or `text()`. None where
-/// the line is not written so.
+/// the line is not written so. An attribute may carry a condition, `@negationInd=true` (the field
+/// is held only where it is `true`) or `@moodCode!=EVN` (only where it is not `EVN`).
 fn field(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let (name, path) = line.split_once('=')?;
     let mut steps: Vec<&str> = path.split('/').collect();
@@ -311,11 +312,22 @@ fn keyed(element: &Value, lines: &[String], fields: &mut Vec<String>) {
                 .filter(|held| template.is_none_or(|root| has_template(held, root)))
                 .collect();
         }
+        // An attribute may be followed by `=value` or `!=value`: the field is then held only
+        // where the attribute is, or is not, that value.
+        let (attribute_name, only) = match last.split_once("!=") {
+            Some((name, other)) => (name, Some((false, other))),
+            None => match last.split_once('=') {
+                Some((name, same)) => (name, Some((true, same))),
+                None => (last, None),
+            },
+        };
         for held in reached {
             if last == "text()" {
                 fields.extend(said(held).map(|text| format!("{name}={text}")));
-            } else if let Some(value) = attribute(held, last) {
-                fields.push(format!("{name}={value}"));
+            } else if let Some(value) = attribute(held, attribute_name) {
+                if only.is_none_or(|(is, listed)| (value == listed) == is) {
+                    fields.push(format!("{name}={value}"));
+                }
             }
         }
     }

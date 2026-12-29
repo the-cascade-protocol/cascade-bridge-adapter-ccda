@@ -1,7 +1,7 @@
 //! The rules of a problem alone: its clinical status, and what its negation says.
 
 use crate::coded::{code_key, key_in, read, system_key, Read, SNOMED_CT};
-use crate::entry::{status_values, Statements, PROBLEM_STATUS};
+use crate::entry::{each, said, status_values, Statements, PROBLEM_STATUS};
 use crate::labels_of;
 use crate::naming::attribute;
 use cascade_convert::rules::{items, member};
@@ -14,6 +14,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "problem-status" => ProblemStatus::make,
         "problem-codes" => ProblemCodes::make,
         "problem-refuted" => ProblemRefuted::make,
+        "problem-name" => ProblemName::make,
         _ => return None,
     })
 }
@@ -200,15 +201,65 @@ fn report(coded: &Value, out: &mut Out) {
     }
 }
 
+/// **problem-name.** What a problem is called, as the rule `coded-name` reads it, but for a
+/// problem that says none is known.
+///
+/// That one is called nothing: the display name its value takes from the code that says so
+/// ("Problem", "Disease") is no name of a condition, and a reader that lists names would show
+/// one. Each name of its values, a `displayName` and a text of an `originalText`, is reported
+/// at the name, holding it, under the row's `name` gap.
+struct ProblemName {
+    name: Box<dyn Rule>,
+}
+
+impl ProblemName {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["name"])?;
+        let name = crate::statement::named("coded-name")
+            .ok_or("problem-name: no rule `coded-name`")?(row)?;
+        Ok(Box::new(ProblemName { name }))
+    }
+}
+
+impl Rule for ProblemName {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        self.name.reads()
+    }
+
+    fn apply<'t>(&'t self, holders: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let problem = ctx.record.resource;
+        if !says_none_known(problem) {
+            return self.name.apply(holders, at, ctx, out);
+        }
+        for (step, value) in each(problem, "value") {
+            if let Some(display) = attribute(value, "@displayName") {
+                out.refuse(
+                    out.gap("name"),
+                    &format!("{step}/@displayName"),
+                    Some(term::text(display)),
+                );
+            }
+            for (text_step, text) in each(value, "originalText") {
+                let held = said(text).next().map(term::text);
+                if held.is_some() || !items(member(text, "reference")).is_empty() {
+                    out.refuse(out.gap("name"), &format!("{step}{text_step}"), held);
+                }
+            }
+        }
+    }
+}
+
 /// **problem-refuted.** `refuted`, the row's predicate's value, for a problem its entry negates
-/// that does not say none is known: it is a condition ruled out. Any other `negationInd`
-/// writes nothing.
+/// that does not say none is known: it is a condition ruled out. One whose values state no
+/// code and no text, or none, rules out no condition that is named: the row's `no-condition` gap
+/// reports it at the problem. Any other `negationInd` writes nothing.
 struct ProblemRefuted {
     predicate: String,
 }
 
 impl ProblemRefuted {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["no-condition"])?;
         Ok(Box::new(ProblemRefuted {
             predicate: row.predicate()?,
         }))
@@ -216,11 +267,23 @@ impl ProblemRefuted {
 }
 
 impl Rule for ProblemRefuted {
-    reads!("@negationInd", "value/@code", "value/@codeSystem");
+    reads!(
+        "@negationInd",
+        "value/@code",
+        "value/@codeSystem",
+        "value/originalText"
+    );
 
     fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         if attribute(problem, "@negationInd") == Some("true") && !says_none_known(problem) {
             out.write(&self.predicate, term::text("refuted"));
+            let names_condition = each(problem, "value").any(|(_, value)| {
+                attribute(value, "@code").is_some()
+                    || each(value, "originalText").any(|(_, text)| said(text).next().is_some())
+            });
+            if !names_condition {
+                out.refuse(out.gap("no-condition"), "", None);
+            }
         }
     }
 }

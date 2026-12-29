@@ -320,6 +320,11 @@ test("a medication that has no id is named by its mood, negation, and its drug's
   assert.notEqual(nameWith(NAME, "Amoxicillin"), named, "name");
 });
 
+test("a medication that has no id is named by its negation only where it is true: a false or none keeps the name", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const without = convert(withoutId, { at }).record.id;
+  assert.equal(convert(change(withoutId, NEGATION, "false"), { at }).record.id, without);
+});
 const SECTION_TEMPLATE = "//structuredBody/component/section/templateId/@root";
 
 test("a medication activity in a Medications section of the template without entries required is a medication", () => {

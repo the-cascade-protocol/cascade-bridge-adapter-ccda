@@ -8,7 +8,7 @@ key:
   - codeSystem=consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem
   - originalText=consumable/manufacturedProduct/manufacturedMaterial/code/originalText/text()
   - negationInd=@negationInd
-  - mood=@moodCode
+  - mood=@moodCode!=EVN
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
 becomes: cascade:Vaccination
 

@@ -294,13 +294,15 @@ impl Rule for AllergyStatus {
 }
 
 /// Whether an allergy names an allergen: a playing entity of it states a code, a name or a text
-/// of its code that a reader sees. One with no code but a nullFlavor, and no name or text,
-/// names none.
+/// of its code, or a code of its code's translations, that a reader sees. One with no code but a
+/// nullFlavor, and no name or text, names none.
 fn names_allergen(allergy: &Value) -> bool {
     let entities = ["participant", "participantRole", "playingEntity"];
     along(allergy, &entities).iter().any(|(_, entity)| {
         let coded = each(entity, "code").any(|(_, code)| {
             attribute(code, "@code").is_some_and(is_visible)
+                || each(code, "translation")
+                    .any(|(_, translation)| attribute(translation, "@code").is_some_and(is_visible))
                 || each(code, "originalText").any(|(_, text)| {
                     said(text).any(is_visible) || !items(member(text, "reference")).is_empty()
                 })
@@ -316,13 +318,15 @@ fn names_allergen(allergy: &Value) -> bool {
 /// that names none says none is known, of the kind its value gives: the row's `none-known`
 /// predicate is the code that the row's `map`, C-CDA on FHIR's CF-NoKnownAllergies, gives the
 /// value's code in the row's `system`, and it is not also refuted. A value the map does not
-/// hold, or none, leaves nothing to say it by: the allergy is refuted, as one that names an
-/// allergen is, and each code of its value is reported at the code, holding it, else the
-/// allergy is reported. Any other `negationInd` writes nothing.
+/// hold, or none, leaves no code of its kind to say it by: the allergy says none is known by the
+/// row's `generic` code of `system`, and is not refuted either. What that loses, the
+/// type, is reported: each code of its value at the code, holding it, else the allergy. Any other
+/// `negationInd` writes nothing.
 struct NegatedAllergy {
     predicate: String,
     none_known: String,
     map: String,
+    generic: String,
     system: String,
 }
 
@@ -334,6 +338,7 @@ impl NegatedAllergy {
                 .optional_iri("none-known")
                 .ok_or("negated-allergy: the row names no `none-known`")?,
             map: row.text("map")?,
+            generic: row.text("generic")?,
             system: row.text("system")?,
             predicate: row.predicate()?,
         }))
@@ -345,6 +350,7 @@ impl Rule for NegatedAllergy {
         "@negationInd",
         "participant/participantRole/playingEntity/code/@code",
         "participant/participantRole/playingEntity/code/originalText",
+        "participant/participantRole/playingEntity/code/translation/@code",
         "participant/participantRole/playingEntity/name",
         "value/@code",
         "value/@codeSystem"
@@ -384,6 +390,8 @@ impl Rule for NegatedAllergy {
         if !stated {
             out.refuse(out.gap("not-mapped"), "", None);
         }
-        out.write(&self.predicate, term::text("refuted"));
+        if let Some(Read::Carried(generic, true)) = read(ctx.codes, &self.system, &self.generic) {
+            out.write(&self.none_known, generic);
+        }
     }
 }

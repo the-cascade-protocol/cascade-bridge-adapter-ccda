@@ -10,7 +10,7 @@ key:
   - drugCode=consumable/manufacturedProduct/manufacturedMaterial/code/@code
   - drugCodeSystem=consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem
   - drugName=consumable/manufacturedProduct/manufacturedMaterial/name/text()
-  - negationInd=@negationInd
+  - negationInd=@negationInd=true
 becomes: cascade:PrescribedOrReportedMedication
 
 rows:
