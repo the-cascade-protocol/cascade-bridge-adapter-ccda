@@ -172,16 +172,44 @@ test("MedicationDispense/effectiveTime's low is when, and a high alone or a null
   assert.ok(unknown.absent["cascade:dispenseHandedOverTime"]);
 });
 
-test("MedicationDispense under an activity with no id, or in EVN mood, still names it", () => {
-  for (const document of [changed(`${AT}/id`, undefined), changed(`${AT}/@moodCode`, "EVN")]) {
-    assert.deepEqual(dispense(document).version["cascade:authorizingPrescription"], [medication(document).record.id]);
-  }
+test("MedicationDispense under an INT activity with no id still names it", () => {
+  const document = changed(`${AT}/id`, undefined);
+  assert.deepEqual(dispense(document).version["cascade:authorizingPrescription"], [medication(document).record.id]);
+});
+
+// FHIR R4 MedicationDispense.authorizingPrescription: "Indicates the medication order that is being dispensed
+// against." A Medication Activity in EVN mood is a reported use, no order.
+test("MedicationDispense under an EVN activity is a record naming no prescription, reported holding the mood", () => {
+  const made = dispense(changed(`${AT}/@moodCode`, "EVN"));
+  assert.deepEqual(made.record["rdf:type"], ["cascade:MedicationDispense"]);
+  assert.equal(made.version["cascade:authorizingPrescription"], undefined);
+  assert.equal(made.notes[""]["ccda:authorizingPrescriptionNotNamed"], "EVN");
 });
 
 test("MedicationDispense under an activity that is no record is reported as naming none", () => {
   const made = dispense(changed(`${AT}/@moodCode`, "RQO"));
   assert.equal(made.version["cascade:authorizingPrescription"], undefined);
-  assert.ok(made.notes[""]["ccda:authorizingPrescriptionNotNamed"] !== undefined);
+  assert.equal(made.notes[""]["ccda:authorizingPrescriptionNotNamed"], "RQO");
+});
+
+// What tells a dispense with no id from another is its own content, so two identical ones are one record, which
+// names one version and so one prescription.
+test("MedicationDispense with no id, the same under two INT activities, is reported as one of several activities", () => {
+  const fill = `<supply classCode="SPLY" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.18" extension="2014-06-09"/>
+    <statusCode code="completed"/><effectiveTime value="20120901"/><quantity value="30" unit="{tablet}"/></supply>`;
+  const activity = (id) => `<entry><substanceAdministration classCode="SBADM" moodCode="INT">
+    <templateId root="2.16.840.1.113883.10.20.22.4.16" extension="2014-06-09"/>
+    <id root="2.16.840.1.113883.19.5.99999.5" extension="${id}"/><statusCode code="active"/>
+    <consumable><manufacturedProduct classCode="MANU"><manufacturedMaterial>
+      <code code="314076" codeSystem="2.16.840.1.113883.6.88"/>
+    </manufacturedMaterial></manufacturedProduct></consumable>
+    <entryRelationship typeCode="REFR">${fill}</entryRelationship></substanceAdministration></entry>`;
+  const document = add(add(source, "//section", activity("med-2")), "//section", activity("med-3"));
+  const notes = convert(document, { at: "/ClinicalDocument/recordTarget/patientRole" }).notes;
+  const held = Object.values(notes).flatMap((note) => note["ccda:dispenseNamedUnderSeveralActivities"] ?? []);
+  const activities = [2, 3].map((entry) =>
+    convert(document, { at: `//entry[${entry}]/substanceAdministration` }).record.id);
+  assert.deepEqual(held.sort(), activities.sort());
 });
 
 test("MedicationDispense in a mood other than EVN is no record", () => {

@@ -25,7 +25,8 @@ rows:
       with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem },
       gaps: { ndc-not-normalised: ccda:ndcNotNormalised } }
   - { predicate: cascade:authorizingPrescription, rule: authorizing-prescription,
-      gap: ccda:authorizingPrescriptionNotNamed }
+      gaps: { not-named: ccda:authorizingPrescriptionNotNamed,
+              several-activities: ccda:dispenseNamedUnderSeveralActivities } }
   - { predicate: cascade:workflowStatus, rule: dispense-status, gap: ccda:dispenseStatusNotMapped,
       with: { map: dispense-statuses } }
   # CDA's Supply is "the provision of a material by one entity to another", so the time of a Medication Dispense's

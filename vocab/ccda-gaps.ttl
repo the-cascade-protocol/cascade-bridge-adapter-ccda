@@ -403,7 +403,13 @@ ccda:dispensePerformerNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:authorizingPrescriptionNotNamed a skos:Concept ;
-  skos:prefLabel "A medication dispense is nested under a Medication Activity that makes no medication record, so the dispense names no prescription."@en ;
+  skos:prefLabel "A medication dispense is nested under a Medication Activity that is no order (EVN mood, a reported use) or that makes no medication record, so the dispense names no prescription it was dispensed against."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:dispenseNamedUnderSeveralActivities a skos:Concept ;
+  skos:prefLabel "Medication dispenses under different Medication Activities get one record name, so they are one record, and not every prescription they were dispensed against is named."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

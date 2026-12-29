@@ -515,21 +515,34 @@ impl Rule for DispensePerformer {
     }
 }
 
-/// **authorizing-prescription.** The medication record of the Medication Activity the dispense
-/// is nested under; an activity that is no record, being in a mood that makes none, is reported,
-/// holding its mood.
+/// **authorizing-prescription.** FHIR R4's MedicationDispense.authorizingPrescription "Indicates
+/// the medication order that is being dispensed against", so only the medication record of a
+/// Medication Activity that is an order (mood `INT`) is named. An activity in `EVN` mood is a
+/// reported use, and one in a mood that makes no record is nothing to name: the link is reported as
+/// not kept, holding the mood. Dispenses that get one record name are one record, which names one
+/// version's prescription: where one under another activity would name another, or none, each
+/// reports that activity, holding its record's name, else its step.
 struct AuthorizingPrescription {
     predicate: String,
-    gap: String,
+    not_named: String,
+    several: String,
 }
 
 impl AuthorizingPrescription {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["not-named", "several-activities"])?;
         Ok(Box::new(AuthorizingPrescription {
-            gap: row.gap()?,
+            not_named: "not-named".to_owned(),
+            several: "several-activities".to_owned(),
             predicate: row.predicate()?,
         }))
     }
+}
+
+/// The step of the Medication Activity a dispense at `step` is nested under.
+fn holder(step: &str) -> Option<&str> {
+    let (activity, _) = step.rsplit_once("/entryRelationship/")?;
+    Some(activity)
 }
 
 impl Rule for AuthorizingPrescription {
@@ -542,19 +555,45 @@ impl Rule for AuthorizingPrescription {
             return;
         };
         let step = ctx.record.step.as_str();
-        let Some((activity, _)) = step.rsplit_once("/entryRelationship/") else {
+        let Some(activity) = holder(step) else {
             return;
         };
-        match statements.records.get(activity) {
+        let mood = |activity: &str| {
+            ctx.record
+                .envelope
+                .pointer(activity)
+                .and_then(|activity| attribute(activity, "@moodCode"))
+        };
+        let prescription = |activity: &str| {
+            statements
+                .records
+                .get(activity)
+                .filter(|_| mood(activity) == Some("INT"))
+        };
+        let named = prescription(activity);
+        match named {
             Some(record) => out.write(&self.predicate, term::iri(record.as_str())),
-            None => {
-                let mood = ctx
-                    .record
-                    .envelope
-                    .pointer(activity)
-                    .and_then(|activity| attribute(activity, "@moodCode"));
-                out.refuse(&self.gap, "", mood.map(term::text));
-            }
+            None => out.refuse(out.gap(&self.not_named), "", mood(activity).map(term::text)),
+        }
+        let name = statements.records.get(step);
+        let other = statements
+            .records
+            .iter()
+            .filter(|(other, record)| other.as_str() != step && Some(*record) == name)
+            .filter_map(|(other, _)| holder(other))
+            .filter(|other| prescription(other) != named)
+            .map(|other| match statements.records.get(other) {
+                Some(record) => (record.as_str(), true),
+                None => (other, false),
+            })
+            .min();
+        if let Some((held, is_record)) = other {
+            let held = if is_record {
+                term::iri(held)
+            } else {
+                term::text(held)
+            };
+            out.refuse(out.gap(&self.several), "", Some(held));
         }
     }
 }
