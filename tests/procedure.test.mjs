@@ -95,6 +95,9 @@ test("ProcedureActivityProcedure/@moodCode INT is planned true and no workflowSt
   const planned = converted(MOOD, "INT").version;
   assert.deepEqual(planned["cascade:planned"], ["true^^xsd:boolean"]);
   assert.equal(planned["cascade:workflowStatus"], undefined);
+  assert.deepEqual(planned["cascade:plannedTime"], ["2024-02-14^^xsd:date"]);
+  assert.equal(planned["cascade:procedureDate"], undefined);
+  assert.equal(version["cascade:plannedTime"], undefined);
   assert.deepEqual(planned["cascade:procedureName"], version["cascade:procedureName"]);
   assert.equal(version["cascade:planned"], undefined);
   assert.deepEqual(version["cascade:workflowStatus"], ["completed"]);
@@ -109,8 +112,11 @@ test("ProcedureActivityProcedure/@moodCode INT: its statusCode and its negation 
 });
 
 test("PlannedProcedure = 2.16.840.1.113883.10.20.22.4.41: a procedure planned in any of the moods of a plan or a request", () => {
-  for (const mood of ["INT", "RQO", "PRP", "ARQ", "PRMS"]) {
+  for (const mood of ["INT", "RQO", "PRP", "ARQ", "PRMS", "APT"]) {
     const planned = convert(planning(mood), { at }).version;
+    assert.deepEqual(planned["cascade:plannedTime"], ["2024-02-14^^xsd:date"], mood);
+    assert.equal(planned["cascade:procedureDate"], undefined, mood);
+    assert.deepEqual(converted(MOOD, mood).version["cascade:planned"], ["true^^xsd:boolean"], mood);
     assert.deepEqual(planned["cascade:planned"], ["true^^xsd:boolean"], mood);
     assert.equal(planned["cascade:workflowStatus"], undefined, mood);
     assert.deepEqual(planned["cascade:procedureName"], version["cascade:procedureName"], mood);
@@ -129,6 +135,14 @@ test("ProcedureActivityProcedure/@moodCode EVN, or anything but a plan's, is no 
     assert.equal(read["cascade:planned"], undefined, mood);
     assert.deepEqual(read["cascade:workflowStatus"], ["completed"], mood);
   }
+});
+
+test("a planned procedure's effectiveTime/low is plannedTime, and its high is reported, not written", () => {
+  const stay = timed('<effectiveTime><low value="20260215"/><high value="20260216"/></effectiveTime>', change(source, MOOD, "INT"));
+  assert.deepEqual(stay.version["cascade:plannedTime"], ["2026-02-15^^xsd:date"]);
+  assert.equal(stay.version["cascade:procedureDate"], undefined);
+  assert.equal(stay.version["cascade:procedureEndDate"], undefined);
+  assert.equal(stay.notes["effectiveTime/high/@value"]["ccda:plannedEndNotCarried"], "20260216");
 });
 
 test("IVL_TS/low/@value is procedureDate where the time has no value of its own", () => {

@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, audit, change, convert, notCarried } from "./small-tests.mjs";
+import { add, change, convert, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./vital-signs.xml", import.meta.url), "utf8");
 
@@ -43,8 +43,7 @@ const weight = convert(source, { at: WEIGHT });
 const panel = convert(source, { at: PANEL });
 const smoking = convert(source, { at: SMOKING });
 const tobacco = convert(source, { at: TOBACCO });
-const NEGATED = "ccda:negatedObservationNotCarried";
-const negatedAt = (document) => audit(document).findings.filter(({ gap }) => gap === NEGATED).map(({ at }) => at);
+const ABSENT = ["true^^xsd:boolean"];
 const quantityOf = (made) => made.node(made.version["cascade:resultQuantity"]);
 const membersOf = (made) => made.version["obo:RO_0002351"];
 const recordsOf = (...made) => made.map((one) => one.record.id).sort();
@@ -103,12 +102,15 @@ test("VitalSignObservation/referenceRange is a node of the observation, as a res
   assert.equal(ranged.version["cascade:referenceRange"].length, 1);
 });
 
-test("VitalSignObservation/@negationInd true is no record: it is not carried as a measurement, and its organizer reports it", () => {
+test("VitalSignObservation/@negationInd true is statedAbsent, with its value, and stays a member of its organizer", () => {
   const negated = change(source, `${SYSTOLIC_AT}/@negationInd`, "true");
-  assert.throws(() => convert(negated, { at: SYSTOLIC }), /no record/);
+  const denied = convert(negated, { at: SYSTOLIC });
+  assert.deepEqual(denied.version["cascade:statedAbsent"], ABSENT);
+  assert.deepEqual(quantityOf(denied)["cascade:writtenValue"], ["120"]);
+  assert.equal(systolic.version["cascade:statedAbsent"], undefined);
   const held = convert(negated, { at: PANEL });
-  assert.equal(membersOf(held).length, 2);
-  assert.deepEqual(held.notes["component/observation"], { "ccda:vitalSignsMemberNotVitalSign": VITAL_SIGN });
+  assert.equal(membersOf(held).length, 3);
+  assert.equal(held.notes["component/observation"], undefined);
 });
 
 test("VitalSignsOrganizer/code/translation/@displayName is the testName where the code states none", () => {
@@ -130,8 +132,8 @@ test("ResultObservation in a concern act, ccda#77: a lab result nested in anothe
   const made = convert(nested, { at: "//component[2]/section/entry[4]/act/entryRelationship/observation" });
   assert.deepEqual(made.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
   const negated = add(source, `${SECTION}[2]/section`, nestedIn(measurement(RESULT, "nested-5", ' negationInd="true"')));
-  assert.throws(() => convert(negated, { at: "//component[2]/section/entry[4]/act/entryRelationship/observation" }), /no record/);
-  assert.deepEqual(negatedAt(negated), ["component/structuredBody/component[2]/section/entry[4]/act/entryRelationship/observation"]);
+  const denied = convert(negated, { at: "//component[2]/section/entry[4]/act/entryRelationship/observation" });
+  assert.deepEqual(denied.version["cascade:statedAbsent"], ABSENT);
 });
 
 test("ObservationNestedInAnAct with neither template is no record, and its place names its template", () => {
@@ -232,10 +234,11 @@ test("SmokingStatus/value/@nullFlavor is the reason the value kind is absent", (
   assert.ok(made.absent["cascade:resultValueKind"]);
 });
 
-test("SmokingStatus/@negationInd true is no record: a person's smoking is not carried as its negation", () => {
-  const negated = change(source, `${SMOKING_AT}/@negationInd`, "true");
-  assert.throws(() => convert(negated, { at: SMOKING }), /no record/);
-  assert.deepEqual(negatedAt(negated), ["component/structuredBody/component[2]/section/entry/observation"]);
+test("SmokingStatus/@negationInd true is statedAbsent, with its value", () => {
+  const denied = convert(change(source, `${SMOKING_AT}/@negationInd`, "true"), { at: SMOKING });
+  assert.deepEqual(denied.version["cascade:statedAbsent"], ABSENT);
+  assert.deepEqual(denied.version["cascade:resultValueCode"], smoking.version["cascade:resultValueCode"]);
+  assert.equal(smoking.version["cascade:statedAbsent"], undefined);
 });
 
 test("TobaccoUse = 2.16.840.1.113883.10.20.22.4.85: this template makes an observation, its interval the time and end time", () => {

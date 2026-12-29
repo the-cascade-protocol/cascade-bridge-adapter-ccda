@@ -274,32 +274,39 @@ test("AllergyIntoleranceObservation with no id is named by its negation", () => 
   assert.notEqual(unnamedWith(NEGATION, "true"), unnamedId);
 });
 
-// A negated allergy is kept. Naming an allergen, it is refuted; naming none, it says none known, as the code C-CDA on FHIR's
-// concept map CF-NoKnownAllergies maps its type to, and is not also refuted.
+// A negated allergy is kept. Naming an allergen, it is stated absent; naming none, it says none known, as the code C-CDA on
+// FHIR's concept map CF-NoKnownAllergies maps its type to, and is not also stated absent. A negation states nothing about
+// how sure anyone is: neither is a verificationStatus.
+const ABSENT = ["true^^xsd:boolean"];
+const statedAbsent = (read) => {
+  assert.deepEqual(read["cascade:statedAbsent"], ABSENT);
+  assert.equal(read["cascade:verificationStatus"], undefined);
+};
 const SNOMED_IRI = "http://snomed.info/id/";
 const negated = change(source, NEGATION, "true");
 const noAllergen = change(negated, `${at}/participant`, undefined);
 const noneKnown = (type) => convert(change(noAllergen, VALUE, type), { at });
 
-test("AllergyIntoleranceObservation/@negationInd true naming an allergen is verificationStatus refuted, with its allergen", () => {
-  const refuted = convert(negated, { at }).version;
-  assert.deepEqual(refuted["cascade:verificationStatus"], ["refuted"]);
-  assert.deepEqual(refuted["cascade:allergenCode"], version["cascade:allergenCode"]);
-  assert.deepEqual(refuted["cascade:allergenName"], version["cascade:allergenName"]);
-  assert.equal(refuted["cascade:noneKnownCode"], undefined);
+test("AllergyIntoleranceObservation/@negationInd true naming an allergen is statedAbsent true, with its allergen", () => {
+  const denied = convert(negated, { at }).version;
+  statedAbsent(denied);
+  assert.deepEqual(denied["cascade:allergenCode"], version["cascade:allergenCode"]);
+  assert.deepEqual(denied["cascade:allergenName"], version["cascade:allergenName"]);
+  assert.equal(denied["cascade:noneKnownCode"], undefined);
+  assert.equal(version["cascade:statedAbsent"], undefined);
   assert.equal(version["cascade:verificationStatus"], undefined);
 });
 
-test("AllergyIntoleranceObservation/@negationInd true naming an allergen by a name or a text, with no code of its own, is refuted", () => {
+test("AllergyIntoleranceObservation/@negationInd true naming an allergen by a name or a text, with no code of its own, is statedAbsent", () => {
   const named = convert(change(negated, ENTITY_CODE, undefined), { at }).version;
-  assert.deepEqual(named["cascade:verificationStatus"], ["refuted"]);
+  statedAbsent(named);
   assert.equal(named["cascade:noneKnownCode"], undefined);
   const worded = convert(change(change(negated, ENTITY_NAME, undefined), ENTITY_CODE, undefined), { at }).version;
-  assert.deepEqual(worded["cascade:verificationStatus"], ["refuted"]);
+  statedAbsent(worded);
   assert.equal(worded["cascade:noneKnownCode"], undefined);
 });
 
-test("AllergyIntoleranceObservation/@negationInd true naming no allergen is noneKnownCode, the code its type maps to, and not refuted", () => {
+test("AllergyIntoleranceObservation/@negationInd true naming no allergen is noneKnownCode, the code its type maps to, and no statedAbsent", () => {
   for (const [type, none] of [["419199007", "716186003"], ["416098002", "409137002"], ["414285001", "429625007"]]) {
     const { version: read, notes: noted } = noneKnown(type);
     assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}${none}`], type);
@@ -318,10 +325,10 @@ test("AllergyIntoleranceObservation/@negationInd true naming no allergen states 
   const gap = "ccda:noneKnownAllergyDetailNotCarried";
   assert.ok(gap in (noted["entryRelationship[3]/observation"] ?? {}), "the severity is reported at its observation");
   assert.ok(gap in (noted["entryRelationship[4]/observation"] ?? {}), "the reaction is reported at its observation");
-  const refuted = convert(negated, { at });
-  assert.equal(refuted.version["cascade:reaction"].length, 1);
-  assert.deepEqual(refuted.version["cascade:severityStatedForAllergy"], ["severe"]);
-  assert.equal(gap in (refuted.notes["entryRelationship[4]/observation"] ?? {}), false);
+  const denied = convert(negated, { at });
+  assert.equal(denied.version["cascade:reaction"].length, 1);
+  assert.deepEqual(denied.version["cascade:severityStatedForAllergy"], ["severe"]);
+  assert.equal(gap in (denied.notes["entryRelationship[4]/observation"] ?? {}), false);
 });
 
 test("AllergyIntoleranceObservation/@negationInd true with an allergen of a nullFlavor alone names none: noneKnownCode", () => {
@@ -333,7 +340,7 @@ test("AllergyIntoleranceObservation/@negationInd true with an allergen of a null
   assert.equal(read["cascade:allergenCode"], undefined);
 });
 
-test("AllergyIntoleranceObservation/@negationInd true naming no allergen, of a type CF-NoKnownAllergies leaves unmapped, is noneKnownCode 716186003 and reported, never refuted", () => {
+test("AllergyIntoleranceObservation/@negationInd true naming no allergen, of a type CF-NoKnownAllergies leaves unmapped, is noneKnownCode 716186003 and reported, never statedAbsent", () => {
   for (const type of ["235719002", "418038007", "420134006", "1"]) {
     const { version: read, notes: noted } = noneKnown(type);
     assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}716186003`], type);
@@ -347,17 +354,17 @@ test("AllergyIntoleranceObservation/@negationInd true naming no allergen, of a t
   assert.equal(system.notes["value/@code"]["ccda:noKnownAllergyNotMapped"], "416098002");
 });
 
-test("AllergyIntoleranceObservation/@negationInd true naming no allergen, with no type, is noneKnownCode 716186003, reported at the allergy, never refuted", () => {
+test("AllergyIntoleranceObservation/@negationInd true naming no allergen, with no type, is noneKnownCode 716186003, reported at the allergy, never statedAbsent", () => {
   const { version: read, notes: noted } = convert(change(noAllergen, `${at}/value`, undefined), { at });
   assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}716186003`]);
   assert.equal(read["cascade:verificationStatus"], undefined);
   assert.ok("ccda:noKnownAllergyNotMapped" in noted[""]);
 });
 
-test("AllergyIntoleranceObservation/playingEntity/code/translation/@code alone naming the allergen is refuted with that allergen, never none known", () => {
+test("AllergyIntoleranceObservation/playingEntity/code/translation/@code alone naming the allergen is statedAbsent with that allergen, never none known", () => {
   const onlyTranslated = change(change(change(negated, ENTITY_CODE, undefined), ENTITY_NAME, undefined), `${ENTITY}/code/originalText`, undefined);
   const named = convert(onlyTranslated, { at }).version;
-  assert.deepEqual(named["cascade:verificationStatus"], ["refuted"]);
+  statedAbsent(named);
   assert.equal(named["cascade:noneKnownCode"], undefined);
   assert.ok(named["cascade:allergenCode"].includes(`${SNOMED_IRI}387494007`));
 });
@@ -366,7 +373,7 @@ test("AllergyIntoleranceObservation/@negationInd true with an allergen text that
   const onlyText = change(change(change(negated, ENTITY_NAME, undefined), TRANSLATION, undefined), ENTITY_CODE, undefined);
   const referenced = (anchor) =>
     convert(add(change(onlyText, ENTITY_TEXT, undefined), `${ENTITY}/code`, `<originalText><reference value="${anchor}"/></originalText>`), { at }).version;
-  assert.deepEqual(referenced("#reaction1")["cascade:verificationStatus"], ["refuted"]);
+  statedAbsent(referenced("#reaction1"));
   const nowhere = referenced("#nowhere");
   assert.equal(nowhere["cascade:verificationStatus"], undefined);
   assert.deepEqual(nowhere["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
@@ -379,15 +386,70 @@ test("AllergyIntoleranceObservation/@negationInd not true, from any hand, is no 
     assert.equal(read["cascade:noneKnownCode"], undefined, value);
   }
   assert.equal(converted(ACT_NEGATION, "true").version["cascade:verificationStatus"], undefined);
-  assert.equal(converted(`${REACTION}/observation/@negationInd`, "true").version["cascade:verificationStatus"], undefined);
+  assert.equal(converted(`${REACTION}/observation/@negationInd`, "true").version["cascade:statedAbsent"], undefined);
   assert.equal(converted(`${at}/@nullFlavor`, "NI").version["cascade:verificationStatus"], undefined);
 });
 
-test("AllergyIntoleranceObservation/@negationInd true, of an observation directly in the act, is refuted", () => {
+test("AllergyIntoleranceObservation/@negationInd true, of an observation directly in the act, is statedAbsent", () => {
   const denied = convert(change(direct, `${DIRECT}/@negationInd`, "true"), { at: DIRECT }).version;
-  assert.deepEqual(denied["cascade:verificationStatus"], ["refuted"]);
+  statedAbsent(denied);
   const none = convert(change(change(direct, `${DIRECT}/@negationInd`, "true"), `${DIRECT}/participant`, undefined), { at: DIRECT });
   assert.deepEqual(none.version["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
+});
+
+// CF-allergies: a negated allergy may state the negated concept itself, "no known latex allergy" and the like. The code
+// says none is known, so it is noneKnownCode, and neither an allergen nor a statedAbsent beside it.
+test("AllergyIntoleranceObservation/@negationInd true with the source's negated concept as its allergen is that noneKnownCode", () => {
+  for (const code of ["716186003", "409137002", "429625007", "428607008", "1003774007"]) {
+    const concept = change(change(change(negated, ENTITY_CODE, code), ENTITY_SYSTEM, SNOMED), TRANSLATION, undefined);
+    const { version: read, notes: noted } = convert(concept, { at });
+    assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}${code}`], code);
+    for (const term of ["allergenCode", "allergenName", "statedAbsent", "verificationStatus", "reaction"]) {
+      assert.equal(read[`cascade:${term}`], undefined, `${code} ${term}`);
+    }
+    const lost = Object.values(noted).filter((here) => "ccda:noneKnownAllergyDetailNotCarried" in here);
+    assert.ok(lost.length > 0, code);
+  }
+});
+
+test("AllergyIntoleranceObservation/@negationInd true with a no-known translation alone is that noneKnownCode", () => {
+  const translated = change(change(negated, `${TRANSLATION}/@code`, "1003774007"), TRANSLATION_SYSTEM, SNOMED);
+  const read = convert(translated, { at }).version;
+  assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}1003774007`]);
+  assert.equal(read["cascade:allergenCode"], undefined);
+  assert.equal(read["cascade:statedAbsent"], undefined);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true with a no-known value and no allergen is that noneKnownCode, unreported", () => {
+  for (const code of ["716186003", "429625007", "1003774007"]) {
+    const { version: read, notes: noted } = noneKnown(code);
+    assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}${code}`], code);
+    assert.equal(read["cascade:statedAbsent"], undefined, code);
+    assert.equal("ccda:noKnownAllergyNotMapped" in (noted["value/@code"] ?? {}), false, code);
+  }
+});
+
+test("AllergyIntoleranceObservation/@negationInd true with a no-known value and a real allergen is statedAbsent, the allergen kept", () => {
+  const both = convert(change(negated, VALUE, "716186003"), { at }).version;
+  statedAbsent(both);
+  assert.equal(both["cascade:noneKnownCode"], undefined);
+  assert.deepEqual(both["cascade:allergenCode"], version["cascade:allergenCode"]);
+});
+
+// CF-allergies maps the earliest author/time to recordedDate, and recommends the concern act's where only it states one.
+const author = (time) => `<author><time value="${time}"/><assignedAuthor><id root="1.2.3"/></assignedAuthor></author>`;
+const recorded = (document) => convert(document, { at }).version["cascade:recordedDate"];
+
+test("AllergyIntoleranceObservation/author/time is recordedDate, the earliest, whatever the document order", () => {
+  const two = add(add(source, at, author("20200301")), at, author("201907"));
+  assert.deepEqual(recorded(two), ["2019-07^^xsd:gYearMonth"]);
+});
+
+test("AllergyConcernAct/author/time is recordedDate only where the observation states no author", () => {
+  const concern = add(source, ACT, author("20180505"));
+  assert.deepEqual(recorded(concern), ["2018-05-05^^xsd:date"]);
+  assert.deepEqual(recorded(add(concern, at, author("20200301"))), ["2020-03-01^^xsd:date"]);
+  assert.equal(recorded(source), undefined);
 });
 
 test("AllergyIntoleranceObservation with a code for no known allergy, not negated, is an allergen code and no none-known code", () => {

@@ -81,6 +81,9 @@ test("ImmunizationActivity/@moodCode INT is planned true and no workflowStatus: 
   const planned = converted(MOOD, "INT").version;
   assert.deepEqual(planned["cascade:planned"], ["true^^xsd:boolean"]);
   assert.equal(planned["cascade:workflowStatus"], undefined);
+  assert.deepEqual(planned["cascade:plannedTime"], ["2023-10-01^^xsd:date"]);
+  assert.equal(planned["cascade:vaccinationOccurrenceTime"], undefined);
+  assert.equal(version["cascade:plannedTime"], undefined);
   assert.deepEqual(planned["cascade:vaccineName"], version["cascade:vaccineName"]);
   assert.equal(version["cascade:planned"], undefined);
   assert.deepEqual(version["cascade:workflowStatus"], ["completed"]);
@@ -97,8 +100,34 @@ test("ImmunizationActivity/@moodCode INT: its statusCode and its negation are re
   assert.equal(notesOfSource["statusCode/@code"], undefined);
 });
 
-test("ImmunizationActivity/@moodCode EVN, or anything but INT, is no planned: the vaccination is given", () => {
-  for (const mood of ["EVN", "RQO", "evn", "INT\"^^<urn:x> . <urn:x:a> <urn:x:b> \"c"]) {
+test("ImmunizationActivity/@moodCode in any mood of a plan or a request is planned", () => {
+  for (const mood of ["INT", "ARQ", "PRMS", "PRP", "RQO", "APT"]) {
+    const planned = converted(MOOD, mood).version;
+    assert.deepEqual(planned["cascade:planned"], ["true^^xsd:boolean"], mood);
+    assert.equal(planned["cascade:workflowStatus"], undefined, mood);
+    assert.equal(planned["cascade:vaccinationOccurrenceTime"], undefined, mood);
+    assert.deepEqual(planned["cascade:plannedTime"], ["2023-10-01^^xsd:date"], mood);
+  }
+});
+
+test("a planned ImmunizationActivity/effectiveTime/low is plannedTime, and its high is reported, not written", () => {
+  const intended = change(change(source, MOOD, "INT"), TIME, undefined);
+  const ranged = convert(add(intended, at, '<effectiveTime><low value="20261002"/><high value="20261102"/></effectiveTime>'), { at });
+  assert.deepEqual(ranged.version["cascade:plannedTime"], ["2026-10-02^^xsd:date"]);
+  assert.equal(ranged.version["cascade:vaccinationOccurrenceTime"], undefined);
+  assert.equal(ranged.notes["effectiveTime/high/@value"]["ccda:plannedEndNotCarried"], "20261102");
+});
+
+// CF-immunizations maps the earliest author/time to Immunization.recorded.
+test("ImmunizationActivity/author/time is recordedDate, the earliest", () => {
+  const author = (time) => `<author><time value="${time}"/></author>`;
+  const two = add(add(source, at, author("20231105")), at, author("20231002"));
+  assert.deepEqual(convert(two, { at }).version["cascade:recordedDate"], ["2023-10-02^^xsd:date"]);
+  assert.equal(version["cascade:recordedDate"], undefined);
+});
+
+test("ImmunizationActivity/@moodCode EVN, or anything but a plan's, is no planned: the vaccination is given", () => {
+  for (const mood of ["EVN", "DEF", "evn", "INT\"^^<urn:x> . <urn:x:a> <urn:x:b> \"c"]) {
     const read = convert(change(source, MOOD, mood), { at }).version;
     assert.equal(read["cascade:planned"], undefined, mood);
     assert.deepEqual(read["cascade:workflowStatus"], ["completed"], mood);
@@ -154,14 +183,14 @@ test("ImmunizationActivity/doseQuantity/@value with no unit is a vaccineDoseQuan
 test("ImmunizationActivity/doseQuantity/@value that is no decimal is no quantity; reported, holding it", () => {
   const odd = converted(DOSE, "half");
   assert.equal(odd.version["cascade:vaccineDoseQuantity"], undefined);
-  assert.equal(odd.notes[""]["ccda:doseNumberRefused"], "half");
+  assert.equal(odd.notes[""]["ccda:vaccineDoseQuantityRefused"], "half");
   assert.equal(converted(DOSE, "1E50").version["cascade:vaccineDoseQuantity"], undefined);
 });
 
 test("ImmunizationActivity/doseQuantity with a nullFlavor and no value is no quantity and no finding", () => {
   const flavored = convert(change(change(source, DOSE, undefined), `${at}/doseQuantity/@nullFlavor`, "UNK"), { at });
   assert.equal(flavored.version["cascade:vaccineDoseQuantity"], undefined);
-  assert.equal(flavored.notes[""]?.["ccda:doseNumberRefused"], undefined);
+  assert.equal(flavored.notes[""]?.["ccda:vaccineDoseQuantityRefused"], undefined);
 });
 
 test(

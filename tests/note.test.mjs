@@ -224,8 +224,35 @@ test("a note whose author time states only a nullFlavor has no noteOrDocumentDat
   assert.equal(unknown.version["cascade:noteOrDocumentDate"], undefined);
 });
 
-test("a note's status is current", () => {
-  assert.deepEqual(version["cascade:workflowStatus"], ["current"]);
+// A Note Activity's statusCode says how far the note is finished, not whether the reference to it is current.
+test("NoteActivity/statusCode/@code completed is noteOrDocumentContentStatus final, and no workflowStatus", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentContentStatus"], ["final"]);
+  assert.equal(version["cascade:workflowStatus"], undefined);
+  assert.equal(section.version["cascade:noteOrDocumentContentStatus"], undefined);
+  assert.equal(section.version["cascade:workflowStatus"], undefined);
+});
+
+test("NoteActivity/statusCode/@code other than completed is reported, not carried", () => {
+  const read = converted(`${at}/statusCode/@code`, "active");
+  assert.equal(read.version["cascade:noteOrDocumentContentStatus"], undefined);
+  assert.deepEqual(read.notes["statusCode/@code"], { "ccda:noteStatusNotMapped": "active" });
+});
+
+test("NoteActivity/author/time: of several authors the earliest is the noteOrDocumentDate, whatever their order", () => {
+  const two = add(source, at, '<author><time value="202506300900-0500"/></author>');
+  assert.deepEqual(convert(two, { at }).version["cascade:noteOrDocumentDate"], ["2025-06-30T09:00:00-05:00^^xsd:dateTime"]);
+});
+
+const period = (version) =>
+  [version["cascade:documentServicePeriodStart"], version["cascade:documentServicePeriodEnd"]];
+
+test("NoteActivity/effectiveTime is the service period the note is about: a value its start, a low and a high its ends", () => {
+  const timed = (fragment) => convert(add(change(source, `${at}/effectiveTime`, undefined), at, fragment), { at }).version;
+  assert.deepEqual(period(timed('<effectiveTime value="20250701"/>')), [["2025-07-01^^xsd:date"], undefined]);
+  assert.deepEqual(period(timed('<effectiveTime><low value="20250630"/><high value="20250702"/></effectiveTime>')),
+    [["2025-06-30^^xsd:date"], ["2025-07-02^^xsd:date"]]);
+  assert.deepEqual(period(version), [undefined, ["2025-07-02^^xsd:date"]]);
+  assert.deepEqual(period(section.version), [undefined, undefined]);
 });
 
 const FILE_TEXT = `<text mediaType="${PDF}"><reference value="scan.pdf"/></text>`;
