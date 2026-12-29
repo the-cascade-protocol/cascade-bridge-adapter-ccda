@@ -1,0 +1,4 @@
+report/@classCode	out: the template fixes it
+report/@moodCode	out: the template fixes it
+report/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+report/effectiveTime/high/@value	4

@@ -1,0 +1,11 @@
+immunization/@classCode	out: the template fixes it
+immunization/@moodCode	1
+immunization/consumable/manufacturedProduct/@classCode	out: the template fixes it
+immunization/consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+immunization/consumable/manufacturedProduct/manufacturerOrganization	9
+immunization/consumable/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
+immunization/entryRelationship	9
+immunization/performer	6
+immunization/routeCode/@code	9
+immunization/routeCode/@codeSystem	9
+immunization/routeCode/@codeSystemName	out: a display or a code system's name repeats what its code names

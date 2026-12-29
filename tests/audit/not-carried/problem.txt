@@ -1,0 +1,7 @@
+problem/@classCode	out: the template fixes it
+problem/@moodCode	out: the template fixes it
+problem/author	6
+problem/code	9
+problem/statusCode	out: the template fixes it
+problem/value/@xsi:type	out: the schema type of a value, which the value itself shows
+problem/value/qualifier	9

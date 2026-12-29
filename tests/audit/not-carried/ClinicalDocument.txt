@@ -1,0 +1,17 @@
+ClinicalDocument/authenticator	6
+ClinicalDocument/code	9
+ClinicalDocument/component/structuredBody/component/section/text	9
+ClinicalDocument/confidentialityCode	out: a confidentiality label is left out with FHIR securityLabel
+ClinicalDocument/dataEnterer	6
+ClinicalDocument/documentationOf	6
+ClinicalDocument/id	9
+ClinicalDocument/informant	6
+ClinicalDocument/informationRecipient	6
+ClinicalDocument/languageCode	none
+ClinicalDocument/legalAuthenticator	6
+ClinicalDocument/participant	none
+ClinicalDocument/realmCode	out: the realm a document is written for says nothing of the person's record
+ClinicalDocument/setId	none
+ClinicalDocument/title	none
+ClinicalDocument/typeId	out: the format's own structure, which says nothing of the person's record
+ClinicalDocument/versionNumber	none

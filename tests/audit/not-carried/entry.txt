@@ -1,0 +1,13 @@
+entry/@typeCode	out: the format's own structure, which says nothing of the person's record
+entry/act	none
+entry/act/@classCode	out: the template fixes it
+entry/act/@moodCode	out: the template fixes it
+entry/act/author	6
+entry/act/effectiveTime	4
+entry/act/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
+entry/act/id	out: the act around a record is no record, and its id names the wrapper
+entry/encounter	5
+entry/observation	8
+entry/organizer	none
+entry/procedure	1
+entry/supply	out: a device is no kind of record in #820
