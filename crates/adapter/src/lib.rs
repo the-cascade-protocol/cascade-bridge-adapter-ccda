@@ -34,6 +34,7 @@ mod patient;
 mod result;
 mod section;
 mod statement;
+mod supply;
 mod time;
 mod xsd;
 
@@ -77,7 +78,7 @@ const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through, by its name. A map's file is
 /// `vocab/ccda-<name>.ttl`, and its scheme the name in camel case, in the adapter's namespace.
-const MAPS: [&str; 16] = [
+const MAPS: [&str; 17] = [
     GENDERS,
     condition::PROBLEM_STATUSES,
     condition::CONCERN_STATUSES,
@@ -91,6 +92,7 @@ const MAPS: [&str; 16] = [
     "severities",
     "procedure-statuses",
     "medication-statuses",
+    "dispense-statuses",
     "result-statuses",
     "report-statuses",
     "immunization-statuses",
@@ -387,6 +389,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| condition::named(name))
         .or_else(|| allergy::named(name))
         .or_else(|| medication::named(name))
+        .or_else(|| supply::named(name))
         .or_else(|| dosage::named(name))
         .or_else(|| result::named(name))
         .or_else(|| note::named(name))
@@ -705,7 +708,20 @@ impl Adapter for Ccda {
             });
         }
         index.keep(anchors);
-        let (organizations, said_of_organizations) = organization::found(root);
+        let performers: Vec<(String, &Value)> = statements
+            .iter()
+            .filter(|statement| statement.kind == "medication-dispense")
+            .flat_map(|statement| {
+                entry::each(statement.element, "performer").flat_map(move |(step, performer)| {
+                    supply::performing_organizations(performer).into_iter().map(
+                        move |(within, organization)| {
+                            (format!("{}{step}{within}", statement.step), organization)
+                        },
+                    )
+                })
+            })
+            .collect();
+        let (organizations, said_of_organizations) = organization::found(root, &performers);
         if let Some(&table) = self.kinds.get("organization") {
             for organization in organizations {
                 records.push(Record {

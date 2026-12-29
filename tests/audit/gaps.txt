@@ -18,5 +18,9 @@
 /ClinicalDocument/component/structuredBody/component[6]/section/entry[4] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
 /ClinicalDocument/component/structuredBody/component[6]/section/entry[4]/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	none
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[2]/supply/entryRelationship/act ccda:fillInstructionNotCarried	none
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply ccda:authorizingPrescriptionNotNamed	none
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/performer ccda:dispensePerformerNotCarried	6
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/repeatNumber/@value ccda:dispenseFillNumberNotCarried	none
 /ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	none
 /ClinicalDocument/id ccda:documentId	9

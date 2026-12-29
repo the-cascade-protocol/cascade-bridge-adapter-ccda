@@ -348,3 +348,68 @@ ccda:negatedInstructionNotCarried a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
+
+ccda:supplyOrderNotInIntentMood a skos:Concept ;
+  skos:prefLabel "A Medication Supply Order is in a mood other than INT, so it states no request, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:severalSupplyOrders a skos:Concept ;
+  skos:prefLabel "A Medication Activity holds Medication Supply Orders that state different dispense requests, and none of them is written: a prescription asks for one dispense request, and an adapter never joins them."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:dispenseRequestQuantityNotCarried a skos:Concept ;
+  skos:prefLabel "A Medication Supply Order's quantity is not a decimal number, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+ccda:repeatsAllowedNotCarried a skos:Concept ;
+  skos:prefLabel "A Medication Supply Order's repeatNumber, the supplies allowed, is not one whole number of one or more, or has no end, so no number of repeats allowed is written."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:fillInstructionNotCarried a skos:Concept ;
+  skos:prefLabel "An Instruction Activity of a Medication Supply Order instructs the pharmacy filling it, not the patient, and no Cascade predicate carries a fill instruction."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:dispenseStatusNotMapped a skos:Concept ;
+  skos:prefLabel "A medication dispense states a status outside the concept map of dispense statuses, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped .
+
+ccda:dispenseQuantityNotCarried a skos:Concept ;
+  skos:prefLabel "A medication dispense's quantity is not a decimal number, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+ccda:dispenseFillNumberNotCarried a skos:Concept ;
+  skos:prefLabel "A medication dispense's repeatNumber says which fill it is, and no Cascade predicate carries it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:dispensePerformerNotCarried a skos:Concept ;
+  skos:prefLabel "A medication dispense's performer is a person, or an organization with no identifier, or one of several organizations, and the dispense is not attributed to it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:authorizingPrescriptionNotNamed a skos:Concept ;
+  skos:prefLabel "A medication dispense is nested under a Medication Activity that is no order (EVN mood, a reported use) or that makes no medication record, so the dispense names no prescription it was dispensed against."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:dispenseNamedUnderSeveralActivities a skos:Concept ;
+  skos:prefLabel "Medication dispenses under different Medication Activities get one record name, so they are one record, and not every prescription they were dispensed against is named."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .

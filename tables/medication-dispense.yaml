@@ -1,0 +1,40 @@
+# A medication dispense: a Medication Dispense under a Medication Activity of a Medications section, "the act of
+# supplying medications (i.e., dispensing). The moodCode equaling "EVN" (Event), signals that the "supply" has
+# occurred and thus has been dispensed." A record of its own, never a medication: a fill is evidence of use, not a course.
+kind: MedicationDispense
+from: { type: medication-dispense, at: substanceAdministration/entryRelationship/supply,
+        when: 2.16.840.1.113883.10.20.22.4.18,
+        with: { section: 2.16.840.1.113883.10.20.22.2.1 2.16.840.1.113883.10.20.22.2.1.1,
+                holder: 2.16.840.1.113883.10.20.22.4.16, mood: EVN } }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - drugCode=product/manufacturedProduct/manufacturedMaterial/code/@code
+  - drugCodeSystem=product/manufacturedProduct/manufacturedMaterial/code/@codeSystem
+  - quantity=quantity/@value
+  - unit=quantity/@unit
+  - repeatNumber=repeatNumber/@value
+becomes: cascade:MedicationDispense
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { path: product/manufacturedProduct/manufacturedMaterial, predicate: cascade:drugName, rule: coded-name,
+      together: true, with: { name: name, last: translation } }
+  - { path: "product/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:rxNormCode, rule: drug-codes,
+      with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem },
+      gaps: { ndc-not-normalised: ccda:ndcNotNormalised } }
+  - { predicate: cascade:authorizingPrescription, rule: authorizing-prescription,
+      gaps: { not-named: ccda:authorizingPrescriptionNotNamed,
+              several-activities: ccda:dispenseNamedUnderSeveralActivities } }
+  - { predicate: cascade:workflowStatus, rule: dispense-status, gap: ccda:dispenseStatusNotMapped,
+      with: { map: dispense-statuses } }
+  # CDA's Supply is "the provision of a material by one entity to another", so the time of a Medication Dispense's
+  # act is when the product was handed over; a single moment, else an interval's low, which is when it happened.
+  - { path: "effectiveTime[]", predicate: cascade:dispenseHandedOverTime, rule: first-time,
+      with: { of: value low, also: high } }
+  - { path: "quantity[]", predicate: cascade:dispenseQuantity, rule: first-quantity,
+      gap: ccda:dispenseQuantityNotCarried }
+  # In EVN mood a repeatNumber says which fill this is, never how many are allowed, and no term holds it.
+  - { path: repeatNumber/@value, rule: not-carried, gap: ccda:dispenseFillNumberNotCarried }
+  - { path: "performer[]", rule: dispense-performer, gap: ccda:dispensePerformerNotCarried }
