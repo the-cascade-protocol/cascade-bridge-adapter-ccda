@@ -8,7 +8,7 @@ use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
 use crate::time::read_time;
 use crate::{codes_of, NULL_FLAVORS, SPACE};
-use cascade_convert::rules::{items, member};
+use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Object, Out, Params, Rule, Subject};
 use serde_json::Value;
@@ -34,7 +34,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "members" => Members::make,
         "first-code-in" => FirstCodeIn::make,
         "codes-in" => FirstCodeIn::make_every,
-        "first-amount" => FirstAmount::make,
+        "first-quantity" => FirstQuantity::make,
         "section-category" => SectionCategory::make,
         _ => return None,
     })
@@ -1129,34 +1129,55 @@ impl Rule for FirstCodeIn {
     }
 }
 
-/// **first-amount.** The first amount at the row's `of` that states a value, as text: its
-/// value, then a space and its unit where it has one.
-struct FirstAmount {
+/// **first-quantity.** The first amount at the row's `of` that states a value, as a quantity node
+/// of the version under the row's predicate: its number as written and as a canonical decimal,
+/// and its unit, a UCUM code and the unit's text, where it has one that is not blank. An amount
+/// with no value, say one with a `nullFlavor`, states no quantity. A value that is no decimal, or
+/// is beyond twenty digits either side of the point, is no quantity: it is reported at the
+/// statement, holding it.
+struct FirstQuantity {
     predicate: String,
+    gap: String,
 }
 
-impl FirstAmount {
+impl FirstQuantity {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(FirstAmount {
+        Ok(Box::new(FirstQuantity {
             predicate: row.predicate()?,
+            gap: row.gap()?,
         }))
     }
 }
 
-impl Rule for FirstAmount {
+impl Rule for FirstQuantity {
     reads!("@value", "@unit");
 
     fn apply<'t>(&'t self, list: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let first = listed(list, at)
             .into_iter()
             .find_map(|(_, amount)| Some((attribute(amount, "@value")?, amount)));
-        if let Some((value, amount)) = first {
-            let text = match attribute(amount, "@unit") {
-                Some(unit) => format!("{value} {unit}"),
-                None => value.to_owned(),
-            };
-            out.write(&self.predicate, term::text(text));
-        }
+        let Some((written, amount)) = first else {
+            return;
+        };
+        let Some(decimal) = read_decimal(written) else {
+            out.refuse(&self.gap, "", Some(term::text(written)));
+            return;
+        };
+        let unit = attribute(amount, "@unit").filter(|unit| !unit.trim_matches(SPACE).is_empty());
+        let node = "quantity";
+        out.write_on(
+            Subject::Version,
+            &self.predicate,
+            Object::Node(node.to_owned()),
+        );
+        let read = cascade_convert::write::Quantity {
+            written,
+            canonical: &decimal,
+            comparator: None,
+            ucum: unit.map(term::text),
+            unit: unit.map(term::text),
+        };
+        cascade_convert::write::quantity(node, read, out);
     }
 }
 

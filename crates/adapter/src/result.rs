@@ -3,10 +3,11 @@
 
 use crate::absent::write_absent;
 use crate::coded::{code_key, is_coded, read, system_key, type_of, Read, LOINC, SNOMED_CT};
-use crate::entry::{along, said};
+use crate::entry::{each, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::NULL_FLAVORS;
+use crate::statement::{sort_among, Among};
+use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -20,9 +21,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         _ => return None,
     })
 }
-
-/// The code system of an `interpretationCode`: HL7 ObservationInterpretation.
-const OBSERVATION_INTERPRETATION: &str = "2.16.840.1.113883.5.83";
 
 const KIND: &str = cascade!("resultValueKind");
 const QUANTITY_KIND: &str = cascade!("QuantityResultValue");
@@ -38,6 +36,13 @@ const NUMERATOR: &str = cascade!("resultRatioNumerator");
 const DENOMINATOR: &str = cascade!("resultRatioDenominator");
 const RANGE_LOW: &str = cascade!("resultValueRangeLow");
 const RANGE_HIGH: &str = cascade!("resultValueRangeHigh");
+const REFERENCE_RANGE: &str = cascade!("referenceRange");
+const RANGE_TEXT: &str = cascade!("referenceRangeText");
+const RANGE_TYPE_CODE: &str = cascade!("referenceRangeTypeCode");
+const RANGE_TYPE_CODE_OTHER: &str = cascade!("referenceRangeTypeCodeInOtherSystem");
+const RANGE_TYPE_TEXT: &str = cascade!("referenceRangeTypeText");
+/// A reference range's key in its record, which its place in the result makes one for each.
+const RANGE_KEY: &str = "reference-range";
 const REFERENCE_LOW: &str = cascade!("referenceRangeLow");
 const REFERENCE_HIGH: &str = cascade!("referenceRangeHigh");
 /// The code systems a coded value's code is carried in: SNOMED CT and LOINC.
@@ -59,11 +64,13 @@ fn is_open(bound: &Value) -> bool {
     attribute(bound, "@inclusive") == Some("false")
 }
 
-/// A number as a node of the version, under `link`: the number as written and as a canonical
-/// decimal, its comparator where it has one, and its unit. `key` is the node's key in this
-/// record alone, one for each number; the converter names the node by its link and content.
+/// A number as a node under `parent`, under `link`: the number as written and as a canonical
+/// decimal, its comparator where it has one, and its unit, where that is not blank. `role` is the
+/// node's key in this record alone, one for each number; the converter names the node by its
+/// link and content.
 fn write_number(
     out: &mut Out,
+    parent: Subject,
     link: &'static str,
     role: &str,
     (element, written): (&Value, &str),
@@ -72,12 +79,14 @@ fn write_number(
     let Some(decimal) = read_decimal(written) else {
         return;
     };
-    out.write_on(Subject::Version, link, Object::Node(role.to_owned()));
+    out.write_on(parent, link, Object::Node(role.to_owned()));
     let read = cascade_convert::write::Quantity {
         written,
         canonical: &decimal,
         comparator,
-        ucum: attribute(element, "@unit").map(term::text),
+        ucum: attribute(element, "@unit")
+            .filter(|unit| !unit.trim_matches(SPACE).is_empty())
+            .map(term::text),
         unit: None,
     };
     cascade_convert::write::quantity(role, read, out);
@@ -307,28 +316,56 @@ impl<'v> Parts<'v> {
     fn write_numbers(&self, out: &mut Out) {
         if self.is_number() {
             if let Some(own) = self.own {
-                write_number(out, RESULT_QUANTITY, "value", own, None);
+                write_number(out, Subject::Version, RESULT_QUANTITY, "value", own, None);
             }
         } else if self.is_ratio() {
             if let Some(numerator) = self.numerator {
-                write_number(out, NUMERATOR, "numerator", numerator, None);
+                write_number(
+                    out,
+                    Subject::Version,
+                    NUMERATOR,
+                    "numerator",
+                    numerator,
+                    None,
+                );
             }
             if let Some(denominator) = self.denominator {
-                write_number(out, DENOMINATOR, "denominator", denominator, None);
+                write_number(
+                    out,
+                    Subject::Version,
+                    DENOMINATOR,
+                    "denominator",
+                    denominator,
+                    None,
+                );
             }
         } else if self.is_interval() && self.bounds() == 2 {
             if let (Some(low), Some(high)) = (self.low, self.high) {
-                write_number(out, RANGE_LOW, "range-low", low, None);
-                write_number(out, RANGE_HIGH, "range-high", high, None);
+                write_number(out, Subject::Version, RANGE_LOW, "range-low", low, None);
+                write_number(out, Subject::Version, RANGE_HIGH, "range-high", high, None);
             }
         } else if self.is_interval() {
             if let Some(low) = self.low {
                 let comparator = if is_open(low.0) { ">" } else { ">=" };
-                write_number(out, RESULT_QUANTITY, "value", low, Some(comparator));
+                write_number(
+                    out,
+                    Subject::Version,
+                    RESULT_QUANTITY,
+                    "value",
+                    low,
+                    Some(comparator),
+                );
             }
             if let Some(high) = self.high {
                 let comparator = if is_open(high.0) { "<" } else { "<=" };
-                write_number(out, RESULT_QUANTITY, "value", high, Some(comparator));
+                write_number(
+                    out,
+                    Subject::Version,
+                    RESULT_QUANTITY,
+                    "value",
+                    high,
+                    Some(comparator),
+                );
             }
         }
     }
@@ -376,157 +413,286 @@ fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
     }
 }
 
-/// The `text` elements a reference range's text is read from.
-fn range_texts(range: &Value) -> Vec<&Value> {
-    let texts = along(range, &["observationRange", "text"]);
-    texts.into_iter().map(|(_, text)| text).collect()
-}
-
-/// The low and the high of each value of a range's `observationRange` elements.
-fn bounds_of(range: &Value) -> Vec<(Stated<'_>, Stated<'_>)> {
-    along(range, &["observationRange", "value"])
-        .into_iter()
-        .map(|(_, value)| (stated(value, "low"), stated(value, "high")))
-        .collect()
-}
-
-/// The text of a range: the passage its `observationRange`'s `text` references, on one line;
-/// else the text written there; else its value's bounds, with their unit.
-fn text_of(range: &Value, ctx: &Ctx) -> Option<String> {
-    let texts = range_texts(range);
+/// The text of a range: the passage its `text` references, on one line; else the text written
+/// there; else, where `from_bounds`, its value's bounds, with their unit.
+fn text_of(range: &Value, from_bounds: bool, ctx: &Ctx) -> Option<String> {
+    let texts = items(member(range, "text"));
+    let one_line = |text: &str| Some(on_one_line(text)).filter(|line| !line.is_empty());
     texts
         .iter()
-        .find_map(|text| referenced(text, ctx))
-        .map(on_one_line)
+        .find_map(|text| referenced(text, ctx).and_then(one_line))
         .or_else(|| {
             texts
                 .iter()
                 .find_map(|text| said(text).next().map(str::to_owned))
         })
         .or_else(|| {
-            bounds_of(range)
-                .into_iter()
-                .find_map(|(low, high)| bounds_text(low, high, false, true))
+            let (low, high) = bounds_of(range);
+            bounds_text(low, high, false, true).filter(|_| from_bounds)
         })
 }
 
-/// **reference-range.** One reference range of a result: its only one, else the only one of
-/// them interpreted `N`, normal, as HL7's C-CDA on FHIR mapping reads them ("If C-CDA includes
-/// multiple reference ranges, only map the one with interpretationCode = N"). Of several with
-/// not exactly one interpreted `N` (in the ObservationInterpretation code system), none is read.
-/// Each range not read is reported at the result, holding its text and each bound as written,
-/// not carried.
+/// Whether a range's `value` is an interval: it has a low or a high.
+fn is_interval(value: &Value) -> bool {
+    ["low", "high"]
+        .iter()
+        .any(|name| !items(member(value, name)).is_empty())
+}
+
+/// Whether a range's `value` states anything, not only a `nullFlavor`.
+fn states_something(value: &Value) -> bool {
+    said(value).next().is_some()
+        || ["@value", "@code", "@displayName"]
+            .iter()
+            .any(|name| attribute(value, name).is_some())
+        || ["originalText", "center", "width", "translation"]
+            .iter()
+            .any(|name| !items(member(value, name)).is_empty())
+}
+
+/// The text a range's `value` states that is not an interval: an `ST`'s content, a coded value's
+/// `originalText` or else its `displayName`, on one line.
+fn value_text(value: &Value, ctx: &Ctx) -> Option<String> {
+    let one_line = |text: &str| Some(on_one_line(text)).filter(|line| !line.is_empty());
+    if is_coded(type_of(value)) {
+        type_text(value, ctx).or_else(|| attribute(value, "@displayName").and_then(one_line))
+    } else if type_of(value) == "ST" {
+        referenced(value, ctx)
+            .and_then(one_line)
+            .or_else(|| said(value).next().and_then(one_line))
+    } else {
+        None
+    }
+}
+
+/// The low and the high of a range's `value`.
+fn bounds_of(range: &Value) -> (Stated<'_>, Stated<'_>) {
+    items(member(range, "value"))
+        .first()
+        .map_or((None, None), |value| {
+            (stated(value, "low"), stated(value, "high"))
+        })
+}
+
+/// **reference-range.** Each reference range of a result, an `observationRange`, is a node of
+/// the version, whatever its type: HL7's C-CDA on FHIR mapping reads only the one interpreted `N`
+/// ("If C-CDA includes multiple reference ranges, only map the one with interpretationCode = N",
+/// CF-results), and the pod keeps every one, so that no range is lost and none is read as normal
+/// that the source did not say is. Two that say the same in every value are one node, as the
+/// converter names it, without a report.
 ///
-/// The range read is written as text: the passage its `observationRange`'s `text` references,
-/// on one line; else the text written there; else its value's bounds, both with a hyphen
-/// between or the one after `>=` or `<=`, and their unit. Its bounds are also numbers, nodes of
-/// the version as a value's are. A bound is inside its range, so where a bound is not
-/// inclusive, or is no decimal, neither bound is a node: half a range would say it is
-/// one-sided. Each such bound of any range is reported at the result, holding it.
+/// The range's text is the passage its `text` references, on one line; else the text written
+/// there; else its value's bounds, both with a hyphen between or the one after `>=` or `<=`, and
+/// their unit. Its bounds are also numbers, nodes of the range as a value's are of the version. A
+/// bound is inside its range, so where a bound is not inclusive, is no decimal, or states a unit
+/// and no number, neither bound is a node: half a range would say it is one-sided. A bound that
+/// is not inclusive or states no number is also left out of the text written from the bounds,
+/// which an `inclusive` or a missing number would make untrue. Each such bound is reported at the
+/// result, holding it, and one that states no number at its place.
+///
+/// Its type is what its `interpretationCode` states: each code of the code and its translations
+/// that is in a system the row's `systems` lists as an IRI, and one in a system with no IRI form
+/// typed by its system, the source's own code and never read as another; a translation in any
+/// other system, or with no code, is reported as `codes-among` reports it, and a translation
+/// with no code or no code system is reported under the gap of the one it lacks. The code's
+/// `originalText`, as a coded value's is read, is the type's text. No `interpretationCode` is no
+/// type. A range whose `interpretationCode` is stated but none of whose codings, its own or a
+/// translation's, is carried (a `nullFlavor`, no code or a blank one, a code of a system the row
+/// does not list) and has no text for it is no node and is reported once at the range: written
+/// with no type it would read as the normal range, which the source did not state. A range that
+/// states none of these makes no node. C-CDA states no population and no age for a range.
+///
+/// A range's `value` that is not an interval (an `ST`, a coded value, a quantity, an interval of
+/// a centre and a width) is the range's text where the range has no text of its own and the value
+/// has one (an `ST`'s content, a coded value's `originalText` or `displayName`); otherwise it is
+/// reported at the value, holding that text or its `xsi:type`.
 struct ReferenceRange {
-    predicate: String,
+    systems: Vec<String>,
+}
+
+/// The text of a type: the passage its `originalText` references, on one line; else the text
+/// written there.
+fn type_text(coded: &Value, ctx: &Ctx) -> Option<String> {
+    let originals = originals(coded);
+    let one_line = |text: &str| Some(on_one_line(text)).filter(|line| !line.is_empty());
+    originals
+        .iter()
+        .find_map(|original| referenced(original, ctx).and_then(one_line))
+        .or_else(|| {
+            originals
+                .iter()
+                .find_map(|original| said(original).next().and_then(one_line))
+        })
 }
 
 impl ReferenceRange {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["number", "bound", "range"])?;
+        row.reports(&[
+            "number",
+            "bound",
+            "no-number",
+            "type",
+            "code",
+            "code-system",
+            "value",
+        ])?;
         Ok(Box::new(ReferenceRange {
-            predicate: row.predicate()?,
+            systems: row
+                .text("systems")?
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect(),
         }))
+    }
+
+    /// The type of a range, written on its node: whether it stated any.
+    fn write_type(&self, range: &Value, on: &Subject, ctx: &Ctx, out: &mut Out<'_, '_>) -> bool {
+        let Some(coded) = items(member(range, "interpretationCode")).first() else {
+            return false;
+        };
+        let mut wrote = false;
+        let codings = std::iter::once(coded).chain(items(member(coded, "translation")));
+        for coding in codings {
+            match sort_among(coding, &self.systems, true, ctx) {
+                Some(Among::Listed(code)) => {
+                    out.write_on(on.clone(), RANGE_TYPE_CODE, code);
+                    wrote = true;
+                }
+                Some(Among::Other(code)) => {
+                    out.write_on(on.clone(), RANGE_TYPE_CODE_OTHER, code);
+                    wrote = true;
+                }
+                Some(Among::Not(gap, system)) => {
+                    out.refuse(out.gap(gap), "", Some(term::text(system)));
+                }
+                None if !std::ptr::eq(coding, coded) => {
+                    let (code, system) =
+                        (attribute(coding, "@code"), attribute(coding, "@codeSystem"));
+                    match (code, system) {
+                        (None, held) => out.refuse(out.gap("code"), "", held.map(term::text)),
+                        (Some(held), None) => {
+                            out.refuse(out.gap("code-system"), "", Some(term::text(held)));
+                        }
+                        _ => {}
+                    }
+                }
+                None => {}
+            }
+        }
+        let text = type_text(coded, ctx);
+        if let Some(text) = text {
+            out.write_on(on.clone(), RANGE_TYPE_TEXT, term::text(text));
+            wrote = true;
+        }
+        wrote
     }
 }
 
 impl Rule for ReferenceRange {
     reads!(
-        "referenceRange/observationRange/text",
-        "referenceRange/observationRange/value",
-        "referenceRange/observationRange/interpretationCode/@code"
+        "text",
+        "value",
+        "interpretationCode/@code",
+        "interpretationCode/@codeSystem",
+        "interpretationCode/@nullFlavor",
+        "interpretationCode/originalText",
+        "interpretationCode/translation/@code",
+        "interpretationCode/translation/@codeSystem"
     );
 
-    fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let ranges = items(member(result, "referenceRange"));
-        let normal: Vec<&Value> = ranges
-            .iter()
-            .filter(|range| {
-                along(range, &["observationRange", "interpretationCode"])
-                    .iter()
-                    .any(|(_, code)| {
-                        attribute(code, "@code") == Some("N")
-                            && attribute(code, "@codeSystem").is_some_and(|system| {
-                                system_key(system) == OBSERVATION_INTERPRETATION
-                            })
-                    })
-            })
-            .collect();
-        let chosen = match (ranges, normal.as_slice()) {
-            ([only], _) => Some(only),
-            (_, [only]) => Some(*only),
-            _ => None,
-        };
-        for range in ranges {
-            if chosen.is_some_and(|chosen| std::ptr::eq(chosen, range)) {
-                continue;
-            }
-            let mut held = Vec::new();
-            held.extend(text_of(range, ctx));
-            for (low, high) in bounds_of(range) {
-                held.extend(
-                    [low, high]
-                        .into_iter()
-                        .flatten()
-                        .map(|(_, written)| written.to_owned()),
-                );
-            }
-            if held.is_empty() {
-                held.push("referenceRange".to_owned());
-            }
-            for each in held {
-                out.refuse(out.gap("range"), "", Some(term::text(each)));
+    fn apply<'t>(&'t self, range: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if let Some(coded) = items(member(range, "interpretationCode")).first() {
+            let carried = std::iter::once(coded)
+                .chain(items(member(coded, "translation")))
+                .any(|coding| {
+                    matches!(
+                        sort_among(coding, &self.systems, true, ctx),
+                        Some(Among::Listed(_) | Among::Other(_))
+                    )
+                });
+            if !carried && type_text(coded, ctx).is_none() {
+                let stated = attribute(coded, "@code").or_else(|| attribute(coded, "@nullFlavor"));
+                out.refuse(out.gap("type"), pointer, stated.map(term::text));
+                return;
             }
         }
-        if let Some(chosen) = chosen {
-            let text = text_of(chosen, ctx);
-            if let Some(text) = text {
-                out.write(&self.predicate, term::text(text));
+        let key = format!("{RANGE_KEY}{}{pointer}", ctx.record.step);
+        let on = Subject::Node(key.clone());
+        let mut wrote = false;
+        let (low, high) = bounds_of(range);
+        let mut refused = false;
+        let mut left_out = false;
+        for (bound, written) in [low, high].into_iter().flatten() {
+            if read_decimal(written).is_none() {
+                refused = true;
+                out.refuse(out.gap("number"), "", Some(term::text(written)));
+            }
+            if is_open(bound) {
+                refused = true;
+                left_out = true;
+                out.refuse(out.gap("bound"), "", Some(term::text(written)));
             }
         }
-        for range in ranges {
-            for (low, high) in bounds_of(range) {
-                for (bound, written) in [low, high].into_iter().flatten() {
-                    if read_decimal(written).is_none() {
-                        out.refuse(out.gap("number"), "", Some(term::text(written)));
-                    }
-                    if is_open(bound) {
-                        out.refuse(out.gap("bound"), "", Some(term::text(written)));
+        for value in items(member(range, "value")).iter().take(1) {
+            for name in ["low", "high"] {
+                for (step, bound) in each(value, name) {
+                    let unit = attribute(bound, "@unit");
+                    if let (None, Some(unit)) = (attribute(bound, "@value"), unit) {
+                        refused = true;
+                        left_out = true;
+                        let at = format!("{pointer}/value/0{step}");
+                        out.refuse(out.gap("no-number"), &at, Some(term::text(unit)));
                     }
                 }
             }
         }
-        for (n, (low, high)) in chosen
-            .map(bounds_of)
-            .unwrap_or_default()
-            .into_iter()
-            .enumerate()
-        {
-            let refused = [low, high]
-                .into_iter()
-                .flatten()
-                .any(|(bound, written)| is_open(bound) || read_decimal(written).is_none());
-            if refused {
-                continue;
+        let mut text = text_of(range, !left_out, ctx);
+        if let Some(value) = items(member(range, "value")).first() {
+            if !is_interval(value) && states_something(value) {
+                let said = value_text(value, ctx);
+                if text.is_none() && said.is_some() {
+                    text = said;
+                } else {
+                    let held = said.unwrap_or_else(|| {
+                        Some(type_of(value))
+                            .filter(|name| !name.is_empty())
+                            .unwrap_or("value")
+                            .to_owned()
+                    });
+                    let at = format!("{pointer}/value/0");
+                    out.refuse(out.gap("value"), &at, Some(term::text(held)));
+                }
             }
+        }
+        if let Some(text) = text {
+            out.write_on(on.clone(), RANGE_TEXT, term::text(text));
+            wrote = true;
+        }
+        if !refused {
             if let Some(low) = low {
-                write_number(out, REFERENCE_LOW, &format!("reference-low-{n}"), low, None);
+                write_number(
+                    out,
+                    on.clone(),
+                    REFERENCE_LOW,
+                    &format!("{key}-low"),
+                    low,
+                    None,
+                );
             }
             if let Some(high) = high {
                 write_number(
                     out,
+                    on.clone(),
                     REFERENCE_HIGH,
-                    &format!("reference-high-{n}"),
+                    &format!("{key}-high"),
                     high,
                     None,
                 );
             }
+        }
+        wrote |= self.write_type(range, &on, ctx, out);
+        if wrote {
+            out.write_on(Subject::Version, REFERENCE_RANGE, Object::Node(key));
         }
     }
 }
