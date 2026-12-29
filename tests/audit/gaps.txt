@@ -5,6 +5,7 @@
 /ClinicalDocument/component/structuredBody/component[13]/section/entry/organizer/component/observation/referenceRange[2]/observationRange/value ccda:referenceRangeValueNotCarried	none
 /ClinicalDocument/component/structuredBody/component[13]/section/entry[2]/organizer/component/observation/statusCode/@code ccda:resultStatusNotMapped	out: the status is outside the standard's own concept map
 /ClinicalDocument/component/structuredBody/component[13]/section/entry[2]/organizer/statusCode/@code ccda:reportStatusNotMapped	out: the status is outside the standard's own concept map
+/ClinicalDocument/component/structuredBody/component[15]/section/entry/organizer/component[5]/observation ccda:vitalSignsMemberNotVitalSign	none
 /ClinicalDocument/component/structuredBody/component[2]/section ccda:narrative	9
 /ClinicalDocument/component/structuredBody/component[2]/section/entry ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
 /ClinicalDocument/component/structuredBody/component[2]/section/entry[2] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it

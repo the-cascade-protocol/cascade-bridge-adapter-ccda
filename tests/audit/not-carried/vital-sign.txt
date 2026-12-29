@@ -1,0 +1,4 @@
+vital-sign/@classCode	out: the template fixes it
+vital-sign/@moodCode	out: the template fixes it
+vital-sign/author	6
+vital-sign/code/@codeSystemName	out: a display or a code system's name repeats what its code names

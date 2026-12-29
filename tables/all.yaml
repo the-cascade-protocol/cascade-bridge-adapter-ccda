@@ -21,6 +21,7 @@ gaps:
   display-name: ccda:observationValueDisplayNameNotCarried
   absent-reason: ccda:absentReasonNotCarried
   narrative: ccda:narrative
+  negated: ccda:negatedObservationNotCarried
   section-title: ccda:sectionTitleNotCarried
   document-id: ccda:documentId
   document-type: ccda:documentType

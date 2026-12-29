@@ -7,6 +7,10 @@ entry/act/effectiveTime	4
 entry/act/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
 entry/act/id	out: the act around a record is no record, and its id names the wrapper
 entry/encounter	5
-entry/observation	9
-entry/organizer	9
+entry/observation[2.16.840.1.113883.10.20.22.4.13]	9
+entry/observation[2.16.840.1.113883.10.20.22.4.38]	9
+entry/organizer[2.16.840.1.113883.10.20.22.4.108]	9
+entry/organizer[2.16.840.1.113883.10.20.22.4.135]	9
+entry/organizer[2.16.840.1.113883.10.20.22.4.45]	9
+entry/organizer[2.16.840.1.113883.10.20.22.4.66]	9
 entry/supply	out: a device is no kind of record in #820

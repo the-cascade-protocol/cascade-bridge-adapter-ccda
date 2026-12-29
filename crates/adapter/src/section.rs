@@ -76,13 +76,13 @@ fn anchor(reference: &Value) -> Option<&str> {
 }
 
 /// The elements of a statement whose references its rules read: what the rows of its kind's
-/// table read of it, each row by its path and by what its rule says it reads. A statement
-/// nested in one, a reaction or a comment, is read by no rule.
+/// table, and of the rows its kind shares, read of it, each row by its path and by what its rule
+/// says it reads. A statement nested in one, a reaction or a comment, is read by no rule.
 fn read_by_rules<'d>(statement: &Statement<'d>, tables: &[Table]) -> Vec<&'d Value> {
-    let table = tables
+    let read = tables
         .iter()
-        .find(|table| table.source_type.as_deref() == Some(statement.kind.as_str()));
-    let read = table.map_or_else(Vec::new, |table| table.read(statement.element));
+        .filter(|table| table.source_type.as_deref() == Some(statement.kind.as_str()))
+        .flat_map(|table| table.read(statement.element));
     read.into_iter()
         .flat_map(|read| match read {
             Value::Array(items) => items.iter().collect(),

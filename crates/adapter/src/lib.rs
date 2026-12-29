@@ -262,9 +262,66 @@ fn around_records(
             if records.keys().any(|record| record.starts_with(&below)) {
                 around_records(child, &child_step, &called, records, found);
             } else if !READ_AROUND.contains(&name.as_str()) {
-                found(&called, &format!("{SELECTOR}{child_step}"));
+                for (place, step) in unread_places(&called, name, child, &child_step) {
+                    found(&place, &format!("{SELECTOR}{step}"));
+                }
             }
         }
+    }
+}
+
+/// The observations and organizers a record's neighbours are, which some templates read and
+/// some do not: each is called by its templates in brackets, each once. So is the one an
+/// `entryRelationship` or a `component` that holds nothing else wraps.
+const TOLD_BY_TEMPLATE: [&str; 2] = ["observation", "organizer"];
+
+/// The places of an element no record is and none holds: its own, or, for an `entryRelationship`
+/// or a `component` that holds only observations and organizers, theirs, each with its step.
+fn unread_places(called: &str, name: &str, element: &Value, step: &str) -> Vec<(String, String)> {
+    if TOLD_BY_TEMPLATE.contains(&name) {
+        return vec![(told_by_template(called, element), step.to_owned())];
+    }
+    let wrapped: Vec<(String, String)> = TOLD_BY_TEMPLATE
+        .iter()
+        .flat_map(|inner| {
+            items(member(element, inner))
+                .iter()
+                .enumerate()
+                .map(move |(at, held)| {
+                    (
+                        told_by_template(&format!("{called}/{inner}"), held),
+                        format!("{step}/{inner}/{at}"),
+                    )
+                })
+        })
+        .collect();
+    let holds_only_those = element.as_object().is_some_and(|members| {
+        members
+            .iter()
+            .all(|(held, _)| held.starts_with('@') || TOLD_BY_TEMPLATE.contains(&held.as_str()))
+    });
+    if ["entryRelationship", "component"].contains(&name) && holds_only_those && !wrapped.is_empty()
+    {
+        wrapped
+    } else {
+        vec![(called.to_owned(), step.to_owned())]
+    }
+}
+
+/// An element's place with the templates it states in brackets, each once.
+fn told_by_template(called: &str, element: &Value) -> String {
+    let mut roots: Vec<&str> = Vec::new();
+    for template in items(member(element, "templateId")) {
+        if let Some(root) = naming::attribute(template, "@root") {
+            if !roots.contains(&root) {
+                roots.push(root);
+            }
+        }
+    }
+    if roots.is_empty() {
+        called.to_owned()
+    } else {
+        format!("{called}[{}]", roots.join(","))
     }
 }
 
@@ -408,6 +465,7 @@ impl Ccda {
         let kinds = tables
             .iter()
             .enumerate()
+            .filter(|(_, table)| table.kind != "all")
             .filter_map(|(place, table)| Some((table.source_type.clone()?, place)))
             .collect();
         Ok(Ccda {
@@ -512,7 +570,7 @@ impl Adapter for Ccda {
                 &format!("{SELECTOR}/{name}{first}"),
             );
         }
-        for beside in &said.beside {
+        for beside in said.beside.iter().filter(|beside| beside.gap != "negated") {
             let names: String = beside
                 .at
                 .split('/')
@@ -552,7 +610,8 @@ impl Adapter for Ccda {
             return (records, index);
         };
         let anchors = narrative::Anchors::of(root);
-        let mut statements = entry::found(root, &self.tables);
+        let mut negated = Vec::new();
+        let mut statements = entry::found(root, &self.tables, &mut negated);
         let beside_statements =
             section::read(root, &statements, &self.tables, &self.codes, &anchors);
         statements.extend(beside_statements.notes);
@@ -560,11 +619,12 @@ impl Adapter for Ccda {
         let of_every_kind = self
             .tables
             .iter()
-            .find(|table| table.kind == "all")
+            .find(|table| table.kind == "all" && table.source_type.is_none())
             .map_or(&[][..], |table| &table.key);
         let keys: HashMap<&str, &[String]> = self
             .tables
             .iter()
+            .filter(|table| table.kind != "all")
             .filter_map(|table| Some((table.source_type.as_deref()?, &table.key[..])))
             .collect();
         let stated = stated(root, &statements, &kept, of_every_kind, &keys);
@@ -578,7 +638,15 @@ impl Adapter for Ccda {
             patients: patients.len(),
             in_scope: custodian.is_some() && patient_scope.is_some(),
             kept,
-            beside: beside_statements.beside,
+            beside: beside_statements
+                .beside
+                .into_iter()
+                .chain(negated.into_iter().map(|at| section::Beside {
+                    gap: "negated",
+                    at,
+                    holding: None,
+                }))
+                .collect(),
             ..entry::Statements::default()
         };
         for (at, one) in stated.iter().enumerate() {
