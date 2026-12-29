@@ -29,10 +29,17 @@ const withHeader = add(
 );
 // The example's ranges are all intervals; a range whose value is a text beside a text of its own is put in, in memory,
 // so that the ledger holds the place of a value that is reported.
-const document = add(
+const withRange = add(
   withHeader,
   "//observation[code/@code='718-7']",
   '<referenceRange><observationRange><text>by strip</text><value xsi:type="ST">negative</value></observationRange></referenceRange>',
+);
+// The example's Vital Signs Organizers hold only Vital Sign Observations; a component that is none is put in, in memory,
+// so that the ledger holds the place of a member that is reported.
+const document = add(
+  withRange,
+  "/ClinicalDocument/component/structuredBody/component[15]/section/entry[1]/organizer",
+  '<component><observation nullFlavor="NI"/></component>',
 );
 const found = audit(document);
 

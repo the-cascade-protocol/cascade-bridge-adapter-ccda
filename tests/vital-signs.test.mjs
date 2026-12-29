@@ -18,11 +18,17 @@ const SYSTOLIC = `${PANEL}/component/observation`;
 const DIASTOLIC = `${PANEL}/component[2]/observation`;
 const WEIGHT = `${PANEL}/component[3]/observation`;
 const TWO_PANEL = "//entry[2]/organizer";
-const TWO_MEMBERS = [1, 2, 3, 4].map((place) => `${TWO_PANEL}/component[${place}]/observation`);
+const TWO_MEMBERS = [1, 2, 3, 4].map((place) => `${TWO_PANEL}/component${place === 1 ? "" : `[${place}]`}/observation`);
 const SMOKING = "//component[2]/section/entry/observation";
 const TOBACCO = "//component[2]/section/entry[2]/observation";
 const SOCIAL = "//component[2]/section/entry[3]/observation";
 const SECTION = "/ClinicalDocument/component/structuredBody/component";
+
+// The same elements, as a path that selects one of them for `change` and `add`.
+const byId = (element, id) => `//${element}[id/@extension='${id}']`;
+const SYSTOLIC_AT = byId("observation", "systolic-1");
+const PANEL_AT = byId("organizer", "panel-1");
+const SMOKING_AT = byId("observation", "smoking-1");
 
 const SNOMED = "2.16.840.1.113883.6.96";
 const CPT = "2.16.840.1.113883.6.12";
@@ -48,11 +54,11 @@ const vitalSign = (id, code, value, time = "20250701083000+0000") => `<component
   <effectiveTime value="${time}"/><value xsi:type="PQ" value="${value}" unit="mm[Hg]"/>
 </observation></component>`;
 
-// A concern act with one observation nested in it.
-const nestedIn = (observation) => `<entry typeCode="DRIV"><act classCode="ACT" moodCode="EVN">
+// A concern act with observations nested in it, each in an entryRelationship of its own.
+const nestedIn = (...observations) => `<entry typeCode="DRIV"><act classCode="ACT" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.3"/><id root="2.16.840.1.113883.19.5.99999.9" extension="act-1"/>
   <code code="CONC" codeSystem="2.16.840.1.113883.5.6"/><statusCode code="active"/>
-  <entryRelationship typeCode="SUBJ">${observation}</entryRelationship></act></entry>`;
+  ${observations.map((one) => `<entryRelationship typeCode="SUBJ">${one}</entryRelationship>`).join("")}</act></entry>`;
 const measurement = (template, extension, attributes = "") => `<observation classCode="OBS" moodCode="EVN"${attributes}>
   <templateId root="${template}"/><id root="2.16.840.1.113883.19.5.99999.5" extension="${extension}"/>
   <code code="29463-7" codeSystem="2.16.840.1.113883.6.1"/><statusCode code="completed"/>
@@ -60,13 +66,13 @@ const measurement = (template, extension, attributes = "") => `<observation clas
 
 test("VitalSignObservation = 2.16.840.1.113883.10.20.22.4.27: this template makes an observation", () => {
   assert.deepEqual(systolic.record["rdf:type"], ["cascade:Observation"]);
-  const other = change(source, `${SYSTOLIC}/templateId/@root`, "1.2.3");
+  const other = change(source, `${SYSTOLIC_AT}/templateId/@root`, "1.2.3");
   assert.throws(() => convert(other, { at: SYSTOLIC }), /no record/);
 });
 
 test("VitalSignObservation/id/@extension names the observation by its id, not by the organizer that holds it", () => {
   assert.deepEqual(systolic.version["dct:identifier"], ["systolic-1^^urn:oid:2.16.840.1.113883.19.5.99999.5"]);
-  const another = change(source, `${PANEL}/id/@extension`, "panel-9");
+  const another = change(source, `${PANEL_AT}/id/@extension`, "panel-9");
   assert.equal(convert(another, { at: SYSTOLIC }).record.id, systolic.record.id);
 });
 
@@ -86,17 +92,17 @@ test("VitalSignObservation/value/@value and @unit are a quantity's writtenValue 
 test("VitalSignObservation/interpretationCode, statusCode and effectiveTime are read as a result's are", () => {
   assert.deepEqual(systolic.version["cascade:resultInterpretationCode"], [`${FLAGS}/N`]);
   assert.deepEqual(systolic.version["cascade:workflowStatus"], ["final"]);
-  assert.deepEqual(systolic.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00+00:00^^xsd:dateTime"]);
+  assert.deepEqual(systolic.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
 });
 
 test("VitalSignObservation/referenceRange is a node of the observation, as a result's is", () => {
   const range = `<referenceRange><observationRange><value xsi:type="IVL_PQ"><low value="90" unit="mm[Hg]"/><high value="120" unit="mm[Hg]"/></value></observationRange></referenceRange>`;
-  const ranged = convert(add(source, SYSTOLIC, range), { at: SYSTOLIC });
+  const ranged = convert(add(source, SYSTOLIC_AT, range), { at: SYSTOLIC });
   assert.equal(ranged.version["cascade:referenceRange"].length, 1);
 });
 
 test("VitalSignObservation/@negationInd true is no record: it is not carried as a measurement, and its organizer reports it", () => {
-  const negated = change(source, `${SYSTOLIC}/@negationInd`, "true");
+  const negated = change(source, `${SYSTOLIC_AT}/@negationInd`, "true");
   assert.throws(() => convert(negated, { at: SYSTOLIC }), /no record/);
   const held = convert(negated, { at: PANEL });
   assert.equal(membersOf(held).length, 2);
@@ -115,16 +121,19 @@ test("ResultObservation in a concern act, ccda#77: a lab result nested in anothe
   const nested = add(source, `${SECTION}[2]/section`, nestedIn(measurement(RESULT, "nested-2")));
   const made = convert(nested, { at: "//component[2]/section/entry[4]/act/entryRelationship/observation" });
   assert.deepEqual(made.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  const negated = add(source, `${SECTION}[2]/section`, nestedIn(measurement(RESULT, "nested-5", ' negationInd="true"')));
+  assert.throws(() => convert(negated, { at: "//component[2]/section/entry[4]/act/entryRelationship/observation" }), /no record/);
 });
 
 test("ObservationNestedInAnAct with neither template is no record, and its place names its template", () => {
-  const nested = add(source, `${SECTION}[2]/section`, nestedIn(measurement("1.2.3.4", "nested-3")));
+  const nested = add(source, `${SECTION}[2]/section`, nestedIn(measurement(VITAL_SIGN, "nested-3"), measurement("1.2.3.4", "nested-4")));
   assert.equal(notCarried(nested)["entry/act/entryRelationship/observation[1.2.3.4]"]?.count, 1);
+  assert.equal(notCarried(nested)[`entry/act/entryRelationship/observation[${VITAL_SIGN}]`], undefined);
 });
 
 test("VitalSignsOrganizer = 2.16.840.1.113883.10.20.22.4.26: this template makes a panel, an observation", () => {
   assert.deepEqual(panel.record["rdf:type"], ["cascade:Observation"]);
-  const other = change(source, `${PANEL}/templateId/@root`, "1.2.3");
+  const other = change(source, `${PANEL_AT}/templateId/@root`, "1.2.3");
   assert.throws(() => convert(other, { at: PANEL }), /no record/);
 });
 
@@ -135,8 +144,8 @@ test("VitalSignsOrganizer/code and its translation are testCodes, and its displa
 
 test("VitalSignsOrganizer/statusCode and effectiveTime are the panel's own, the time an interval kept as written", () => {
   assert.deepEqual(panel.version["cascade:workflowStatus"], ["final"]);
-  assert.deepEqual(panel.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00+00:00^^xsd:dateTime"]);
-  assert.deepEqual(panel.version["cascade:resultClinicallyRelevantEndTime"], ["2025-07-01T08:45:00+00:00^^xsd:dateTime"]);
+  assert.deepEqual(panel.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
+  assert.deepEqual(panel.version["cascade:resultClinicallyRelevantEndTime"], ["2025-07-01T08:45:00Z^^xsd:dateTime"]);
 });
 
 test("VitalSignsOrganizer/component/observation names each vital sign by its record, obo:RO_0002351", () => {
@@ -154,7 +163,7 @@ test("VitalSignsOrganizer holding two blood pressures names four records and pai
 });
 
 test("VitalSignsOrganizer members with one code and one value are two records, never merged: each has its own id", () => {
-  const same = change(source, `${TWO_PANEL}/component[3]/observation/effectiveTime/@value`, "20250701090000+0000");
+  const same = change(source, `${byId("observation", "systolic-3")}/effectiveTime/@value`, "20250701090000+0000");
   const members = TWO_MEMBERS.map((at) => convert(same, { at }));
   assert.equal(new Set(recordsOf(...members)).size, 4);
   assert.equal(membersOf(convert(same, { at: TWO_PANEL })).length, 4);
@@ -162,20 +171,20 @@ test("VitalSignsOrganizer members with one code and one value are two records, n
 
 test("VitalSignsOrganizer/component/observation that is no Vital Sign Observation is reported at its place, naming its template", () => {
   const stray = `<component><observation classCode="OBS" moodCode="EVN"><templateId root="${RESULT}"/><id root="1.2.3" extension="stray"/></observation></component>`;
-  const held = convert(add(source, PANEL, stray), { at: PANEL });
+  const held = convert(add(source, PANEL_AT, stray), { at: PANEL });
   assert.equal(membersOf(held).length, 3);
   assert.deepEqual(held.notes["component[4]/observation"], { "ccda:vitalSignsMemberNotVitalSign": RESULT });
 });
 
 test("VitalSignsOrganizer/component/observation with a nullFlavor is reported at its place, holding the flavor", () => {
   const empty = `<component><observation nullFlavor="NI"/></component>`;
-  const held = convert(add(source, PANEL, empty), { at: PANEL });
+  const held = convert(add(source, PANEL_AT, empty), { at: PANEL });
   assert.equal(membersOf(held).length, 3);
   assert.deepEqual(held.notes["component[4]/observation"], { "ccda:vitalSignsMemberNotVitalSign": "NI" });
 });
 
 test("VitalSignsOrganizer/component holding a vital sign with no id still names it", () => {
-  const unnamed = change(source, `${SYSTOLIC}/id`, undefined);
+  const unnamed = change(source, `${SYSTOLIC_AT}/id`, undefined);
   assert.equal(membersOf(convert(unnamed, { at: PANEL })).length, 3);
 });
 
@@ -190,7 +199,7 @@ test("SmokingStatus = 2.16.840.1.113883.10.20.22.4.78: this template makes an ob
 });
 
 test("SmokingStatus/value coded with its text only stays coded, with its text and no code", () => {
-  const value = `${SMOKING}/value`;
+  const value = `${SMOKING_AT}/value`;
   const named = change(change(source, `${value}/@code`, undefined), `${value}/@codeSystem`, undefined);
   const made = convert(named, { at: SMOKING });
   assert.deepEqual(made.version["cascade:resultValueKind"], ["cascade:CodedResultValue"]);
@@ -200,7 +209,7 @@ test("SmokingStatus/value coded with its text only stays coded, with its text an
 });
 
 test("SmokingStatus/value coded outside SNOMED CT and LOINC is reported, not carried: no term holds the code", () => {
-  const other = change(change(source, `${SMOKING}/value/@codeSystem`, CPT), `${SMOKING}/value/@code`, "99381");
+  const other = change(change(source, `${SMOKING_AT}/value/@codeSystem`, CPT), `${SMOKING_AT}/value/@code`, "99381");
   const made = convert(other, { at: SMOKING });
   assert.equal(made.version["cascade:resultValueCode"], undefined);
   assert.deepEqual(made.notes[""]["ccda:resultValueCodeNotCarried"], "99381");
@@ -208,14 +217,14 @@ test("SmokingStatus/value coded outside SNOMED CT and LOINC is reported, not car
 });
 
 test("SmokingStatus/value/@nullFlavor is the reason the value kind is absent", () => {
-  const unknown = change(change(source, `${SMOKING}/value/@code`, undefined), `${SMOKING}/value/@nullFlavor`, "UNK");
+  const unknown = change(change(source, `${SMOKING_AT}/value/@code`, undefined), `${SMOKING_AT}/value/@nullFlavor`, "UNK");
   const made = convert(unknown, { at: SMOKING });
   assert.equal(made.version["cascade:resultValueCode"], undefined);
   assert.ok(made.absent["cascade:resultValueKind"]);
 });
 
 test("SmokingStatus/@negationInd true is no record: a person's smoking is not carried as its negation", () => {
-  const negated = change(source, `${SMOKING}/@negationInd`, "true");
+  const negated = change(source, `${SMOKING_AT}/@negationInd`, "true");
   assert.throws(() => convert(negated, { at: SMOKING }), /no record/);
 });
 
@@ -243,6 +252,7 @@ test("SmokingStatus, TobaccoUse and VitalSignsOrganizer are read: no place of th
     "vital-sign/@moodCode",
     "vital-signs/@classCode",
     "vital-signs/@moodCode",
+    "vital-signs/code/translation/@displayName",
   ]);
 });
 

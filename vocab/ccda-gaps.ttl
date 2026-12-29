@@ -264,3 +264,9 @@ ccda:noteDataNotRead a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
+
+ccda:vitalSignsMemberNotVitalSign a skos:Concept ;
+  skos:prefLabel "A Vital Signs Organizer holds a component that is no Vital Sign Observation read as a record: it states another template or a nullFlavor, or its entry negates it, which no term of the vocabulary holds, so the panel names no member for it and nothing of it is carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .

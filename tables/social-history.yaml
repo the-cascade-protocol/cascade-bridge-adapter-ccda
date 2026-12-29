@@ -1,0 +1,18 @@
+# A social-history observation the vocabulary has a home for: a Smoking Status or a Tobacco Use observation, directly
+# in an entry. One its entry negates (negationInd true) is no record, as for a vital sign. Another Social History
+# Observation (...4.38) is no record yet. What it carries is in `observation.yaml`.
+kind: SocialHistory
+from:
+  - { type: social-history, at: observation, when: 2.16.840.1.113883.10.20.22.4.78, with: { unnegated: "true" } }
+  - { type: social-history, at: observation, when: 2.16.840.1.113883.10.20.22.4.85, with: { unnegated: "true" } }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - value=value/@value
+  - unit=value/@unit
+  - valueCode=value/@code
+  - valueText=value/text()
+becomes: cascade:Observation
+
+rows: []

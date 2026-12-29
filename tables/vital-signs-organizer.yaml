@@ -1,0 +1,24 @@
+# A panel of vital signs: a Vital Signs Organizer, "a mechanism for grouping vital signs", an observation that names
+# its members by their records. Two blood pressures in one organizer are four members: nothing pairs them.
+kind: VitalSignsOrganizer
+from: { type: vital-signs, at: organizer, when: 2.16.840.1.113883.10.20.22.4.26 }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - translationCode=code/translation/@code
+  - translationCodeSystem=code/translation/@codeSystem
+becomes: cascade:Observation
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  - { predicate: cascade:testName, rule: coded-name }
+  - { path: "code[]", predicate: cascade:testCode, rule: codes,
+      with: { other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
+  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:resultStatusNotMapped,
+      with: { map: result-statuses } }
+  - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low } }
+  - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantEndTime, rule: first-time, with: { of: high, differing-from: low } }
+  - { path: "component/observation[]", predicate: "obo:RO_0002351", rule: members, gap: ccda:vitalSignsMemberNotVitalSign }

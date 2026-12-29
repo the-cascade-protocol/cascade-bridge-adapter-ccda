@@ -1,7 +1,12 @@
-# A laboratory result: a Result Observation of a Result Organizer in a Results section.
+# A laboratory result: a Result Observation of a Result Organizer in a Results section, or, as any measurement
+# nested in another entry is (ccda#77), one in a concern act that its entry does not negate. What it carries is in
+# `observation.yaml`.
 kind: Observation
-from: { type: result, at: organizer/component/observation, when: 2.16.840.1.113883.10.20.22.4.2,
-        with: { section: 2.16.840.1.113883.10.20.22.2.3 2.16.840.1.113883.10.20.22.2.3.1, holder: 2.16.840.1.113883.10.20.22.4.1 } }
+from:
+  - { type: result, at: organizer/component/observation, when: 2.16.840.1.113883.10.20.22.4.2,
+      with: { section: 2.16.840.1.113883.10.20.22.2.3 2.16.840.1.113883.10.20.22.2.3.1, holder: 2.16.840.1.113883.10.20.22.4.1 } }
+  - { type: result, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.2, with: { unnegated: "true" } }
+  - { type: result, at: act/observation, when: 2.16.840.1.113883.10.20.22.4.2, with: { unnegated: "true" } }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
 key:
   - code=code/@code
@@ -12,28 +17,4 @@ key:
   - valueText=value/text()
 becomes: cascade:LaboratoryTestResult
 
-rows:
-  - { predicate: cascade:patient, rule: patient }
-  - { predicate: dct:identifier, rule: identifiers }
-  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
-  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { predicate: cascade:testName, rule: coded-name }
-  - { path: "code[]", predicate: cascade:testCode, rule: codes,
-      with: { other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
-  - { path: "interpretationCode[]", predicate: cascade:resultInterpretationCode, rule: codes-in, gap: ccda:codeNotCarried,
-      with: { system: 2.16.840.1.113883.5.83 } }
-  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:resultStatusNotMapped,
-      with: { map: result-statuses } }
-  - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low } }
-  # CF-results: effectiveTime is effectiveDateTime or effectivePeriod, "If low and high are identical, use
-  # effectiveDateTime": a high that repeats the low is no end.
-  - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantEndTime, rule: first-time, with: { of: high, differing-from: low } }
-  - { rule: result-value,
-      gaps: { value: ccda:resultValueNotCarried, value-code: ccda:resultValueCodeNotCarried,
-              number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive } }
-  # Each reference range, a node of the version: its text, its bounds and the code its interpretationCode states.
-  - { path: "referenceRange/observationRange", rule: reference-range,
-      gaps: { number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive,
-              no-number: ccda:referenceRangeBoundNoNumber, type: ccda:referenceRangeTypeNotCarried,
-              value: ccda:referenceRangeValueNotCarried },
-      with: { systems: "2.16.840.1.113883.5.83 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1" } }
+rows: []

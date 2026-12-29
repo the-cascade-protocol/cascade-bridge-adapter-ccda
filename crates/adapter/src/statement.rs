@@ -993,14 +993,18 @@ impl Rule for TrueInMood {
     }
 }
 
-/// **members.** The record of each statement at the row's `of` that is a record.
+/// **members.** The record of each statement at the row's `of` that is a record. Where the row
+/// names a gap, each one that is no record is reported at its place, holding its first template,
+/// else its `nullFlavor`.
 struct Members {
     predicate: String,
+    gap: Option<String>,
 }
 
 impl Members {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Members {
+            gap: row.gap().ok(),
             predicate: row.predicate()?,
         }))
     }
@@ -1011,10 +1015,20 @@ impl Rule for Members {
         let Some(statements) = ctx.index.kept::<Statements>() else {
             return;
         };
-        for (step, _) in listed(list, at) {
-            let step = format!("{}{step}", ctx.record.step);
-            if let Some(record) = statements.records.get(&step) {
-                out.write(&self.predicate, term::iri(record.as_str()));
+        for (step, held) in listed(list, at) {
+            let record = statements
+                .records
+                .get(&format!("{}{step}", ctx.record.step));
+            match (record, &self.gap) {
+                (Some(record), _) => out.write(&self.predicate, term::iri(record.as_str())),
+                (None, Some(gap)) => {
+                    let holding = items(member(held, "templateId"))
+                        .iter()
+                        .find_map(|template| attribute(template, "@root"))
+                        .or_else(|| attribute(held, "@nullFlavor"));
+                    out.refuse(gap, &step, holding.map(term::text));
+                }
+                (None, None) => {}
             }
         }
     }
