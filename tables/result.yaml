@@ -33,5 +33,6 @@ rows:
               number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive } }
   # Each reference range, a node of the version: its text, its bounds and the code its interpretationCode states.
   - { path: "referenceRange/observationRange", rule: reference-range,
-      gaps: { number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive },
+      gaps: { number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive,
+              no-number: ccda:referenceRangeBoundNoNumber, type: ccda:referenceRangeTypeNotCarried },
       with: { systems: "2.16.840.1.113883.5.83 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1" } }

@@ -200,6 +200,18 @@ ccda:resultNumberRefused a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:referenceRangeTypeNotCarried a skos:Concept ;
+  skos:prefLabel "A reference range of a result states an interpretationCode whose own code is not carried (a nullFlavor, no code or a blank one, or a code of a code system the adapter does not carry) and no text for it, so the range is not carried: written with no type it would read as the normal range, which the source did not state."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:referenceRangeBoundNoNumber a skos:Concept ;
+  skos:prefLabel "A bound of a reference range states a unit and no number, so it is not carried, and neither is the other bound of its range, nor a text made of the bounds: half a range would say it is one-sided."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:doseNumberRefused a skos:Concept ;
   skos:prefLabel "The value of a vaccination's doseQuantity is not in REAL's decimal form, or lies beyond twenty digits of the point, so it is not carried as a typed number: the vaccination states no dose quantity."@en ;
   skos:inScheme ccda:gaps ;

@@ -481,23 +481,84 @@ test("ResultObservation/referenceRange/observationRange/interpretationCode/@code
   assert.equal(rangeOf(local)["cascade:referenceRangeTypeCode"], undefined);
 });
 
-test("ResultObservation/referenceRange/observationRange/interpretationCode/@codeSystem of a system the row does not list is reported, not carried", () => {
-  const other = converted(`${RANGE_TYPE}/@codeSystem`, "2.16.840.1.113883.6.88");
-  assert.equal(rangeOf(other)["cascade:referenceRangeTypeCode"], undefined);
-  assert.equal(other.notes[""]["ccda:codeSystemNotMapped"], "2.16.840.1.113883.6.88");
-});
-
-test("ResultObservation/referenceRange/observationRange/interpretationCode/@code of spaces is reported, not carried", () => {
-  const blank = converted(`${RANGE_TYPE}/@code`, "  ");
-  assert.equal(rangeOf(blank)["cascade:referenceRangeTypeCode"], undefined);
-  assert.equal(blank.notes[""]["ccda:codeNotCarried"], "2.16.840.1.113883.5.83");
-});
-
-test("ResultObservation/referenceRange/observationRange/interpretationCode/@nullFlavor with no code is no type and no finding", () => {
-  const flavored = add(change(source, RANGE_TYPE, undefined), RANGE, '<interpretationCode nullFlavor="NI"/>');
-  const made = convert(flavored, { at });
-  assert.equal(rangeOf(made)["cascade:referenceRangeTypeCode"], undefined);
+// A range whose stated type cannot be carried is no node, and is reported once at the range: with no type it would read
+// as the normal range.
+const REFUSED = "ccda:referenceRangeTypeNotCarried";
+const RANGE_NOTE = "referenceRange/observationRange";
+const refusedWhole = (made, stated) => {
+  assert.equal(made.version["cascade:referenceRange"], undefined);
+  assert.deepEqual(made.notes[RANGE_NOTE], { [REFUSED]: stated });
   assert.equal(made.notes[""]?.["ccda:codeNotCarried"], undefined);
+  assert.equal(made.notes[""]?.["ccda:codeSystemNotMapped"], undefined);
+};
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode/@codeSystem of a system the row does not list is no range; reported once", () => {
+  refusedWhole(converted(`${RANGE_TYPE}/@codeSystem`, "2.16.840.1.113883.6.88"), "N");
+});
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode/@code of spaces is no range; reported once", () => {
+  refusedWhole(converted(`${RANGE_TYPE}/@code`, "  "), "  ");
+});
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode/@nullFlavor with no code is no range; reported once", () => {
+  const flavored = add(change(source, RANGE_TYPE, undefined), RANGE, '<interpretationCode nullFlavor="NI"/>');
+  refusedWhole(convert(flavored, { at }), "NI");
+});
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode/@displayName with no code is no range; reported once", () => {
+  const named = change(change(source, `${RANGE_TYPE}/@code`, undefined), `${RANGE_TYPE}/@displayName`, "High");
+  const made = convert(named, { at });
+  assert.equal(made.version["cascade:referenceRange"], undefined);
+  assert.equal(Object.keys(made.notes[RANGE_NOTE])[0], REFUSED);
+});
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode/translation does not carry a code the interpretationCode itself does not", () => {
+  const translated = add(change(source, `${RANGE_TYPE}/@codeSystem`, "2.16.840.1.113883.6.88"), RANGE_TYPE,
+    '<translation code="N" codeSystem="2.16.840.1.113883.5.83"/>');
+  const made = convert(translated, { at });
+  assert.equal(made.version["cascade:referenceRange"], undefined);
+  assert.deepEqual(Object.keys(made.notes[RANGE_NOTE]), [REFUSED]);
+});
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode not carried leaves the other ranges, and reports the one", () => {
+  const unlisted = CRITICAL.replace('codeSystem="2.16.840.1.113883.5.83"', 'codeSystem="2.16.840.1.113883.6.88"');
+  const made = convert(add(source, at, unlisted), { at });
+  assert.equal(rangesOf(made).length, 1);
+  assert.deepEqual(rangeOf(made)["cascade:referenceRangeTypeCode"], [`${FLAGS}/N`]);
+  assert.deepEqual(made.notes["referenceRange[2]/observationRange"], { [REFUSED]: "HH" });
+});
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode/originalText carries a type its code does not", () => {
+  const flavored = add(change(source, RANGE_TYPE, undefined), RANGE, '<interpretationCode nullFlavor="OTH"><originalText>critical</originalText></interpretationCode>');
+  const made = convert(flavored, { at });
+  assert.deepEqual(rangeOf(made)["cascade:referenceRangeTypeText"], ["critical"]);
+  assert.equal(made.notes[RANGE_NOTE], undefined);
+});
+
+test("ResultObservation/referenceRange/observationRange/value/low with a unit and no number is reported at the bound; neither bound is carried", () => {
+  const made = converted(`${RANGE_LOW}/@value`, undefined);
+  const range = rangeOf(made);
+  assert.equal(range["cascade:referenceRangeLow"], undefined);
+  assert.equal(range["cascade:referenceRangeHigh"], undefined);
+  assert.deepEqual(range["cascade:referenceRangeText"], ["3.5 to 5.1"]);
+  assert.deepEqual(made.notes[`${RANGE_NOTE}/value/low`], { "ccda:referenceRangeBoundNoNumber": "mmol/L" });
+});
+
+test("ResultObservation/referenceRange/observationRange/value/high with a unit and no number makes no text of the other bound", () => {
+  const made = convert(change(noRangeText, `${RANGE_HIGH}/@value`, undefined), { at });
+  const range = rangeOf(made);
+  assert.equal(range["cascade:referenceRangeText"], undefined);
+  assert.equal(range["cascade:referenceRangeLow"], undefined);
+  assert.deepEqual(made.notes[`${RANGE_NOTE}/value/high`], { "ccda:referenceRangeBoundNoNumber": "mmol/L" });
+  assert.deepEqual(range["cascade:referenceRangeTypeCode"], [`${FLAGS}/N`]);
+});
+
+test("ResultObservation/referenceRange/observationRange/value/low/@inclusive false makes no text of the bounds, the flag being uncarried", () => {
+  const made = convert(change(noRangeText, `${RANGE_LOW}/@inclusive`, "false"), { at });
+  const range = rangeOf(made);
+  assert.equal(range["cascade:referenceRangeText"], undefined);
+  assert.equal(range["cascade:referenceRangeLow"], undefined);
+  assert.deepEqual(made.notes[""]["ccda:resultBoundNotInclusive"], "3.5");
 });
 
 test("ResultObservation/referenceRange/observationRange/interpretationCode/originalText is the referenceRangeTypeText", () => {
@@ -507,11 +568,6 @@ test("ResultObservation/referenceRange/observationRange/interpretationCode/origi
   assert.deepEqual(rangeOf(convert(referenced, { at }))["cascade:referenceRangeTypeText"], ["3.5 to 5.1"]);
   const empty = add(source, RANGE_TYPE, "<originalText>   </originalText>");
   assert.equal(rangeOf(convert(empty, { at }))["cascade:referenceRangeTypeText"], undefined);
-});
-
-test("ResultObservation/referenceRange/observationRange/interpretationCode/@displayName with no code is no type text", () => {
-  const named = change(change(source, `${RANGE_TYPE}/@code`, undefined), `${RANGE_TYPE}/@displayName`, "High");
-  assert.equal(rangeOf(convert(named, { at }))["cascade:referenceRangeTypeText"], undefined);
 });
 
 test("ResultObservation/referenceRange of two is two typed ranges, each with its own bounds and none left out", () => {

@@ -3,7 +3,7 @@
 
 use crate::absent::write_absent;
 use crate::coded::{code_key, is_coded, read, system_key, type_of, Read, LOINC, SNOMED_CT};
-use crate::entry::said;
+use crate::entry::{each, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
 use crate::statement::{sort_among, Among};
@@ -414,8 +414,8 @@ fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
 }
 
 /// The text of a range: the passage its `text` references, on one line; else the text written
-/// there; else its value's bounds, with their unit.
-fn text_of(range: &Value, ctx: &Ctx) -> Option<String> {
+/// there; else, where `from_bounds`, its value's bounds, with their unit.
+fn text_of(range: &Value, from_bounds: bool, ctx: &Ctx) -> Option<String> {
     let texts = items(member(range, "text"));
     let one_line = |text: &str| Some(on_one_line(text)).filter(|line| !line.is_empty());
     texts
@@ -428,7 +428,7 @@ fn text_of(range: &Value, ctx: &Ctx) -> Option<String> {
         })
         .or_else(|| {
             let (low, high) = bounds_of(range);
-            bounds_text(low, high, false, true)
+            bounds_text(low, high, false, true).filter(|_| from_bounds)
         })
 }
 
@@ -451,23 +451,51 @@ fn bounds_of(range: &Value) -> (Stated<'_>, Stated<'_>) {
 /// The range's text is the passage its `text` references, on one line; else the text written
 /// there; else its value's bounds, both with a hyphen between or the one after `>=` or `<=`, and
 /// their unit. Its bounds are also numbers, nodes of the range as a value's are of the version. A
-/// bound is inside its range, so where a bound is not inclusive, or is no decimal, neither bound
-/// is a node: half a range would say it is one-sided. Each such bound is reported at the result,
-/// holding it.
+/// bound is inside its range, so where a bound is not inclusive, is no decimal, or states a unit
+/// and no number, neither bound is a node: half a range would say it is one-sided. A bound that
+/// is not inclusive or states no number is also left out of the text written from the bounds,
+/// which an `inclusive` or a missing number would make untrue. Each such bound is reported at the
+/// result, holding it, and one that states no number at its place.
 ///
 /// Its type is what its `interpretationCode` states: each code of the code and its translations
 /// that is in a system the row's `systems` lists as an IRI, and one in a system with no IRI form
-/// typed by its system, the source's own code and never read as another; a code in any other
-/// system, or with no code, is reported as `codes-among` reports it. The code's `originalText`,
-/// as a coded value's is read, is the type's text. No `interpretationCode` is no type. A range
-/// that states none of these makes no node. C-CDA states no population and no age for a range.
+/// typed by its system, the source's own code and never read as another; a translation in any
+/// other system, or with no code, is reported as `codes-among` reports it. The code's
+/// `originalText`, as a coded value's is read, is the type's text. No `interpretationCode` is no
+/// type. A range whose `interpretationCode` is stated but whose own code is not carried (a
+/// `nullFlavor`, no code or a blank one, a code of a system the row does not list) and has no
+/// text is no node and is reported once at the range: written with no type it would read as the
+/// normal range, which the source did not state. A range that states none of these makes no
+/// node. C-CDA states no population and no age for a range.
 struct ReferenceRange {
     systems: Vec<String>,
 }
 
+/// The text of a type: the passage its `originalText` references, on one line; else the text
+/// written there.
+fn type_text(coded: &Value, ctx: &Ctx) -> Option<String> {
+    let originals = originals(coded);
+    let one_line = |text: &str| Some(on_one_line(text)).filter(|line| !line.is_empty());
+    originals
+        .iter()
+        .find_map(|original| referenced(original, ctx).and_then(one_line))
+        .or_else(|| {
+            originals
+                .iter()
+                .find_map(|original| said(original).next().and_then(one_line))
+        })
+}
+
 impl ReferenceRange {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["number", "bound", "code", "code-system"])?;
+        row.reports(&[
+            "number",
+            "bound",
+            "no-number",
+            "type",
+            "code",
+            "code-system",
+        ])?;
         Ok(Box::new(ReferenceRange {
             systems: row
                 .text("systems")?
@@ -500,16 +528,7 @@ impl ReferenceRange {
                 None => {}
             }
         }
-        let originals = originals(coded);
-        let one_line = |text: &str| Some(on_one_line(text)).filter(|line| !line.is_empty());
-        let text = originals
-            .iter()
-            .find_map(|original| referenced(original, ctx).and_then(one_line))
-            .or_else(|| {
-                originals
-                    .iter()
-                    .find_map(|original| said(original).next().and_then(one_line))
-            });
+        let text = type_text(coded, ctx);
         if let Some(text) = text {
             out.write_on(on.clone(), RANGE_TYPE_TEXT, term::text(text));
             wrote = true;
@@ -531,15 +550,21 @@ impl Rule for ReferenceRange {
     );
 
     fn apply<'t>(&'t self, range: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if let Some(coded) = items(member(range, "interpretationCode")).first() {
+            let own = sort_among(coded, &self.systems, true, ctx);
+            let carried = matches!(own, Some(Among::Listed(_) | Among::Other(_)));
+            if !carried && type_text(coded, ctx).is_none() {
+                let stated = attribute(coded, "@code").or_else(|| attribute(coded, "@nullFlavor"));
+                out.refuse(out.gap("type"), pointer, stated.map(term::text));
+                return;
+            }
+        }
         let key = format!("{RANGE_KEY}{}{pointer}", ctx.record.step);
         let on = Subject::Node(key.clone());
         let mut wrote = false;
-        if let Some(text) = text_of(range, ctx) {
-            out.write_on(on.clone(), RANGE_TEXT, term::text(text));
-            wrote = true;
-        }
         let (low, high) = bounds_of(range);
         let mut refused = false;
+        let mut left_out = false;
         for (bound, written) in [low, high].into_iter().flatten() {
             if read_decimal(written).is_none() {
                 refused = true;
@@ -547,8 +572,26 @@ impl Rule for ReferenceRange {
             }
             if is_open(bound) {
                 refused = true;
+                left_out = true;
                 out.refuse(out.gap("bound"), "", Some(term::text(written)));
             }
+        }
+        for value in items(member(range, "value")).iter().take(1) {
+            for name in ["low", "high"] {
+                for (step, bound) in each(value, name) {
+                    let unit = attribute(bound, "@unit");
+                    if let (None, Some(unit)) = (attribute(bound, "@value"), unit) {
+                        refused = true;
+                        left_out = true;
+                        let at = format!("{pointer}/value/0{step}");
+                        out.refuse(out.gap("no-number"), &at, Some(term::text(unit)));
+                    }
+                }
+            }
+        }
+        if let Some(text) = text_of(range, !left_out, ctx) {
+            out.write_on(on.clone(), RANGE_TEXT, term::text(text));
+            wrote = true;
         }
         if !refused {
             if let Some(low) = low {
