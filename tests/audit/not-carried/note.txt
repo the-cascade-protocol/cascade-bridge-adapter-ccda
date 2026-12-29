@@ -1,2 +1,2 @@
 note/code/@codeSystemName	out: a display or a code system's name repeats what its code names
-note/entry	9
+note/entry	out: each entry is read, or reported, at its own place

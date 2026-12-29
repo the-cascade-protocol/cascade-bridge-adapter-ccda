@@ -2,4 +2,3 @@ vital-signs/@classCode	out: the template fixes it
 vital-signs/@moodCode	out: the template fixes it
 vital-signs/code/@codeSystemName	out: a display or a code system's name repeats what its code names
 vital-signs/code/translation/@codeSystemName	out: a display or a code system's name repeats what its code names
-vital-signs/code/translation/@displayName	out: a display or a code system's name repeats what its code names

@@ -270,3 +270,9 @@ ccda:vitalSignsMemberNotVitalSign a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
+
+ccda:negatedObservationNotCarried a skos:Concept ;
+  skos:prefLabel "An observation of a Vital Sign, a result, a Smoking Status or a Tobacco Use states that it is negated (negationInd true), and the vocabulary has no term for a negated observation, so nothing of it is carried; writing it would state the measurement it denies (https://github.com/the-cascade-protocol/cascade-vocabulary/issues/852)."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .

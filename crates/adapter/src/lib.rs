@@ -570,7 +570,7 @@ impl Adapter for Ccda {
                 &format!("{SELECTOR}/{name}{first}"),
             );
         }
-        for beside in &said.beside {
+        for beside in said.beside.iter().filter(|beside| beside.gap != "negated") {
             let names: String = beside
                 .at
                 .split('/')
@@ -610,7 +610,8 @@ impl Adapter for Ccda {
             return (records, index);
         };
         let anchors = narrative::Anchors::of(root);
-        let mut statements = entry::found(root, &self.tables);
+        let mut negated = Vec::new();
+        let mut statements = entry::found(root, &self.tables, &mut negated);
         let beside_statements =
             section::read(root, &statements, &self.tables, &self.codes, &anchors);
         statements.extend(beside_statements.notes);
@@ -637,7 +638,15 @@ impl Adapter for Ccda {
             patients: patients.len(),
             in_scope: custodian.is_some() && patient_scope.is_some(),
             kept,
-            beside: beside_statements.beside,
+            beside: beside_statements
+                .beside
+                .into_iter()
+                .chain(negated.into_iter().map(|at| section::Beside {
+                    gap: "negated",
+                    at,
+                    holding: None,
+                }))
+                .collect(),
             ..entry::Statements::default()
         };
         for (at, one) in stated.iter().enumerate() {

@@ -14,7 +14,7 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { predicate: dct:identifier, rule: identifiers }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  - { predicate: cascade:testName, rule: coded-name }
+  - { predicate: cascade:testName, rule: coded-name, with: { last: translation } }
   - { path: "code[]", predicate: cascade:testCode, rule: codes,
       with: { other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:resultStatusNotMapped,
