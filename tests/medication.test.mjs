@@ -178,6 +178,19 @@ test("MedicationFreeTextSig/text written in the element is dosageInstructionText
   assert.deepEqual(carried(SIG_TEXT, "Take daily", "cascade:dosageInstructionText"), ["Take daily"]);
 });
 
+test("a sig is a dosage node's text", () => {
+  const { node } = convert(source, { at });
+  const link = version["cascade:structuredDosage"];
+  assert.equal(link.length, 1);
+  assert.match(link[0], /#structured-dosage-[A-Za-z0-9_-]{16}$/);
+  assert.deepEqual(node(link[0])["cascade:dosageText"], ["Take one capsule twice a day"]);
+  assert.deepEqual(version["cascade:dosageInstructionText"], ["Take one capsule twice a day"]);
+});
+
+test("a medication with no sig has no dosage node", () => {
+  assert.equal(carried(SIG_TEMPLATE, "1.2.3", "cascade:structuredDosage"), undefined);
+});
+
 test("MedicationInformation/manufacturedMaterial/code/originalText is drugName: the narrative it references", () => {
   assert.deepEqual(version["cascade:drugName"], ["Amoxicillin 500 mg capsule"]);
 });

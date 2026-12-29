@@ -10,7 +10,7 @@ use crate::time::{read_time, write_time};
 use crate::{codes_of, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
-use cascade_convert::{Ctx, Make, Out, Params, Rule};
+use cascade_convert::{Ctx, Make, Object, Out, Params, Rule, Subject};
 use serde_json::Value;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
@@ -555,13 +555,20 @@ impl Rule for CodesNotMapped {
 
 /// **first-passage.** Of the texts the row's path gives: the passage of the narrative the
 /// first that reads one references, on one line; else the first text written in one.
+///
+/// A row that names a `node` writes the passage as the row's predicate of a node, linked from
+/// the version by that predicate, instead of on the version: a node nested in the version is
+/// told from the record's others by a key local to the record, and the converter names it by
+/// its content.
 struct FirstPassage {
     predicate: String,
+    node: Option<String>,
 }
 
 impl FirstPassage {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(FirstPassage {
+            node: row.optional_iri("node"),
             predicate: row.predicate()?,
         }))
     }
@@ -579,8 +586,15 @@ impl Rule for FirstPassage {
                     .iter()
                     .find_map(|text| said(text).next().map(str::to_owned))
             });
-        if let Some(text) = text {
-            out.write(&self.predicate, term::text(text));
+        let Some(text) = text else { return };
+        match &self.node {
+            None => out.write(&self.predicate, term::text(text)),
+            Some(link) => {
+                // One sig a medication states, so one key: no two nodes of one link to merge.
+                let key = "sig".to_owned();
+                out.write_on(Subject::Version, link, Object::Node(key.clone()));
+                out.write_on(Subject::Node(key), &self.predicate, term::text(text));
+            }
         }
     }
 }
