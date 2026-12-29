@@ -34,6 +34,7 @@ const ALLERGY_CONCERN: &str = "2.16.840.1.113883.10.20.22.4.30";
 const ALLERGY_STATUS: &str = "2.16.840.1.113883.10.20.22.4.28";
 const ALLERGY_STATUSES: &str = "allergy-statuses";
 const ALLERGY_CONCERN_STATUSES: &str = "allergy-concern-statuses";
+const ALLERGY_CATEGORIES: &str = "allergy-intolerance-categories";
 
 /// A value's code that is none of `system` the map holds is reported at the code, holding it.
 fn report_unmapped(
@@ -551,9 +552,21 @@ impl Rule for AllergyStatus {
     }
 }
 
+/// The kind a none-known phrase names: the SNOMED CT code of none known of it, and the
+/// allergy category of it.
+type NamedKind = (&'static str, &'static str);
+
+const DRUG_KIND: NamedKind = ("409137002", "medication");
+
 /// What an allergen is called where the words say that none is known and nothing else: "no
 /// known" followed by allergies in general, or by a kind that has a code of its own.
-const NONE_KNOWN_KINDS: [&str; 5] = ["", "drug ", "medication ", "food ", "environmental "];
+const NONE_KNOWN_KINDS: [(&str, Option<NamedKind>); 5] = [
+    ("", None),
+    ("drug ", Some(DRUG_KIND)),
+    ("medication ", Some(DRUG_KIND)),
+    ("food ", Some(("429625007", "food"))),
+    ("environmental ", Some(("428607008", "environment"))),
+];
 
 /// Words in lower case, one space between each, with no full stop after them.
 fn plain(words: &str) -> String {
@@ -567,13 +580,15 @@ fn says_no_known(words: &str) -> bool {
     plain(words).starts_with("no known ")
 }
 
-/// Whether words are a general none-known phrase.
-fn is_general_none_known(words: &str) -> bool {
-    plain(words).strip_prefix("no known ").is_some_and(|rest| {
-        NONE_KNOWN_KINDS.iter().any(|kind| {
-            rest.strip_prefix(kind)
-                .is_some_and(|noun| noun == "allergy" || noun == "allergies")
-        })
+/// The kind words name where they are a general none-known phrase: none for allergies in
+/// general. Any other words are no such phrase.
+fn general_none_known(words: &str) -> Option<Option<NamedKind>> {
+    let plain = plain(words);
+    let rest = plain.strip_prefix("no known ")?;
+    NONE_KNOWN_KINDS.iter().find_map(|(kind, named)| {
+        rest.strip_prefix(kind)
+            .is_some_and(|noun| noun == "allergy" || noun == "allergies")
+            .then_some(*named)
     })
 }
 
@@ -688,7 +703,7 @@ pub(crate) fn unrecorded<'a>(
     if words.iter().any(|words| says_no_known(words)) {
         return words
             .into_iter()
-            .find(|words| says_no_known(words) && !is_general_none_known(words))
+            .find(|words| says_no_known(words) && general_none_known(words).is_none())
             .map(Unrecorded::NarrowDenial);
     }
     (!words.is_empty() || codes.into_iter().any(is_stated_code)).then_some(Unrecorded::Unwritten)
@@ -761,7 +776,10 @@ fn snomed(code: &str, system: &str, ctx: &Ctx) -> Option<term::Term> {
 ///
 /// One that states a concept which says none is known says it by that code, the row's
 /// `none-known` predicate. One that names an allergen is that allergy stated absent: the row's
-/// predicate is `true`. One that names none says none is known, of the kind its value gives: the
+/// predicate is `true`. One that names none says none is known, of each kind its words name, and
+/// each code of its value that is of another kind, by the map `allergy-intolerance-categories`,
+/// is reported at the code, holding it, under the row's `other-kind` gap. Where the words name no
+/// kind, it says none is known of the kind its value gives: the
 /// code that the row's `map`, C-CDA on FHIR's CF-NoKnownAllergies, gives the value's code in the
 /// row's `system`. A value the map does not hold, or none, leaves no code of its kind to say it
 /// by: the allergy says none is known by the row's `generic` code of `system`. What that loses,
@@ -778,7 +796,7 @@ struct NegatedAllergy {
 
 impl NegatedAllergy {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["not-mapped"])?;
+        row.reports(&["not-mapped", "other-kind"])?;
         Ok(Box::new(NegatedAllergy {
             none_known: row
                 .optional_iri("none-known")
@@ -820,6 +838,34 @@ impl Rule for NegatedAllergy {
         }
         if names_allergen(allergy, anchors, ctx.codes) {
             write_true(&self.predicate, out);
+            return;
+        }
+        let mut named: Vec<NamedKind> = allergen_stated(allergy, anchors)
+            .1
+            .into_iter()
+            .filter_map(|words| general_none_known(words).flatten())
+            .collect();
+        named.sort();
+        named.dedup();
+        if !named.is_empty() {
+            for (code, _) in &named {
+                if let Some(none) = snomed(code, &self.system, ctx) {
+                    out.write(&self.none_known, none);
+                }
+            }
+            for (step, value) in each(allergy, "value") {
+                let category = key_in(value, &self.system)
+                    .and_then(|key| ctx.codes.mapped(ALLERGY_CATEGORIES, &key));
+                let other = category
+                    .is_some_and(|category| named.iter().all(|(_, words)| category != *words));
+                if let (true, Some(code)) = (other, attribute(value, "@code")) {
+                    out.refuse(
+                        out.gap("other-kind"),
+                        &format!("{step}/@code"),
+                        Some(term::text(code)),
+                    );
+                }
+            }
             return;
         }
         let none = each(allergy, "value").find_map(|(_, value)| {

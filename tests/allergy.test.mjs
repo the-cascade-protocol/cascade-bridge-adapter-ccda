@@ -434,12 +434,47 @@ test("AllergyIntoleranceObservation/@negationInd true with a local code and a ge
     "No known food allergies", "No known environmental allergy.",
   ]) {
     const { version: read, notes: noted } = convert(entity(`<code ${LOCAL} displayName="${phrase}"/>`), { at });
-    assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`], phrase);
+    const none = /food/.test(phrase) ? "429625007" : /environmental/.test(phrase) ? "428607008" : "409137002";
+    assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}${none}`], phrase);
     for (const term of ["statedAbsent", "allergenName", "allergenCode", "allergenCodeInOtherSystem"]) {
       assert.equal(read[`cascade:${term}`], undefined, `${phrase} ${term}`);
     }
     assert.ok(JSON.stringify(noted).includes("ccda:noneKnownAllergyDetailNotCarried"), phrase);
   }
+});
+
+// The words name the kind: a none-known phrase of a kind is that kind's code, whatever the type says, and a type of another
+// kind is reported. A broader type, of a substance, is no other kind.
+test("AllergyIntoleranceObservation/@negationInd true with a none-known phrase of a kind is that kind's code, not the type's", () => {
+  const said = (type, ...phrases) => {
+    const [first, second] = phrases;
+    const inside = `<code nullFlavor="NA">${second ? `<originalText>${second}</originalText>` : ""}</code><name>${first}</name>`;
+    return convert(change(entity(inside), VALUE, type), { at });
+  };
+  for (const [type, phrases, none, other] of [
+    ["416098002", ["No known food allergies"], ["429625007"], true],
+    ["59037007", ["No known food allergies"], ["429625007"], true],
+    ["414285001", ["No known drug allergies"], ["409137002"], true],
+    ["419199007", ["No known drug allergies"], ["409137002"], false],
+    ["416098002", ["No known medication allergies"], ["409137002"], false],
+    ["416098002", ["No known allergies"], ["409137002"], false],
+    ["416098002", ["No known allergies", "No known food allergies"], ["429625007"], true],
+    ["416098002", ["No known drug allergies", "No known food allergies"], ["409137002", "429625007"], false],
+  ]) {
+    const { version: read, notes: noted } = said(type, ...phrases);
+    const told = `${type} ${phrases}`;
+    assert.deepEqual(read["cascade:noneKnownCode"], none.map((code) => `${SNOMED_IRI}${code}`), told);
+    assert.equal(noted["value/@code"]?.["ccda:noKnownAllergyTypeNotTheWords"], other ? type : undefined, told);
+    assert.equal(noted["value/@code"]?.["ccda:noKnownAllergyNotMapped"], undefined, told);
+  }
+});
+
+test("tables/allergy.yaml lists the allergen code systems that allergy.rs copies", () => {
+  const text = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const row = text("../tables/allergy.yaml").split("rule: allergen-codes")[1];
+  const listed = /systems: "([^"]*)"/.exec(row)[1].split(" ");
+  const copied = /const ALLERGEN_SYSTEMS[^=]*= \[([^\]]*)\]/.exec(text("../crates/adapter/src/allergy.rs"))[1];
+  assert.deepEqual([...copied.matchAll(/"([^"]+)"/g)].map((one) => one[1]), listed);
 });
 
 test("AllergyIntoleranceObservation/@negationInd true with a local code and words that name a substance keeps the allergen", () => {

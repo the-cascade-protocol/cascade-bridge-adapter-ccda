@@ -19,12 +19,13 @@ rows:
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   # One that names an allergen is stated absent. One that names none, or that states a concept which
-  # says none is known, says none is known, by that concept or by the code of C-CDA on FHIR's
-  # CF-NoKnownAllergies for its type, and is not also stated absent. Where the map holds no code for
-  # its type, or it has none, it says so by 716186003, and the type lost is reported.
+  # says none is known, says none is known, and is not also stated absent: by that concept; else by
+  # the code of each kind its words name ("no known food allergies"), a type of another kind being
+  # reported; else by the code of C-CDA on FHIR's CF-NoKnownAllergies for its type. Where the map
+  # holds no code for its type, or it has none, it says so by 716186003, and the type lost is reported.
   - { predicate: cascade:statedAbsent, rule: negated-allergy,
       with: { none-known: cascade:noneKnownCode, map: no-known-allergies, generic: "716186003", system: 2.16.840.1.113883.6.96 },
-      gaps: { not-mapped: ccda:noKnownAllergyNotMapped } }
+      gaps: { not-mapped: ccda:noKnownAllergyNotMapped, other-kind: ccda:noKnownAllergyTypeNotTheWords } }
   - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: allergen-name, together: true,
       gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried }, with: { name: name, translations: under-null-flavor } }
   # The code systems an allergen or a reaction is carried in: RxNorm, SNOMED CT, LOINC, ICD-10-CM,

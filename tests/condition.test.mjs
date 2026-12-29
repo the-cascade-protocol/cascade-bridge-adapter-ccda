@@ -263,6 +263,15 @@ test("ProblemObservation/@negationInd true that names nothing makes no record an
   }
 });
 
+test("ProblemObservation/@negationInd true named only by what the record does not write makes no record", () => {
+  for (const inside of [
+    '<value xsi:type="CD" code="X"/>',
+    '<value xsi:type="CD" nullFlavor="OTH"><translation code="X"/></value>',
+  ]) {
+    namesNothing(valued(inside), at);
+  }
+});
+
 test("ProblemObservation/@negationInd true with words or a translation's code, also under a nullFlavor, is statedAbsent", () => {
   const asthma = convert(valued('<value xsi:type="CD" nullFlavor="OTH" displayName="Asthma"/>'), { at }).version;
   statedAbsent(asthma);

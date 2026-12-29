@@ -106,6 +106,11 @@ ccda:noKnownAllergyNotMapped a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
+ccda:noKnownAllergyTypeNotTheWords a skos:Concept ;
+  skos:prefLabel "An allergy its entry negates says none is known of one kind by its words and states a type of another kind: it is carried as none known of the kind the words name, not of the type's."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 ccda:noKnownProblemsNameNotCarried a skos:Concept ;
   skos:prefLabel "A problem its entry negates says none is known by a value of 64572001 or 55607006: the name that value states, its display name or its text, is the name of the code and no condition's, so no condition name is written, and the name is lost."@en ;
   skos:inScheme ccda:gaps ;
