@@ -24,7 +24,6 @@ gaps:
   section-title: ccda:sectionTitleNotCarried
   document-id: ccda:documentId
   document-type: ccda:documentType
-  time-padded: ccda:documentTimePadded
 
 rows:
   - { rule: source-record-id, predicate: cascade:sourceRecordId, on: record }

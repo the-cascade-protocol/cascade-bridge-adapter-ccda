@@ -42,8 +42,8 @@ pub(crate) const READ_IN_PART: [(&str, &[&str]); 2] = [
 /// it, holding it; a second time for what the document holds once is reported at it; a `high`
 /// or a `low` with no value, or a nullFlavor, writes nothing.
 ///
-/// The document has no node to say that a time was padded to the second: a time written short
-/// of it is reported, holding it as written.
+/// A time written short of the second is padded to it, and a node of the document names the
+/// property and holds the time as written.
 struct DocumentTimes;
 
 impl DocumentTimes {
@@ -103,7 +103,7 @@ fn carry<'t>(
             Some((read, padded)) => {
                 out.write_on(Subject::Document, predicate, read);
                 if padded {
-                    out.refuse_beside(out.gap("time-padded"), &format!("{step}/@value"), held);
+                    cascade_convert::write::document_padded_time(predicate, written, out);
                 }
                 carried = true;
             }

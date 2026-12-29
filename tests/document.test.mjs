@@ -89,10 +89,13 @@ test("ClinicalDocument/effectiveTime is typed by the precision it is written to"
   assert.deepEqual(typed("20250702090000-0500"), ["2025-07-02T09:00:00-05:00^^xsd:dateTime"]);
 });
 
-test("ClinicalDocument/effectiveTime written short of the second is padded, and the time as written is reported", () => {
+test("ClinicalDocument/effectiveTime written short of the second is padded, and the time as written is kept on a node of the document", () => {
   const padded = converted(change(source, `${TIME}/@value`, "202507020930-0500"));
   assert.deepEqual(padded.document.facts["dct:created"], ["2025-07-02T09:30:00-05:00^^xsd:dateTime"]);
-  assert.deepEqual(padded.notes["/ClinicalDocument/effectiveTime/@value"], { "ccda:documentTimePadded": "202507020930-0500" });
+  const node = padded.document.node(padded.document.facts["cascade:paddedDateTime"]);
+  assert.deepEqual(node["cascade:paddedDateTimeProperty"], ["dct:created"]);
+  assert.deepEqual(node["cascade:timeAsWritten"], ["202507020930-0500"]);
+  assert.equal(padded.notes["/ClinicalDocument/effectiveTime/@value"], undefined);
 });
 
 test("ClinicalDocument/effectiveTime that is no time is reported, not carried; and none is no dct:created", () => {
@@ -113,12 +116,14 @@ test("documentationOf/serviceEvent/effectiveTime low and high are the document's
   assert.deepEqual(factsOf(source, END), ["2024-06-30^^xsd:date"]);
 });
 
-test("documentationOf/serviceEvent/effectiveTime states a time to the precision it is written, and a padded one is reported", () => {
+test("documentationOf/serviceEvent/effectiveTime states a time to the precision it is written, and a padded one is kept as written on a node of the document", () => {
   const written = converted(change(change(source, LOW, "2024"), HIGH, "202406301530"));
   assert.deepEqual(written.document.facts[START], ["2024^^xsd:gYear"]);
   assert.deepEqual(written.document.facts[END], ["2024-06-30T15:30:00^^xsd:dateTime"]);
-  const place = "/ClinicalDocument/documentationOf/serviceEvent/effectiveTime/high/@value";
-  assert.deepEqual(written.notes[place], { "ccda:documentTimePadded": "202406301530" });
+  const nodes = written.document.facts["cascade:paddedDateTime"].map((id) => written.document.node(id));
+  assert.deepEqual(nodes.map((node) => node["cascade:paddedDateTimeProperty"][0]), [END]);
+  assert.deepEqual(nodes[0]["cascade:timeAsWritten"], ["202406301530"]);
+  assert.equal(written.notes["/ClinicalDocument/documentationOf/serviceEvent/effectiveTime/high/@value"], undefined);
 });
 
 test("documentationOf/serviceEvent/effectiveTime/high with no value or a nullFlavor writes no end, and the low is still carried", () => {

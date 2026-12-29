@@ -147,11 +147,6 @@ ccda:documentType a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-ccda:documentTimePadded a skos:Concept ;
-  skos:prefLabel "A time of a document's header, when it was made or the period of care it summarizes, is written short of the second, so it is carried padded to the second, and the document has no node to say it was padded."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:carriedWithLoss .
-
 ccda:narrative a skos:Concept ;
   skos:prefLabel "A section's text is its note's text, and a section with a nullFlavor makes no note, so its text is carried nowhere but where a record reads it; bar that, the note leaves out the blocks a statement this release makes a record of references, and that record reads whole only the element its own text or one of its names, a coded result or a reference range's text points to; what a block holds beside the element read, a row's other cells for one cell, a table's or list's header, footer and caption when every row or item is left out, and the text any other reference in the statement points to, a nested reaction's or a comment's, is carried nowhere."@en ;
   skos:inScheme ccda:gaps ;
