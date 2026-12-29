@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { add, change, convert, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./medication.xml", import.meta.url), "utf8");
 const at = "//entry/substanceAdministration";
@@ -14,7 +14,8 @@ const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 
 // The elements of the sample that a test changes or removes.
-const TIME = `${at}/effectiveTime`;
+const TIME = `${at}/effectiveTime[1]`;
+const PERIODIC = `${at}/effectiveTime[2]`;
 const MATERIAL = `${at}/consumable/manufacturedProduct/manufacturedMaterial`;
 const CODE = `${MATERIAL}/code`;
 const SIG = `${at}/entryRelationship/substanceAdministration`;
@@ -38,10 +39,16 @@ const TRANSLATION_CODE = `${TRANSLATION}/@code`;
 const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 const SIG_TEXT = `${SIG}/text`;
 const SIG_TEMPLATE = `${SIG}/templateId/@root`;
+const INDICATION = `${at}/entryRelationship/observation`;
+const INDICATION_TEMPLATE = `${INDICATION}/templateId/@root`;
+const REASON_SYSTEM = `${INDICATION}/value/@codeSystem`;
+const DOSE = `${at}/doseQuantity`;
+const ROUTE = `${at}/routeCode`;
 
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const SNOMED = "2.16.840.1.113883.6.96";
 const NDC = "2.16.840.1.113883.6.69";
+const NCI = "2.16.840.1.113883.3.26.1.1";
 const NULL_FLAVOR = `${CODES}/nullflavor/UNK`;
 const ndc = (written) => carried(TRANSLATION_CODE, written, "cascade:ndcCode");
 const bare = change(change(change(source, ORIGINAL_TEXT, undefined), DISPLAY, undefined), NAME, undefined);
@@ -120,17 +127,51 @@ test("MedicationActivity/statusCode/@code that the concept map does not hold is 
   assert.equal(converted(STATUS, "bogus").notes["statusCode/@code"]["ccda:medicationStatusNotMapped"], "bogus");
 });
 
-test("MedicationActivity/effectiveTime/low/@value is medicationUseStartDate", () => {
-  assert.deepEqual(version["cascade:medicationUseStartDate"], ["2024-01-15^^xsd:date"]);
+// A Medication Activity of an event tells of use; one intended plans it (C-CDA on FHIR CF-medications maps its
+// effectiveTime low and high to Dosage.timing.repeat.boundsPeriod).
+const taken = change(source, MOOD, "EVN");
+const USE = ["cascade:medicationUseStartDate", "cascade:medicationUseEndDate"];
+
+test("MedicationActivity/effectiveTime/low/@value of an event is medicationUseStartDate", () => {
+  assert.deepEqual(convert(taken, { at }).version["cascade:medicationUseStartDate"], ["2024-01-15^^xsd:date"]);
 });
 
-test("MedicationActivity/effectiveTime/@value is medicationUseStartDate where the time has no low", () => {
-  const written = change(change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined), ONSET, "2020");
+test("MedicationActivity/effectiveTime/@value of an event is medicationUseStartDate where the time has no low", () => {
+  const written = change(change(change(taken, `${TIME}/low`, undefined), `${TIME}/high`, undefined), ONSET, "2020");
   assert.deepEqual(convert(written, { at }).version["cascade:medicationUseStartDate"], ["2020^^xsd:gYear"]);
 });
 
-test("MedicationActivity/effectiveTime/high/@value is medicationUseEndDate", () => {
-  assert.deepEqual(version["cascade:medicationUseEndDate"], ["2024-04-15^^xsd:date"]);
+test("MedicationActivity/effectiveTime/high/@value of an event is medicationUseEndDate, and no bounds", () => {
+  const read = convert(taken, { at });
+  assert.deepEqual(read.version["cascade:medicationUseEndDate"], ["2024-04-15^^xsd:date"]);
+  const held = read.node(read.version["cascade:structuredDosage"]);
+  assert.equal(held["cascade:dosageBoundsPeriodStart"], undefined);
+  assert.equal(held["cascade:dosageBoundsPeriodEnd"], undefined);
+});
+
+test("MedicationActivity/effectiveTime/low and high of an intended one are its dosage's bounds, no use dates", () => {
+  const planned = change(change(source, `${TIME}/low/@value`, "20260301"), `${TIME}/high/@value`, "20260930");
+  const read = convert(planned, { at });
+  const held = read.node(read.version["cascade:structuredDosage"]);
+  assert.deepEqual(held["cascade:dosageBoundsPeriodStart"], ["2026-03-01^^xsd:date"]);
+  assert.deepEqual(held["cascade:dosageBoundsPeriodEnd"], ["2026-09-30^^xsd:date"]);
+  for (const term of USE) assert.equal(read.version[term], undefined, term);
+});
+
+test("MedicationActivity/effectiveTime/high/@value of an intended one, padded, is kept as written", () => {
+  const read = converted(`${TIME}/high/@value`, "202609300830");
+  const held = read.node(read.version["cascade:structuredDosage"]);
+  assert.deepEqual(held["cascade:dosageBoundsPeriodEnd"], ["2026-09-30T08:30:00^^xsd:dateTime"]);
+  const padded = read.node(held["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:dosageBoundsPeriodEnd"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["202609300830"]);
+  assert.equal(read.version["cascade:paddedDateTime"], undefined);
+});
+
+test("MedicationActivity/effectiveTime/high/@nullFlavor of an intended one is no reason, and is listed", () => {
+  const unknown = change(change(source, `${TIME}/high/@value`, undefined), `${TIME}/high/@nullFlavor`, "UNK");
+  assert.deepEqual(convert(unknown, { at }).absent, {});
+  assert.ok(Object.keys(notCarried(unknown)).some((place) => place.endsWith("effectiveTime/high/@nullFlavor")));
 });
 
 test("TS/@value of the author's time of a prescription is prescriptionWrittenDate", () => {
@@ -163,32 +204,333 @@ test("MedicationActivity/author/time/@nullFlavor of a listed medication is no re
   assert.deepEqual(listed.absent, {});
 });
 
+// What the medication's one dosage node holds, and the node a member of it points at.
+const dosageOf = (converted_) => converted_.node(converted_.version["cascade:structuredDosage"]);
+const dosage = (path, value) => dosageOf(converted(path, value));
+const added = (fragment, path = at, document = source) => convert(add(document, path, fragment), { at });
+const without = (...paths) => paths.reduce((document, path) => change(document, path, undefined), source);
+const amount = (read, member) => {
+  const node = read.node(dosageOf(read)[member]);
+  return ["cascade:writtenValue", "cascade:ucumUnit", "cascade:unitText"].map((term) => node[term]?.[0]);
+};
+const [XSD_DECIMAL, XSD_INTEGER, XSD_BOOLEAN] = ["decimal", "integer", "boolean"].map((type) => `^^xsd:${type}`);
+
 test(
   "MedicationFreeTextSig = 2.16.840.1.113883.10.20.22.4.147: only an entryRelationship with this template is a sig",
   () => {
-    assert.equal(carried(SIG_TEMPLATE, "1.2.3", "cascade:dosageInstructionText"), undefined);
+    assert.equal(dosage(SIG_TEMPLATE, "1.2.3")["cascade:dosageText"], undefined);
   },
 );
 
-test("MedicationFreeTextSig/text is dosageInstructionText: the narrative the text references", () => {
-  assert.deepEqual(version["cascade:dosageInstructionText"], ["Take one capsule twice a day"]);
+test("MedicationFreeTextSig/text is the dosage's dosageText: the narrative the text references", () => {
+  const read = convert(source, { at });
+  assert.deepEqual(dosageOf(read)["cascade:dosageText"], ["Take one capsule twice a day"]);
+  assert.equal(read.version["cascade:dosageInstructionText"], undefined);
 });
 
-test("MedicationFreeTextSig/text written in the element is dosageInstructionText as written", () => {
-  assert.deepEqual(carried(SIG_TEXT, "Take daily", "cascade:dosageInstructionText"), ["Take daily"]);
+test("MedicationFreeTextSig/text written in the element is dosageText as written", () => {
+  assert.deepEqual(dosage(SIG_TEXT, "Take daily")["cascade:dosageText"], ["Take daily"]);
 });
 
-test("a sig is a dosage node's text", () => {
-  const { node } = convert(source, { at });
-  const link = version["cascade:structuredDosage"];
+test("MedicationActivity: its sig, doseQuantity, routeCode and period are one dosage node", () => {
+  const read = convert(source, { at });
+  const link = read.version["cascade:structuredDosage"];
   assert.equal(link.length, 1);
   assert.match(link[0], /#structured-dosage-[A-Za-z0-9_-]{16}$/);
-  assert.deepEqual(node(link[0])["cascade:dosageText"], ["Take one capsule twice a day"]);
-  assert.deepEqual(version["cascade:dosageInstructionText"], ["Take one capsule twice a day"]);
+  const held = dosageOf(read);
+  assert.deepEqual(held["cascade:dosageText"], ["Take one capsule twice a day"]);
+  assert.deepEqual(amount(read, "cascade:dosageDoseQuantity"), ["2", "{tablet}", undefined]);
+  assert.deepEqual(held["cascade:dosageRouteCodeInOtherSystem"], [`C38288^^urn:oid:${NCI}`]);
+  assert.deepEqual(held["cascade:dosageRepeatPeriod"], [`12${XSD_DECIMAL}`]);
+  assert.deepEqual(held["cascade:dosageRepeatPeriodUnit"], ["h"]);
+  assert.deepEqual(held["cascade:dosageRepeatFrequency"], [`1${XSD_INTEGER}`]);
 });
 
-test("a medication with no sig has no dosage node", () => {
-  assert.equal(carried(SIG_TEMPLATE, "1.2.3", "cascade:structuredDosage"), undefined);
+test("MedicationActivity with nothing of a dosage has no dosage node", () => {
+  const bare = without(SIG_TEMPLATE, PERIODIC, ROUTE, DOSE, `${TIME}/low`, `${TIME}/high`);
+  assert.equal(convert(bare, { at }).version["cascade:structuredDosage"], undefined);
+});
+
+test("MedicationActivity/doseQuantity/@value bare takes the administrationUnitCode's displayName as unitText", () => {
+  const form = `<administrationUnitCode code="C48542" codeSystem="${NCI}" displayName="Tablet"/>`;
+  const bare = change(source, `${DOSE}/@unit`, undefined);
+  assert.deepEqual(amount(added(form, at, bare), "cascade:dosageDoseQuantity"), ["2", undefined, "Tablet"]);
+  const worded = `<administrationUnitCode code="C48542" codeSystem="${NCI}" displayName="Tablet">` +
+    "<originalText>tab</originalText></administrationUnitCode>";
+  assert.deepEqual(amount(added(worded, at, bare), "cascade:dosageDoseQuantity"), ["2", undefined, "tab"]);
+  const unity = change(source, `${DOSE}/@unit`, "1");
+  assert.deepEqual(amount(added(form, at, unity), "cascade:dosageDoseQuantity"), ["2", "1", "Tablet"]);
+});
+
+test("MedicationActivity/administrationUnitCode beside a dose with a unit, or no dose, is reported", () => {
+  const form = `<administrationUnitCode code="C48542" codeSystem="${NCI}" displayName="Tablet"/>`;
+  const both = added(form);
+  assert.deepEqual(amount(both, "cascade:dosageDoseQuantity"), ["2", "{tablet}", undefined]);
+  assert.equal(both.notes["administrationUnitCode"]["ccda:administrationUnitNotCarried"], "Tablet");
+  const coded = added(`<administrationUnitCode code="C48542" codeSystem="${NCI}"/>`, at, without(DOSE));
+  assert.equal(coded.notes["administrationUnitCode"]["ccda:administrationUnitNotCarried"], "C48542");
+});
+
+test("MedicationActivity/doseQuantity/@value that is no decimal is reported, and no dose", () => {
+  const read = converted(`${DOSE}/@value`, "two");
+  assert.equal(dosageOf(read)["cascade:dosageDoseQuantity"], undefined);
+  assert.equal(read.notes["doseQuantity"]["ccda:dosageQuantityNotCarried"], "two");
+});
+
+const RANGE = '<doseQuantity><low value="1" unit="mg"/><high value="2" unit="mg"/></doseQuantity>';
+
+test("MedicationActivity/doseQuantity/low and high are the dose's range, and no dose quantity", () => {
+  const read = added(RANGE, at, without(DOSE));
+  assert.equal(dosageOf(read)["cascade:dosageDoseQuantity"], undefined);
+  assert.deepEqual(amount(read, "cascade:dosageDoseRangeLow"), ["1", "mg", undefined]);
+  assert.deepEqual(amount(read, "cascade:dosageDoseRangeHigh"), ["2", "mg", undefined]);
+});
+
+test("MedicationActivity/doseQuantity/low/@inclusive false: neither bound is carried, and it is reported", () => {
+  const open = added(RANGE.replace('value="1"', 'value="1" inclusive="false"'), at, without(DOSE));
+  assert.equal(open.version["cascade:structuredDosage"].length, 1);
+  assert.equal(dosageOf(open)["cascade:dosageDoseRangeHigh"], undefined);
+  assert.equal(open.notes["doseQuantity/low"]["ccda:dosageQuantityNotCarried"], "1");
+});
+
+test("MedicationActivity/rateQuantity is the dosage's rate, and its low and high a rate range", () => {
+  assert.deepEqual(amount(added('<rateQuantity value="100" unit="mL/h"/>'), "cascade:dosageRateQuantity"),
+    ["100", "mL/h", undefined]);
+  const range = added('<rateQuantity><low value="50" unit="mL/h"/><high value="100" unit="mL/h"/></rateQuantity>');
+  assert.deepEqual(amount(range, "cascade:dosageRateRangeLow"), ["50", "mL/h", undefined]);
+  assert.deepEqual(amount(range, "cascade:dosageRateRangeHigh"), ["100", "mL/h", undefined]);
+});
+
+test("MedicationActivity/maxDoseQuantity is the maximum dose per period, both parts or neither", () => {
+  const ratio = '<maxDoseQuantity><numerator value="8"/><denominator value="1" unit="d"/></maxDoseQuantity>';
+  const read = added(ratio);
+  assert.deepEqual(amount(read, "cascade:dosageMaxDosePerPeriodNumerator"), ["8", undefined, undefined]);
+  assert.deepEqual(amount(read, "cascade:dosageMaxDosePerPeriodDenominator"), ["1", "d", undefined]);
+  const half = added('<maxDoseQuantity><numerator value="8"/></maxDoseQuantity>');
+  assert.equal(dosageOf(half)["cascade:dosageMaxDosePerPeriodNumerator"], undefined);
+  assert.equal(half.notes["maxDoseQuantity/numerator"]["ccda:dosageQuantityNotCarried"], "8");
+});
+
+test("MedicationActivity/routeCode in SNOMED CT is a dosageRouteCode, its translation beside it", () => {
+  const read = added(`<translation code="26643006" codeSystem="${SNOMED}"/>`, ROUTE);
+  assert.deepEqual(dosageOf(read)["cascade:dosageRouteCode"], ["http://snomed.info/id/26643006"]);
+  assert.deepEqual(dosageOf(read)["cascade:dosageRouteCodeInOtherSystem"], [`C38288^^urn:oid:${NCI}`]);
+});
+
+const site = (code, words) => `<approachSiteCode code="${code}" codeSystem="${SNOMED}">` +
+  `<originalText>${words}</originalText></approachSiteCode>`;
+
+test("MedicationActivity/approachSiteCode is the dosage's site: its codes and its originalText, once if repeated", () => {
+  for (const sites of [site("368208006", "left arm"), site("368208006", "left arm").repeat(2)]) {
+    const held = dosageOf(added(sites));
+    assert.deepEqual(held["cascade:dosageSiteCode"], ["http://snomed.info/id/368208006"]);
+    assert.deepEqual(held["cascade:dosageSiteText"], ["left arm"]);
+  }
+});
+
+// Dosage.site is 0..1, and the codings of one concept are one site, so two sites are never one.
+test("MedicationActivity/approachSiteCode: of two different sites neither is written, and each is reported", () => {
+  const read = added(site("368208006", "left arm") + site("368209003", "right arm"));
+  assert.equal(dosageOf(read)["cascade:dosageSiteCode"], undefined);
+  assert.equal(dosageOf(read)["cascade:dosageSiteText"], undefined);
+  assert.equal(read.notes["approachSiteCode"]["ccda:severalDosageSitesNotCarried"], "left arm");
+  assert.equal(read.notes["approachSiteCode[2]"]["ccda:severalDosageSitesNotCarried"], "right arm");
+});
+
+test("PIVL_TS/@institutionSpecified true: no period, frequency or unit, and it is reported", () => {
+  const read = converted(`${PERIODIC}/@institutionSpecified`, "true");
+  for (const term of ["dosageRepeatPeriod", "dosageRepeatPeriodUnit", "dosageRepeatFrequency"]) {
+    assert.equal(dosageOf(read)[`cascade:${term}`], undefined, term);
+  }
+  assert.equal(read.notes["effectiveTime[2]"]["ccda:timingInstitutionSpecified"], "12 h");
+});
+
+test("PIVL_TS/@operator that is not A, or none, whose default is I, is not written and is reported", () => {
+  for (const [value, held] of [["I", "I"], [undefined, "I"]]) {
+    const read = converted(`${PERIODIC}/@operator`, value);
+    assert.equal(dosageOf(read)["cascade:dosageRepeatPeriod"], undefined);
+    assert.equal(read.notes["effectiveTime[2]"]["ccda:timingOperatorNotA"], held);
+  }
+});
+
+const PERIOD = `${PERIODIC}/period`;
+const INTERVAL = '<period><low value="4" unit="h"/><high value="6" unit="h"/></period>';
+
+test("PIVL_TS/period/low and high are the period and its maximum", () => {
+  const read = added(INTERVAL, PERIODIC, without(PERIOD));
+  assert.deepEqual(dosageOf(read)["cascade:dosageRepeatPeriod"], [`4${XSD_DECIMAL}`]);
+  assert.deepEqual(dosageOf(read)["cascade:dosageRepeatPeriodMax"], [`6${XSD_DECIMAL}`]);
+  const lowOnly = added('<period><low value="4" unit="h"/></period>', PERIODIC, without(PERIOD));
+  assert.equal(dosageOf(lowOnly)["cascade:dosageRepeatPeriod"], undefined);
+  assert.equal(lowOnly.notes["effectiveTime[2]/period"]["ccda:timingPartNotCarried"], "4 h");
+});
+
+test("PIVL_TS/period/@unit that is not one of FHIR's units of time: no timing, reported", () => {
+  const read = converted(`${PERIOD}/@unit`, "hr");
+  assert.equal(dosageOf(read)["cascade:dosageRepeatPeriod"], undefined);
+  assert.equal(dosageOf(read)["cascade:dosageRepeatFrequency"], undefined);
+  assert.equal(read.notes["effectiveTime[2]/period"]["ccda:timingPartNotCarried"], "12 hr");
+});
+
+const event = (code, offset = "") => '<effectiveTime xsi:type="EIVL_TS" operator="A">' +
+  `<event code="${code}" codeSystem="2.16.840.1.113883.5.139"/>${offset}</effectiveTime>`;
+const eventful = (code, offset) => added(event(code, offset), at, without(PERIODIC));
+
+test("EIVL_TS/event/@code is when, and its offset is minutes", () => {
+  const read = eventful("AC", '<offset value="0.5" unit="h"/>');
+  assert.deepEqual(dosageOf(read)["cascade:dosageWhen"], ["AC"]);
+  assert.deepEqual(dosageOf(read)["cascade:dosageOffset"], [`30${XSD_INTEGER}`]);
+  const same = eventful("HS", '<offset><low value="10" unit="min"/><high value="10" unit="min"/></offset>');
+  assert.deepEqual(dosageOf(same)["cascade:dosageOffset"], [`10${XSD_INTEGER}`]);
+});
+
+test("EIVL_TS/offset that is an interval, or beside a meal that allows none, is reported", () => {
+  const interval = eventful("AC", '<offset><low value="10" unit="min"/><high value="20" unit="min"/></offset>');
+  const wide = eventful("AC", '<offset><width value="10" unit="min"/></offset>');
+  const meal = eventful("CM", '<offset value="10" unit="min"/>');
+  for (const [read, held] of [[interval, "10 min"], [wide, "10 min"], [meal, "10 min"]]) {
+    assert.equal(dosageOf(read)["cascade:dosageOffset"], undefined);
+    assert.equal(read.notes["effectiveTime[2]/offset"]["ccda:timingPartNotCarried"], held);
+  }
+});
+
+test("EIVL_TS/event/@code outside FHIR's EventTiming is reported", () => {
+  const read = eventful("ICM");
+  assert.equal(dosageOf(read)["cascade:dosageWhen"], undefined);
+  assert.equal(read.notes["effectiveTime[2]/event"]["ccda:timingPartNotCarried"], "ICM");
+});
+
+test("IVL_TS/width and a second periodic effectiveTime are not written, and are reported", () => {
+  const wide = added('<width value="10" unit="d"/>', TIME);
+  assert.equal(wide.notes["effectiveTime/width"]["ccda:timingPartNotCarried"], "10 d");
+  const twice = added('<effectiveTime xsi:type="PIVL_TS" operator="A"><period value="1" unit="d"/></effectiveTime>');
+  assert.deepEqual(dosageOf(twice)["cascade:dosageRepeatPeriod"], [`12${XSD_DECIMAL}`]);
+  assert.equal(twice.notes["effectiveTime[3]"]["ccda:timingPartNotCarried"], "PIVL_TS");
+});
+
+test("MedicationActivity/effectiveTime[1]/@value alone is a dosageEvent, padded where short of the second", () => {
+  const single = change(without(`${TIME}/low`, `${TIME}/high`), ONSET, "202401150830");
+  const read = convert(single, { at });
+  assert.deepEqual(dosageOf(read)["cascade:dosageEvent"], ["2024-01-15T08:30:00^^xsd:dateTime"]);
+  const padded = read.node(dosageOf(read)["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["202401150830"]);
+  assert.equal(dosageOf(convert(source, { at }))["cascade:dosageEvent"], undefined);
+  assert.equal(read.version["cascade:medicationUseStartDate"], undefined);
+  const odd = convert(change(single, ONSET, "20241345"), { at });
+  assert.equal(odd.notes["effectiveTime/@value"]["ccda:timeNotRead"], "20241345");
+});
+
+const precondition = (inside) => '<precondition typeCode="PRCN"><criterion>' +
+  '<templateId root="2.16.840.1.113883.10.20.22.4.25" extension="2014-06-09"/>' +
+  `<code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4"/>${inside}</criterion></precondition>`;
+
+test("Precondition/criterion/value is the dosage's as-needed reason, and no Boolean beside it", () => {
+  const read = added(precondition(`<value xsi:type="CD" code="25064002" codeSystem="${SNOMED}" displayName="Headache"/>`));
+  assert.deepEqual(dosageOf(read)["cascade:dosageAsNeededReasonCode"], ["http://snomed.info/id/25064002"]);
+  assert.equal(dosageOf(read)["cascade:dosageAsNeeded"], undefined);
+  assert.equal(dosageOf(read)["cascade:dosageAsNeededReasonText"], undefined);
+});
+
+test("Precondition/criterion/value/originalText is the reason's text; a displayName alone is where no code is", () => {
+  const worded = added(precondition('<value xsi:type="CD"><originalText>for pain</originalText></value>'));
+  assert.deepEqual(dosageOf(worded)["cascade:dosageAsNeededReasonText"], ["for pain"]);
+  const named = added(precondition('<value xsi:type="CD" displayName="Pain"/>'));
+  assert.deepEqual(dosageOf(named)["cascade:dosageAsNeededReasonText"], ["Pain"]);
+});
+
+test("Precondition with no reason is dosageAsNeeded true; no precondition is no statement", () => {
+  const bare = added(precondition('<value xsi:type="CD" nullFlavor="UNK"/>'));
+  assert.deepEqual(dosageOf(bare)["cascade:dosageAsNeeded"], [`true${XSD_BOOLEAN}`]);
+  assert.equal(dosageOf(convert(source, { at }))["cascade:dosageAsNeeded"], undefined);
+});
+
+// Dosage.asNeeded[x] is 0..1: a code of one precondition is never labelled with another's words.
+test("Precondition: of two different reasons neither is written, each is reported, and the dose is as needed", () => {
+  const coded = precondition(`<value xsi:type="CD" code="56018004" codeSystem="${SNOMED}" displayName="Wheezing"/>`);
+  const worded = precondition('<value xsi:type="CD"><originalText>fever</originalText></value>');
+  const read = added(coded + worded);
+  assert.equal(dosageOf(read)["cascade:dosageAsNeededReasonCode"], undefined);
+  assert.equal(dosageOf(read)["cascade:dosageAsNeededReasonText"], undefined);
+  assert.deepEqual(dosageOf(read)["cascade:dosageAsNeeded"], [`true${XSD_BOOLEAN}`]);
+  assert.equal(read.notes["precondition/criterion"]["ccda:severalAsNeededReasonsNotCarried"], "56018004");
+  assert.equal(read.notes["precondition[2]/criterion"]["ccda:severalAsNeededReasonsNotCarried"], "fever");
+});
+
+test("Precondition: a reason stated twice is one reason", () => {
+  const worded = precondition('<value xsi:type="CD"><originalText>fever</originalText></value>');
+  assert.deepEqual(dosageOf(added(worded.repeat(2)))["cascade:dosageAsNeededReasonText"], ["fever"]);
+});
+
+const instruction = (text, negated = "") => '<entryRelationship typeCode="SUBJ" inversionInd="true">' +
+  `<act classCode="ACT" moodCode="INT"${negated}><templateId root="2.16.840.1.113883.10.20.22.4.20"/>` +
+  `<code code="171044003" codeSystem="${SNOMED}" displayName="Immunization education">` +
+  `<originalText>Education</originalText></code>${text}<statusCode code="completed"/></act></entryRelationship>`;
+
+test("InstructionActivity/text is the patient instruction, and its code an additional instruction", () => {
+  const held = dosageOf(added(instruction("<text>Take with food</text>")));
+  assert.deepEqual(held["cascade:dosagePatientInstructionText"], ["Take with food"]);
+  assert.deepEqual(held["cascade:dosageAdditionalInstructionCode"], ["http://snomed.info/id/171044003"]);
+  assert.equal(held["cascade:dosageAdditionalInstructionText"], undefined);
+});
+
+test("InstructionActivity/code/originalText is the patient instruction where it has no text", () => {
+  assert.deepEqual(dosageOf(added(instruction("")))["cascade:dosagePatientInstructionText"], ["Education"]);
+});
+
+test("InstructionActivity: of two, neither is written and each is reported", () => {
+  const read = added(instruction("<text>One</text>") + instruction("<text>Two</text>"));
+  assert.equal(dosageOf(read)["cascade:dosagePatientInstructionText"], undefined);
+  assert.equal(dosageOf(read)["cascade:dosageAdditionalInstructionCode"], undefined);
+  assert.equal(read.notes["entryRelationship[3]/act"]["ccda:instructionsNotJoined"], "One");
+  assert.equal(read.notes["entryRelationship[4]/act"]["ccda:instructionsNotJoined"], "Two");
+});
+
+test("InstructionActivity/@negationInd true writes no instruction, and is reported", () => {
+  const read = added(instruction("<text>With food</text>", ' negationInd="true"'));
+  assert.equal(dosageOf(read)["cascade:dosagePatientInstructionText"], undefined);
+  assert.equal(dosageOf(read)["cascade:dosageAdditionalInstructionCode"], undefined);
+  assert.equal(read.notes["entryRelationship[3]/act"]["ccda:negatedInstructionNotCarried"], "With food");
+});
+
+test("Indication = 2.16.840.1.113883.10.20.22.4.19: only an observation with this template is a reason", () => {
+  assert.equal(carried(INDICATION_TEMPLATE, "1.2.3", "cascade:reasonCode"), undefined);
+});
+
+test("Indication/value/@code in SNOMED CT is a reasonCode", () => {
+  assert.ok(version["cascade:reasonCode"].includes("http://snomed.info/id/43878008"));
+});
+
+test("Indication/value/translation/@code in ICD-10-CM is a reasonCode", () => {
+  assert.ok(version["cascade:reasonCode"].includes(`${CODES}/icd10cm/J02.0`));
+});
+
+test("Indication/value/@codeSystem: a code in another system is reasonCodeInOtherSystem", () => {
+  const own = carried(REASON_SYSTEM, "2.16.840.1.113883.19.5.99999.8", "cascade:reasonCodeInOtherSystem");
+  assert.deepEqual(own, ["43878008^^urn:oid:2.16.840.1.113883.19.5.99999.8"]);
+});
+
+test("Indication/@negationInd true writes no reason, and is reported", () => {
+  const read = converted(`${INDICATION}/@negationInd`, "true");
+  assert.equal(read.version["cascade:reasonCode"], undefined);
+  assert.equal(read.version["cascade:reasonCodeInOtherSystem"], undefined);
+  assert.equal(read.notes["entryRelationship[2]/observation"]["ccda:negatedIndicationNotCarried"], "43878008");
+});
+
+test("Indication with no value, only the id of a problem stated elsewhere, is reported", () => {
+  const read = converted(`${INDICATION}/value`, undefined);
+  assert.equal(read.version["cascade:reasonCode"], undefined);
+  assert.equal(read.notes["entryRelationship[2]/observation"]["ccda:indicationReferenceNotCarried"], "problem-1");
+});
+
+test("MedicationActivity: two that differ only in dose are two records, each with its own dosage", () => {
+  const entry = source.slice(source.indexOf('<entry typeCode="DRIV">'), source.indexOf("</entry>") + "</entry>".length);
+  const other = entry.replace('extension="med-1"', 'extension="med-2"').replace('<doseQuantity value="2"', '<doseQuantity value="1"');
+  const two = add(source, "//structuredBody/component/section", other);
+  const [first, second] = [at, "//entry[2]/substanceAdministration"].map((place) => convert(two, { at: place }));
+  assert.notEqual(first.record.id, second.record.id);
+  assert.notEqual(first.version["cascade:structuredDosage"][0].split("#")[1],
+    second.version["cascade:structuredDosage"][0].split("#")[1]);
+  assert.deepEqual(amount(second, "cascade:dosageDoseQuantity"), ["1", "{tablet}", undefined]);
 });
 
 test("MedicationInformation/manufacturedMaterial/code/originalText is drugName: the narrative it references", () => {
@@ -348,4 +690,24 @@ test("a medication activity in a Medications section of the template without ent
 test("a medication activity in a section that is not a Medications section is no medication", () => {
   const problems = change(source, SECTION_TEMPLATE, "2.16.840.1.113883.10.20.22.2.5.1");
   assert.throws(() => convert(problems, { at }), /no record/);
+});
+
+// HL7's own example of a CCD, with the US Realm Header's template the audit puts in, at its first medication.
+const example = add(
+  readFileSync(new URL("./audit/C-CDA_R2-1_CCD.xml", import.meta.url), "utf8"),
+  "/ClinicalDocument",
+  '<templateId root="2.16.840.1.113883.10.20.22.1.1"/>',
+);
+
+test("the CCD example's medication: 2 Puff by inhalation, as needed for wheezing, its timing institutional", () => {
+  const read = convert(example, { at: "//component[8]/section/entry/substanceAdministration" });
+  const held = dosageOf(read);
+  assert.deepEqual(amount(read, "cascade:dosageDoseQuantity"), ["2", undefined, "Puff"]);
+  assert.deepEqual(held["cascade:dosageRouteCodeInOtherSystem"], [`C38216^^urn:oid:${NCI}`]);
+  assert.equal(held["cascade:dosageRepeatPeriod"], undefined);
+  assert.equal(read.notes["effectiveTime[2]"]["ccda:timingInstitutionSpecified"], "6 h");
+  assert.deepEqual(held["cascade:dosageAsNeededReasonCode"], ["http://snomed.info/id/56018004"]);
+  assert.equal(held["cascade:dosageAsNeeded"], undefined);
+  assert.equal(held["cascade:dosagePatientInstructionText"], undefined);
+  assert.deepEqual(read.version["cascade:reasonCode"], ["http://snomed.info/id/195967001"]);
 });

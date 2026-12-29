@@ -1,17 +1,28 @@
 medication/@classCode	out: the template fixes it
-medication/administrationUnitCode	7
+medication/administrationUnitCode/@code	none
+medication/administrationUnitCode/@codeSystem	none
 medication/consumable/manufacturedProduct/@classCode	out: the template fixes it
 medication/consumable/manufacturedProduct/id	9
 medication/consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystemName	out: a display or a code system's name repeats what its code names
 medication/consumable/manufacturedProduct/manufacturerOrganization	9
 medication/consumable/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
-medication/doseQuantity	7
-medication/effectiveTime/@institutionSpecified	7
-medication/effectiveTime/@operator	7
 medication/effectiveTime/@xsi:type	out: the schema type of a value, which the value itself shows
-medication/effectiveTime/period	7
-medication/entryRelationship	9
+medication/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
+medication/entryRelationship/observation/@classCode	out: the template fixes it
+medication/entryRelationship/observation/@moodCode	out: the template fixes it
+medication/entryRelationship/observation/code	9
+medication/entryRelationship/observation/effectiveTime	9
+medication/entryRelationship/observation/id	9
+medication/entryRelationship/observation/statusCode	out: the template fixes it
+medication/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
+medication/entryRelationship/observation/value/@displayName	out: a display or a code system's name repeats what its code names
+medication/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
+medication/entryRelationship/supply	7
 medication/participant	9
 medication/performer	6
-medication/precondition	2
-medication/routeCode	7
+medication/precondition/@typeCode	out: the format's own structure, which says nothing of the person's record
+medication/precondition/criterion/code	out: the template fixes it
+medication/precondition/criterion/templateId	out: a template id names the template, which the adapter reads to choose a rule
+medication/precondition/criterion/value/@xsi:type	out: the schema type of a value, which the value itself shows
+medication/routeCode/@codeSystemName	out: a display or a code system's name repeats what its code names
+medication/routeCode/@displayName	out: a display or a code system's name repeats what its code names

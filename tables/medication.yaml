@@ -25,18 +25,49 @@ rows:
   - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:rxNormCode, rule: drug-codes,
       with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem },
       gaps: { ndc-not-normalised: ccda:ndcNotNormalised } }
-  # How it is to be taken, in the source's words: the text of a Medication Free Text Sig.
-  - { path: "entryRelationship/substanceAdministration[templateId/@root=2.16.840.1.113883.10.20.22.4.147]/text[]",
-      predicate: cascade:dosageInstructionText, rule: first-passage, together: true }
-  # The same sig is the text of the medication's one dosage. C-CDA R2.1 Medication Free Text Sig
-  # (2.16.840.1.113883.10.20.22.4.147), its `text`: "free text instructions". A Medication Activity
-  # states one sig, so there is one dosage and no merge of identical dosages to report. The structured dose
-  # (doseQuantity, routeCode, frequency, precondition) is not read here: ccda#140.
+  # What it was given for: the value of an Indication, a problem's code and its translations
+  # (C-CDA on FHIR CF-medications: "/entryRelationship[@typeCode="RSON"]/observation/value" to ".reasonCode").
+  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.19]",
+      predicate: cascade:reasonCode, rule: indication, with: { other: cascade:reasonCodeInOtherSystem },
+      gap: ccda:negatedIndicationNotCarried, gaps: { reference: ccda:indicationReferenceNotCarried } }
+
+  # The medication's one dosage (cascade:structuredDosage): every row below writes on its one node. A Medication
+  # Activity states one, so there is no merge of identical dosages to report. Each member is what C-CDA on FHIR
+  # CF-medications maps to Dosage, as the term's comment in the vocabulary says.
+  # C-CDA R2.1 Medication Free Text Sig (2.16.840.1.113883.10.20.22.4.147), its `text`: "free text instructions".
   - { path: "entryRelationship/substanceAdministration[templateId/@root=2.16.840.1.113883.10.20.22.4.147]/text[]",
       predicate: cascade:dosageText, rule: first-passage, together: true, with: { node: cascade:structuredDosage } }
+  # doseQuantity and, for a bare number, the unit's words from administrationUnitCode.
+  - { rule: medication-dose,
+      gaps: { quantity: ccda:dosageQuantityNotCarried, administration-unit: ccda:administrationUnitNotCarried } }
+  - { path: rateQuantity, rule: medication-rate, gaps: { quantity: ccda:dosageQuantityNotCarried } }
+  - { path: maxDoseQuantity, rule: medication-maximum, gaps: { quantity: ccda:dosageQuantityNotCarried } }
+  - { predicate: cascade:dosageRouteCode, rule: dosage-codes,
+      with: { of: routeCode, other: cascade:dosageRouteCodeInOtherSystem },
+      gaps: { several: ccda:severalDosageRoutesNotCarried } }
+  - { predicate: cascade:dosageSiteCode, rule: dosage-codes,
+      with: { of: approachSiteCode, other: cascade:dosageSiteCodeInOtherSystem, text: cascade:dosageSiteText },
+      gaps: { several: ccda:severalDosageSitesNotCarried } }
+  # A periodic (PIVL_TS) or event (EIVL_TS) effectiveTime, and a first one that is a single moment.
+  - { rule: dose-timing,
+      gaps: { operator: ccda:timingOperatorNotA, institution-specified: ccda:timingInstitutionSpecified,
+              timing: ccda:timingPartNotCarried } }
+  - { rule: as-needed, gaps: { several: ccda:severalAsNeededReasonsNotCarried } }
+  # Instruction Activity (2.16.840.1.113883.10.20.22.4.20).
+  - { rule: instructions,
+      gaps: { several: ccda:instructionsNotJoined, negated-instruction: ccda:negatedInstructionNotCarried } }
+
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
       with: { map: medication-statuses, negated: not-taken, negated-in: EVN } }
   - { predicate: cascade:doNotPerform, rule: do-not-perform, with: { moods: INT } }
-  - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time, with: { of: low value } }
-  - { path: "effectiveTime[]", predicate: cascade:medicationUseEndDate, rule: first-time, with: { of: high } }
+  # An event's times are use. An intended activity's low and high are the plan's: CF-medications maps them to
+  # Dosage.timing.repeat.boundsPeriod start and end.
+  - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time,
+      with: { of: low value, moods: EVN } }
+  - { path: "effectiveTime[]", predicate: cascade:medicationUseEndDate, rule: first-time,
+      with: { of: high, moods: EVN } }
+  - { path: "effectiveTime[]", predicate: cascade:dosageBoundsPeriodStart, rule: first-time,
+      with: { of: low, moods: INT, node: cascade:structuredDosage } }
+  - { path: "effectiveTime[]", predicate: cascade:dosageBoundsPeriodEnd, rule: first-time,
+      with: { of: high, moods: INT, node: cascade:structuredDosage } }
   - { predicate: cascade:prescriptionWrittenDate, rule: prescription-written, gap: ccda:listedMedicationAuthorTime }
