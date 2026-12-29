@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, notCarried } from "./small-tests.mjs";
+import { add, audit, change, convert, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./vital-signs.xml", import.meta.url), "utf8");
 
