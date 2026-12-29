@@ -362,6 +362,16 @@ test("AllergyIntoleranceObservation/playingEntity/code/translation/@code alone n
   assert.ok(named["cascade:allergenCode"].includes(`${SNOMED_IRI}387494007`));
 });
 
+test("AllergyIntoleranceObservation/@negationInd true with an allergen text that only references the narrative names it where the reference reads", () => {
+  const onlyText = change(change(change(negated, ENTITY_NAME, undefined), TRANSLATION, undefined), ENTITY_CODE, undefined);
+  const referenced = (anchor) =>
+    convert(add(change(onlyText, ENTITY_TEXT, undefined), `${ENTITY}/code`, `<originalText><reference value="${anchor}"/></originalText>`), { at }).version;
+  assert.deepEqual(referenced("#reaction1")["cascade:verificationStatus"], ["refuted"]);
+  const nowhere = referenced("#nowhere");
+  assert.equal(nowhere["cascade:verificationStatus"], undefined);
+  assert.deepEqual(nowhere["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
+});
+
 test("AllergyIntoleranceObservation/@negationInd not true, from any hand, is no negation: a plain allergy", () => {
   for (const value of ["false", "1", "TRUE", ""]) {
     const read = convert(change(noAllergen, NEGATION, value), { at }).version;
@@ -983,6 +993,69 @@ test("SeverityObservation: a second one under the allergy, or under a reaction, 
   );
   assert.deepEqual(reactionsOf(inReaction)[0]["cascade:reactionSeverity"], ["moderate"]);
   assert.deepEqual(inReaction.notes[REACTION_ENTRY], { "ccda:onlyFirstCarried": "255604002" });
+});
+
+const NEGATED_DETAIL = "ccda:negatedAllergyDetailNotCarried";
+const REACTION_NOTE = "entryRelationship[4]/observation";
+const REACTION_SEVERITY_OBSERVATION = "entryRelationship[4]/observation/entryRelationship/observation";
+
+test("ReactionObservation/@negationInd true writes no reaction and is reported at the observation: a negative never joins a positive", () => {
+  const denied = convert(change(source, `${REACTION}/observation/@negationInd`, "true"), { at });
+  assert.equal(denied.version["cascade:reaction"], undefined);
+  assert.ok(NEGATED_DETAIL in (denied.notes[REACTION_NOTE] ?? {}), "reported at the reaction's observation");
+  assert.equal(denied.version["cascade:verificationStatus"], undefined);
+});
+
+test("SeverityObservation/@negationInd true under the allergy states no severity and is reported at the observation", () => {
+  const denied = convert(change(source, `${SEVERITY}/observation/@negationInd`, "true"), { at });
+  assert.equal(denied.version["cascade:severityStatedForAllergy"], undefined);
+  assert.equal(denied.version["cascade:severityCodeStatedForAllergy"], undefined);
+  assert.ok(NEGATED_DETAIL in (denied.notes["entryRelationship[3]/observation"] ?? {}), "reported at the severity's observation");
+});
+
+test("SeverityObservation/@negationInd true under a reaction is no severity of the reaction, which is still written", () => {
+  const denied = convert(change(source, `${REACTION}/observation/entryRelationship/observation/@negationInd`, "true"), { at });
+  const [reaction] = reactionsOf(denied);
+  assert.deepEqual(reaction["cascade:reactionManifestationText"], ["Nausea"]);
+  assert.equal(reaction["cascade:reactionSeverity"], undefined);
+  assert.equal(reaction["cascade:reactionSeverityCode"], undefined);
+  assert.ok(NEGATED_DETAIL in (denied.notes[REACTION_SEVERITY_OBSERVATION] ?? {}), "reported at the severity's observation");
+});
+
+test("ReactionObservation/value/@code in SNOMED CT that is no number is reported and written nowhere", () => {
+  const word = reactionCoded("abc", SNOMED);
+  const [reaction] = reactionsOf(word);
+  assert.equal(reaction["cascade:reactionManifestationCode"], undefined);
+  assert.equal(reaction["cascade:reactionManifestationCodeInOtherSystem"], undefined);
+  assert.deepEqual(word.notes[REACTION_VALUE_NOTE], { "ccda:codeNotCarried": SNOMED });
+  assert.equal(JSON.stringify(word.version).includes("snomed.info/id/abc"), false);
+});
+
+test("playingEntity/code/@code in SNOMED CT that is no number is reported and written nowhere", () => {
+  const word = allergenCoded("abc", SNOMED);
+  assert.equal(JSON.stringify(word.version).includes("snomed.info/id/abc"), false);
+  assert.ok(Object.values(word.notes).some((note) => "ccda:codeNotCarried" in note));
+});
+
+test("SeverityObservation/value/@displayName under a reaction that is not the concept map's label is reported, the code carried", () => {
+  const renamed = convert(change(source, `${REACTION}/observation/entryRelationship/observation/value/@displayName`, "Severe"), { at });
+  assert.deepEqual(reactionsOf(renamed)[0]["cascade:reactionSeverity"], ["moderate"]);
+  assert.deepEqual(renamed.notes["entryRelationship[4]/observation/entryRelationship/observation/value/@displayName"], { "ccda:observationValueDisplayNameNotCarried": "Severe" });
+});
+
+test("ReactionObservation/value of a nullFlavor alone writes no reaction and is reported at the nullFlavor", () => {
+  const bare = change(change(noReactionSeverity, `${REACTION}/observation/text`, undefined), `${REACTION}/observation/value/@displayName`, undefined);
+  const flavored = change(change(change(bare, REACTION_VALUE, undefined), REACTION_SYSTEM, undefined), `${REACTION}/observation/value/@nullFlavor`, "UNK");
+  const made = convert(flavored, { at });
+  assert.equal(made.version["cascade:reaction"], undefined);
+  assert.ok("ccda:reactionNothingCarried" in (made.notes["entryRelationship[4]/observation/value/@nullFlavor"] ?? {}));
+});
+
+test("SeverityObservation: a first value with a blank code is not the first, the next real severity is carried", () => {
+  const blank = change(source, SEVERITY_VALUE, "");
+  const second = convert(add(blank, at, nestedObservation("4.8", `<value xsi:type="CD" code="255604002" codeSystem="${SNOMED}"/>`)), { at });
+  assert.deepEqual(second.version["cascade:severityStatedForAllergy"], ["mild"]);
+  assert.equal(second.notes["entryRelationship[5]/observation/value/@code"]?.["ccda:onlyFirstCarried"], undefined);
 });
 
 test(

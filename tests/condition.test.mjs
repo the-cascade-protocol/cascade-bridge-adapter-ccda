@@ -235,7 +235,7 @@ test("ProblemObservation/@negationInd true with value 64572001 or 55607006 is no
 });
 
 test("ProblemObservation/@negationInd true with a value of no code and no text, or none, is refuted and reports that no condition is named", () => {
-  const empty = change(change(change(source, NEGATION, "true"), CODE, undefined), ORIGINAL_TEXT, undefined);
+  const empty = change(change(change(change(source, NEGATION, "true"), CODE, undefined), ORIGINAL_TEXT, undefined), DISPLAY, undefined);
   for (const document of [change(empty, CODE_FLAVOR, "UNK"), change(empty, VALUE, undefined)]) {
     const { version: read, notes: lost } = convert(document, { at });
     assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
@@ -245,8 +245,18 @@ test("ProblemObservation/@negationInd true with a value of no code and no text, 
   assert.equal(convert(change(source, NEGATION, "true"), { at }).notes[""]?.["ccda:negatedProblemNamesNoCondition"], undefined);
 });
 
+test("ProblemObservation/@negationInd true with a blank code and a displayName names the condition by it; a blank displayName names none", () => {
+  const named = change(change(change(change(source, NEGATION, "true"), CODE, ""), ORIGINAL_TEXT, undefined), DISPLAY, "Asthma");
+  const { version: read, notes: lost } = convert(named, { at });
+  assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
+  assert.deepEqual(read["cascade:conditionName"], ["Asthma"]);
+  assert.equal("ccda:negatedProblemNamesNoCondition" in (lost[""] ?? {}), false);
+  const blank = convert(change(named, DISPLAY, "  "), { at });
+  assert.ok("ccda:negatedProblemNamesNoCondition" in blank.notes[""]);
+});
+
 test("ProblemObservation/@negationInd true with a value whose code is blank and that holds no text names no condition", () => {
-  const noText = change(change(source, NEGATION, "true"), ORIGINAL_TEXT, undefined);
+  const noText = change(change(change(source, NEGATION, "true"), ORIGINAL_TEXT, undefined), DISPLAY, undefined);
   for (const blank of ["", "  "]) {
     const { version: read, notes: lost } = convert(change(noText, CODE, blank), { at });
     assert.deepEqual(read["cascade:verificationStatus"], ["refuted"], JSON.stringify(blank));
@@ -255,7 +265,7 @@ test("ProblemObservation/@negationInd true with a value whose code is blank and 
 });
 
 test("ProblemObservation/@negationInd true with an originalText that is only a reference: it names a condition where the reference resolves", () => {
-  const referenced = change(change(source, NEGATION, "true"), CODE, undefined);
+  const referenced = change(change(change(source, NEGATION, "true"), CODE, undefined), DISPLAY, undefined);
   const { version: read, notes: lost } = convert(referenced, { at });
   assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
   assert.equal("ccda:negatedProblemNamesNoCondition" in (lost[""] ?? {}), false);

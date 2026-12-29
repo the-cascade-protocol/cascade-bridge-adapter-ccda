@@ -2,7 +2,7 @@
 //! name, its times and its section's category.
 
 use crate::absent::write_absent;
-use crate::coded::{code_key, key_in, read, system_key, system_read, Read};
+use crate::coded::{code_key, key_in, read, system_key, system_read, Read, SNOMED_CT};
 use crate::entry::{along, descendants, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
@@ -469,7 +469,13 @@ pub(crate) fn sort_among(
         attribute(coding, "@code")?,
     );
     let among = systems.contains(&system_key(system));
+    let no_number = system_key(system) == SNOMED_CT
+        && !code
+            .trim_matches(SPACE)
+            .bytes()
+            .all(|byte| byte.is_ascii_digit());
     Some(match read(ctx.codes, system, code) {
+        _ if no_number => Among::Not("code", system.to_owned()),
         Some(Read::Carried(term, _)) if among => Among::Listed(term),
         Some(Read::Carried(term, false)) if takes_other => Among::Other(term),
         _ if code_key(code).is_empty() => Among::Not("code", system.to_owned()),

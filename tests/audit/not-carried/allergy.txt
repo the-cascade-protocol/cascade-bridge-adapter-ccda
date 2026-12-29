@@ -17,7 +17,6 @@ allergy/entryRelationship/observation/entryRelationship/observation/statusCode	o
 allergy/entryRelationship/observation/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
 allergy/entryRelationship/observation/entryRelationship/observation/text	none
 allergy/entryRelationship/observation/entryRelationship/observation/value/@codeSystemName	out: a display or a code system's name repeats what its code names
-allergy/entryRelationship/observation/entryRelationship/observation/value/@displayName	out: a display or a code system's name repeats what its code names
 allergy/entryRelationship/observation/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
 allergy/entryRelationship/observation/id	out: a reaction is a nested part of the allergy, named by its content
 allergy/entryRelationship/observation/statusCode	out: the template fixes it

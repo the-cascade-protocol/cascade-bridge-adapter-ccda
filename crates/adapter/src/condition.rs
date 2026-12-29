@@ -274,6 +274,7 @@ impl Rule for ProblemRefuted {
         "@negationInd",
         "value/@code",
         "value/@codeSystem",
+        "value/@displayName",
         "value/originalText"
     );
 
@@ -282,6 +283,7 @@ impl Rule for ProblemRefuted {
             out.write(&self.predicate, term::text("refuted"));
             let names_condition = each(problem, "value").any(|(_, value)| {
                 attribute(value, "@code").is_some_and(is_visible)
+                    || attribute(value, "@displayName").is_some_and(is_visible)
                     || each(value, "originalText").any(|(_, text)| {
                         said(text).any(is_visible) || referenced(text, ctx).is_some()
                     })

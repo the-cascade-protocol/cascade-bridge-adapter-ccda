@@ -65,6 +65,17 @@ ccda:noneKnownAllergyDetailNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:negatedAllergyDetailNotCarried a skos:Concept ;
+  skos:prefLabel "A Reaction Observation or a Severity Observation of an allergy is negated by its own entry, and it is not carried: no reaction or severity is written for a record that says there was none, for a negative never joins a positive."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:reactionNothingCarried a skos:Concept ;
+  skos:prefLabel "A Reaction Observation of an allergy states nothing that is carried, only a value with a nullFlavor, so no reaction is written."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 ccda:codeSystemNotMapped a skos:Concept ;
   skos:prefLabel "A code is stated in a code system outside the concept map of code systems, so no IRI names it and it is not carried."@en ;
   skos:inScheme ccda:gaps ;
