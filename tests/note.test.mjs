@@ -107,6 +107,11 @@ test("NoteActivity/text/@representation B64 is decoded into the narrativeText an
   assert.deepEqual(mediaType(plain), ["text/plain"]);
 });
 
+test("an attachment is named by its content: its name is a hash, never a position", () => {
+  const pdf = written("JVBERi0=", PDF, "B64");
+  assert.match(pdf.version["cascade:attachment"][0], /#attachment-[A-Za-z0-9_-]{16}$/);
+});
+
 test("NoteActivity/text/@mediaType other than text/plain is the attachment's, the data not read", () => {
   const pdf = written("JVBERi0=", PDF, "B64");
   assert.equal(pdf.version["cascade:narrativeText"], undefined);

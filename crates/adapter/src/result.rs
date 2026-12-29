@@ -59,8 +59,9 @@ fn is_open(bound: &Value) -> bool {
     attribute(bound, "@inclusive") == Some("false")
 }
 
-/// A number as a node of the version named by its role: the number as written and as a
-/// canonical decimal, its comparator where it has one, and its unit.
+/// A number as a node of the version, under `link`: the number as written and as a canonical
+/// decimal, its comparator where it has one, and its unit. `key` is the node's key in this
+/// record alone, one for each number; the converter names the node by its link and content.
 fn write_number(
     out: &mut Out,
     link: &'static str,
@@ -107,7 +108,7 @@ fn bounds_text<'v>(
 /// another type is reported at the result, holding the type. Each later value is reported at
 /// the result, not carried.
 ///
-/// Each number is a node of the version named by its role, written twice: as the source wrote
+/// Each number is a node of the version, written twice: as the source wrote
 /// it and as a canonical decimal, with its unit, a UCUM code. The one bound of an interval has
 /// a comparator: `>=` a low, `<=` a high, `>` and `<` where the bound is not inclusive.
 ///
@@ -501,7 +502,12 @@ impl Rule for ReferenceRange {
                 }
             }
         }
-        for (low, high) in chosen.map(bounds_of).unwrap_or_default() {
+        for (n, (low, high)) in chosen
+            .map(bounds_of)
+            .unwrap_or_default()
+            .into_iter()
+            .enumerate()
+        {
             let refused = [low, high]
                 .into_iter()
                 .flatten()
@@ -510,10 +516,16 @@ impl Rule for ReferenceRange {
                 continue;
             }
             if let Some(low) = low {
-                write_number(out, REFERENCE_LOW, "reference-low", low, None);
+                write_number(out, REFERENCE_LOW, &format!("reference-low-{n}"), low, None);
             }
             if let Some(high) = high {
-                write_number(out, REFERENCE_HIGH, "reference-high", high, None);
+                write_number(
+                    out,
+                    REFERENCE_HIGH,
+                    &format!("reference-high-{n}"),
+                    high,
+                    None,
+                );
             }
         }
     }

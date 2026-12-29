@@ -284,11 +284,11 @@ impl Rule for NoteText {
             return;
         }
         let content_type = media_type.or(file.is_none().then_some("text/plain"));
-        let node = || Subject::Node("attachment-1".to_owned());
+        let node = || Subject::Node("attachment".to_owned());
         out.write_on(
             Subject::Version,
             ATTACHMENT,
-            Object::Node("attachment-1".to_owned()),
+            Object::Node("attachment".to_owned()),
         );
         if let Some(content_type) = content_type {
             out.write_on(node(), CONTENT_TYPE, term::text(content_type));

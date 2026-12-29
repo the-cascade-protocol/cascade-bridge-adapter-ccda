@@ -387,6 +387,13 @@ test("ResultObservation/referenceRange/observationRange/value/high/@value is the
   assert.deepEqual([high["cascade:writtenValue"], high["cascade:ucumUnit"]], [["5.1"], ["mmol/L"]]);
 });
 
+test("ResultObservation/referenceRange/observationRange/value stated twice is two referenceRangeLow nodes, each its own", () => {
+  const second = '<value xsi:type="IVL_PQ"><low value="7" unit="mmol/L"/><high value="9" unit="mmol/L"/></value>';
+  const both = convert(add(source, RANGE, second), { at });
+  const lows = both.version["cascade:referenceRangeLow"].map((iri) => both.node(iri)["cascade:writtenValue"]);
+  assert.deepEqual(lows.sort(), [["3.5"], ["7"]]);
+});
+
 test("ResultObservation/referenceRange/observationRange/value/low/@unit is the referenceRangeLow's ucumUnit", () => {
   const unitless = nodeOf(converted(`${RANGE_LOW}/@unit`, undefined), "cascade:referenceRangeLow");
   assert.equal(unitless["cascade:ucumUnit"], undefined);
