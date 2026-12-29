@@ -658,11 +658,9 @@ test("ResultObservation/referenceRange/observationRange that states nothing carr
   assert.equal(convert(flavored, { at }).version["cascade:referenceRange"], undefined);
 });
 
-test("ResultObservation/referenceRange/observationRange/code and /precondition are listed by name as not carried", () => {
-  const withBoth = add(add(source, RANGE, '<code nullFlavor="NA"/>'), RANGE, '<sdtc:precondition1 typeCode="PRCN"><criterion><code code="X"/></criterion></sdtc:precondition1>');
-  const left = notCarried(withBoth);
+test("ResultObservation/referenceRange/observationRange/code is listed by name as not carried", () => {
+  const left = notCarried(add(source, RANGE, '<code nullFlavor="NA"/>'));
   assert.equal(left["result/referenceRange/observationRange/code"]?.count, 1);
-  assert.equal(left["result/referenceRange/observationRange/sdtc:precondition1"]?.count, 1);
 });
 
 // What the adapter does besides:

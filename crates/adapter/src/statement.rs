@@ -4,10 +4,10 @@
 use crate::absent::write_absent;
 use crate::coded::{code_key, key_in, read, system_key, system_read, Read, SNOMED_CT};
 use crate::dosage::{self, DOSAGE};
-use crate::entry::{along, descendants, said, Statements};
+use crate::entry::{along, descendants, each, is_concern, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::time::read_time;
+use crate::time::{read_time, write_earliest};
 use crate::{codes_of, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
@@ -19,7 +19,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "patient" => Patient::make,
         "how-named" => HowNamed::make,
         "beside-records" => BesideRecords::make,
-        "constant" => Constant::make,
         "references-reading-nothing" => ReferencesReadingNothing::make,
         "codes" => Codes::make,
         "coded-name" => CodedName::make,
@@ -31,6 +30,9 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "workflow-status" => WorkflowStatus::make,
         "planned" => TrueInMood::planned,
         "do-not-perform" => TrueInMood::do_not_perform,
+        "stated-absent" => TrueInMood::stated_absent,
+        "planned-end" => PlannedEnd::make,
+        "recorded-date" => RecordedDate::make,
         "first-said" => FirstSaid::make,
         "members" => Members::make,
         "first-code-in" => FirstCodeIn::make,
@@ -137,27 +139,6 @@ impl Rule for BesideRecords {
                 beside.holding.as_deref().map(term::text),
             );
         }
-    }
-}
-
-/// **constant.** The row's `value`, whatever the record states.
-struct Constant {
-    predicate: String,
-    value: String,
-}
-
-impl Constant {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(Constant {
-            value: row.text("value")?,
-            predicate: row.predicate()?,
-        }))
-    }
-}
-
-impl Rule for Constant {
-    fn apply<'t>(&'t self, _: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        out.write(&self.predicate, term::text(self.value.as_str()));
     }
 }
 
@@ -647,7 +628,8 @@ impl Rule for FirstPassage {
 /// time is absent. A nullFlavor there, or at a place the row's `also` lists, that is no such
 /// code is reported at the statement.
 ///
-/// Where the row lists `moods`, it writes only for a statement in one of them. Where it names a
+/// Where the row lists `moods`, it writes only for a statement in one of them; where it lists
+/// `not-moods`, for none in one of those. Where it names a
 /// link as `node`, the time is a member of the medication's one dosage node, which the link
 /// points at, and a nullFlavor gives no reason: the vocabulary names no dosage property as
 /// absent, so the nullFlavor is left for the list of what is not carried.
@@ -662,6 +644,7 @@ pub(crate) struct FirstTime {
     also: Vec<String>,
     differing_from: Option<String>,
     moods: Option<String>,
+    not_moods: Option<String>,
     node: Option<String>,
     /// What the rule reads of a time: the value and the nullFlavor at each place of `of`, and
     /// the nullFlavor at each of `also`.
@@ -677,13 +660,15 @@ impl FirstTime {
             .unwrap_or_default();
         let differing_from = row.optional("differing-from");
         let moods = row.optional("moods");
+        let not_moods = row.optional("not-moods");
         let node = row.optional_iri("node");
         let mut rule = FirstTime::new(row.predicate()?, of, also, differing_from)?;
         // A row for some moods says what it read where it applies, not for every statement.
-        if moods.is_some() {
+        if moods.is_some() || not_moods.is_some() {
             rule.reads = Vec::new();
         }
         rule.moods = moods;
+        rule.not_moods = not_moods;
         rule.node = node;
         Ok(Box::new(rule))
     }
@@ -725,6 +710,7 @@ impl FirstTime {
             also,
             differing_from,
             moods: None,
+            not_moods: None,
             node: None,
             reads,
             predicate,
@@ -746,8 +732,10 @@ impl Rule for FirstTime {
     }
 
     fn apply<'t>(&'t self, times: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        if let Some(moods) = &self.moods {
-            if !in_moods(moods, attribute(ctx.record.resource, "@moodCode")) {
+        if self.moods.is_some() || self.not_moods.is_some() {
+            let mood = attribute(ctx.record.resource, "@moodCode");
+            let among = |listed: &Option<String>| listed.as_deref().map(|one| in_moods(one, mood));
+            if among(&self.moods) == Some(false) || among(&self.not_moods) == Some(true) {
                 return;
             }
             out.carried("/@moodCode");
@@ -1001,16 +989,19 @@ const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
 ///
 /// **do-not-perform.** The same where the statement's `negationInd` is `true` too: the source
 /// asks that the act not be done. Any other `negationInd`, `false` among them, writes nothing.
+///
+/// **stated-absent.** The same, in any mood, where the statement's `negationInd` is `true`: the
+/// source says what the statement names is absent.
 struct TrueInMood {
     predicate: String,
-    moods: String,
+    moods: Option<String>,
     negated: bool,
 }
 
 impl TrueInMood {
     fn made(row: &mut Params, negated: bool) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(TrueInMood {
-            moods: row.text("moods")?,
+            moods: Some(row.text("moods")?),
             predicate: row.predicate()?,
             negated,
         }))
@@ -1023,28 +1014,168 @@ impl TrueInMood {
     fn do_not_perform(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         TrueInMood::made(row, true)
     }
+
+    fn stated_absent(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(TrueInMood {
+            predicate: row.predicate()?,
+            moods: None,
+            negated: true,
+        }))
+    }
 }
 
 impl Rule for TrueInMood {
     fn reads(&self) -> cascade_convert::Reads<'_> {
-        cascade_convert::Reads::Members(if self.negated {
-            &["@moodCode", "@negationInd"]
-        } else {
-            &["@moodCode"]
+        cascade_convert::Reads::Members(match (&self.moods, self.negated) {
+            (None, _) => &["@negationInd"],
+            (Some(_), true) => &["@moodCode", "@negationInd"],
+            (Some(_), false) => &["@moodCode"],
         })
     }
 
     fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let negation = !self.negated || attribute(statement, "@negationInd") == Some("true");
-        if negation && in_moods(&self.moods, attribute(statement, "@moodCode")) {
-            out.write(&self.predicate, term::typed("true", XSD_BOOLEAN));
+        let mood = attribute(statement, "@moodCode");
+        if negation
+            && self
+                .moods
+                .as_deref()
+                .is_none_or(|moods| in_moods(moods, mood))
+        {
+            write_true(&self.predicate, out);
         }
     }
 }
 
-/// **members.** The record of each statement at the row's `of` that is a record. Where the row
-/// names a gap, each one that is no record is reported at its place, holding its first template,
-/// else its `nullFlavor`.
+/// `true`, as an `xsd:boolean`.
+pub(crate) fn write_true<'t>(predicate: &'t str, out: &mut Out<'_, 't>) {
+    out.write(predicate, term::typed("true", XSD_BOOLEAN));
+}
+
+/// **planned-end.** Each high that an `effectiveTime` of a statement in one of the row's
+/// `moods` states is reported at its value: a plan's end is no time the pod holds.
+struct PlannedEnd {
+    moods: String,
+    gap: String,
+}
+
+impl PlannedEnd {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PlannedEnd {
+            moods: row.text("moods")?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for PlannedEnd {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        if !in_moods(&self.moods, attribute(statement, "@moodCode")) {
+            return;
+        }
+        for (step, high) in along(statement, &["effectiveTime", "high"]) {
+            if let Some(written) = attribute(high, "@value") {
+                let at = format!("{step}/@value");
+                out.carried(&at);
+                out.refuse(&self.gap, &at, Some(term::text(written)));
+            }
+        }
+    }
+}
+
+/// The templates of the concern acts of an allergy and of a problem.
+const CONCERN_ACTS: [&str; 2] = [
+    "2.16.840.1.113883.10.20.22.4.30",
+    "2.16.840.1.113883.10.20.22.4.3",
+];
+
+/// **recorded-date.** When the source first recorded a statement: the earliest time that an
+/// author of it states, as `earliest-time` takes one. A statement with no author of its own, in a
+/// concern act, takes the earliest of the act's authors: C-CDA on FHIR's CF-allergies and
+/// CF-problems, "it is recommended that those data be mapped".
+///
+/// Where the row lists `moods`, it writes only for a statement in one of them.
+struct RecordedDate {
+    predicate: String,
+    moods: Option<String>,
+}
+
+impl RecordedDate {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(RecordedDate {
+            moods: row.optional("moods"),
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for RecordedDate {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let mood = attribute(statement, "@moodCode");
+        if self
+            .moods
+            .as_deref()
+            .is_some_and(|moods| !in_moods(moods, mood))
+        {
+            return;
+        }
+        if !items(member(statement, "author")).is_empty() {
+            let times = along(statement, &["author", "time"]);
+            for (step, _) in &times {
+                out.carried(&format!("{step}/@value"));
+                out.carried(&format!("{step}/@nullFlavor"));
+            }
+            write_earliest(&self.predicate, &times, false, ctx, out);
+            return;
+        }
+        let act_step = ctx
+            .index
+            .kept::<Statements>()
+            .and_then(|statements| statements.around.get(&ctx.record.step))
+            .and_then(|around| around.act.as_deref());
+        let Some(act_step) = act_step else {
+            return;
+        };
+        let Some(act) = ctx
+            .record
+            .envelope
+            .pointer(act_step)
+            .filter(|act| is_concern(act, &CONCERN_ACTS))
+        else {
+            return;
+        };
+        let times: Vec<(String, &Value)> = along(act, &["author", "time"])
+            .into_iter()
+            .map(|(step, time)| (format!("{act_step}{step}"), time))
+            .collect();
+        write_earliest(&self.predicate, &times, true, ctx, out);
+    }
+}
+
+/// The clinical statements an organizer's `component` may hold, one of them.
+const COMPONENT_STATEMENTS: [&str; 9] = [
+    "act",
+    "encounter",
+    "observation",
+    "observationMedia",
+    "organizer",
+    "procedure",
+    "regionOfInterest",
+    "substanceAdministration",
+    "supply",
+];
+
+/// **members.** The record of the statement that each `component` of the row's path holds, where
+/// it is a record. Where the row names a gap, each one that is no record is reported at its
+/// place, holding its first template, else its `nullFlavor`.
 struct Members {
     predicate: String,
     gap: Option<String>,
@@ -1060,11 +1191,29 @@ impl Members {
 }
 
 impl Rule for Members {
+    reads!(
+        "act",
+        "encounter",
+        "observation",
+        "observationMedia",
+        "organizer",
+        "procedure",
+        "regionOfInterest",
+        "substanceAdministration",
+        "supply"
+    );
+
     fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let Some(statements) = ctx.index.kept::<Statements>() else {
             return;
         };
-        for (step, held) in listed(list, at) {
+        let held = listed(list, at).into_iter().flat_map(|(step, component)| {
+            COMPONENT_STATEMENTS
+                .into_iter()
+                .flat_map(move |name| each(component, name))
+                .map(move |(within, held)| (format!("{step}{within}"), held))
+        });
+        for (step, held) in held {
             let record = statements
                 .records
                 .get(&format!("{}{step}", ctx.record.step));

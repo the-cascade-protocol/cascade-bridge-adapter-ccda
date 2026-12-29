@@ -21,4 +21,9 @@ rows:
   - { predicate: cascade:noteOrDocumentDate, rule: note-date }
   - { predicate: cascade:narrativeText, rule: note-text, gap: ccda:noteDataNotRead }
   - { predicate: cascade:noteOrDocumentMasterIdentifier, rule: note-master-identifier }
-  - { predicate: cascade:workflowStatus, rule: constant, with: { value: current } }
+  # A Note Activity's effectiveTime is the clinically relevant time of what it tells of; its statusCode says how far
+  # the note is finished: "The most common statusCode is completed indicating the note is signed and finalized."
+  - { path: "effectiveTime[]", predicate: cascade:documentServicePeriodStart, rule: first-time, with: { of: value low } }
+  - { path: "effectiveTime[]", predicate: cascade:documentServicePeriodEnd, rule: first-time, with: { of: high } }
+  - { predicate: cascade:noteOrDocumentContentStatus, rule: workflow-status, gap: ccda:noteStatusNotMapped,
+      with: { map: note-statuses } }

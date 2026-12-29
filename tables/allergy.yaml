@@ -1,5 +1,5 @@
 # An allergy or intolerance: an Allergy Intolerance Observation, in an act. One its entry negates
-# (negationInd true) is a record too: refuted where it names an allergen, else none known.
+# (negationInd true) is a record too: stated absent where it names an allergen, else none known.
 kind: AllergyIntolerance
 from:
   - { type: allergy, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.7 }
@@ -18,24 +18,26 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  # One that names an allergen is refuted. One that names none says none is known, by the code of
-  # C-CDA on FHIR's CF-NoKnownAllergies for its type, and is not also refuted. Where the map holds
-  # no code for its type, or it has none, it says so by 716186003, and the type lost is reported.
-  - { predicate: cascade:verificationStatus, rule: negated-allergy,
+  # One that names an allergen is stated absent. One that names none, or that states a concept which
+  # says none is known, says none is known, by that concept or by the code of C-CDA on FHIR's
+  # CF-NoKnownAllergies for its type, and is not also stated absent. Where the map holds no code for
+  # its type, or it has none, it says so by 716186003, and the type lost is reported.
+  - { predicate: cascade:statedAbsent, rule: negated-allergy,
       with: { none-known: cascade:noneKnownCode, map: no-known-allergies, generic: "716186003", system: 2.16.840.1.113883.6.96 },
       gaps: { not-mapped: ccda:noKnownAllergyNotMapped } }
-  - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: coded-name, together: true,
-      with: { name: name } }
+  - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: allergen-name, together: true,
+      gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried }, with: { name: name } }
   # The code systems an allergen or a reaction is carried in: RxNorm, SNOMED CT, LOINC, ICD-10-CM,
   # ICD-9-CM, CPT, CVX (under either OID) and UNII. An NDC names a packaged product, not a substance.
   # A code in a system that has no IRI form for its codes is the allergen's code in another system.
-  - { path: "participant/participantRole/playingEntity/code[]", predicate: cascade:allergenCode, rule: codes-among,
+  - { path: "participant/participantRole/playingEntity/code[]", predicate: cascade:allergenCode, rule: allergen-codes,
+      gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried },
       with: { other: cascade:allergenCodeInOtherSystem, systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 2.16.840.1.113883.4.9" } }
   - { path: "value[]", predicate: cascade:allergyType, rule: first-mapped,
       with: { map: allergy-intolerance-types, system: 2.16.840.1.113883.6.96 } }
   - { path: "value[]", predicate: cascade:allergyCategory, rule: first-mapped,
       with: { map: allergy-intolerance-categories, system: 2.16.840.1.113883.6.96 } }
-  - { path: "value[]", rule: codes-not-mapped, gap: ccda:allergyTypeNotMapped,
+  - { path: "value[]", rule: allergy-types-not-mapped, gap: ccda:allergyTypeNotMapped,
       with: { maps: allergy-intolerance-types allergy-intolerance-categories, system: 2.16.840.1.113883.6.96 } }
   - { predicate: cascade:clinicalStatus, rule: allergy-status,
       gaps: { status: ccda:allergyStatusNotMapped, act-status: ccda:actStatusNotCarried,
@@ -57,3 +59,5 @@ rows:
               nothing-carried: ccda:reactionNothingCarried },
       with: { systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 2.16.840.1.113883.4.9" } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low, also: high } }
+  # CF-allergies: the earliest author/time is the recorded date.
+  - { predicate: cascade:recordedDate, rule: recorded-date }

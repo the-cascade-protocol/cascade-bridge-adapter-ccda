@@ -60,17 +60,22 @@ rows:
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
       with: { map: medication-statuses, negated: not-taken, negated-in: EVN } }
   - { predicate: cascade:doNotPerform, rule: do-not-perform, with: { moods: INT } }
-  # An event's times are use. An intended activity's low and high are the plan's: CF-medications maps them to
+  # An event's times are use: its low and high the course's, its value one moment of use, no start of a course. An
+  # intended activity's low and high are the plan's: CF-medications maps them to
   # Dosage.timing.repeat.boundsPeriod start and end.
   - { path: "effectiveTime[]", predicate: cascade:medicationUseStartDate, rule: first-time,
-      with: { of: low value, moods: EVN } }
+      with: { of: low, moods: EVN } }
+  - { path: "effectiveTime[]", predicate: cascade:medicationUseTime, rule: first-time,
+      with: { of: value, moods: EVN } }
   - { path: "effectiveTime[]", predicate: cascade:medicationUseEndDate, rule: first-time,
       with: { of: high, moods: EVN } }
   - { path: "effectiveTime[]", predicate: cascade:dosageBoundsPeriodStart, rule: first-time,
       with: { of: low, moods: INT, node: cascade:structuredDosage } }
   - { path: "effectiveTime[]", predicate: cascade:dosageBoundsPeriodEnd, rule: first-time,
       with: { of: high, moods: INT, node: cascade:structuredDosage } }
-  - { predicate: cascade:prescriptionWrittenDate, rule: prescription-written, gap: ccda:listedMedicationAuthorTime }
+  - { predicate: cascade:prescriptionWrittenDate, rule: prescription-written }
+  # A listed medication's earliest author/time is when the source recorded it, as for a problem.
+  - { predicate: cascade:recordedDate, rule: recorded-date, with: { moods: EVN } }
 
   # Medication Supply Order (2.16.840.1.113883.10.20.22.4.17), the dispense request. C-CDA R2.1 of its repeatNumber:
   # "In "INT" (intent) mood, the repeatNumber defines the number of allowed supplies"; CF-medications: "the

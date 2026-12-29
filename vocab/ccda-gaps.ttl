@@ -60,7 +60,7 @@ ccda:severityNotMapped a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 ccda:noneKnownAllergyDetailNotCarried a skos:Concept ;
-  skos:prefLabel "An allergy that says none is known also states a reaction or a severity, and neither is carried: a version that says none is known has no reaction and states no severity."@en ;
+  skos:prefLabel "An allergy that says none is known also states an allergen's name or code, a reaction or a severity, and none of it is carried: a version that says none is known has no allergen and no reaction, and states no severity."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -91,6 +91,11 @@ ccda:problemStatusNotMapped a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
 
+ccda:noteStatusNotMapped a skos:Concept ;
+  skos:prefLabel "A Note Activity states a status outside the concept map of note statuses, so no content status is carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped .
+
 ccda:immunizationStatusNotMapped a skos:Concept ;
   skos:prefLabel "An immunization states a status outside the concept map of immunization statuses, and it is not carried."@en ;
   skos:inScheme ccda:gaps ;
@@ -107,7 +112,7 @@ ccda:noKnownProblemsNameNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 ccda:negatedProblemNamesNoCondition a skos:Concept ;
-  skos:prefLabel "A problem its entry negates states no value with a code or a text, and does not say none is known: it is carried as refuted, with no condition named."@en ;
+  skos:prefLabel "A problem its entry negates states no value with a code or a text, and does not say none is known: it is carried as stated absent, with no condition named."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -115,6 +120,12 @@ ccda:plannedActStateNotCarried a skos:Concept ;
   skos:prefLabel "A vaccination or a procedure in a mood of a plan states a status, or its entry negates it, and neither is carried: where a plan stands is no status of an act done, and no term says a plan not to give or do it."@en ;
   skos:inScheme ccda:gaps ;
   skos:note "An act in a mood of a plan whose entry negates it is an intent not to give or do it. The vocabulary has no term for that; cascade-vocabulary#828 (https://github.com/the-cascade-protocol/cascade-vocabulary/issues/828) asks for one. Until then it is written planned, and the negation is reported here."@en ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:plannedEndNotCarried a skos:Concept ;
+  skos:prefLabel "A vaccination or a procedure in a mood of a plan states a high of its effectiveTime, the end of the time it is planned for, and it is not carried: the planned time is one time."@en ;
+  skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
@@ -206,6 +217,12 @@ ccda:referenceRangeTypeNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:referenceRangeCriterionNotCarried a skos:Concept ;
+  skos:prefLabel "A reference range of a result is conditional, by sdtc:precondition1, on a criterion that cannot be carried (criteria joined by OR or XOR, a yes or a no, or one that names no code, text or age), so the range is not carried: written without it the range would read as applying to everyone."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:referenceRangeBoundNoNumber a skos:Concept ;
   skos:prefLabel "A bound of a reference range states a unit and no number, so it is not carried, and neither is the other bound of its range, nor a text made of the bounds: half a range would say it is one-sided."@en ;
   skos:inScheme ccda:gaps ;
@@ -218,7 +235,7 @@ ccda:referenceRangeValueNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-ccda:doseNumberRefused a skos:Concept ;
+ccda:vaccineDoseQuantityRefused a skos:Concept ;
   skos:prefLabel "The value of a vaccination's doseQuantity is not in REAL's decimal form, or lies beyond twenty digits of the point, so it is not carried as a typed number: the vaccination states no dose quantity."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
@@ -254,11 +271,6 @@ ccda:duplicateOrganizationNotCarried a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-ccda:listedMedicationAuthorTime a skos:Concept ;
-  skos:prefLabel "The time the author of a listed medication, one of what the person takes, states is when the entry was recorded, not when a prescription was written, and no Cascade predicate carries it."@en ;
-  skos:inScheme ccda:gaps ;
-  skos:broader bridge:carriedWithLoss .
-
 ccda:noteDataNotRead a skos:Concept ;
   skos:prefLabel "A note's text, a Note Activity's or an unstructured document's body, is base64 data that is not plain text, a PDF, RTF or HTML among them, or that cannot be decoded, or a file the document only references, so no narrative text is carried for it; its media type, and a referenced file's address, are carried as its attachment's, and its bytes stay in the kept document or at that address."@en ;
   skos:inScheme ccda:gaps ;
@@ -266,13 +278,13 @@ ccda:noteDataNotRead a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:vitalSignsMemberNotVitalSign a skos:Concept ;
-  skos:prefLabel "A Vital Signs Organizer holds a component that is no Vital Sign Observation read as a record: it states another template or a nullFlavor, or its entry negates it, which no term of the vocabulary holds, so the panel names no member for it and nothing of it is carried."@en ;
+  skos:prefLabel "A Vital Signs Organizer holds a component that is no Vital Sign Observation read as a record: it states another template or a nullFlavor, so the panel names no member for it and nothing of it is carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-ccda:negatedObservationNotCarried a skos:Concept ;
-  skos:prefLabel "An observation of a Vital Sign, a result, a Smoking Status or a Tobacco Use states that it is negated (negationInd true), and the vocabulary has no term for a negated observation, so nothing of it is carried; writing it would state the measurement it denies (https://github.com/the-cascade-protocol/cascade-vocabulary/issues/852)."@en ;
+ccda:resultsMemberNotResult a skos:Concept ;
+  skos:prefLabel "A Result Organizer holds a component that is no Result Observation read as a record: it states another template or a nullFlavor, so the report names no member for it and nothing of it is carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

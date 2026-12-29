@@ -1,6 +1,7 @@
 //! The clinical statements of a document's sections that are records, and what tells one with
 //! no id from the others.
 
+use crate::coded::system_key;
 use crate::naming::attribute;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -100,6 +101,18 @@ pub(crate) fn has_template(element: &Value, root: &str) -> bool {
         .any(|template| attribute(template, "@root") == Some(root))
 }
 
+const ACT_CODE: &str = "2.16.840.1.113883.5.6";
+
+/// Whether an act is a concern act: one stating one of `templates`, or the code CONC of ActCode.
+pub(crate) fn is_concern(act: &Value, templates: &[&str]) -> bool {
+    templates.iter().any(|template| has_template(act, template))
+        || items(member(act, "code")).iter().any(|code| {
+            attribute(code, "@code") == Some("CONC")
+                && attribute(code, "@codeSystem")
+                    .is_some_and(|system| system_key(system) == ACT_CODE)
+        })
+}
+
 /// Each child of a name, with its step from its parent.
 pub(crate) fn each<'d>(
     parent: &'d Value,
@@ -130,7 +143,7 @@ pub(crate) fn along<'d, N: AsRef<str>>(element: &'d Value, path: &[N]) -> Vec<(S
 }
 
 /// What a table's `from` may say beside the template in its `when`, under `with`.
-const CONDITIONS: [&str; 5] = ["holder", "section", "not", "mood", "unnegated"];
+const CONDITIONS: [&str; 4] = ["holder", "section", "not", "mood"];
 
 /// Why a table's `from` or `key` cannot be read, where it cannot.
 pub(crate) fn refused(table: &Table) -> Option<String> {
@@ -155,16 +168,8 @@ pub(crate) fn refused(table: &Table) -> Option<String> {
 /// statement states. Under `with`: `holder` is a template the element directly in the entry
 /// states, where the statement is under it; `section` lists the templates one of which the
 /// section states; `not` is a template the statement does not state; `mood` lists the moods it
-/// is in; `unnegated` says it is none the source negates (its `negationInd` is not `true`). A statement the
-/// source negates is a record like any other, unless its table says `unnegated`: its rules read the negation.
-/// Each such negated statement, outside the holder a table names (its holder reports what it refuses),
-/// is called in `negated` by its step, once, wherever it stands: no term holds a negated observation, so
-/// it is reported at its place.
-pub(crate) fn found<'d>(
-    document: &'d Value,
-    tables: &[Table],
-    negated: &mut Vec<String>,
-) -> Vec<Statement<'d>> {
+/// is in. A statement the source negates is a record like any other: its rules read the negation.
+pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<'d>> {
     let mut found: Vec<Statement> = Vec::new();
     let sections = ["component", "structuredBody", "component", "section"];
     for (section_step, section) in along(document, &sections) {
@@ -194,16 +199,7 @@ pub(crate) fn found<'d>(
                             && said("not").is_none_or(|root| !has_template(element, root))
                             && said("mood")
                                 .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")));
-                        let refused = said("unnegated").is_some()
-                            && attribute(element, "@negationInd") == Some("true");
-                        if matched && refused && said("holder").is_none() {
-                            let at = format!("{entry_step}{holder_step}{step}");
-                            if !negated.contains(&at) {
-                                negated.push(at);
-                            }
-                        }
-                        let told = matched && !refused;
-                        if !told {
+                        if !matched {
                             continue;
                         }
                         let first_of_entry =

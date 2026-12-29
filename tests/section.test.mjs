@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, audit, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const noteSource = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
@@ -209,10 +209,12 @@ test("POCD_MT000040.Section/title of a section that makes a note is the note's, 
 
 // What the adapter does besides:
 
-test("two sections of one code and one kept text are one note, the second's version not kept", () => {
+test("two sections of one code and one kept text are one note, the other's version not kept", () => {
   const first = change(change(source, `${SECTION}/id`, undefined), "//text[@ID='text1']", "Lead-in.");
   const same = add(first, "//structuredBody", SAME_WORDS);
-  assert.match(note(same).notes[SECOND_PLACE]["bridge:versionNotKept"], /^ni:/);
+  // Which of the two is kept is by the versions' names, so the other may be either.
+  const dropped = audit(same).findings.filter(({ gap }) => gap === "bridge:versionNotKept");
+  assert.equal(dropped.length, 1);
 });
 
 test("a section with an empty text makes no note", () => {

@@ -1,10 +1,12 @@
 //! The rules of a problem alone: its clinical status, and what its negation says.
 
-use crate::coded::{code_key, key_in, read, system_key, Read, SNOMED_CT};
-use crate::entry::{each, said, status_values, Statements, PROBLEM_STATUS};
+use crate::coded::{code_key, key_in, read, system_key, Read, LOINC, SNOMED_CT};
+use crate::entry::{along, each, said, status_values, Statements, PROBLEM_STATUS};
 use crate::labels_of;
 use crate::naming::attribute;
 use crate::narrative::{is_visible, referenced};
+use crate::statement::write_true;
+use crate::time::write_earliest;
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -14,7 +16,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "problem-status" => ProblemStatus::make,
         "problem-codes" => ProblemCodes::make,
-        "problem-refuted" => ProblemRefuted::make,
+        "problem-stated-absent" => ProblemStatedAbsent::make,
+        "asserted-date" => AssertedDate::make,
         "problem-name" => ProblemName::make,
         _ => return None,
     })
@@ -250,26 +253,27 @@ impl Rule for ProblemName {
     }
 }
 
-/// **problem-refuted.** `refuted`, the row's predicate's value, for a problem its entry negates
-/// that does not say none is known: it is a condition ruled out. One names a condition by a value
-/// whose code is not blank, or whose `originalText` holds a text a reader sees or a reference
-/// that reads a passage of the narrative. One whose values name none, or that has none, rules
-/// out no condition that is named: the row's `no-condition` gap reports it at the problem. Any
-/// other `negationInd` writes nothing.
-struct ProblemRefuted {
+/// **problem-stated-absent.** `true`, the row's predicate's value, for a problem its entry
+/// negates that does not say none is known: the source says the person does not have the
+/// condition. It is no `refuted`, which says the condition was ruled out by evidence, and a
+/// negation states none. One names a condition by a value whose code is not blank, or whose
+/// `originalText` holds a text a reader sees or a reference that reads a passage of the
+/// narrative. One whose values name none, or that has none, names no condition as absent: the
+/// row's `no-condition` gap reports it at the problem. Any other `negationInd` writes nothing.
+struct ProblemStatedAbsent {
     predicate: String,
 }
 
-impl ProblemRefuted {
+impl ProblemStatedAbsent {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         row.reports(&["no-condition"])?;
-        Ok(Box::new(ProblemRefuted {
+        Ok(Box::new(ProblemStatedAbsent {
             predicate: row.predicate()?,
         }))
     }
 }
 
-impl Rule for ProblemRefuted {
+impl Rule for ProblemStatedAbsent {
     reads!(
         "@negationInd",
         "value/@code",
@@ -280,7 +284,7 @@ impl Rule for ProblemRefuted {
 
     fn apply<'t>(&'t self, problem: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         if attribute(problem, "@negationInd") == Some("true") && !says_none_known(problem) {
-            out.write(&self.predicate, term::text("refuted"));
+            write_true(&self.predicate, out);
             let names_condition = each(problem, "value").any(|(_, value)| {
                 attribute(value, "@code").is_some_and(is_visible)
                     || attribute(value, "@displayName").is_some_and(is_visible)
@@ -292,5 +296,59 @@ impl Rule for ProblemRefuted {
                 out.refuse(out.gap("no-condition"), "", None);
             }
         }
+    }
+}
+
+/// LOINC's code of the Date of Diagnosis act.
+const DATE_OF_DIAGNOSIS: &str = "77975-1";
+
+/// **asserted-date.** When a condition was first said to be the person's: the earliest
+/// `effectiveTime` of the Date of Diagnosis acts the problem holds, each its `value` or else its
+/// `low`, as `write_earliest` takes one (C-CDA on FHIR's CF-problems, to the extension
+/// `condition-assertedDate`).
+struct AssertedDate {
+    predicate: String,
+}
+
+impl AssertedDate {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(AssertedDate {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for AssertedDate {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, problem: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let mut times: Vec<(String, &Value)> = Vec::new();
+        for (step, act) in along(problem, &["entryRelationship", "act"]) {
+            let dates = items(member(act, "code"))
+                .iter()
+                .any(|code| key_in(code, LOINC).as_deref() == Some(DATE_OF_DIAGNOSIS));
+            if !dates {
+                continue;
+            }
+            for (within, time) in each(act, "effectiveTime") {
+                let time_step = format!("{step}{within}");
+                let lows = along(time, &["low"]);
+                if attribute(time, "@value").is_some() || lows.is_empty() {
+                    times.push((time_step, time));
+                } else {
+                    let held = lows
+                        .into_iter()
+                        .map(|(below, low)| (format!("{time_step}{below}"), low));
+                    times.extend(held);
+                }
+            }
+        }
+        for (step, _) in &times {
+            out.carried(&format!("{step}/@value"));
+            out.carried(&format!("{step}/@nullFlavor"));
+        }
+        write_earliest(&self.predicate, &times, false, ctx, out);
     }
 }

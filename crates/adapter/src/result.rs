@@ -2,7 +2,7 @@
 //! range.
 
 use crate::absent::write_absent;
-use crate::coded::{code_key, is_coded, read, system_key, type_of, Read, LOINC, SNOMED_CT};
+use crate::coded::{code_key, is_coded, key_in, read, system_key, type_of, Read, LOINC, SNOMED_CT};
 use crate::entry::{each, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
@@ -45,6 +45,33 @@ const RANGE_TYPE_TEXT: &str = cascade!("referenceRangeTypeText");
 const RANGE_KEY: &str = "reference-range";
 const REFERENCE_LOW: &str = cascade!("referenceRangeLow");
 const REFERENCE_HIGH: &str = cascade!("referenceRangeHigh");
+const APPLIES_TO_CODE: &str = cascade!("referenceRangeAppliesToCode");
+const APPLIES_TO_CODE_OTHER: &str = cascade!("referenceRangeAppliesToCodeInOtherSystem");
+const APPLIES_TO_TEXT: &str = cascade!("referenceRangeAppliesToText");
+const AGE_LOW: &str = cascade!("referenceRangeAgeLow");
+const AGE_HIGH: &str = cascade!("referenceRangeAgeHigh");
+/// The codes of a criterion that asks an age: LOINC's Age, Age calculated, Age - Reported and Age
+/// estimated, and SNOMED CT's Age and Current chronological age.
+const AGE: [(&str, &str); 6] = [
+    (LOINC, "30525-0"),
+    (LOINC, "29553-5"),
+    (LOINC, "21612-7"),
+    (LOINC, "21611-9"),
+    (SNOMED_CT, "397669002"),
+    (SNOMED_CT, "424144002"),
+];
+/// The answers yes and no, of SNOMED CT, LOINC and HL7's table 0136: each answers its criterion's
+/// question and names no one.
+const YES_NO: [(&str, &str); 6] = [
+    (SNOMED_CT, "373066001"),
+    (SNOMED_CT, "373067005"),
+    (LOINC, "LA33-6"),
+    (LOINC, "LA32-8"),
+    ("2.16.840.1.113883.12.136", "y"),
+    ("2.16.840.1.113883.12.136", "n"),
+];
+/// The UCUM units of time an age is stated in.
+const AGE_UNITS: [&str; 7] = ["a", "mo", "wk", "d", "h", "min", "s"];
 /// The code systems a coded value's code is carried in: SNOMED CT and LOINC.
 const ANSWER_SYSTEMS: [&str; 2] = [SNOMED_CT, LOINC];
 const NUMBER_TYPES: [&str; 3] = ["PQ", "INT", "REAL"];
@@ -474,6 +501,137 @@ fn bounds_of(range: &Value) -> (Stated<'_>, Stated<'_>) {
         })
 }
 
+/// Who a range's `sdtc:precondition1` elements say it applies to.
+#[derive(Default)]
+struct Population<'v> {
+    codes: Vec<(term::Term, bool)>,
+    texts: Vec<String>,
+    age_low: Stated<'v>,
+    age_high: Stated<'v>,
+}
+
+/// Whether a coding is one of those listed, each a code system's OID and a code's key.
+fn is_among(coding: &Value, listed: &[(&str, &str)]) -> bool {
+    listed.iter().any(|(system, code)| {
+        key_in(coding, system).is_some_and(|key| key.eq_ignore_ascii_case(code))
+    })
+}
+
+/// The bounds an age criterion's `value` states, where the age terms hold them: at least one of
+/// a low and a high, each inclusive, a decimal and in a UCUM unit of time.
+fn ages(value: &Value) -> Option<(Stated<'_>, Stated<'_>)> {
+    let bounds = [stated(value, "low"), stated(value, "high")];
+    let held = bounds.iter().flatten().all(|(bound, written)| {
+        !is_open(bound)
+            && read_decimal(written).is_some()
+            && attribute(bound, "@unit").is_some_and(|unit| AGE_UNITS.contains(&unit))
+    });
+    let every_end_read = ["low", "high"]
+        .into_iter()
+        .zip(&bounds)
+        .all(|(name, bound)| items(member(value, name)).is_empty() || bound.is_some());
+    (held && every_end_read && bounds.iter().any(Option::is_some)).then_some((bounds[0], bounds[1]))
+}
+
+/// What the preconditions of a range say of who it applies to; or, where they cannot all be
+/// carried, what of the first that cannot is reported.
+///
+/// FHIR's `appliesTo` is an AND, so preconditions joined by any other conjunction cannot. Each
+/// criterion is carried as its age, where its code asks one and the age terms hold its `value`;
+/// else as the codes of its `value` and of its translations; and as its `text`, beside those codes
+/// or alone. One whose `value` is a yes or a no, or that gives none of these, cannot.
+fn population<'v>(range: &'v Value, ctx: &Ctx) -> Result<Population<'v>, Option<String>> {
+    let mut population = Population::default();
+    for precondition in items(member(range, "sdtc:precondition1")) {
+        let joined = items(member(precondition, "sdtc:conjunctionCode"))
+            .iter()
+            .find_map(|conjunction| attribute(conjunction, "@code"));
+        if let Some(other) = joined.filter(|joined| *joined != "AND") {
+            return Err(Some(other.to_owned()));
+        }
+        let Some(criterion) = items(member(precondition, "sdtc:criterion1")).first() else {
+            return Err(None);
+        };
+        let asked = items(member(criterion, "code")).first();
+        let held = asked
+            .and_then(|code| attribute(code, "@code"))
+            .map(str::to_owned);
+        let value = items(member(criterion, "value")).first();
+        let codings: Vec<&Value> = value
+            .iter()
+            .flat_map(|value| std::iter::once(*value).chain(items(member(value, "translation"))))
+            .collect();
+        if let Some(answer) = codings.iter().find(|coding| is_among(coding, &YES_NO)) {
+            return Err(attribute(answer, "@code").map(str::to_owned));
+        }
+        if value.is_some_and(|value| type_of(value) == "BL") {
+            return Err(held);
+        }
+        let age = value
+            .filter(|_| asked.is_some_and(|code| is_among(code, &AGE)))
+            .and_then(ages);
+        let text = items(member(criterion, "text")).iter().find_map(|text| {
+            referenced(text, ctx)
+                .map(on_one_line)
+                .or_else(|| said(text).next().map(str::to_owned))
+                .filter(|line| !line.is_empty())
+        });
+        if let Some((low, high)) = age {
+            let twice = (low.is_some() && population.age_low.is_some())
+                || (high.is_some() && population.age_high.is_some());
+            if twice {
+                return Err(held);
+            }
+            population.age_low = population.age_low.or(low);
+            population.age_high = population.age_high.or(high);
+            continue;
+        }
+        let mut coded = false;
+        for coding in codings {
+            let (Some(system), Some(code)) =
+                (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
+            else {
+                continue;
+            };
+            if let Some(Read::Carried(term, iri)) = read(ctx.codes, system, code) {
+                population.codes.push((term, iri));
+                coded = true;
+            }
+        }
+        if !coded && text.is_none() {
+            return Err(held);
+        }
+        population.texts.extend(text);
+    }
+    Ok(population)
+}
+
+impl Population<'_> {
+    /// Writes it on a range's node, whose key is `key`.
+    fn write(self, key: &str, out: &mut Out<'_, '_>) {
+        let on = Subject::Node(key.to_owned());
+        for (term, iri) in self.codes {
+            let predicate = if iri {
+                APPLIES_TO_CODE
+            } else {
+                APPLIES_TO_CODE_OTHER
+            };
+            out.write_on(on.clone(), predicate, term);
+        }
+        for text in self.texts {
+            out.write_on(on.clone(), APPLIES_TO_TEXT, term::text(text));
+        }
+        for (link, role, age) in [
+            (AGE_LOW, "age-low", self.age_low),
+            (AGE_HIGH, "age-high", self.age_high),
+        ] {
+            if let Some(age) = age {
+                write_number(out, on.clone(), link, &format!("{key}-{role}"), age, None);
+            }
+        }
+    }
+}
+
 /// **reference-range.** Each reference range of a result, an `observationRange`, is a node of
 /// the version, whatever its type: HL7's C-CDA on FHIR mapping reads only the one interpreted `N`
 /// ("If C-CDA includes multiple reference ranges, only map the one with interpretationCode = N",
@@ -500,7 +658,11 @@ fn bounds_of(range: &Value) -> (Stated<'_>, Stated<'_>) {
 /// translation's, is carried (a `nullFlavor`, no code or a blank one, a code of a system the row
 /// does not list) and has no text for it is no node and is reported once at the range: written
 /// with no type it would read as the normal range, which the source did not state. A range that
-/// states none of these makes no node. C-CDA states no population and no age for a range.
+/// states none of these makes no node.
+///
+/// Who it applies to is what its `sdtc:precondition1` elements state, as `population` reads them,
+/// on a node that states something. A range whose preconditions cannot all be carried is no node
+/// and is reported once at the range: written without them it would say it applies to everyone.
 ///
 /// A range's `value` that is not an interval (an `ST`, a coded value, a quantity, an interval of
 /// a centre and a width) is the range's text where the range has no text of its own and the value
@@ -535,6 +697,7 @@ impl ReferenceRange {
             "code",
             "code-system",
             "value",
+            "criterion",
         ])?;
         Ok(Box::new(ReferenceRange {
             systems: row
@@ -592,6 +755,7 @@ impl Rule for ReferenceRange {
     reads!(
         "text",
         "value",
+        "sdtc:precondition1",
         "interpretationCode/@code",
         "interpretationCode/@codeSystem",
         "interpretationCode/@nullFlavor",
@@ -616,6 +780,13 @@ impl Rule for ReferenceRange {
                 return;
             }
         }
+        let population = match population(range, ctx) {
+            Ok(population) => population,
+            Err(held) => {
+                out.refuse(out.gap("criterion"), pointer, held.map(term::text));
+                return;
+            }
+        };
         let key = format!("{RANGE_KEY}{}{pointer}", ctx.record.step);
         let on = Subject::Node(key.clone());
         let mut wrote = false;
@@ -692,6 +863,7 @@ impl Rule for ReferenceRange {
         }
         wrote |= self.write_type(range, &on, ctx, out);
         if wrote {
+            population.write(&key, out);
             out.write_on(Subject::Version, REFERENCE_RANGE, Object::Node(key));
         }
     }

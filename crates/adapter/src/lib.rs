@@ -78,7 +78,7 @@ const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through, by its name. A map's file is
 /// `vocab/ccda-<name>.ttl`, and its scheme the name in camel case, in the adapter's namespace.
-const MAPS: [&str; 17] = [
+const MAPS: [&str; 18] = [
     GENDERS,
     condition::PROBLEM_STATUSES,
     condition::CONCERN_STATUSES,
@@ -96,6 +96,7 @@ const MAPS: [&str; 17] = [
     "result-statuses",
     "report-statuses",
     "immunization-statuses",
+    "note-statuses",
 ];
 
 /// The file of a concept map.
@@ -575,7 +576,7 @@ impl Adapter for Ccda {
                 &format!("{SELECTOR}/{name}{first}"),
             );
         }
-        for beside in said.beside.iter().filter(|beside| beside.gap != "negated") {
+        for beside in &said.beside {
             let names: String = beside
                 .at
                 .split('/')
@@ -615,8 +616,7 @@ impl Adapter for Ccda {
             return (records, index);
         };
         let anchors = narrative::Anchors::of(root);
-        let mut negated = Vec::new();
-        let mut statements = entry::found(root, &self.tables, &mut negated);
+        let mut statements = entry::found(root, &self.tables);
         let beside_statements =
             section::read(root, &statements, &self.tables, &self.codes, &anchors);
         statements.extend(beside_statements.notes);
@@ -643,15 +643,7 @@ impl Adapter for Ccda {
             patients: patients.len(),
             in_scope: custodian.is_some() && patient_scope.is_some(),
             kept,
-            beside: beside_statements
-                .beside
-                .into_iter()
-                .chain(negated.into_iter().map(|at| section::Beside {
-                    gap: "negated",
-                    at,
-                    holding: None,
-                }))
-                .collect(),
+            beside: beside_statements.beside,
             ..entry::Statements::default()
         };
         for (at, one) in stated.iter().enumerate() {

@@ -2,11 +2,11 @@
 //! and severity, and its reactions.
 
 use crate::absent::write_node_absent;
-use crate::coded::{code_key, key_in, read, system_key, Read, SNOMED_CT};
-use crate::entry::{along, each, has_template, said, status_values, Statements};
+use crate::coded::{code_key, key_in, read, Read, SNOMED_CT};
+use crate::entry::{along, each, has_template, is_concern, said, status_values, Statements};
 use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, own_text, referenced};
-use crate::statement::{sort_among, Among, FirstTime, Timed};
+use crate::statement::{sort_among, write_true, Among, FirstTime, Timed};
 use crate::time::write_node_padded_time;
 use crate::{codes_of, labels_of, SPACE};
 use cascade_convert::rules::{items, member};
@@ -21,11 +21,13 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "reaction" => Reactions::make,
         "allergy-status" => AllergyStatus::make,
         "negated-allergy" => NegatedAllergy::make,
+        "allergen-name" => AllergenName::make,
+        "allergen-codes" => AllergenCodes::make,
+        "allergy-types-not-mapped" => TypesNotMapped::make,
         _ => return None,
     })
 }
 
-const ACT_CODE: &str = "2.16.840.1.113883.5.6";
 const ALLERGY_CONCERN: &str = "2.16.840.1.113883.10.20.22.4.30";
 const ALLERGY_STATUS: &str = "2.16.840.1.113883.10.20.22.4.28";
 const ALLERGY_STATUSES: &str = "allergy-statuses";
@@ -233,12 +235,6 @@ fn state_severity<'t>(
         }
     }
     wrote
-}
-
-/// Whether an allergy says none is known: its entry negates it and it names no allergen. What it
-/// says of a reaction or a severity is no fact of a version that says so.
-fn says_none_known(allergy: &Value, ctx: &Ctx) -> bool {
-    attribute(allergy, "@negationInd") == Some("true") && !names_allergen(allergy, ctx)
 }
 
 /// **severity-stated.** The severity an allergy states itself: a Severity Observation directly
@@ -524,14 +520,7 @@ impl Rule for AllergyStatus {
             .and_then(|statements| statements.around.get(&ctx.record.step))
             .and_then(|around| around.act.as_deref());
         let act = act_step.and_then(|step| ctx.record.envelope.pointer(step));
-        let is_concern = act.is_some_and(|act| {
-            has_template(act, ALLERGY_CONCERN)
-                || items(member(act, "code")).iter().any(|code| {
-                    attribute(code, "@code") == Some("CONC")
-                        && attribute(code, "@codeSystem")
-                            .is_some_and(|system| system_key(system) == ACT_CODE)
-                })
-        });
+        let is_concern = act.is_some_and(|act| is_concern(act, &[ALLERGY_CONCERN]));
         let statuses = items(act.and_then(|act| member(act, "statusCode")));
         for (at, status) in statuses.iter().enumerate() {
             let Some(code) = attribute(status, "@code") else {
@@ -577,17 +566,75 @@ fn names_allergen(allergy: &Value, ctx: &Ctx) -> bool {
     })
 }
 
+/// The SNOMED CT codes whose concept is itself that none is known: no known allergy
+/// (716186003), no known drug, food or environmental allergy (409137002, 429625007, 428607008)
+/// and no known Hevea brasiliensis latex allergy (1003774007).
+const NONE_KNOWN: [&str; 5] = [
+    "716186003",
+    "409137002",
+    "429625007",
+    "428607008",
+    "1003774007",
+];
+
+/// The key of a coding's code where it is one of those that say none is known.
+fn none_known_code(coding: &Value) -> Option<String> {
+    key_in(coding, SNOMED_CT).filter(|key| NONE_KNOWN.contains(&key.as_str()))
+}
+
+/// The codes an allergen's code states, each and each translation.
+fn allergen_codings(allergy: &Value) -> Vec<&Value> {
+    let entities = ["participant", "participantRole", "playingEntity", "code"];
+    along(allergy, &entities)
+        .into_iter()
+        .flat_map(|(_, code)| std::iter::once(code).chain(items(member(code, "translation"))))
+        .collect()
+}
+
+/// The concepts a negated allergy states that say none is known themselves, as CF-allergies has a
+/// source write them: those of its allergen; else, where it names no allergen, of its value. A
+/// list holds each once.
+fn none_known_concepts(allergy: &Value, ctx: &Ctx) -> Vec<String> {
+    let of = |codings: Vec<&Value>| {
+        let mut found: Vec<String> = codings.into_iter().filter_map(none_known_code).collect();
+        found.sort();
+        found.dedup();
+        found
+    };
+    let stated = of(allergen_codings(allergy));
+    if !stated.is_empty() || names_allergen(allergy, ctx) {
+        return stated;
+    }
+    of(each(allergy, "value").map(|(_, value)| value).collect())
+}
+
+/// Whether an allergy says none is known: it is negated, and it names no allergen or states a
+/// concept that says none is known.
+fn says_none_known(allergy: &Value, ctx: &Ctx) -> bool {
+    attribute(allergy, "@negationInd") == Some("true")
+        && (!names_allergen(allergy, ctx) || !none_known_concepts(allergy, ctx).is_empty())
+}
+
+/// A SNOMED CT code as its IRI.
+fn snomed(code: &str, system: &str, ctx: &Ctx) -> Option<term::Term> {
+    match read(ctx.codes, system, code) {
+        Some(Read::Carried(term, true)) => Some(term),
+        _ => None,
+    }
+}
+
 /// **negated-allergy.** What an Allergy - Intolerance Observation with a `negationInd` of
 /// `true` says: the allergy was not observed.
 ///
-/// One that names an allergen is the allergy refuted: the row's predicate is `refuted`. One
-/// that names none says none is known, of the kind its value gives: the row's `none-known`
-/// predicate is the code that the row's `map`, C-CDA on FHIR's CF-NoKnownAllergies, gives the
-/// value's code in the row's `system`, and it is not also refuted. A value the map does not
-/// hold, or none, leaves no code of its kind to say it by: the allergy says none is known by the
-/// row's `generic` code of `system`, and is not refuted either. What that loses, the
-/// type, is reported: each code of its value at the code, holding it, else the allergy. Any other
-/// `negationInd` writes nothing.
+/// One that states a concept which says none is known says it by that code, the row's
+/// `none-known` predicate. One that names an allergen is that allergy stated absent: the row's
+/// predicate is `true`. One that names none says none is known, of the kind its value gives: the
+/// code that the row's `map`, C-CDA on FHIR's CF-NoKnownAllergies, gives the value's code in the
+/// row's `system`. A value the map does not hold, or none, leaves no code of its kind to say it
+/// by: the allergy says none is known by the row's `generic` code of `system`. What that loses,
+/// the type, is reported: each code of its value at the code, holding it, else the allergy. One
+/// that says none is known is not also stated absent: the code says it. Any other `negationInd`
+/// writes nothing.
 struct NegatedAllergy {
     predicate: String,
     none_known: String,
@@ -626,17 +673,22 @@ impl Rule for NegatedAllergy {
         if attribute(allergy, "@negationInd") != Some("true") {
             return;
         }
+        let concepts = none_known_concepts(allergy, ctx);
+        if !concepts.is_empty() {
+            for concept in concepts {
+                if let Some(none) = snomed(&concept, &self.system, ctx) {
+                    out.write(&self.none_known, none);
+                }
+            }
+            return;
+        }
         if names_allergen(allergy, ctx) {
-            out.write(&self.predicate, term::text("refuted"));
+            write_true(&self.predicate, out);
             return;
         }
         let none = each(allergy, "value").find_map(|(_, value)| {
             let key = key_in(value, &self.system)?;
-            let code = ctx.codes.mapped(&self.map, &key)?;
-            match read(ctx.codes, &self.system, code) {
-                Some(Read::Carried(term, true)) => Some(term),
-                _ => None,
-            }
+            snomed(ctx.codes.mapped(&self.map, &key)?, &self.system, ctx)
         });
         if let Some(none) = none {
             out.write(&self.none_known, none);
@@ -656,8 +708,136 @@ impl Rule for NegatedAllergy {
         if !stated {
             out.refuse(out.gap("not-mapped"), "", None);
         }
-        if let Some(Read::Carried(generic, true)) = read(ctx.codes, &self.system, &self.generic) {
+        if let Some(generic) = snomed(&self.generic, &self.system, ctx) {
             out.write(&self.none_known, generic);
+        }
+    }
+}
+
+/// **allergen-name.** What an allergen is called, as the rule `coded-name` reads it, but for an
+/// allergy that says none is known.
+///
+/// That one has no allergen: each name of its playing entities, a `name`, and the `displayName`
+/// and the `originalText` of a code, is reported at the name, holding it, under the row's
+/// `none-known` gap.
+struct AllergenName {
+    name: Box<dyn Rule>,
+}
+
+impl AllergenName {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["none-known"])?;
+        let name = crate::statement::named("coded-name")
+            .ok_or("allergen-name: no rule `coded-name`")?(row)?;
+        Ok(Box::new(AllergenName { name }))
+    }
+}
+
+impl Rule for AllergenName {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        self.name.reads()
+    }
+
+    fn apply<'t>(&'t self, entities: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let allergy = ctx.record.resource;
+        if !says_none_known(allergy, ctx) {
+            return self.name.apply(entities, at, ctx, out);
+        }
+        let path = ["participant", "participantRole", "playingEntity"];
+        for (step, entity) in along(allergy, &path) {
+            for (name_step, name) in each(entity, "name") {
+                if let Some(held) = said(name).next() {
+                    let at = format!("{step}{name_step}");
+                    out.refuse(out.gap("none-known"), &at, Some(term::text(held)));
+                }
+            }
+            for (code_step, code) in each(entity, "code") {
+                if let Some(display) = attribute(code, "@displayName") {
+                    let at = format!("{step}{code_step}/@displayName");
+                    out.refuse(out.gap("none-known"), &at, Some(term::text(display)));
+                }
+                for (text_step, text) in each(code, "originalText") {
+                    let held = referenced(text, ctx)
+                        .map(on_one_line)
+                        .or_else(|| said(text).next().map(str::to_owned));
+                    if let Some(held) = held {
+                        let at = format!("{step}{code_step}{text_step}");
+                        out.refuse(out.gap("none-known"), &at, Some(term::text(held)));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// **allergen-codes.** The codes of an allergen, as the rule `codes-among` reads them, but for an
+/// allergy that says none is known.
+///
+/// That one has no allergen: each of its codes and translations but those that say none is known
+/// is reported at the allergy, holding its code, else its system, under the row's `none-known`
+/// gap.
+struct AllergenCodes {
+    codes: Box<dyn Rule>,
+}
+
+impl AllergenCodes {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["none-known"])?;
+        let codes = crate::statement::named("codes-among")
+            .ok_or("allergen-codes: no rule `codes-among`")?(row)?;
+        Ok(Box::new(AllergenCodes { codes }))
+    }
+}
+
+impl Rule for AllergenCodes {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        self.codes.reads()
+    }
+
+    fn apply<'t>(&'t self, coded: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let allergy = ctx.record.resource;
+        if !says_none_known(allergy, ctx) {
+            return self.codes.apply(coded, at, ctx, out);
+        }
+        for coding in allergen_codings(allergy) {
+            if none_known_code(coding).is_some() {
+                continue;
+            }
+            let held = attribute(coding, "@code").or_else(|| attribute(coding, "@codeSystem"));
+            if let Some(held) = held {
+                out.refuse(out.gap("none-known"), "", Some(term::text(held)));
+            }
+        }
+    }
+}
+
+/// **allergy-types-not-mapped.** As the rule `codes-not-mapped` reports them, but for a value
+/// that says none is known itself, which `negated-allergy` carries.
+struct TypesNotMapped {
+    codes: Box<dyn Rule>,
+}
+
+impl TypesNotMapped {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let codes =
+            crate::statement::named("codes-not-mapped")
+                .ok_or("allergy-types-not-mapped: no rule `codes-not-mapped`")?(row)?;
+        Ok(Box::new(TypesNotMapped { codes }))
+    }
+}
+
+impl Rule for TypesNotMapped {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        self.codes.reads()
+    }
+
+    fn apply<'t>(&'t self, values: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let carried = says_none_known(ctx.record.resource, ctx)
+            && items(Some(values))
+                .iter()
+                .any(|value| none_known_code(value).is_some());
+        if !carried {
+            self.codes.apply(values, at, ctx, out);
         }
     }
 }

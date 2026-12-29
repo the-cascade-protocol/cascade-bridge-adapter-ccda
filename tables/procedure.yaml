@@ -1,12 +1,11 @@
 # A procedure: a Procedure Activity Procedure, or a Planned Procedure, directly in an entry. One in
-# a mood of a plan or a request is planned, not done. The moods are those of the value set the
-# Planned Procedure template binds for its mood, 2.16.840.1.113883.11.20.9.23: HL7 v3 ActMood's
-# plan and request moods, as C-CDA R2.1 lists them (the set itself not yet checked against HL7).
+# a mood of a plan or a request is planned, not done: HL7 v3 ActMood's intent (INT), its plan and request
+# moods (ARQ, PRMS, PRP, RQO) and its appointment (APT). Its time is the planned time, and no time it was done.
 kind: Procedure
 from:
   - { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.14 }
   - { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.41,
-      with: { not: 2.16.840.1.113883.10.20.22.4.14, mood: INT RQO PRP ARQ PRMS } }
+      with: { not: 2.16.840.1.113883.10.20.22.4.14, mood: INT RQO PRP ARQ PRMS APT } }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
 key:
   - code=code/@code
@@ -23,12 +22,17 @@ rows:
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:procedureName, rule: coded-name }
   - { path: "code[]", predicate: cascade:procedureCode, rule: codes, with: { other: cascade:procedureCodeInOtherSystem } }
-  - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS } }
+  - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
-      with: { map: procedure-statuses, negated: not-done, planned-in: INT RQO PRP ARQ PRMS },
+      with: { map: procedure-statuses, negated: not-done, planned-in: INT RQO PRP ARQ PRMS APT },
       gaps: { planned: ccda:plannedActStateNotCarried } }
-  - { path: "effectiveTime[]", predicate: cascade:procedureDate, rule: first-time, with: { of: value low } }
+  - { path: "effectiveTime[]", predicate: cascade:plannedTime, rule: first-time,
+      with: { of: value low, moods: INT RQO PRP ARQ PRMS APT } }
+  - { rule: planned-end, gap: ccda:plannedEndNotCarried, with: { moods: INT RQO PRP ARQ PRMS APT } }
+  - { path: "effectiveTime[]", predicate: cascade:procedureDate, rule: first-time,
+      with: { of: value low, not-moods: INT RQO PRP ARQ PRMS APT } }
   # C-CDA on FHIR (CF-procedures) maps effectiveTime/low and /high to performedPeriod.start and .end, "when
   # effectiveTime@value is not populated"; a high that repeats the low states one moment, and is no end
   # (CF-results: "If low and high are identical, use effectiveDateTime").
-  - { path: "effectiveTime[]", predicate: cascade:procedureEndDate, rule: first-time, with: { of: high, differing-from: low } }
+  - { path: "effectiveTime[]", predicate: cascade:procedureEndDate, rule: first-time,
+      with: { of: high, differing-from: low, not-moods: INT RQO PRP ARQ PRMS APT } }
