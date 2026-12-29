@@ -161,6 +161,13 @@ test("IVL_TS/low/@value is the time where the effectiveTime has no value", () =>
   assert.deepEqual(convert(low, { at }).version["cascade:resultClinicallyRelevantTime"], ["2025-01-01^^xsd:date"]);
 });
 
+test("IVL_TS/high/@value is the resultClinicallyRelevantEndTime, unless it is the low's", () => {
+  const span = (high) => convert(add(noTime, TIME, `<low value="20250701"/><high value="${high}"/>`), { at }).version;
+  assert.deepEqual(span("20250702")["cascade:resultClinicallyRelevantEndTime"], ["2025-07-02^^xsd:date"]);
+  assert.deepEqual(span("20250702")["cascade:resultClinicallyRelevantTime"], ["2025-07-01^^xsd:date"]);
+  assert.equal(span("20250701")["cascade:resultClinicallyRelevantEndTime"], undefined);
+});
+
 test("ResultObservation/value/@xsi:type PQ is a QuantityResultValue", () => {
   assert.deepEqual(version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
 });

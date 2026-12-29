@@ -606,10 +606,14 @@ impl Rule for FirstPassage {
 /// gives a time, a `nullFlavor` at one of those places that is a NullFlavor code is why the
 /// time is absent. A nullFlavor there, or at a place the row's `also` lists, that is no such
 /// code is reported at the statement.
+///
+/// Where the row names a place as `differing-from`, a value there that is the written value of
+/// that place is no time of this row: a high that repeats the low is no end.
 struct FirstTime {
     predicate: String,
     of: Vec<String>,
     also: Vec<String>,
+    differing_from: Option<String>,
     /// What the rule reads of a time: the value and the nullFlavor at each place of `of`, and
     /// the nullFlavor at each of `also`.
     reads: Vec<&'static str>,
@@ -622,7 +626,16 @@ impl FirstTime {
             .optional("also")
             .map(|also| also.split(' ').map(str::to_owned).collect())
             .unwrap_or_default();
+        let differing_from = row.optional("differing-from");
         let mut reads = Vec::new();
+        if let Some(place) = &differing_from {
+            reads.push(match place.as_str() {
+                "value" => "@value",
+                "low" => "low/@value",
+                "high" => "high/@value",
+                other => return Err(format!("first-time reads value, low or high, not {other}")),
+            });
+        }
         for place in &of {
             reads.extend(match place.as_str() {
                 "value" => ["@value", "@nullFlavor"],
@@ -642,6 +655,7 @@ impl FirstTime {
         Ok(Box::new(FirstTime {
             of,
             also,
+            differing_from,
             reads,
             predicate: row.predicate()?,
         }))
@@ -668,10 +682,17 @@ impl Rule for FirstTime {
                 })
                 .collect()
         };
+        let repeated: Vec<&str> = self
+            .differing_from
+            .iter()
+            .flat_map(|place| at(place))
+            .filter_map(|(_, element)| attribute(element, "@value"))
+            .collect();
         let mut read = false;
         for place in &self.of {
             for (step, element) in at(place) {
-                let Some(written) = attribute(element, "@value") else {
+                let Some(written) = attribute(element, "@value").filter(|w| !repeated.contains(w))
+                else {
                     continue;
                 };
                 let at = format!("{step}/@value");

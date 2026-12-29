@@ -147,8 +147,8 @@ ccda:documentType a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-ccda:documentTime a skos:Concept ;
-  skos:prefLabel "A document states when it was made, and no note carries it: it is the date of each note a section or an unstructured document makes, so a document none of whose sections makes a note, or whose time is no date, carries it nowhere."@en ;
+ccda:documentTimePadded a skos:Concept ;
+  skos:prefLabel "A time of a document's header, when it was made or the period of care it summarizes, is written short of the second, so it is carried padded to the second, and the document has no node to say it was padded."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 

@@ -24,10 +24,11 @@ gaps:
   section-title: ccda:sectionTitleNotCarried
   document-id: ccda:documentId
   document-type: ccda:documentType
-  document-time: ccda:documentTime
+  time-padded: ccda:documentTimePadded
 
 rows:
   - { rule: source-record-id, predicate: cascade:sourceRecordId, on: record }
   - { rule: how-named,
       gaps: { id-repeated: ccda:entryIdRepeated, scope: ccda:namingScopeNotStated, patient: ccda:patientOfStatementNotStated } }
   - { rule: beside-records }
+  - { rule: document-times }

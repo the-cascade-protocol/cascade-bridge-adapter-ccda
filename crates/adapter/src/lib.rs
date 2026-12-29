@@ -23,6 +23,7 @@ mod allergy;
 mod coded;
 mod condition;
 mod entry;
+mod header;
 mod medication;
 mod naming;
 mod narrative;
@@ -143,10 +144,10 @@ const SCHEMA_FILES: &str = "schema/";
 const SCHEMA: &str = "schema/infrastructure/cda/CDA_SDTC.xsd";
 /// Where the document element stands: every record's selector.
 const SELECTOR: &str = "/ClinicalDocument/0";
-/// The children of the document element the adapter reads: what tells a C-CDA, the patients, the
-/// organizations, the body, and the id, type and time that a note carries or `beside-records`
-/// reports.
-const READ_OF_HEADER: [&str; 8] = [
+/// The children of the document element the adapter reads whole: what tells a C-CDA, the
+/// patients, the organizations, the body, and the id and type that a note carries or
+/// `beside-records` reports. The header's times are read in part, as `header::READ_IN_PART` says.
+const READ_OF_HEADER: [&str; 7] = [
     "templateId",
     "recordTarget",
     "custodian",
@@ -154,7 +155,6 @@ const READ_OF_HEADER: [&str; 8] = [
     "component",
     "id",
     "code",
-    "effectiveTime",
 ];
 
 /// A patient or a statement of a document: what it is named by.
@@ -268,6 +268,45 @@ fn around_records(
     }
 }
 
+/// Calls `found` with what an element of the header states that none of `reads` is: each
+/// attribute, and each child, that is not read and holds nothing that is. `reads` are paths of
+/// names from the element, `at` the path of the element itself, `called` its name from the
+/// document element.
+fn unread(
+    element: &Value,
+    step: &str,
+    called: &str,
+    at: &str,
+    reads: &[&str],
+    found: &mut dyn FnMut(&str, &str),
+) {
+    for (name, held) in element.as_object().into_iter().flatten() {
+        let path = if at.is_empty() {
+            name.clone()
+        } else {
+            format!("{at}/{name}")
+        };
+        if reads.contains(&path.as_str()) {
+            continue;
+        }
+        let called = format!("{called}/{name}");
+        let Some(children) = held.as_array() else {
+            found(&called, &format!("{SELECTOR}{step}/{name}"));
+            continue;
+        };
+        let below = format!("{path}/");
+        let holds_read = reads.iter().any(|read| read.starts_with(&below));
+        for (at_child, child) in children.iter().enumerate() {
+            let child_step = format!("{step}/{name}/{at_child}");
+            if holds_read {
+                unread(child, &child_step, &called, &path, reads, found);
+            } else {
+                found(&called, &format!("{SELECTOR}{child_step}"));
+            }
+        }
+    }
+}
+
 pub struct Ccda {
     tables: Vec<Table>,
     codes: CodeSystems,
@@ -292,6 +331,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| medication::named(name))
         .or_else(|| result::named(name))
         .or_else(|| note::named(name))
+        .or_else(|| header::named(name))
         .or_else(|| cascade_convert::rules::shared(name))
 }
 
@@ -449,13 +489,28 @@ impl Adapter for Ccda {
             return;
         };
         for (name, held) in root.as_object().into_iter().flatten() {
-            if !READ_OF_HEADER.contains(&name.as_str()) {
-                let first = if held.is_array() { "/0" } else { "" };
-                found(
-                    &format!("{DOCUMENT}/{name}"),
-                    &format!("{SELECTOR}/{name}{first}"),
-                );
+            if READ_OF_HEADER.contains(&name.as_str()) {
+                continue;
             }
+            if let Some((_, reads)) = header::READ_IN_PART.iter().find(|(read, _)| read == name) {
+                for (at, child) in items(Some(held)).iter().enumerate() {
+                    let step = format!("/{name}/{at}");
+                    unread(
+                        child,
+                        &step,
+                        &format!("{DOCUMENT}/{name}"),
+                        "",
+                        reads,
+                        found,
+                    );
+                }
+                continue;
+            }
+            let first = if held.is_array() { "/0" } else { "" };
+            found(
+                &format!("{DOCUMENT}/{name}"),
+                &format!("{SELECTOR}/{name}{first}"),
+            );
         }
         for beside in &said.beside {
             let names: String = beside

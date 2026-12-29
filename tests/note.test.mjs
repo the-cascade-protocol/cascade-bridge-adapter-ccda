@@ -263,10 +263,11 @@ test("an unstructured document's code with only a nullFlavor is reported by the 
   assert.equal(flavored.notes[LETTER_CODE]["ccda:documentType"], "UNK");
 });
 
-test("an unstructured document's effectiveTime with only a nullFlavor is reported by the flavour, not carried", () => {
+test("an unstructured document's effectiveTime with only a nullFlavor dates no note and is reported nowhere", () => {
   const untimed = change(unstructured, LETTER_TIME, undefined);
   const flavored = convert(change(untimed, `${LETTER_TIME_NOTE}/@nullFlavor`, "NA"), { at: body });
-  assert.equal(flavored.notes[LETTER_TIME_NOTE]["ccda:documentTime"], "NA");
+  assert.equal(flavored.notes[LETTER_TIME_NOTE], undefined);
+  assert.equal(flavored.version["cascade:noteOrDocumentDate"], undefined);
 });
 
 test("an unstructured document's text that is a file reference with no media type is an attachment with none", () => {
