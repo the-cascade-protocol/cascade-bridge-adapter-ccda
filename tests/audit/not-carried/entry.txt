@@ -9,5 +9,4 @@ entry/act/id	out: the act around a record is no record, and its id names the wra
 entry/encounter	5
 entry/observation	9
 entry/organizer	9
-entry/procedure	1
 entry/supply	out: a device is no kind of record in #820

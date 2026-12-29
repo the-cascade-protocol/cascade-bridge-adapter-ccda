@@ -33,6 +33,8 @@ const ACT_STATUS = `${ACT}/statusCode/@code`;
 const ACT_CODE = `${ACT}/code/@code`;
 const ACT_CODE_SYSTEM = `${ACT}/code/@codeSystem`;
 const ACT_TEMPLATE = `${ACT}/templateId/@root`;
+const ACT_NEGATION = `${ACT}/@negationInd`;
+const NEGATION = `${at}/@negationInd`;
 const ID_ROOT = `${at}/id/@root`;
 const ID_EXTENSION = `${at}/id/@extension`;
 const OBSERVATION_STATUS = `${at}/statusCode/@code`;
@@ -243,6 +245,107 @@ test("AllergyIntoleranceObservation with no id is named by its status", () => {
   assert.notEqual(unnamedWith(STATUS_VALUE, "73425007"), unnamedId);
 });
 
+test("AllergyIntoleranceObservation with no id is named by its negation", () => {
+  assert.notEqual(unnamedWith(NEGATION, "true"), unnamedId);
+});
+
+// A negated allergy is kept. Naming an allergen, it is refuted; naming none, it says none known, as the code C-CDA on FHIR's
+// concept map CF-NoKnownAllergies maps its type to, and is not also refuted.
+const SNOMED_IRI = "http://snomed.info/id/";
+const negated = change(source, NEGATION, "true");
+const noAllergen = change(negated, `${at}/participant`, undefined);
+const noneKnown = (type) => convert(change(noAllergen, VALUE, type), { at });
+
+test("AllergyIntoleranceObservation/@negationInd true naming an allergen is verificationStatus refuted, with its allergen", () => {
+  const refuted = convert(negated, { at }).version;
+  assert.deepEqual(refuted["cascade:verificationStatus"], ["refuted"]);
+  assert.deepEqual(refuted["cascade:allergenCode"], version["cascade:allergenCode"]);
+  assert.deepEqual(refuted["cascade:allergenName"], version["cascade:allergenName"]);
+  assert.equal(refuted["cascade:noneKnownCode"], undefined);
+  assert.equal(version["cascade:verificationStatus"], undefined);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true naming an allergen by a name or a text, with no code of its own, is refuted", () => {
+  const named = convert(change(negated, ENTITY_CODE, undefined), { at }).version;
+  assert.deepEqual(named["cascade:verificationStatus"], ["refuted"]);
+  assert.equal(named["cascade:noneKnownCode"], undefined);
+  const worded = convert(change(change(negated, ENTITY_NAME, undefined), ENTITY_CODE, undefined), { at }).version;
+  assert.deepEqual(worded["cascade:verificationStatus"], ["refuted"]);
+  assert.equal(worded["cascade:noneKnownCode"], undefined);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true naming no allergen is noneKnownCode, the code its type maps to, and not refuted", () => {
+  for (const [type, none] of [["419199007", "716186003"], ["416098002", "409137002"], ["414285001", "429625007"]]) {
+    const { version: read, notes: noted } = noneKnown(type);
+    assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}${none}`], type);
+    assert.equal(read["cascade:verificationStatus"], undefined, type);
+    assert.equal(read["cascade:allergenCode"], undefined, type);
+    assert.equal(noted["value/@code"]?.["ccda:noKnownAllergyNotMapped"], undefined, type);
+  }
+});
+
+test("AllergyIntoleranceObservation/@negationInd true with an allergen of a nullFlavor alone names none: noneKnownCode", () => {
+  const flavored = add(noAllergen, at, `<participant typeCode="CSM"><participantRole classCode="MANU">
+    <playingEntity classCode="MMAT"><code nullFlavor="NA"/></playingEntity></participantRole></participant>`);
+  const read = convert(flavored, { at }).version;
+  assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
+  assert.equal(read["cascade:verificationStatus"], undefined);
+  assert.equal(read["cascade:allergenCode"], undefined);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true naming no allergen, of a type CF-NoKnownAllergies leaves unmapped, is refuted and reported", () => {
+  for (const type of ["235719002", "418038007", "420134006", "1"]) {
+    const { version: read, notes: noted } = noneKnown(type);
+    assert.deepEqual(read["cascade:verificationStatus"], ["refuted"], type);
+    assert.equal(read["cascade:noneKnownCode"], undefined, type);
+    assert.equal(noted["value/@code"]["ccda:noKnownAllergyNotMapped"], type, type);
+  }
+  const system = convert(change(noAllergen, VALUE_SYSTEM, "2.16.840.1.113883.6.88"), { at });
+  assert.deepEqual(system.version["cascade:verificationStatus"], ["refuted"]);
+  assert.equal(system.notes["value/@code"]["ccda:noKnownAllergyNotMapped"], "416098002");
+});
+
+test("AllergyIntoleranceObservation/@negationInd true naming no allergen, with no type, is refuted and reported at the allergy", () => {
+  const { version: read, notes: noted } = convert(change(noAllergen, `${at}/value`, undefined), { at });
+  assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
+  assert.equal(read["cascade:noneKnownCode"], undefined);
+  assert.ok("ccda:noKnownAllergyNotMapped" in noted[""]);
+});
+
+test("AllergyIntoleranceObservation/@negationInd not true, from any hand, is no negation: a plain allergy", () => {
+  for (const value of ["false", "1", "TRUE", ""]) {
+    const read = convert(change(noAllergen, NEGATION, value), { at }).version;
+    assert.equal(read["cascade:verificationStatus"], undefined, value);
+    assert.equal(read["cascade:noneKnownCode"], undefined, value);
+  }
+  assert.equal(converted(ACT_NEGATION, "true").version["cascade:verificationStatus"], undefined);
+  assert.equal(converted(`${REACTION}/observation/@negationInd`, "true").version["cascade:verificationStatus"], undefined);
+  assert.equal(converted(`${at}/@nullFlavor`, "NI").version["cascade:verificationStatus"], undefined);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true, of an observation directly in the act, is refuted", () => {
+  const denied = convert(change(direct, `${DIRECT}/@negationInd`, "true"), { at: DIRECT }).version;
+  assert.deepEqual(denied["cascade:verificationStatus"], ["refuted"]);
+  const none = convert(change(change(direct, `${DIRECT}/@negationInd`, "true"), `${DIRECT}/participant`, undefined), { at: DIRECT });
+  assert.deepEqual(none.version["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
+});
+
+test("AllergyIntoleranceObservation with a code for no known allergy, not negated, is an allergen code and no none-known code", () => {
+  const coded = change(change(alone, ENTITY_CODE, "716186003"), ENTITY_SYSTEM, SNOMED);
+  const read = convert(coded, { at }).version;
+  assert.deepEqual(read["cascade:allergenCode"], [`${SNOMED_IRI}716186003`]);
+  assert.equal(read["cascade:noneKnownCode"], undefined);
+});
+
+test("AllergyIntoleranceObservation/@negationInd true states its negation as the plain booleans only: a hostile literal is text", () => {
+  const hostile = 'true"^^<http://www.w3.org/2001/XMLSchema#boolean> . <urn:x:a> <urn:x:b> "c';
+  const read = convert(change(source, NEGATION, hostile), { at }).version;
+  assert.equal(read["cascade:verificationStatus"], undefined);
+  const odd = noneKnown('416098002"^^<urn:x> . <urn:x:a> <urn:x:b> "c');
+  assert.deepEqual(odd.version["cascade:verificationStatus"], ["refuted"]);
+  assert.equal(odd.notes["value/@code"]["ccda:noKnownAllergyNotMapped"], '416098002"^^<urn:x> . <urn:x:a> <urn:x:b> "c');
+});
+
 test("AllergyIntoleranceObservation/text is narrativeText: the narrative the text references", () => {
   assert.deepEqual(version["cascade:narrativeText"], ["Codeine\nNausea\nSevere"]);
 });
@@ -271,6 +374,11 @@ test("AllergyIntoleranceObservation/value/@code of a food allergy is allergyType
   const food = converted(VALUE, "414285001").version;
   assert.deepEqual(food["cascade:allergyType"], ["allergy"]);
   assert.deepEqual(food["cascade:allergyCategory"], ["food"]);
+});
+
+test("AllergyIntoleranceObservation/participant/participantRole/playingEntity/code of CVX in HL7's other OID is an allergenCode", () => {
+  const vaccine = change(change(alone, ENTITY_CODE, "2670"), ENTITY_SYSTEM, "2.16.840.1.113883.6.59");
+  assert.deepEqual(convert(vaccine, { at }).version["cascade:allergenCode"], [`${CODES}/cvx/2670`]);
 });
 
 test("AllergyIntoleranceObservation/value/@code of an intolerance to a drug is allergyType intolerance", () => {

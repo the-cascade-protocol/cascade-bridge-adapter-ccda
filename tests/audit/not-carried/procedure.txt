@@ -1,6 +1,7 @@
 procedure/@classCode	out: the template fixes it
-procedure/@moodCode	1
+procedure/author	6
 procedure/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+procedure/entryRelationship	9
 procedure/methodCode	9
 procedure/participant	9
 procedure/performer	6

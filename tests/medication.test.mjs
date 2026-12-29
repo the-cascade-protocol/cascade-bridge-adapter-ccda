@@ -67,8 +67,30 @@ test("MedicationActivity/@moodCode that is neither INT nor EVN makes no record",
   assert.throws(() => convert(change(source, MOOD, "RQO"), { at }), /no record/);
 });
 
-test("MedicationActivity/@negationInd true makes no record: the source states the medication is not taken", () => {
-  assert.throws(() => convert(change(source, NEGATION, "true"), { at }), /no record/);
+test("MedicationActivity/@negationInd true in INT mood is doNotPerform true, and the statusCode still says where the order stands", () => {
+  const { version: asked } = converted(NEGATION, "true");
+  assert.deepEqual(asked["cascade:doNotPerform"], ["true^^xsd:boolean"]);
+  assert.deepEqual(asked["cascade:prescribedOrReported"], ["prescribed"]);
+  assert.deepEqual(asked["cascade:workflowStatus"], ["active"]);
+  assert.deepEqual(asked["cascade:drugName"], version["cascade:drugName"]);
+});
+
+test("MedicationActivity/@negationInd true in EVN mood is workflowStatus not-taken, and no doNotPerform", () => {
+  const taken = convert(change(change(source, MOOD, "EVN"), NEGATION, "true"), { at }).version;
+  assert.deepEqual(taken["cascade:workflowStatus"], ["not-taken"]);
+  assert.deepEqual(taken["cascade:prescribedOrReported"], ["reportedUse"]);
+  assert.equal(taken["cascade:doNotPerform"], undefined);
+});
+
+test("MedicationActivity/@negationInd false, or no HL7 boolean, or none, states no doNotPerform and leaves the status", () => {
+  for (const value of ["false", "1", "TRUE", ""]) {
+    const read = converted(NEGATION, value).version;
+    assert.equal(read["cascade:doNotPerform"], undefined, value);
+    assert.deepEqual(read["cascade:workflowStatus"], version["cascade:workflowStatus"], value);
+  }
+  assert.equal(version["cascade:doNotPerform"], undefined);
+  const evn = convert(change(change(source, MOOD, "EVN"), NEGATION, "false"), { at }).version;
+  assert.deepEqual(evn["cascade:workflowStatus"], ["active"]);
 });
 
 test("MedicationActivity/text is narrativeText: the narrative the text references", () => {
@@ -287,11 +309,12 @@ test("IVL_TS/low/@value is part of what names a medication that has no id", () =
   assert.notEqual(convert(later, { at }).record.id, convert(withoutId, { at }).record.id);
 });
 
-test("a medication that has no id is named by its mood, and its drug's code, code system and name", () => {
+test("a medication that has no id is named by its mood, negation, and its drug's code, code system and name", () => {
   const withoutId = change(source, `${at}/id`, undefined);
   const named = convert(withoutId, { at }).record.id;
   const nameWith = (path, value) => convert(change(withoutId, path, value), { at }).record.id;
   assert.notEqual(nameWith(MOOD, "EVN"), named, "mood");
+  assert.notEqual(nameWith(NEGATION, "true"), named, "negation");
   assert.notEqual(nameWith(CODE_VALUE, "197696"), named, "code");
   assert.notEqual(nameWith(CODE_SYSTEM, SNOMED), named, "code system");
   assert.notEqual(nameWith(NAME, "Amoxicillin"), named, "name");
