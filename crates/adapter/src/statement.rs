@@ -9,7 +9,7 @@ use crate::narrative::{on_one_line, referenced};
 use crate::time::{read_time, write_time};
 use crate::{codes_of, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member};
-use cascade_convert::term;
+use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Object, Out, Params, Rule, Subject};
 use serde_json::Value;
 
@@ -608,7 +608,9 @@ impl Rule for FirstPassage {
 /// code is reported at the statement.
 ///
 /// Where the row names a place as `differing-from`, a value there that is the written value of
-/// that place is no time of this row: a high that repeats the low is no end.
+/// that place, in the same `effectiveTime`, is no time of this row: a high that repeats the low,
+/// read as a time (`201402140900` and `20140214090000` are one moment), is no end. A second
+/// `effectiveTime` is no other's low.
 struct FirstTime {
     predicate: String,
     of: Vec<String>,
@@ -668,31 +670,43 @@ impl Rule for FirstTime {
     }
 
     fn apply<'t>(&'t self, times: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let at = |place: &str| -> Vec<(String, &Value)> {
-            let times = listed(times, pointer);
+        let at = |place: &str| -> Vec<(usize, String, &Value)> {
+            let times = listed(times, pointer).into_iter().enumerate();
             if place == "value" {
-                return times;
+                return times.map(|(of, (step, time))| (of, step, time)).collect();
             }
             times
-                .into_iter()
-                .flat_map(|(step, time)| {
+                .flat_map(|(of, (step, time))| {
                     along(time, &[place])
                         .into_iter()
-                        .map(move |(within, held)| (format!("{step}{within}"), held))
+                        .map(move |(within, held)| (of, format!("{step}{within}"), held))
                 })
                 .collect()
         };
-        let repeated: Vec<&str> = self
+        // What each `effectiveTime` states at the `differing-from` place, read as a time where it
+        // is one, else as written: a second `effectiveTime` is no other's low.
+        let repeated: Vec<(usize, Option<Term>, &str)> = self
             .differing_from
             .iter()
             .flat_map(|place| at(place))
-            .filter_map(|(_, element)| attribute(element, "@value"))
+            .filter_map(|(of, _, element)| {
+                let written = attribute(element, "@value")?;
+                Some((of, read_time(written).map(|(read, _)| read), written))
+            })
             .collect();
         let mut read = false;
         for place in &self.of {
-            for (step, element) in at(place) {
-                let Some(written) = attribute(element, "@value").filter(|w| !repeated.contains(w))
-                else {
+            for (of, step, element) in at(place) {
+                let Some(written) = attribute(element, "@value").filter(|written| {
+                    let own = read_time(written).map(|(read, _)| read);
+                    !repeated.iter().any(|(from, term, text)| {
+                        *from == of
+                            && match (&own, term) {
+                                (Some(own), Some(term)) => own == term,
+                                _ => text == written,
+                            }
+                    })
+                }) else {
                     continue;
                 };
                 let at = format!("{step}/@value");
@@ -712,7 +726,7 @@ impl Rule for FirstTime {
         {
             for flavor in at(place)
                 .into_iter()
-                .filter_map(|(_, element)| attribute(element, "@nullFlavor"))
+                .filter_map(|(_, _, element)| attribute(element, "@nullFlavor"))
             {
                 match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
                     Some(listed) if is_read => reason = reason.or(Some(listed)),

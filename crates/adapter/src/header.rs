@@ -65,17 +65,33 @@ impl Rule for DocumentTimes {
             return;
         }
         let header = ctx.record.envelope;
-        let event = ["documentationOf", "serviceEvent", "effectiveTime"];
-        let place = |bound| along(header, &[event[0], event[1], event[2], bound]);
-        carry(CREATED, along(header, &["effectiveTime"]), out);
-        carry(SERVICE_PERIOD_START, place("low"), out);
-        carry(SERVICE_PERIOD_END, place("high"), out);
+        carry(CREATED, along(header, &["effectiveTime"]), false, out);
+        // The period's start and end are of one event, the first: another's times are reported.
+        for (at, (step, event)) in along(header, &["documentationOf", "serviceEvent"])
+            .into_iter()
+            .enumerate()
+        {
+            let bound = |name| {
+                along(event, &["effectiveTime", name])
+                    .into_iter()
+                    .map(|(within, time)| (format!("{step}{within}"), time))
+                    .collect()
+            };
+            carry(SERVICE_PERIOD_START, bound("low"), at > 0, out);
+            carry(SERVICE_PERIOD_END, bound("high"), at > 0, out);
+        }
     }
 }
 
 /// Writes the first of some times of the header that is a time on the document, as `predicate`.
-fn carry<'t>(predicate: &'t str, times: Vec<(String, &Value)>, out: &mut Out<'_, 't>) {
-    let mut carried = false;
+/// `already` says the document's time has been written from another event: each is reported instead.
+fn carry<'t>(
+    predicate: &'t str,
+    times: Vec<(String, &Value)>,
+    already: bool,
+    out: &mut Out<'_, 't>,
+) {
+    let mut carried = already;
     for (step, time) in times {
         let Some(written) = attribute(time, "@value") else {
             continue;
@@ -87,7 +103,7 @@ fn carry<'t>(predicate: &'t str, times: Vec<(String, &Value)>, out: &mut Out<'_,
             Some((read, padded)) => {
                 out.write_on(Subject::Document, predicate, read);
                 if padded {
-                    out.refuse_beside(out.gap("time-padded"), &step, held);
+                    out.refuse_beside(out.gap("time-padded"), &format!("{step}/@value"), held);
                 }
                 carried = true;
             }

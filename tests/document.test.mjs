@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";
@@ -92,7 +92,7 @@ test("ClinicalDocument/effectiveTime is typed by the precision it is written to"
 test("ClinicalDocument/effectiveTime written short of the second is padded, and the time as written is reported", () => {
   const padded = converted(change(source, `${TIME}/@value`, "202507020930-0500"));
   assert.deepEqual(padded.document.facts["dct:created"], ["2025-07-02T09:30:00-05:00^^xsd:dateTime"]);
-  assert.deepEqual(padded.notes["/ClinicalDocument/effectiveTime"], { "ccda:documentTimePadded": "202507020930-0500" });
+  assert.deepEqual(padded.notes["/ClinicalDocument/effectiveTime/@value"], { "ccda:documentTimePadded": "202507020930-0500" });
 });
 
 test("ClinicalDocument/effectiveTime that is no time is reported, not carried; and none is no dct:created", () => {
@@ -117,7 +117,7 @@ test("documentationOf/serviceEvent/effectiveTime states a time to the precision 
   const written = converted(change(change(source, LOW, "2024"), HIGH, "202406301530"));
   assert.deepEqual(written.document.facts[START], ["2024^^xsd:gYear"]);
   assert.deepEqual(written.document.facts[END], ["2024-06-30T15:30:00^^xsd:dateTime"]);
-  const place = "/ClinicalDocument/documentationOf/serviceEvent/effectiveTime/high";
+  const place = "/ClinicalDocument/documentationOf/serviceEvent/effectiveTime/high/@value";
   assert.deepEqual(written.notes[place], { "ccda:documentTimePadded": "202406301530" });
 });
 
@@ -140,6 +140,31 @@ test("a second documentationOf/serviceEvent time is reported: the document's ser
   const second = add(source, DOCUMENT, '<documentationOf><serviceEvent><effectiveTime><low value="20230101"/></effectiveTime></serviceEvent></documentationOf>');
   assert.deepEqual(factsOf(second, START), ["2024-01-01^^xsd:date"]);
   assert.deepEqual(noted(second, "documentationOf[2]/serviceEvent/effectiveTime/low"), { "ccda:onlyFirstCarried": "20230101" });
+});
+
+test("a service period is of one event: the first's start and end, whatever a second states", () => {
+  const first = change(source, LOW, "20240101");
+  const open = change(change(first, HIGH, undefined), `${HIGH.replace("/@value", "")}/@nullFlavor`, "UNK");
+  const second = add(open, DOCUMENT, '<documentationOf><serviceEvent><effectiveTime><low value="20200101"/><high value="20210101"/></effectiveTime></serviceEvent></documentationOf>');
+  assert.deepEqual(factsOf(second, START), ["2024-01-01^^xsd:date"]);
+  assert.equal(factsOf(second, END), undefined);
+  assert.deepEqual(noted(second, "documentationOf[2]/serviceEvent/effectiveTime/low"), { "ccda:onlyFirstCarried": "20200101" });
+  assert.deepEqual(noted(second, "documentationOf[2]/serviceEvent/effectiveTime/high"), { "ccda:onlyFirstCarried": "20210101" });
+});
+
+test("a document's effectiveTime and a service period's nullFlavors are listed as not carried", () => {
+  const flavored = change(change(source, `${TIME}/@value`, undefined), `${TIME}/@nullFlavor`, "NA");
+  const event = `${LOW.replace("/low/@value", "")}`;
+  const both = add(add(change(change(flavored, LOW, undefined), HIGH, undefined), event, '<low nullFlavor="UNK"/>'), event, '<high nullFlavor="UNK"/>');
+  const left = notCarried(both);
+  assert.equal(left["ClinicalDocument/effectiveTime/@nullFlavor"]?.count, 1);
+  assert.equal(left["ClinicalDocument/documentationOf/serviceEvent/effectiveTime/low/@nullFlavor"]?.count, 1);
+  assert.equal(left["ClinicalDocument/documentationOf/serviceEvent/effectiveTime/high/@nullFlavor"]?.count, 1);
+});
+
+test("a document with no record writes no document node: its time and period are carried by no one", () => {
+  const empty = without(source, "//component/structuredBody", "//recordTarget", "//custodian");
+  assert.throws(() => converted(empty), /the places it made one at: none/);
 });
 
 test("documentationOf/serviceEvent with no effectiveTime writes no service period", () => {

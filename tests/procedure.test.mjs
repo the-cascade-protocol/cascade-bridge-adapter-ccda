@@ -169,6 +169,15 @@ test("IVL_TS/high/@nullFlavor is why procedureEndDate is absent, and IVL_TS/@val
   assert.deepEqual(timed('<effectiveTime><low value="20240214"/></effectiveTime>').absent, {});
 });
 
+test("IVL_TS/high/@value that is the low's in other words is no procedureEndDate", () => {
+  assert.equal(ranged("201402140900", "20140214090000").version["cascade:procedureEndDate"], undefined);
+});
+
+test("a second IVL_TS whose low is the first's high does not drop the first's end", () => {
+  const two = timed('<effectiveTime><low value="20240214"/><high value="20240216"/></effectiveTime><effectiveTime><low value="20240216"/></effectiveTime>');
+  assert.deepEqual(two.version["cascade:procedureEndDate"], ["2024-02-16^^xsd:date"]);
+});
+
 test("IVL_TS/high/@value that is no time is reported, not carried", () => {
   const unread = ranged("20240214", "2024-02-16");
   assert.equal(unread.version["cascade:procedureEndDate"], undefined);

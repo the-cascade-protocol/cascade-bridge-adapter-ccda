@@ -168,6 +168,19 @@ test("IVL_TS/high/@value is the resultClinicallyRelevantEndTime, unless it is th
   assert.equal(span("20250701")["cascade:resultClinicallyRelevantEndTime"], undefined);
 });
 
+test("IVL_TS/high/@nullFlavor is why resultClinicallyRelevantEndTime is absent, the low staying the time", () => {
+  const open = convert(add(noTime, TIME, `<low value="20250701"/><high nullFlavor="UNK"/>`), { at });
+  assert.equal(open.version["cascade:resultClinicallyRelevantEndTime"], undefined);
+  assert.deepEqual(open.absent["cascade:resultClinicallyRelevantEndTime"], "https://ns.cascadeprotocol.org/codes/nullflavor/UNK");
+  assert.deepEqual(open.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01^^xsd:date"]);
+});
+
+test("IVL_TS/high/@value that is the low's in other words is no resultClinicallyRelevantEndTime", () => {
+  const same = (low, high) => convert(add(noTime, TIME, `<low value="${low}"/><high value="${high}"/>`), { at }).version;
+  assert.equal(same("202507010900", "20250701090000")["cascade:resultClinicallyRelevantEndTime"], undefined);
+  assert.deepEqual(same("20250701", "20250701090000")["cascade:resultClinicallyRelevantEndTime"], ["2025-07-01T09:00:00^^xsd:dateTime"]);
+});
+
 test("ResultObservation/value/@xsi:type PQ is a QuantityResultValue", () => {
   assert.deepEqual(version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
 });
