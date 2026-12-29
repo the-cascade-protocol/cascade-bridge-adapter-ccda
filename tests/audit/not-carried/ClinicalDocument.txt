@@ -7,11 +7,11 @@ ClinicalDocument/documentationOf	6
 ClinicalDocument/id	9
 ClinicalDocument/informant	6
 ClinicalDocument/informationRecipient	6
-ClinicalDocument/languageCode	none
+ClinicalDocument/languageCode	9
 ClinicalDocument/legalAuthenticator	6
-ClinicalDocument/participant	none
+ClinicalDocument/participant	9
 ClinicalDocument/realmCode	out: the realm a document is written for says nothing of the person's record
-ClinicalDocument/setId	none
-ClinicalDocument/title	none
+ClinicalDocument/setId	9
+ClinicalDocument/title	9
 ClinicalDocument/typeId	out: the format's own structure, which says nothing of the person's record
-ClinicalDocument/versionNumber	none
+ClinicalDocument/versionNumber	9

@@ -5,7 +5,8 @@
 // A line is the place, or the gap at its place, a tab, and the part of the epic (cascade-vocabulary#820) that
 // removes it: 1 to 10, `none` where no part does, or `out: <reason>` where nothing should be carried. A place is
 // listed once for every record that states it, so one line may be removed by several parts: it carries the part
-// that removes the last of them, or `none`.
+// that removes the last of them, or `none`. `differences()` compares sets, so a second record that loses a place already
+// listed, or a gap repeated at one place, is not seen: the line stays until its part removes the last of them.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";

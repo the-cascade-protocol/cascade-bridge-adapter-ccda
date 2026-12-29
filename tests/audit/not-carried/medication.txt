@@ -10,7 +10,7 @@ medication/effectiveTime/@institutionSpecified	7
 medication/effectiveTime/@operator	7
 medication/effectiveTime/@xsi:type	out: the schema type of a value, which the value itself shows
 medication/effectiveTime/period	7
-medication/entryRelationship	7
+medication/entryRelationship	9
 medication/participant	9
 medication/performer	6
 medication/precondition	2
