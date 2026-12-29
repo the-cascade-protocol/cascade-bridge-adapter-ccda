@@ -25,6 +25,6 @@ rows:
       with: { map: immunization-statuses, negated: not-done, planned-in: INT },
       gaps: { planned: ccda:plannedActStateNotCarried } }
   - { path: "effectiveTime[]", predicate: cascade:vaccinationOccurrenceTime, rule: first-time, with: { of: value low, also: high } }
-  - { path: "doseQuantity[]", predicate: cascade:vaccineDoseQuantityText, rule: first-amount }
+  - { path: "doseQuantity[]", predicate: cascade:vaccineDoseQuantity, rule: first-quantity, gap: ccda:doseNumberRefused }
   - { path: routeCode/@displayName, predicate: cascade:vaccinationRouteText, rule: first-said, together: true }
   - { path: approachSiteCode/@displayName, predicate: cascade:vaccinationBodySiteText, rule: first-said, together: true }

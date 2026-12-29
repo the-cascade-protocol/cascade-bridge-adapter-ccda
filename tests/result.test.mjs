@@ -52,6 +52,7 @@ const NEGATIVE = "http://snomed.info/id/260385009";
 const SNOMED = "2.16.840.1.113883.6.96";
 const LOINC = "2.16.840.1.113883.6.1";
 const CPT = "2.16.840.1.113883.6.12";
+const ICD10_PCS = "2.16.840.1.113883.6.4";
 const FLAGS = "https://ns.cascadeprotocol.org/codes/observationinterpretation";
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const NULL_FLAVORS = `${CODES}/nullflavor`;
@@ -475,8 +476,8 @@ test("ResultObservation/referenceRange/observationRange/interpretationCode/trans
 });
 
 test("ResultObservation/referenceRange/observationRange/interpretationCode/@codeSystem with no IRI form is a referenceRangeTypeCodeInOtherSystem", () => {
-  const local = converted(`${RANGE_TYPE}/@codeSystem`, CPT);
-  assert.deepEqual(rangeOf(local)["cascade:referenceRangeTypeCodeInOtherSystem"], ["N^^http://www.ama-assn.org/go/cpt"]);
+  const local = converted(`${RANGE_TYPE}/@codeSystem`, ICD10_PCS);
+  assert.deepEqual(rangeOf(local)["cascade:referenceRangeTypeCodeInOtherSystem"], ["N^^http://www.cms.gov/Medicare/Coding/ICD10"]);
   assert.equal(rangeOf(local)["cascade:referenceRangeTypeCode"], undefined);
 });
 
