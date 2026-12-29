@@ -841,7 +841,7 @@ test("a criterion on age is the range's age, a quantity with no comparator for e
 
 test("an age the age terms cannot hold is carried as its criterion's text, and with no text refuses the range", () => {
   const age = (bound) => `<value xsi:type="IVL_PQ">${bound}</value>`;
-  for (const bound of ['<low value="18" unit="a" inclusive="false"/>', '<low value="18" unit="mg"/>', '<low value="old" unit="a"/>']) {
+  for (const bound of ['<low value="18" unit="a" inclusive="false"/>', '<low value="18" unit="mg"/>', '<low value="old" unit="a"/>', '<low value="18" unit="a"/><width value="5" unit="a"/>']) {
     unconditional(conditional(precondition(`${AGE}${age(bound)}`)), "30525-0");
     const worded = conditional(precondition(`${AGE}<text>Adults</text>${age(bound)}`));
     assert.deepEqual(appliesTo(worded)[2], ["Adults"], bound);

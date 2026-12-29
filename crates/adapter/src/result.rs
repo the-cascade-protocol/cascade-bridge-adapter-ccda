@@ -518,8 +518,15 @@ fn is_among(coding: &Value, listed: &[(&str, &str)]) -> bool {
 }
 
 /// The bounds an age criterion's `value` states, where the age terms hold them: at least one of
-/// a low and a high, each inclusive, a decimal and in a UCUM unit of time.
+/// a low and a high, each inclusive, a decimal and in a UCUM unit of time, and no `width` or
+/// `center`, which would set an end the two bounds do not.
 fn ages(value: &Value) -> Option<(Stated<'_>, Stated<'_>)> {
+    if ["width", "center"]
+        .into_iter()
+        .any(|end| member(value, end).is_some())
+    {
+        return None;
+    }
     let bounds = [stated(value, "low"), stated(value, "high")];
     let held = bounds.iter().flatten().all(|(bound, written)| {
         !is_open(bound)
