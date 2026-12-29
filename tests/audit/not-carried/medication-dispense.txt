@@ -1,0 +1,8 @@
+medication-dispense/@classCode	out: the template fixes it
+medication-dispense/@moodCode	out: the template fixes it
+medication-dispense/performer	6
+medication-dispense/product/manufacturedProduct/@classCode	out: the template fixes it
+medication-dispense/product/manufacturedProduct/id	9
+medication-dispense/product/manufacturedProduct/manufacturerOrganization	9
+medication-dispense/product/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
+medication-dispense/repeatNumber	none

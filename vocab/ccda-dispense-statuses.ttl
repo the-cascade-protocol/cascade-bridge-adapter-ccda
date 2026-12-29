@@ -1,0 +1,25 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ccda: <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#> .
+
+ccda:dispenseStatuses a skos:ConceptScheme ;
+  skos:prefLabel "C-CDA medication dispense status to FHIR MedicationDispense status"@en .
+
+ccda:dispenseStatusCompleted a skos:Concept ;
+  skos:inScheme ccda:dispenseStatuses ;
+  skos:notation "completed" ;
+  skos:exactMatch [ skos:notation "completed" ; skos:inScheme <http://terminology.hl7.org/CodeSystem/medicationdispense-status> ] .
+
+ccda:dispenseStatusAborted a skos:Concept ;
+  skos:inScheme ccda:dispenseStatuses ;
+  skos:notation "aborted" ;
+  skos:exactMatch [ skos:notation "stopped" ; skos:inScheme <http://terminology.hl7.org/CodeSystem/medicationdispense-status> ] .
+
+ccda:dispenseStatusSuspended a skos:Concept ;
+  skos:inScheme ccda:dispenseStatuses ;
+  skos:notation "suspended" ;
+  skos:exactMatch [ skos:notation "on-hold" ; skos:inScheme <http://terminology.hl7.org/CodeSystem/medicationdispense-status> ] .
+
+ccda:dispenseStatusNullified a skos:Concept ;
+  skos:inScheme ccda:dispenseStatuses ;
+  skos:notation "nullified" ;
+  skos:exactMatch [ skos:notation "entered-in-error" ; skos:inScheme <http://terminology.hl7.org/CodeSystem/medicationdispense-status> ] .

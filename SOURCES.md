@@ -39,6 +39,7 @@ Read on 2026-10-07. Licence: [BSD-4-Clause](https://spdx.org/licenses/BSD-4-Clau
 | `ccda-severities.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-Severity.xml> |
 | `ccda-administrative-genders.ttl` | <https://hl7.org/fhir/us/ccda/ConceptMap-CF-AdministrativeGender.json> |
 | `ccda-medication-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-MedicationStatus.xml> |
+| `ccda-dispense-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-MedicationStatus.xml><br>C-CDA on FHIR maps no dispense: its rows but `active`, to the same codes of FHIR R4's MedicationDispense.status (<https://hl7.org/fhir/R4/valueset-medicationdispense-status.html>) |
 | `ccda-result-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultStatus.xml> |
 | `ccda-report-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultReportStatus.xml> |
 | `ccda-null-flavors.ttl` | <https://terminology.hl7.org/CodeSystem-v3-NullFlavor.html> |

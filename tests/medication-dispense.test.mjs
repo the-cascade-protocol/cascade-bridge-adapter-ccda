@@ -110,7 +110,7 @@ test("SupplyOrder's Instruction is a fill instruction, not the patient's, and is
     <templateId root="2.16.840.1.113883.10.20.22.4.20" extension="2014-06-09"/>
     <code code="409073007" codeSystem="2.16.840.1.113883.6.96"/><text>Label in Spanish</text></act></entryRelationship>`);
   const made = medication(document);
-  assert.equal(made.version["cascade:structuredDosage"], undefined);
+  assert.equal(made.node(made.version["cascade:structuredDosage"])["cascade:dosagePatientInstructionText"], undefined);
   assert.equal(
     made.notes["entryRelationship/supply/entryRelationship/act"]["ccda:fillInstructionNotCarried"],
     "Label in Spanish",
@@ -193,11 +193,10 @@ const PHARMACY =
   '<representedOrganization><id root="2.16.840.1.113883.19.5.99999.9" extension="pharmacy-1"/><name>Corner Pharmacy</name></representedOrganization>';
 
 test("MedicationDispense/performer that is only an organization is what the dispense is attributed to", () => {
-  const made = dispense(add(source, FILL, performer(PHARMACY)));
-  const attributed = made.version["prov:wasAttributedTo"];
-  assert.equal(attributed.length, 1);
-  assert.deepEqual(made.node(attributed)["rdf:type"], ["cascade:Organization"]);
-  assert.deepEqual(made.node(attributed)["foaf:name"], ["Corner Pharmacy"]);
+  const document = add(source, FILL, performer(PHARMACY));
+  const organization = convert(document, { at: `${FILL}/performer/assignedEntity/representedOrganization` });
+  assert.deepEqual(organization.version["foaf:name"], ["Corner Pharmacy"]);
+  assert.deepEqual(dispense(document).version["prov:wasAttributedTo"], [organization.record.id]);
 });
 
 test("MedicationDispense/performer with a person, or an organization with no identifier, is reported", () => {

@@ -48,30 +48,45 @@ pub(crate) struct Organizations {
     said: HashMap<String, Said>,
 }
 
+/// An organization element: its step from the document element, the element, the role it plays
+/// in the document, and the identifier that names it.
+type Named<'d> = (String, &'d Value, Option<&'static str>, (String, String));
+
 /// The organization elements of a document that an id names, the custodian's before any
-/// author's, each with its step from the document element, whether it is an author's, and the
-/// identifier that names it.
-fn elements(document: &Value) -> Vec<(String, &Value, bool, (String, String))> {
+/// author's and those before any performer's, each with its step from the document element, the
+/// role it plays in the document, if any, and the identifier that names it.
+fn elements<'d>(document: &'d Value, performers: &[(String, &'d Value)]) -> Vec<Named<'d>> {
     let mut found = Vec::new();
     let roles = [
         (
             "custodian",
             "assignedCustodian",
             "representedCustodianOrganization",
+            CUSTODIAN_ROLE,
         ),
-        ("author", "assignedAuthor", "representedOrganization"),
+        (
+            "author",
+            "assignedAuthor",
+            "representedOrganization",
+            AUTHOR_ROLE,
+        ),
     ];
-    for (participation, assigned, organization) in roles {
+    for (participation, assigned, organization, role) in roles {
         for (p, one) in items(member(document, participation)).iter().enumerate() {
             for (a, one) in items(member(one, assigned)).iter().enumerate() {
                 for (o, element) in items(member(one, organization)).iter().enumerate() {
                     if let Some(named_by) = naming(identifiers(element)) {
                         let step =
                             format!("/{participation}/{p}/{assigned}/{a}/{organization}/{o}");
-                        found.push((step, element, participation == "author", named_by));
+                        found.push((step, element, Some(role), named_by));
                     }
                 }
             }
+        }
+    }
+    for (step, element) in performers {
+        if let Some(named_by) = naming(identifiers(element)) {
+            found.push((step.clone(), element, None, named_by));
         }
     }
     found
@@ -82,9 +97,12 @@ fn elements(document: &Value) -> Vec<(String, &Value, bool, (String, String))> {
 /// An organization element with an id that gives an identifier names a record, by the
 /// vocabulary's OrganizationNamingRule from the identifier `naming` picks. Several elements
 /// naming one record give it one version, read from the first of them, the custodian's before
-/// any author's.
-pub(crate) fn found(document: &Value) -> (Vec<Organization<'_>>, Organizations) {
-    let elements = elements(document);
+/// any author's and any dispense performer's. A performer plays no role in the document.
+pub(crate) fn found<'d>(
+    document: &'d Value,
+    performers: &[(String, &'d Value)],
+) -> (Vec<Organization<'d>>, Organizations) {
+    let elements = elements(document, performers);
     // The elements that name each organization, in the order of the first of each.
     let mut groups: Vec<(&(String, String), Vec<usize>)> = Vec::new();
     for (at, (_, _, _, named_by)) in elements.iter().enumerate() {
@@ -104,12 +122,7 @@ pub(crate) fn found(document: &Value) -> (Vec<Organization<'_>>, Organizations) 
             continue;
         };
         let mut roles = Vec::new();
-        for at in &members {
-            let role = if elements[*at].2 {
-                AUTHOR_ROLE
-            } else {
-                CUSTODIAN_ROLE
-            };
+        for role in members.iter().filter_map(|at| elements[*at].2) {
             if !roles.contains(&role) {
                 roles.push(role);
             }

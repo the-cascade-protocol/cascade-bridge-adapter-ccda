@@ -17,7 +17,21 @@ medication/entryRelationship/observation/statusCode	out: the template fixes it
 medication/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/entryRelationship/observation/value/@displayName	out: a display or a code system's name repeats what its code names
 medication/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
-medication/entryRelationship/supply	7
+medication/entryRelationship/supply/@classCode	out: the template fixes it
+medication/entryRelationship/supply/author	6
+medication/entryRelationship/supply/effectiveTime/@xsi:type	out: the schema type of a value, which the value itself shows
+medication/entryRelationship/supply/entryRelationship/@inversionInd	out: the format's own structure, which says nothing of the person's record
+medication/entryRelationship/supply/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
+medication/entryRelationship/supply/entryRelationship/act/@classCode	out: the template fixes it
+medication/entryRelationship/supply/entryRelationship/act/@moodCode	out: the template fixes it
+medication/entryRelationship/supply/entryRelationship/act/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+medication/entryRelationship/supply/entryRelationship/act/code/@displayName	out: a display or a code system's name repeats what its code names
+medication/entryRelationship/supply/entryRelationship/act/statusCode	out: the template fixes it
+medication/entryRelationship/supply/entryRelationship/act/templateId	out: a template id names the template, which the adapter reads to choose a rule
+medication/entryRelationship/supply/id/@nullFlavor	9
+medication/entryRelationship/supply/product	9
+medication/entryRelationship/supply/statusCode	none
+medication/entryRelationship/supply/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/participant	9
 medication/performer	6
 medication/precondition/@typeCode	out: the format's own structure, which says nothing of the person's record

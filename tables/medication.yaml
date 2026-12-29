@@ -71,3 +71,13 @@ rows:
   - { path: "effectiveTime[]", predicate: cascade:dosageBoundsPeriodEnd, rule: first-time,
       with: { of: high, moods: INT, node: cascade:structuredDosage } }
   - { predicate: cascade:prescriptionWrittenDate, rule: prescription-written, gap: ccda:listedMedicationAuthorTime }
+
+  # Medication Supply Order (2.16.840.1.113883.10.20.22.4.17), the dispense request. C-CDA R2.1 of its repeatNumber:
+  # "In "INT" (intent) mood, the repeatNumber defines the number of allowed supplies"; CF-medications: "the
+  # numberOfRepeatsAllowed will be one less than repeatNumber".
+  - { rule: supply-order,
+      gaps: { mood: ccda:supplyOrderNotInIntentMood, several: ccda:severalSupplyOrders,
+              quantity: ccda:dispenseRequestQuantityNotCarried, repeats: ccda:repeatsAllowedNotCarried,
+              fill-instruction: ccda:fillInstructionNotCarried } }
+  # Each Medication Dispense is its own record (medication-dispense.yaml).
+  - { rule: dispensed }
