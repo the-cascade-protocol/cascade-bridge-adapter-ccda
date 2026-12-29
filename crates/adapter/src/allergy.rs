@@ -8,7 +8,7 @@ use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, own_text, referenced};
 use crate::statement::{sort_among, Among, FirstTime, Timed};
 use crate::time::write_node_padded_time;
-use crate::{codes_of, labels_of};
+use crate::{codes_of, labels_of, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Object, Out, Params, Rule, Subject};
@@ -167,7 +167,7 @@ const REACTION_KEY: &str = "reaction";
 /// reported at its code as not carried. A SNOMED CT code is written as `code`, always, and as
 /// the word the `severities` map reads it as, where it holds it; a code the map does not hold,
 /// or one of another code system, is reported at its code, holding it, and a code of another
-/// system is written nowhere, for it has no IRI. Where `labels` is set, a `displayName` that is
+/// system, or one that is no number, is written nowhere, for it has no SNOMED CT IRI. Where `labels` is set, a `displayName` that is
 /// not a label of its code is reported. Whether anything was written.
 #[allow(clippy::too_many_arguments)]
 fn state_severity<'t>(
@@ -207,17 +207,27 @@ fn state_severity<'t>(
             out.write_on(on.clone(), word, term::text(read));
             wrote = true;
         }
-        if let Some(Read::Carried(iri, true)) = read(ctx.codes, SNOMED_CT, written) {
-            out.write_on(on.clone(), code, iri);
-            wrote = true;
+        let digits = written.trim_matches(SPACE);
+        if digits.bytes().all(|byte| byte.is_ascii_digit()) {
+            if let Some(Read::Carried(iri, true)) = read(ctx.codes, SNOMED_CT, digits) {
+                out.write_on(on.clone(), code, iri);
+                wrote = true;
+            }
         }
     }
     wrote
 }
 
+/// Whether an allergy says none is known: its entry negates it and it names no allergen. What it
+/// says of a reaction or a severity is no fact of a version that says so.
+fn says_none_known(allergy: &Value) -> bool {
+    attribute(allergy, "@negationInd") == Some("true") && !names_allergen(allergy)
+}
+
 /// **severity-stated.** The severity an allergy states itself: a Severity Observation directly
 /// under it, written as the row's `word` and `code` as the source said it, and never copied to a
-/// reaction. `state_severity` says how.
+/// reaction. `state_severity` says how. An allergy that says none is known states none: each of
+/// its Severity Observations is reported at the observation, as the row's `none-known` gap.
 struct SeverityStated {
     word: String,
     code: String,
@@ -226,7 +236,7 @@ struct SeverityStated {
 
 impl SeverityStated {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["only-first", "display-name"])?;
+        row.reports(&["only-first", "display-name", "none-known"])?;
         Ok(Box::new(SeverityStated {
             word: row
                 .optional_iri("word")
@@ -247,6 +257,17 @@ impl Rule for SeverityStated {
     );
 
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if says_none_known(allergy) {
+            for (relationship_step, relationship) in each(allergy, "entryRelationship") {
+                for (step, observation) in each(relationship, "observation") {
+                    if has_template(observation, SEVERITY) {
+                        let at = format!("{relationship_step}{step}");
+                        out.refuse(out.gap("none-known"), &at, None);
+                    }
+                }
+            }
+            return;
+        }
         let on = Subject::Version;
         let terms = (self.word.as_str(), self.code.as_str());
         state_severity(allergy, "", &on, terms, true, &self.gap, ctx, out);
@@ -280,7 +301,8 @@ fn manifestation_text(value: &Value, ctx: &Ctx) -> Option<String> {
 /// severity of the Severity Observation under it, as `state_severity` writes it. The node is
 /// told from the others of the record by the place of its observation, and the converter names
 /// it by what it holds, so reactions that say the same in every value are one node. A reaction that
-/// holds none of these makes no node.
+/// holds none of these makes no node, and neither does one of an allergy that says none is known: it
+/// is reported at the observation, as the row's `none-known` gap.
 ///
 /// The manifestation's text is read as `coded-name` reads a name, from the value alone. Its codes,
 /// and its translations', are written as the row's `systems` lists them, as `codes-among` writes
@@ -299,6 +321,7 @@ impl Reactions {
             "only-first",
             "time-not-read",
             "null-flavor",
+            "none-known",
         ])?;
         Ok(Box::new(Reactions {
             systems: row
@@ -336,6 +359,10 @@ impl Rule for Reactions {
     );
 
     fn apply<'t>(&'t self, reaction: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if says_none_known(ctx.record.resource) {
+            out.refuse(out.gap("none-known"), pointer, None);
+            return;
+        }
         let key = format!("{REACTION_KEY}{}{pointer}", ctx.record.step);
         let on = Subject::Node(key.clone());
         let mut wrote = false;

@@ -309,6 +309,21 @@ test("AllergyIntoleranceObservation/@negationInd true naming no allergen is none
   }
 });
 
+test("AllergyIntoleranceObservation/@negationInd true naming no allergen states no reaction and no severity, and each is reported", () => {
+  const { version: read, notes: noted } = noneKnown("416098002");
+  assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
+  for (const term of ["reaction", "severityStatedForAllergy", "severityCodeStatedForAllergy", "allergenCodeInOtherSystem"]) {
+    assert.equal(read[`cascade:${term}`], undefined, term);
+  }
+  const gap = "ccda:noneKnownAllergyDetailNotCarried";
+  assert.ok(gap in (noted["entryRelationship[3]/observation"] ?? {}), "the severity is reported at its observation");
+  assert.ok(gap in (noted["entryRelationship[4]/observation"] ?? {}), "the reaction is reported at its observation");
+  const refuted = convert(negated, { at });
+  assert.equal(refuted.version["cascade:reaction"].length, 1);
+  assert.deepEqual(refuted.version["cascade:severityStatedForAllergy"], ["severe"]);
+  assert.equal(gap in (refuted.notes["entryRelationship[4]/observation"] ?? {}), false);
+});
+
 test("AllergyIntoleranceObservation/@negationInd true with an allergen of a nullFlavor alone names none: noneKnownCode", () => {
   const flavored = add(noAllergen, at, `<participant typeCode="CSM"><participantRole classCode="MANU">
     <playingEntity classCode="MMAT"><code nullFlavor="NA"/></playingEntity></participantRole></participant>`);
@@ -922,6 +937,13 @@ test("SeverityObservation/value/@code that the concept map does not hold is the 
   assert.equal(unmapped.version["cascade:severityStatedForAllergy"], undefined);
   assert.deepEqual(unmapped.version["cascade:severityCodeStatedForAllergy"], [`${SNOMED_STEM}371923003`]);
   assert.deepEqual(reactionsOf(unmapped)[0]["cascade:reactionSeverity"], ["moderate"]);
+});
+
+test("SeverityObservation/value/@code that is no SNOMED CT concept id is reported and written nowhere", () => {
+  const word = converted(SEVERITY_VALUE, "abc");
+  assert.deepEqual(word.notes[SEVERITY_NOTE], { "ccda:severityNotMapped": "abc" });
+  assert.equal(word.version["cascade:severityStatedForAllergy"], undefined);
+  assert.equal(word.version["cascade:severityCodeStatedForAllergy"], undefined);
 });
 
 test("SeverityObservation/value/@code of a reaction that the concept map does not hold is reported at the reaction", () => {

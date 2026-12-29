@@ -258,7 +258,7 @@ test("ProblemObservation/@negationInd true with an originalText that is only a r
   const referenced = change(change(source, NEGATION, "true"), CODE, undefined);
   const { version: read, notes: lost } = convert(referenced, { at });
   assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
-  assert.equal(lost[""]?.["ccda:negatedProblemNamesNoCondition"], undefined);
+  assert.equal("ccda:negatedProblemNamesNoCondition" in (lost[""] ?? {}), false);
   const nowhere = change(referenced, `${ORIGINAL_TEXT}/reference/@value`, "#nowhere");
   assert.ok("ccda:negatedProblemNamesNoCondition" in convert(nowhere, { at }).notes[""]);
 });

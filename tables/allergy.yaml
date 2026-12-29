@@ -46,11 +46,11 @@ rows:
       with: { template: 2.16.840.1.113883.10.20.22.4.145, map: criticalities, system: 2.16.840.1.113883.5.1063 } }
   # A Severity Observation directly under the allergy, as the allergy's own. C-CDA R2.1 puts severity
   # on a reaction, and one under the allergy characterises the allergy: it is never copied to a reaction.
-  - { rule: severity-stated, gap: ccda:severityNotMapped,
+  - { rule: severity-stated, gap: ccda:severityNotMapped, gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried },
       with: { word: cascade:severityStatedForAllergy, code: cascade:severityCodeStatedForAllergy } }
   # Each Reaction Observation, a node of the version: its manifestation, its text, its onset and the
   # Severity Observation under it.
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]", rule: reaction,
-      gap: ccda:severityNotMapped,
+      gap: ccda:severityNotMapped, gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried },
       with: { systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 2.16.840.1.113883.4.9" } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low, also: high } }
