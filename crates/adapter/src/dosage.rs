@@ -5,7 +5,7 @@
 //! A rule here says what it read at the place it read it, so that an element it does not take
 //! stays listed as not carried.
 
-use crate::coded::{read, system_read, type_of, Read, SNOMED_CT};
+use crate::coded::{read, system_key, system_read, type_of, Read, SNOMED_CT};
 use crate::entry::{along, each, has_template, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
@@ -15,6 +15,7 @@ use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -423,10 +424,41 @@ fn write_codes<'t>(
     wrote
 }
 
+/// The codes a coded element and its translations state, each with its system's key: what tells
+/// whether two elements state one concept.
+fn codings(element: &Value) -> BTreeSet<(String, String)> {
+    std::iter::once(element)
+        .chain(each(element, "translation").map(|(_, translation)| translation))
+        .filter_map(|coding| {
+            let code = attribute(coding, "@code")?.trim_matches(SPACE);
+            let system = system_key(attribute(coding, "@codeSystem").unwrap_or(""));
+            (!code.is_empty()).then(|| (system, code.to_owned()))
+        })
+        .collect()
+}
+
+/// The first code an element or a translation of it states, for a report.
+fn first_code(element: &Value) -> Option<String> {
+    std::iter::once(element)
+        .chain(each(element, "translation").map(|(_, translation)| translation))
+        .find_map(|coding| attribute(coding, "@code"))
+        .map(str::to_owned)
+}
+
+/// Says the codes of a coded element and its translations were read.
+fn carry_codes(element: &Value, at: &str, out: &mut Out) {
+    let translations = each(element, "translation").map(|(step, _)| format!("{at}{step}"));
+    for at in std::iter::once(at.to_owned()).chain(translations) {
+        out.carried(&format!("{at}/@code"));
+        out.carried(&format!("{at}/@codeSystem"));
+    }
+}
+
 /// **dosage-codes.** A coded member of the dosage, at each element the row's `of` names: its
 /// codes and its translations', a SNOMED CT code as the row's predicate and a code of another
 /// system as the row's `other`, as `write_codes` reads them. A row that names a `text` writes
-/// the first `originalText` as it, and reports a later one.
+/// the element's `originalText` as it. A dosage has one such concept: an element stated again
+/// is written once, and of two or more different ones none is written and each is reported.
 struct DosageCodes {
     of: String,
     predicate: String,
@@ -436,7 +468,7 @@ struct DosageCodes {
 
 impl DosageCodes {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["code", "only-first"])?;
+        row.reports(&["code", "several"])?;
         Ok(Box::new(DosageCodes {
             of: row.text("of")?,
             other: row
@@ -454,21 +486,36 @@ impl Rule for DosageCodes {
     }
 
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let mut said_text = false;
+        let names = (self.predicate.as_str(), self.other.as_str());
+        let mut stated = Vec::new();
         for (step, element) in along(medication, &[self.of.as_str()]) {
-            write_codes(element, &step, (&self.predicate, &self.other), ctx, out);
-            let Some(predicate) = &self.text else {
-                continue;
-            };
-            let Some(text) = passage_of(element, "originalText", ctx) else {
-                continue;
-            };
-            out.carried(&format!("{step}/originalText"));
-            if said_text {
-                out.refuse(out.gap("only-first"), &step, Some(term::text(text)));
+            let text = self
+                .text
+                .as_ref()
+                .and_then(|_| passage_of(element, "originalText", ctx));
+            let concept = (codings(element), text);
+            if concept.0.is_empty() && concept.1.is_none() {
+                write_codes(element, &step, names, ctx, out);
             } else {
-                said_text = true;
-                write(predicate, term::text(text), out);
+                stated.push((step, element, concept));
+            }
+        }
+        let several = stated.iter().any(|(.., concept)| *concept != stated[0].2);
+        for (number, (step, element, (_, text))) in stated.iter().enumerate() {
+            if text.is_some() {
+                out.carried(&format!("{step}/originalText"));
+            }
+            if several {
+                carry_codes(element, step, out);
+                let held = text.clone().or_else(|| first_code(element));
+                out.refuse(out.gap("several"), step, held.map(term::text));
+            } else if number == 0 {
+                write_codes(element, step, names, ctx, out);
+                if let (Some(predicate), Some(text)) = (&self.text, text) {
+                    write(predicate, term::text(text.as_str()), out);
+                }
+            } else {
+                carry_codes(element, step, out);
             }
         }
     }
@@ -744,13 +791,61 @@ impl Rule for Timing {
 /// be true." A criterion's `value` is the reason: its codes and its translations', and its
 /// words, the `originalText` of the value, else the criterion's `text`, else, where no code is
 /// carried, the value's `displayName`. A dosage with a reason states no Boolean beside it. A
-/// second reason in words is reported.
+/// dosage has one reason: of two or more different ones none is written, each is reported, and
+/// the dosage is as needed. A criterion's `text` that differs from its words is reported.
 struct AsNeeded;
+
+/// A criterion, its step, and the reason it states: its codes and its words.
+struct Criterion<'v> {
+    at: String,
+    element: &'v Value,
+    reason: (BTreeSet<(String, String)>, Option<String>),
+}
+
+impl Criterion<'_> {
+    fn states_a_reason(&self) -> bool {
+        !self.reason.0.is_empty() || self.reason.1.is_some()
+    }
+}
 
 impl AsNeeded {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["code", "only-first"])?;
+        row.reports(&["code", "only-first", "several"])?;
         Ok(Box::new(AsNeeded))
+    }
+
+    fn criterion<'v>(at: String, element: &'v Value, ctx: &Ctx) -> Criterion<'v> {
+        let value = each(element, "value").next().map(|(_, value)| value);
+        let codes = value.map(codings).unwrap_or_default();
+        let words = value
+            .and_then(|value| passage_of(value, "originalText", ctx))
+            .or_else(|| passage_of(element, "text", ctx))
+            .or_else(|| {
+                value
+                    .filter(|_| codes.is_empty())
+                    .and_then(|value| attribute(value, "@displayName"))
+                    .map(str::to_owned)
+            });
+        Criterion {
+            at,
+            element,
+            reason: (codes, words),
+        }
+    }
+
+    /// Says a criterion that is not written was read. Its `text` stays listed as not carried
+    /// where it is not its words.
+    fn carry(criterion: &Criterion, ctx: &Ctx, out: &mut Out) {
+        let at = &criterion.at;
+        if let Some((step, value)) = each(criterion.element, "value").next() {
+            let at = format!("{at}{step}");
+            carry_codes(value, &at, out);
+            out.carried(&format!("{at}/originalText"));
+            out.carried(&format!("{at}/@displayName"));
+        }
+        if passage_of(criterion.element, "text", ctx) == criterion.reason.1 {
+            out.carried(&format!("{at}/text"));
+        }
     }
 }
 
@@ -761,51 +856,71 @@ impl Rule for AsNeeded {
 
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mut stated = false;
-        let mut coded = false;
-        let mut said_text = false;
+        let mut criteria = Vec::new();
         for (at, precondition) in each(medication, "precondition") {
             if attribute(precondition, "@nullFlavor").is_some() {
                 continue;
             }
             stated = true;
             for (step, criterion) in each(precondition, "criterion") {
-                let at = format!("{at}{step}");
-                let mut words = None;
-                let mut display = None;
-                if let Some((step, value)) = each(criterion, "value").next() {
-                    let at = format!("{at}{step}");
-                    let found = write_codes(
-                        value,
-                        &at,
-                        (AS_NEEDED_REASON, AS_NEEDED_REASON_OTHER),
-                        ctx,
-                        out,
-                    );
-                    coded |= found;
-                    words = passage_of(value, "originalText", ctx);
-                    out.carried(&format!("{at}/originalText"));
-                    out.carried(&format!("{at}/@displayName"));
-                    display = attribute(value, "@displayName")
-                        .filter(|_| !found)
-                        .map(str::to_owned);
-                }
-                out.carried(&format!("{at}/text"));
-                let of_criterion = passage_of(criterion, "text", ctx);
-                if let (Some(words), Some(other)) = (&words, &of_criterion) {
-                    if words != other {
-                        out.refuse(out.gap("only-first"), &at, Some(term::text(other)));
-                    }
-                }
-                let words = words.or(of_criterion).or(display);
-                let Some(words) = words else {
+                criteria.push(AsNeeded::criterion(format!("{at}{step}"), criterion, ctx));
+            }
+        }
+        let first = criteria.iter().position(Criterion::states_a_reason);
+        let several = first.is_some_and(|first| {
+            criteria
+                .iter()
+                .any(|other| other.states_a_reason() && other.reason != criteria[first].reason)
+        });
+        let mut coded = false;
+        let mut said_text = false;
+        for (number, criterion) in criteria.iter().enumerate() {
+            if criterion.states_a_reason() {
+                if several {
+                    AsNeeded::carry(criterion, ctx, out);
+                    let held = criterion.reason.1.clone().or_else(|| {
+                        each(criterion.element, "value")
+                            .next()
+                            .and_then(|(_, value)| first_code(value))
+                    });
+                    out.refuse(out.gap("several"), &criterion.at, held.map(term::text));
                     continue;
-                };
-                if said_text {
-                    out.refuse(out.gap("only-first"), &at, Some(term::text(words)));
-                } else {
-                    said_text = true;
-                    write(AS_NEEDED_REASON_TEXT, term::text(words), out);
                 }
+                if Some(number) != first {
+                    AsNeeded::carry(criterion, ctx, out);
+                    continue;
+                }
+            }
+            let at = &criterion.at;
+            let mut words = None;
+            let mut display = None;
+            if let Some((step, value)) = each(criterion.element, "value").next() {
+                let at = format!("{at}{step}");
+                let found = write_codes(
+                    value,
+                    &at,
+                    (AS_NEEDED_REASON, AS_NEEDED_REASON_OTHER),
+                    ctx,
+                    out,
+                );
+                coded |= found;
+                words = passage_of(value, "originalText", ctx);
+                out.carried(&format!("{at}/originalText"));
+                out.carried(&format!("{at}/@displayName"));
+                display = attribute(value, "@displayName")
+                    .filter(|_| !found)
+                    .map(str::to_owned);
+            }
+            out.carried(&format!("{at}/text"));
+            let of_criterion = passage_of(criterion.element, "text", ctx);
+            if let (Some(words), Some(other)) = (&words, &of_criterion) {
+                if words != other {
+                    out.refuse(out.gap("only-first"), at, Some(term::text(other.as_str())));
+                }
+            }
+            if let Some(words) = words.or(of_criterion).or(display) {
+                said_text = true;
+                write(AS_NEEDED_REASON_TEXT, term::text(words), out);
             }
         }
         if stated && !coded && !said_text {

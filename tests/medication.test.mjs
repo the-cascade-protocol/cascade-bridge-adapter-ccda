@@ -317,14 +317,24 @@ test("MedicationActivity/routeCode in SNOMED CT is a dosageRouteCode, its transl
   assert.deepEqual(dosageOf(read)["cascade:dosageRouteCodeInOtherSystem"], [`C38288^^urn:oid:${NCI}`]);
 });
 
-test("MedicationActivity/approachSiteCode is the dosage's site: its codes and its originalText", () => {
-  const site = (code, words) => `<approachSiteCode code="${code}" codeSystem="${SNOMED}">` +
-    `<originalText>${words}</originalText></approachSiteCode>`;
+const site = (code, words) => `<approachSiteCode code="${code}" codeSystem="${SNOMED}">` +
+  `<originalText>${words}</originalText></approachSiteCode>`;
+
+test("MedicationActivity/approachSiteCode is the dosage's site: its codes and its originalText, once if repeated", () => {
+  for (const sites of [site("368208006", "left arm"), site("368208006", "left arm").repeat(2)]) {
+    const held = dosageOf(added(sites));
+    assert.deepEqual(held["cascade:dosageSiteCode"], ["http://snomed.info/id/368208006"]);
+    assert.deepEqual(held["cascade:dosageSiteText"], ["left arm"]);
+  }
+});
+
+// Dosage.site is 0..1, and the codings of one concept are one site, so two sites are never one.
+test("MedicationActivity/approachSiteCode: of two different sites neither is written, and each is reported", () => {
   const read = added(site("368208006", "left arm") + site("368209003", "right arm"));
-  assert.deepEqual(dosageOf(read)["cascade:dosageSiteCode"],
-    ["http://snomed.info/id/368208006", "http://snomed.info/id/368209003"]);
-  assert.deepEqual(dosageOf(read)["cascade:dosageSiteText"], ["left arm"]);
-  assert.equal(read.notes["approachSiteCode[2]"]["ccda:onlyFirstCarried"], "right arm");
+  assert.equal(dosageOf(read)["cascade:dosageSiteCode"], undefined);
+  assert.equal(dosageOf(read)["cascade:dosageSiteText"], undefined);
+  assert.equal(read.notes["approachSiteCode"]["ccda:severalDosageSitesNotCarried"], "left arm");
+  assert.equal(read.notes["approachSiteCode[2]"]["ccda:severalDosageSitesNotCarried"], "right arm");
 });
 
 test("PIVL_TS/@institutionSpecified true: no period, frequency or unit, and it is reported", () => {
@@ -434,6 +444,23 @@ test("Precondition with no reason is dosageAsNeeded true; no precondition is no 
   assert.equal(dosageOf(convert(source, { at }))["cascade:dosageAsNeeded"], undefined);
 });
 
+// Dosage.asNeeded[x] is 0..1: a code of one precondition is never labelled with another's words.
+test("Precondition: of two different reasons neither is written, each is reported, and the dose is as needed", () => {
+  const coded = precondition(`<value xsi:type="CD" code="56018004" codeSystem="${SNOMED}" displayName="Wheezing"/>`);
+  const worded = precondition('<value xsi:type="CD"><originalText>fever</originalText></value>');
+  const read = added(coded + worded);
+  assert.equal(dosageOf(read)["cascade:dosageAsNeededReasonCode"], undefined);
+  assert.equal(dosageOf(read)["cascade:dosageAsNeededReasonText"], undefined);
+  assert.deepEqual(dosageOf(read)["cascade:dosageAsNeeded"], [`true${XSD_BOOLEAN}`]);
+  assert.equal(read.notes["precondition/criterion"]["ccda:severalAsNeededReasonsNotCarried"], "56018004");
+  assert.equal(read.notes["precondition[2]/criterion"]["ccda:severalAsNeededReasonsNotCarried"], "fever");
+});
+
+test("Precondition: a reason stated twice is one reason", () => {
+  const worded = precondition('<value xsi:type="CD"><originalText>fever</originalText></value>');
+  assert.deepEqual(dosageOf(added(worded.repeat(2)))["cascade:dosageAsNeededReasonText"], ["fever"]);
+});
+
 const instruction = (text, negated = "") => '<entryRelationship typeCode="SUBJ" inversionInd="true">' +
   `<act classCode="ACT" moodCode="INT"${negated}><templateId root="2.16.840.1.113883.10.20.22.4.20"/>` +
   `<code code="171044003" codeSystem="${SNOMED}" displayName="Immunization education">` +
@@ -487,6 +514,12 @@ test("Indication/@negationInd true writes no reason, and is reported", () => {
   assert.equal(read.version["cascade:reasonCode"], undefined);
   assert.equal(read.version["cascade:reasonCodeInOtherSystem"], undefined);
   assert.equal(read.notes["entryRelationship[2]/observation"]["ccda:negatedIndicationNotCarried"], "43878008");
+});
+
+test("Indication with no value, only the id of a problem stated elsewhere, is reported", () => {
+  const read = converted(`${INDICATION}/value`, undefined);
+  assert.equal(read.version["cascade:reasonCode"], undefined);
+  assert.equal(read.notes["entryRelationship[2]/observation"]["ccda:indicationReferenceNotCarried"], "problem-1");
 });
 
 test("MedicationActivity: two that differ only in dose are two records, each with its own dosage", () => {

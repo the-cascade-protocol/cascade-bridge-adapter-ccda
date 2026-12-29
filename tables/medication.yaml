@@ -29,7 +29,7 @@ rows:
   # (C-CDA on FHIR CF-medications: "/entryRelationship[@typeCode="RSON"]/observation/value" to ".reasonCode").
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.19]",
       predicate: cascade:reasonCode, rule: indication, with: { other: cascade:reasonCodeInOtherSystem },
-      gap: ccda:negatedIndicationNotCarried }
+      gap: ccda:negatedIndicationNotCarried, gaps: { reference: ccda:indicationReferenceNotCarried } }
 
   # The medication's one dosage (cascade:structuredDosage): every row below writes on its one node. A Medication
   # Activity states one, so there is no merge of identical dosages to report. Each member is what C-CDA on FHIR
@@ -43,14 +43,16 @@ rows:
   - { path: rateQuantity, rule: medication-rate, gaps: { quantity: ccda:dosageQuantityNotCarried } }
   - { path: maxDoseQuantity, rule: medication-maximum, gaps: { quantity: ccda:dosageQuantityNotCarried } }
   - { predicate: cascade:dosageRouteCode, rule: dosage-codes,
-      with: { of: routeCode, other: cascade:dosageRouteCodeInOtherSystem } }
+      with: { of: routeCode, other: cascade:dosageRouteCodeInOtherSystem },
+      gaps: { several: ccda:severalDosageRoutesNotCarried } }
   - { predicate: cascade:dosageSiteCode, rule: dosage-codes,
-      with: { of: approachSiteCode, other: cascade:dosageSiteCodeInOtherSystem, text: cascade:dosageSiteText } }
+      with: { of: approachSiteCode, other: cascade:dosageSiteCodeInOtherSystem, text: cascade:dosageSiteText },
+      gaps: { several: ccda:severalDosageSitesNotCarried } }
   # A periodic (PIVL_TS) or event (EIVL_TS) effectiveTime, and a first one that is a single moment.
   - { rule: dose-timing,
       gaps: { operator: ccda:timingOperatorNotA, institution-specified: ccda:timingInstitutionSpecified,
               timing: ccda:timingPartNotCarried } }
-  - { rule: as-needed }
+  - { rule: as-needed, gaps: { several: ccda:severalAsNeededReasonsNotCarried } }
   # Instruction Activity (2.16.840.1.113883.10.20.22.4.20).
   - { rule: instructions,
       gaps: { several: ccda:instructionsNotJoined, negated-instruction: ccda:negatedInstructionNotCarried } }

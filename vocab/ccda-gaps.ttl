@@ -283,6 +283,30 @@ ccda:negatedIndicationNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:indicationReferenceNotCarried a skos:Concept ;
+  skos:prefLabel "An Indication of a Medication Activity states no value, only the id of a problem recorded elsewhere, and no reason is written from it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:severalDosageSitesNotCarried a skos:Concept ;
+  skos:prefLabel "A Medication Activity states two or more different approach sites, and none of them is written: a dosage has one site, whose codings are one concept."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:severalDosageRoutesNotCarried a skos:Concept ;
+  skos:prefLabel "A Medication Activity states two or more different routes, and none of them is written: a dosage has one route, whose codings are one concept."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:severalAsNeededReasonsNotCarried a skos:Concept ;
+  skos:prefLabel "A Medication Activity states two or more different preconditions, and none of their reasons is written, only that it is taken as needed: a dosage has one as-needed reason, whose codings are one concept."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:dosageQuantityNotCarried a skos:Concept ;
   skos:prefLabel "A number of a medication's dose, rate or maximum dose is not in REAL's decimal form or lies beyond twenty digits of the point, a bound of a dose or rate range is not inclusive, a dose or rate states a value beside bounds, or a part of a maximum dose stands without the other: the number is not carried, and a range or a maximum with it is carried as neither part."@en ;
   skos:inScheme ccda:gaps ;
