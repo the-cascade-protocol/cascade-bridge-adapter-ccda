@@ -245,6 +245,24 @@ test("ProblemObservation/@negationInd true with a value of no code and no text, 
   assert.equal(convert(change(source, NEGATION, "true"), { at }).notes[""]?.["ccda:negatedProblemNamesNoCondition"], undefined);
 });
 
+test("ProblemObservation/@negationInd true with a value whose code is blank and that holds no text names no condition", () => {
+  const noText = change(change(source, NEGATION, "true"), ORIGINAL_TEXT, undefined);
+  for (const blank of ["", "  "]) {
+    const { version: read, notes: lost } = convert(change(noText, CODE, blank), { at });
+    assert.deepEqual(read["cascade:verificationStatus"], ["refuted"], JSON.stringify(blank));
+    assert.ok("ccda:negatedProblemNamesNoCondition" in lost[""], JSON.stringify(blank));
+  }
+});
+
+test("ProblemObservation/@negationInd true with an originalText that is only a reference: it names a condition where the reference resolves", () => {
+  const referenced = change(change(source, NEGATION, "true"), CODE, undefined);
+  const { version: read, notes: lost } = convert(referenced, { at });
+  assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
+  assert.equal(lost[""]?.["ccda:negatedProblemNamesNoCondition"], undefined);
+  const nowhere = change(referenced, `${ORIGINAL_TEXT}/reference/@value`, "#nowhere");
+  assert.ok("ccda:negatedProblemNamesNoCondition" in convert(nowhere, { at }).notes[""]);
+});
+
 test("ProblemObservation/@negationInd true with value 55607006: its translation is reported, not carried as a none-known code", () => {
   const none = convert(change(change(source, NEGATION, "true"), CODE, "55607006"), { at });
   assert.deepEqual(none.version["cascade:noneKnownCode"], [`${SNOMED_IRI}55607006`]);

@@ -9,7 +9,8 @@ import { add, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./allergy.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
-const { version, record, notes } = convert(source, { at });
+const base = convert(source, { at });
+const { version, record, notes } = base;
 const converted = (path, value) => convert(change(source, path, value), { at });
 const carried = (path, value, term) => converted(path, value).version[term];
 
@@ -69,6 +70,8 @@ const CRITICALITY_NOTE = "entryRelationship[2]/observation/value/@code";
 const SEVERITY_NOTE = "entryRelationship[3]/observation/value/@code";
 const REACTION_SEVERITY_NOTE = "entryRelationship[4]/observation/entryRelationship/observation/value/@code";
 const REACTION_ONLY_NOTE = "entryRelationship[3]/observation/entryRelationship/observation/value/@code";
+const REACTION_VALUE_NOTE = "entryRelationship[4]/observation/value";
+const REACTION_TIME_NOTE = "entryRelationship[4]/observation/effectiveTime/low/@value";
 const STATUS_DISPLAY_NOTE = "entryRelationship/observation/value/@displayName";
 const CRITICALITY_DISPLAY_NOTE = "entryRelationship[2]/observation/value/@displayName";
 const SEVERITY_DISPLAY_NOTE = "entryRelationship[3]/observation/value/@displayName";
@@ -126,7 +129,24 @@ const nestedObservation = (id, value) =>
   `<entryRelationship><observation><templateId root="${TEMPLATE}.${id}"/>${value}</observation></entryRelationship>`;
 const RASH = `<value xsi:type="CD" code="271807003" codeSystem="${SNOMED}" displayName="Rash"/>`;
 const UNMAPPED = `<value xsi:type="CE" code="1" codeSystem="${SNOMED}"/>`;
-const SEVERE = `<value xsi:type="CD" code="24484000" codeSystem="${SNOMED}" displayName="Severe"/>`;
+const NAUSEA = `<value xsi:type="CD" code="422587007" codeSystem="${SNOMED}" displayName="Nausea"/>`;
+const HIVES = `<value xsi:type="CD" code="247472004" codeSystem="${SNOMED}" displayName="Hives"/>`;
+const WHEEZING = `<value xsi:type="CD" code="56018004" codeSystem="${SNOMED}" displayName="Wheezing"/>`;
+const severityOf = (code) => nestedObservation("4.8", `<value xsi:type="CD" code="${code}" codeSystem="${SNOMED}"/>`);
+const HIVES_TEXT = "Hives with severe itching";
+const SNOMED_STEM = "http://snomed.info/id/";
+const SNOMED_HIVES = `${SNOMED_STEM}247472004`;
+const SNOMED_WHEEZING = `${SNOMED_STEM}56018004`;
+const ICD10_PCS = "2.16.840.1.113883.6.4";
+const ICD10_PCS_URI = "http://www.cms.gov/Medicare/Coding/ICD10";
+const REACTION_TIME = `<effectiveTime><low value="200802260805-0800"/><high value="200802281205-0800"/></effectiveTime>`;
+// The allergy with no Reaction Observation, to which a test adds the ones it needs.
+const noReaction = change(source, REACTION, undefined);
+
+// The reactions of a conversion, as the nodes they are, and the one that holds a manifestation text.
+const reactionsOf = (made) => (made.version["cascade:reaction"] ?? []).map((id) => made.node(id));
+const reactionWith = (made, text) =>
+  reactionsOf(made).find((reaction) => reaction["cascade:reactionManifestationText"]?.includes(text));
 
 // An allergy written as the conformance corpus writes it, an observation directly in the concern act.
 const direct = readFileSync(new URL("./allergy-direct.xml", import.meta.url), "utf8");
@@ -522,21 +542,26 @@ test(
 );
 
 test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/translation/@codeSystem: not carried",
+  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/translation/@codeSystem: a system with no IRI form is allergenCodeInOtherSystem",
   () => {
     const other = converted(TRANSLATION_SYSTEM, OTHER_SYSTEM);
     assert.deepEqual(other.version["cascade:allergenCode"], [RXNORM_CODEINE]);
-    assert.deepEqual(other.notes[""]["ccda:codeSystemNotMapped"], OTHER_SYSTEM);
+    assert.deepEqual(other.version["cascade:allergenCodeInOtherSystem"], [`387494007^^urn:oid:${OTHER_SYSTEM}`]);
+    assert.equal(other.notes[""], undefined);
+    const pcs = allergenCoded("0J9", ICD10_PCS);
+    assert.deepEqual(pcs.version["cascade:allergenCodeInOtherSystem"], [`0J9^^${ICD10_PCS_URI}`]);
+    assert.equal(pcs.version["cascade:allergenCode"], undefined);
   },
 );
 
 test(
-  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/translation/@codeSystem: both reported",
+  "AllergyIntoleranceObservation/participant/participantRole/playingEntity/code/translation/@codeSystem: an NDC is reported, a system with no IRI form carried",
   () => {
     const second = add(source, `${ENTITY}/code`, `<translation code="1" codeSystem="${NDC}"/>`);
     const both = convert(change(second, `${TRANSLATION}[1]/@codeSystem`, OTHER_SYSTEM), { at });
-    assert.deepEqual(both.notes[""]["ccda:codeSystemNotMapped"], [OTHER_SYSTEM, NDC]);
+    assert.deepEqual(both.notes[""]["ccda:codeSystemNotMapped"], NDC);
     assert.deepEqual(both.version["cascade:allergenCode"], [RXNORM_CODEINE]);
+    assert.deepEqual(both.version["cascade:allergenCodeInOtherSystem"], [`387494007^^urn:oid:${OTHER_SYSTEM}`]);
   },
 );
 
@@ -806,7 +831,7 @@ test("AllergyIntoleranceObservation/entryRelationship holds the nested observati
 });
 
 test("AllergyIntoleranceObservation/entryRelationship holds the nested observations: severity", () => {
-  assert.deepEqual(version["cascade:allergySeverity"], ["severe"]);
+  assert.deepEqual(version["cascade:severityStatedForAllergy"], ["severe"]);
 });
 
 test("CriticalityObservation = 2.16.840.1.113883.10.20.22.4.145: its value is allergyCriticality", () => {
@@ -833,83 +858,109 @@ test("CriticalityObservation/value/@codeSystem: a code outside HL7 ObservationVa
   assert.equal(other.version["cascade:allergyCriticality"], undefined);
 });
 
-test("SeverityObservation = 2.16.840.1.113883.10.20.22.4.8: its value is allergySeverity", () => {
-  assert.deepEqual(version["cascade:allergySeverity"], ["severe"]);
+// A Severity Observation directly under the allergy is the allergy's own statement, as the source said it: it is never copied
+// onto a reaction, and a reaction's own is never the allergy's.
+test("SeverityObservation = 2.16.840.1.113883.10.20.22.4.8 under the allergy: its value is severityStatedForAllergy, its code beside it", () => {
+  assert.deepEqual(version["cascade:severityStatedForAllergy"], ["severe"]);
+  assert.deepEqual(version["cascade:severityCodeStatedForAllergy"], [`${SNOMED_STEM}24484000`]);
+  assert.equal(version["cascade:allergySeverity"], undefined);
 });
 
-test("SeverityObservation/value/@code of mild and moderate are allergySeverity mild and moderate", () => {
-  const severityOf = (code) => convert(change(noReactionSeverity, SEVERITY_VALUE, code), { at });
-  assert.deepEqual(severityOf("255604002").version["cascade:allergySeverity"], ["mild"]);
-  assert.deepEqual(severityOf("6736007").version["cascade:allergySeverity"], ["moderate"]);
+test("SeverityObservation/value/@code of mild and moderate are severityStatedForAllergy mild and moderate", () => {
+  const stated = (code) => converted(SEVERITY_VALUE, code).version;
+  assert.deepEqual(stated("255604002")["cascade:severityStatedForAllergy"], ["mild"]);
+  assert.deepEqual(stated("6736007")["cascade:severityStatedForAllergy"], ["moderate"]);
+  assert.deepEqual(stated("6736007")["cascade:severityCodeStatedForAllergy"], [`${SNOMED_STEM}6736007`]);
 });
 
-test("SeverityObservation/value/@code of a reaction is allergySeverity where the allergy states none", () => {
-  assert.deepEqual(carried(SEVERITY, undefined, "cascade:allergySeverity"), ["moderate"]);
+test("SeverityObservation under the allergy is not copied onto a reaction that states none", () => {
+  const bare = convert(noReactionSeverity, { at });
+  const [reaction] = reactionsOf(bare);
+  assert.deepEqual(bare.version["cascade:severityStatedForAllergy"], ["severe"]);
+  assert.equal(reaction["cascade:reactionSeverity"], undefined);
+  assert.equal(reaction["cascade:reactionSeverityCode"], undefined);
 });
 
-test("SeverityObservation/value/@code of a reaction more severe than the allergy's own is allergySeverity", () => {
-  assert.deepEqual(carried(SEVERITY_VALUE, "255604002", "cascade:allergySeverity"), ["moderate"]);
+test("SeverityObservation under the allergy, with no Reaction Observation, is severityStatedForAllergy and no reaction's", () => {
+  const noReaction = convert(change(source, REACTION, undefined), { at });
+  assert.deepEqual(noReaction.version["cascade:severityStatedForAllergy"], ["severe"]);
+  assert.equal(noReaction.version["cascade:reaction"], undefined);
+  assert.equal(noReaction.version["cascade:reactionSeverity"], undefined);
 });
 
-test("SeverityObservation/value/@code of the most severe of two reactions is allergySeverity", () => {
-  const second = nestedObservation("4.9", `${RASH}${nestedObservation("4.8", SEVERE)}`);
-  const twoReactions = convert(add(noOwnSeverity, at, second), { at });
-  assert.deepEqual(twoReactions.version["cascade:allergySeverity"], ["severe"]);
+test("SeverityObservation under a Reaction Observation is that reaction's own, whatever the allergy's is", () => {
+  const [reaction] = reactionsOf(base);
+  assert.deepEqual(reaction["cascade:reactionSeverity"], ["moderate"]);
+  assert.deepEqual(reaction["cascade:reactionSeverityCode"], [`${SNOMED_STEM}6736007`]);
+  assert.deepEqual(version["cascade:severityStatedForAllergy"], ["severe"]);
+  const milder = convert(change(source, SEVERITY_VALUE, "255604002"), { at });
+  assert.deepEqual(milder.version["cascade:severityStatedForAllergy"], ["mild"]);
+  assert.deepEqual(reactionsOf(milder)[0]["cascade:reactionSeverity"], ["moderate"]);
 });
 
-test("SeverityObservation/value/@code of a reaction that is not the one carried is reported at its code", () => {
-  const milder = converted(SEVERITY_VALUE, "255604002");
-  assert.deepEqual(milder.version["cascade:allergySeverity"], ["moderate"]);
-  assert.deepEqual(milder.notes[SEVERITY_NOTE], { "ccda:severityNotCarried": "255604002" });
-  const reactionWorse = convert(change(change(source, SEVERITY_VALUE, "255604002"), REACTION_SEVERITY, "24484000"), { at });
-  assert.deepEqual(reactionWorse.version["cascade:allergySeverity"], ["severe"]);
-  assert.deepEqual(reactionWorse.notes[SEVERITY_NOTE], { "ccda:severityNotCarried": "255604002" });
+test("SeverityObservation: each of two reactions holds its own, and a code the map cannot rank is the code alone, reported", () => {
+  const hives = nestedObservation("4.9", `${HIVES}${severityOf("255604002")}`);
+  const wheezing = nestedObservation("4.9", `${WHEEZING}${severityOf("371923003")}`);
+  const two = convert(add(add(noReaction, at, hives), at, wheezing), { at });
+  assert.equal(reactionsOf(two).length, 2);
+  const [hivesNode, wheezingNode] = [reactionWith(two, "Hives"), reactionWith(two, "Wheezing")];
+  assert.deepEqual(hivesNode["cascade:reactionSeverity"], ["mild"]);
+  assert.deepEqual(hivesNode["cascade:reactionSeverityCode"], [`${SNOMED_STEM}255604002`]);
+  assert.deepEqual(hivesNode["cascade:reactionManifestationCode"], [SNOMED_HIVES]);
+  assert.equal(wheezingNode["cascade:reactionSeverity"], undefined);
+  assert.deepEqual(wheezingNode["cascade:reactionSeverityCode"], [`${SNOMED_STEM}371923003`]);
+  assert.deepEqual(wheezingNode["cascade:reactionManifestationCode"], [SNOMED_WHEEZING]);
+  assert.deepEqual(two.notes["entryRelationship[5]/observation/entryRelationship/observation/value/@code"], {
+    "ccda:severityNotMapped": "371923003",
+  });
+  assert.equal(two.notes["entryRelationship[4]/observation/entryRelationship/observation/value/@code"], undefined);
 });
 
-test("SeverityObservation/value/@code held back by one the concept map does not hold is reported, not dropped silently", () => {
-  const held = converted(SEVERITY_VALUE, "1");
-  assert.equal(held.version["cascade:allergySeverity"], undefined);
-  assert.deepEqual(held.notes[REACTION_SEVERITY_NOTE], { "ccda:severityNotCarried": "6736007" });
+test("SeverityObservation/value/@code that the concept map does not hold is the code alone, and is reported", () => {
+  const unmapped = converted(SEVERITY_VALUE, "371923003");
+  assert.deepEqual(unmapped.notes[SEVERITY_NOTE], { "ccda:severityNotMapped": "371923003" });
+  assert.equal(unmapped.version["cascade:severityStatedForAllergy"], undefined);
+  assert.deepEqual(unmapped.version["cascade:severityCodeStatedForAllergy"], [`${SNOMED_STEM}371923003`]);
+  assert.deepEqual(reactionsOf(unmapped)[0]["cascade:reactionSeverity"], ["moderate"]);
 });
 
-test(
-  "SeverityObservation/value/@code that the concept map does not hold is reported, and no lesser one is carried",
-  () => {
-    const unmapped = converted(SEVERITY_VALUE, "1");
-    assert.deepEqual(unmapped.notes[SEVERITY_NOTE], { "ccda:severityNotMapped": "1" });
-    assert.equal(unmapped.version["cascade:allergySeverity"], undefined);
-  },
-);
-
-test("SeverityObservation/value/@code that the concept map does not hold leaves a severe one carried", () => {
-  const unmapped = converted(REACTION_SEVERITY, "1");
-  assert.deepEqual(unmapped.version["cascade:allergySeverity"], ["severe"]);
+test("SeverityObservation/value/@code of a reaction that the concept map does not hold is reported at the reaction", () => {
+  const unmapped = converted(REACTION_SEVERITY, "371923003");
+  const [reaction] = reactionsOf(unmapped);
+  assert.deepEqual(unmapped.notes[REACTION_SEVERITY_NOTE], { "ccda:severityNotMapped": "371923003" });
+  assert.equal(reaction["cascade:reactionSeverity"], undefined);
+  assert.deepEqual(reaction["cascade:reactionSeverityCode"], [`${SNOMED_STEM}371923003`]);
+  assert.deepEqual(unmapped.version["cascade:severityStatedForAllergy"], ["severe"]);
 });
 
-test(
-  "SeverityObservation/value/@code of a reaction that the concept map does not hold is reported at the reaction",
-  () => {
-    const unmapped = converted(REACTION_SEVERITY, "1");
-    assert.deepEqual(unmapped.notes[REACTION_SEVERITY_NOTE], { "ccda:severityNotMapped": "1" });
-  },
-);
-
-test("SeverityObservation/value/@codeSystem: a code outside SNOMED CT is reported; no lesser one is carried", () => {
+test("SeverityObservation/value/@codeSystem: a code outside SNOMED CT is reported and nothing is written for it", () => {
   const loinc = converted(SEVERITY_SYSTEM, LOINC);
   assert.deepEqual(loinc.notes[SEVERITY_NOTE], { "ccda:severityNotMapped": "24484000" });
-  assert.equal(loinc.version["cascade:allergySeverity"], undefined);
+  assert.equal(loinc.version["cascade:severityStatedForAllergy"], undefined);
+  assert.equal(loinc.version["cascade:severityCodeStatedForAllergy"], undefined);
+  const inReaction = convert(change(noOwnSeverity, REACTION_SEVERITY_SYSTEM, LOINC), { at });
+  assert.deepEqual(inReaction.notes[REACTION_ONLY_NOTE], { "ccda:severityNotMapped": "6736007" });
+  assert.equal(reactionsOf(inReaction).length, 1);
+  assert.equal(reactionsOf(inReaction)[0]["cascade:reactionSeverity"], undefined);
+  assert.equal(reactionsOf(inReaction)[0]["cascade:reactionSeverityCode"], undefined);
 });
 
-test("SeverityObservation/value/@codeSystem: a reaction's code outside SNOMED CT is reported, not carried", () => {
-  const loinc = convert(change(noOwnSeverity, REACTION_SEVERITY_SYSTEM, LOINC), { at });
-  assert.deepEqual(loinc.notes[REACTION_ONLY_NOTE], { "ccda:severityNotMapped": "6736007" });
-  assert.equal(loinc.version["cascade:allergySeverity"], undefined);
-});
-
-test("SeverityObservation/value/@displayName that is not the concept map's label is reported, the code carried", () => {
+test("SeverityObservation/value/@displayName under the allergy that is not the concept map's label is reported, the code carried", () => {
   const renamed = converted(SEVERITY_DISPLAY, "Very bad");
   assert.deepEqual(renamed.notes[SEVERITY_DISPLAY_NOTE], VERY_BAD);
-  assert.deepEqual(renamed.version["cascade:allergySeverity"], ["severe"]);
+  assert.deepEqual(renamed.version["cascade:severityStatedForAllergy"], ["severe"]);
+});
+
+test("SeverityObservation: a second one under the allergy, or under a reaction, is reported and the first is carried", () => {
+  const second = convert(add(source, at, nestedObservation("4.8", `<value xsi:type="CD" code="255604002" codeSystem="${SNOMED}"/>`)), { at });
+  assert.deepEqual(second.version["cascade:severityStatedForAllergy"], ["severe"]);
+  assert.deepEqual(second.notes["entryRelationship[5]/observation/value/@code"], { "ccda:onlyFirstCarried": "255604002" });
+  const inReaction = convert(
+    add(source, `${REACTION}/observation`, nestedObservation("4.8", `<value xsi:type="CD" code="255604002" codeSystem="${SNOMED}"/>`)),
+    { at },
+  );
+  assert.deepEqual(reactionsOf(inReaction)[0]["cascade:reactionSeverity"], ["moderate"]);
+  assert.deepEqual(inReaction.notes[REACTION_ENTRY], { "ccda:onlyFirstCarried": "255604002" });
 });
 
 test(
@@ -944,48 +995,157 @@ test("CriticalityObservation/value/@code in a reaction that the map lacks is rep
   assert.deepEqual(inReaction.notes[REACTION_ENTRY], { "ccda:criticalityNotMapped": "1" });
 });
 
-test("ReactionObservation = 2.16.840.1.113883.10.20.22.4.9: its value is reactionManifestationText", () => {
-  assert.deepEqual(version["cascade:reactionManifestationText"], ["Nausea"]);
+// A Reaction Observation is a node of the version, linked by cascade:reaction and named by its content: what it says is
+// its own, and the version states none of it.
+test("ReactionObservation = 2.16.840.1.113883.10.20.22.4.9: each is a node of the version under cascade:reaction", () => {
+  assert.equal(version["cascade:reaction"].length, 1);
+  assert.match(version["cascade:reaction"][0], /#reaction-[A-Za-z0-9_-]+$/);
+  assert.equal(reactionsOf(base)[0]["rdf:type"], undefined);
+  for (const term of ["reactionManifestationText", "reactionManifestationCode", "reactionSeverity", "reactionSeverityCode"]) {
+    assert.equal(version[`cascade:${term}`], undefined, term);
+  }
 });
 
-test("ReactionObservation/value/@code is reactionManifestationCode", () => {
-  assert.deepEqual(version["cascade:reactionManifestationCode"], [SNOMED_NAUSEA]);
+test("ReactionObservation/value/@displayName is the node's reactionManifestationText", () => {
+  assert.deepEqual(reactionsOf(base)[0]["cascade:reactionManifestationText"], ["Nausea"]);
 });
 
-test("ReactionObservation/value/@displayName and /@code are carried for every reaction, not the first alone", () => {
+test("ReactionObservation/value/@code is the node's reactionManifestationCode", () => {
+  assert.deepEqual(reactionsOf(base)[0]["cascade:reactionManifestationCode"], [SNOMED_NAUSEA]);
+});
+
+test("ReactionObservation: a second reaction is a second node, each holding its own manifestation and code", () => {
   const two = convert(add(source, at, nestedObservation("4.9", RASH)), { at });
-  assert.deepEqual(two.version["cascade:reactionManifestationText"], ["Nausea", "Rash"]);
-  assert.deepEqual(two.version["cascade:reactionManifestationCode"], [SNOMED_RASH, SNOMED_NAUSEA]);
+  assert.equal(reactionsOf(two).length, 2);
+  const [nausea, rash] = [reactionWith(two, "Nausea"), reactionWith(two, "Rash")];
+  assert.deepEqual(nausea["cascade:reactionManifestationCode"], [SNOMED_NAUSEA]);
+  assert.deepEqual(rash["cascade:reactionManifestationText"], ["Rash"]);
+  assert.deepEqual(rash["cascade:reactionManifestationCode"], [SNOMED_RASH]);
+  assert.equal(two.version["cascade:reactionManifestationText"], undefined);
 });
 
-test("ReactionObservation/value/@codeSystem: an NDC is not carried as a manifestation, and is reported", () => {
+test("ReactionObservation/value/originalText written in the value is the manifestation text, and the displayName is not written beside it", () => {
+  const written = add(source, `${REACTION}/observation/value`, `<originalText>Hives with severe itching</originalText>`);
+  assert.deepEqual(reactionsOf(convert(written, { at }))[0]["cascade:reactionManifestationText"], [HIVES_TEXT]);
+});
+
+test("ReactionObservation/value/originalText that references the narrative is the manifestation text, as the passage reads", () => {
+  const referenced = add(
+    add(source, `${REACTION}/observation/value`, `<originalText><reference value="#hives1"/></originalText>`),
+    "//section/text",
+    `<paragraph ID="hives1">Hives with   severe itching</paragraph>`,
+  );
+  assert.deepEqual(reactionsOf(convert(referenced, { at }))[0]["cascade:reactionManifestationText"], [HIVES_TEXT]);
+});
+
+test("ReactionObservation/value/originalText that references nothing leaves the displayName as the manifestation text", () => {
+  const nothing = add(source, `${REACTION}/observation/value`, `<originalText><reference value="#nowhere"/></originalText>`);
+  assert.deepEqual(reactionsOf(convert(nothing, { at }))[0]["cascade:reactionManifestationText"], ["Nausea"]);
+});
+
+test("ReactionObservation/value with no displayName and no originalText has no manifestation text, its code still carried", () => {
+  const bare = convert(change(source, `${REACTION}/observation/value/@displayName`, undefined), { at });
+  assert.equal(reactionsOf(bare)[0]["cascade:reactionManifestationText"], undefined);
+  assert.deepEqual(reactionsOf(bare)[0]["cascade:reactionManifestationCode"], [SNOMED_NAUSEA]);
+});
+
+test("ReactionObservation/value/@codeSystem: an NDC is not carried as a manifestation, and is reported at the value", () => {
   const ndc = converted(REACTION_SYSTEM, NDC);
-  assert.equal(ndc.version["cascade:reactionManifestationCode"], undefined);
-  assert.deepEqual(ndc.notes[""]["ccda:codeSystemNotMapped"], NDC);
+  assert.equal(ndc.version["cascade:reaction"].length, 1);
+  assert.equal(reactionsOf(ndc)[0]["cascade:reactionManifestationCode"], undefined);
+  assert.deepEqual(ndc.notes[REACTION_VALUE_NOTE]["ccda:codeSystemNotMapped"], NDC);
 });
 
-test("ReactionObservation/value/@code of spaces is not carried, and is reported", () => {
+test("ReactionObservation/value/@code of spaces is not carried, and is reported at the value", () => {
   const blank = reactionCoded("  ", SNOMED);
-  assert.equal(blank.version["cascade:reactionManifestationCode"], undefined);
-  assert.equal(blank.notes[""]["ccda:codeNotCarried"], SNOMED);
+  assert.equal(reactionsOf(blank)[0]["cascade:reactionManifestationCode"], undefined);
+  assert.equal(blank.notes[REACTION_VALUE_NOTE]["ccda:codeNotCarried"], SNOMED);
 });
 
 test("ReactionObservation/value/translation in a system the list holds is a reactionManifestationCode too", () => {
   const translated = add(source, `${REACTION}/observation/value`, `<translation code="2670" codeSystem="2.16.840.1.113883.6.88"/>`);
-  const codes = convert(translated, { at }).version["cascade:reactionManifestationCode"];
+  const codes = reactionsOf(convert(translated, { at }))[0]["cascade:reactionManifestationCode"];
   assert.deepEqual([...codes].sort(), [SNOMED_NAUSEA, RXNORM_CODEINE].sort());
 });
 
 // A reaction's code is read as an allergen's is, whose test above goes through the list.
 test("ReactionObservation/value/@codeSystem: a system other than SNOMED CT that the list holds is carried", () => {
   const rxnorm = reactionCoded("2670", "2.16.840.1.113883.6.88");
-  assert.deepEqual(rxnorm.version["cascade:reactionManifestationCode"], [RXNORM_CODEINE]);
-  assert.equal(rxnorm.notes[""], undefined);
+  assert.deepEqual(reactionsOf(rxnorm)[0]["cascade:reactionManifestationCode"], [RXNORM_CODEINE]);
+  assert.equal(rxnorm.notes[REACTION_VALUE_NOTE], undefined);
 });
 
-test("ReactionObservation/entryRelationship holds the reaction's severity", () => {
-  const mild = convert(change(noOwnSeverity, REACTION_SEVERITY, "255604002"), { at });
-  assert.deepEqual(mild.version["cascade:allergySeverity"], ["mild"]);
+test("ReactionObservation/value/@codeSystem: a system with no IRI form is reactionManifestationCodeInOtherSystem, typed by the system", () => {
+  const pcs = reactionCoded("0J9", ICD10_PCS);
+  assert.deepEqual(reactionsOf(pcs)[0]["cascade:reactionManifestationCodeInOtherSystem"], [`0J9^^${ICD10_PCS_URI}`]);
+  assert.equal(reactionsOf(pcs)[0]["cascade:reactionManifestationCode"], undefined);
+  assert.equal(pcs.notes[REACTION_VALUE_NOTE], undefined);
+  const unlisted = reactionCoded("7", "1.2.3.4");
+  assert.deepEqual(reactionsOf(unlisted)[0]["cascade:reactionManifestationCodeInOtherSystem"], ["7^^urn:oid:1.2.3.4"]);
+});
+
+test("ReactionObservation/text is the node's reactionDescription: the passage it references, else the text it holds", () => {
+  assert.deepEqual(reactionsOf(base)[0]["cascade:reactionDescription"], ["Nausea"]);
+  const inline = convert(change(source, `${REACTION}/observation/text`, "After the second dose"), { at });
+  assert.deepEqual(reactionsOf(inline)[0]["cascade:reactionDescription"], ["After the second dose"]);
+  const none = convert(change(source, `${REACTION}/observation/text`, undefined), { at });
+  assert.equal(reactionsOf(none)[0]["cascade:reactionDescription"], undefined);
+});
+
+test("ReactionObservation/effectiveTime/low/@value is the node's onsetDate, a time to the minute padded and kept as written", () => {
+  const timed = convert(add(source, `${REACTION}/observation`, REACTION_TIME), { at });
+  const [reaction] = reactionsOf(timed);
+  assert.deepEqual(reaction["cascade:onsetDate"], ["2008-02-26T08:05:00-08:00^^xsd:dateTime"]);
+  const kept = timed.node(reaction["cascade:paddedDateTime"]);
+  assert.deepEqual(kept["cascade:paddedDateTimeProperty"], ["cascade:onsetDate"]);
+  assert.deepEqual(kept["cascade:timeAsWritten"], ["200802260805-0800"]);
+  assert.ok(reaction["cascade:paddedDateTime"][0].endsWith("-padded-onsetDate"));
+  assert.deepEqual(timed.version["cascade:onsetDate"], ["2019-03-14^^xsd:date"]);
+});
+
+test("ReactionObservation/effectiveTime/@value is the node's onsetDate, before a low; a high alone is no onset", () => {
+  const stated = convert(add(source, `${REACTION}/observation`, `<effectiveTime value="2008"><low value="20080226"/></effectiveTime>`), { at });
+  assert.deepEqual(reactionsOf(stated)[0]["cascade:onsetDate"], ["2008^^xsd:gYear"]);
+  const ended = convert(add(source, `${REACTION}/observation`, `<effectiveTime><high value="20080228"/></effectiveTime>`), { at });
+  assert.equal(reactionsOf(ended)[0]["cascade:onsetDate"], undefined);
+  assert.equal(base.version["cascade:onsetDate"].length, 1);
+});
+
+test("ReactionObservation/effectiveTime/low/@nullFlavor is why the reaction has no onsetDate, on a node of the reaction", () => {
+  const unknown = convert(add(source, `${REACTION}/observation`, `<effectiveTime><low nullFlavor="UNK"/></effectiveTime>`), { at });
+  const [reaction] = reactionsOf(unknown);
+  assert.equal(reaction["cascade:onsetDate"], undefined);
+  const why = unknown.node(reaction["cascade:valueAbsentForReason"]);
+  assert.deepEqual(why["cascade:absentValueProperty"], ["cascade:onsetDate"]);
+  assert.deepEqual(why["cascade:absentReasonCode"], [`${NULL_FLAVORS}/UNK`]);
+  assert.equal(unknown.version["cascade:valueAbsentForReason"], undefined);
+});
+
+test("ReactionObservation/effectiveTime/low/@value written in no form of an HL7 time is no onsetDate, and is reported at the value", () => {
+  const dashed = convert(add(source, `${REACTION}/observation`, `<effectiveTime><low value="2008-02-26"/></effectiveTime>`), { at });
+  assert.equal(reactionsOf(dashed)[0]["cascade:onsetDate"], undefined);
+  assert.deepEqual(dashed.notes[REACTION_TIME_NOTE], { "ccda:timeNotRead": "2008-02-26" });
+});
+
+test("ReactionObservation: reactions that say the same in every value are one node, and the merge is reported at the one merged away", () => {
+  const nausea = nestedObservation("4.9", `${NAUSEA}${severityOf("6736007")}`);
+  const twice = convert(add(add(noReaction, at, nausea), at, nausea), { at });
+  assert.equal(reactionsOf(twice).length, 1);
+  assert.deepEqual(twice.notes["entryRelationship[5]/observation"], { "ccda:reactionsIdentical": undefined });
+  assert.equal(twice.notes["entryRelationship[4]/observation"], undefined);
+});
+
+test("ReactionObservation: reactions that differ in a value are two nodes, and none is reported merged", () => {
+  const mild = nestedObservation("4.9", `${NAUSEA}${severityOf("255604002")}`);
+  const moderate = nestedObservation("4.9", `${NAUSEA}${severityOf("6736007")}`);
+  const two = convert(add(add(noReaction, at, mild), at, moderate), { at });
+  assert.equal(reactionsOf(two).length, 2);
+  assert.equal(Object.values(two.notes).some((note) => "ccda:reactionsIdentical" in note), false);
+});
+
+test("ReactionObservation that says nothing carried makes no node", () => {
+  const empty = convert(add(noReaction, at, nestedObservation("4.9", "")), { at });
+  assert.equal(empty.version["cascade:reaction"], undefined);
 });
 
 // What the adapter does besides, that a reader would want stated.
