@@ -40,6 +40,7 @@ const CVX = "2.16.840.1.113883.12.292";
 const CVX_OF_THE_CCD = "2.16.840.1.113883.6.59";
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const timed = (fragment) => convert(add(change(source, TIME, undefined), at, fragment), { at });
+const doseOf = (made) => made.node(made.version["cascade:vaccineDoseQuantity"]);
 const vaccineOf = (document) => convert(document, { at }).version["cascade:vaccineName"];
 
 test(
@@ -128,14 +129,39 @@ test("ImmunizationActivity/approachSiteCode/@displayName is vaccinationBodySiteT
   assert.deepEqual(version["cascade:vaccinationBodySiteText"], ["Left upper arm"]);
 });
 
-test("ImmunizationActivity/doseQuantity/@value and /@unit are vaccineDoseQuantityText, joined by a space", () => {
-  assert.deepEqual(version["cascade:vaccineDoseQuantityText"], ["0.5 mL"]);
+test("ImmunizationActivity/doseQuantity/@value and /@unit are the vaccineDoseQuantity's value and UCUM unit and unit text", () => {
+  const dose = doseOf(convert(source, { at }));
+  assert.equal(dose["rdf:type"], undefined);
+  assert.deepEqual(dose["cascade:decimalValue"], ["0.5^^xsd:decimal"]);
+  assert.deepEqual(dose["cascade:writtenValue"], ["0.5"]);
+  assert.deepEqual(dose["cascade:ucumUnit"], ["mL"]);
+  assert.deepEqual(dose["cascade:unitText"], ["mL"]);
+  assert.equal(dose["cascade:quantityComparator"], undefined);
+  assert.equal(version["cascade:vaccineDoseQuantityText"], undefined);
 });
 
-test("ImmunizationActivity/doseQuantity/@value with no unit is vaccineDoseQuantityText as written", () => {
-  const unitless = convert(change(source, DOSE_UNIT, undefined), { at });
-  assert.deepEqual(unitless.version["cascade:vaccineDoseQuantityText"], ["0.5"]);
-  assert.deepEqual(carried(DOSE, "1", "cascade:vaccineDoseQuantityText"), ["1 mL"]);
+test("ImmunizationActivity/doseQuantity/@value with no unit is a vaccineDoseQuantity with a value only", () => {
+  const unitless = doseOf(convert(change(source, DOSE_UNIT, undefined), { at }));
+  assert.deepEqual(unitless["cascade:writtenValue"], ["0.5"]);
+  assert.equal(unitless["cascade:ucumUnit"], undefined);
+  assert.equal(unitless["cascade:unitText"], undefined);
+  const blank = doseOf(converted(DOSE_UNIT, " "));
+  assert.equal(blank["cascade:ucumUnit"], undefined);
+  assert.equal(blank["cascade:unitText"], undefined);
+  assert.deepEqual(doseOf(converted(DOSE, "1"))["cascade:decimalValue"], ["1^^xsd:decimal"]);
+});
+
+test("ImmunizationActivity/doseQuantity/@value that is no decimal is no quantity; reported, holding it", () => {
+  const odd = converted(DOSE, "half");
+  assert.equal(odd.version["cascade:vaccineDoseQuantity"], undefined);
+  assert.equal(odd.notes[""]["ccda:doseNumberRefused"], "half");
+  assert.equal(converted(DOSE, "1E50").version["cascade:vaccineDoseQuantity"], undefined);
+});
+
+test("ImmunizationActivity/doseQuantity with a nullFlavor and no value is no quantity and no finding", () => {
+  const flavored = convert(change(change(source, DOSE, undefined), `${at}/doseQuantity/@nullFlavor`, "UNK"), { at });
+  assert.equal(flavored.version["cascade:vaccineDoseQuantity"], undefined);
+  assert.equal(flavored.notes[""]?.["ccda:doseNumberRefused"], undefined);
 });
 
 test(
