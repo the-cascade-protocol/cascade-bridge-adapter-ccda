@@ -124,8 +124,9 @@ function plain(place) {
 //   written relative to it ("value/@code", "" for the record itself), any other from the document
 //   element.
 // - `node(term)`: the node a term of the version points at, in the shape of `version`.
-// - `document`: `{ attributedTo, associations, facts }`, what the document says of who wrote it, and every fact
-//   written on the document's own node, keyed by term, every value a sorted list (a fact written twice is listed twice).
+// - `document`: `{ attributedTo, associations, facts, node }`, what the document says of who wrote it, every fact
+//   written on the document's own node, keyed by term, every value a sorted list (a fact written twice is listed twice),
+//   and `node(term)`, the node a term of the document points at, in the shape of `facts`.
 // - `detected`: whether the adapter accepts the document as one it reads.
 export function convert(document, { at = "" } = {}) {
   const { conversion, get, arrivals, placeOf, detected } = run(document);
@@ -162,7 +163,8 @@ function documentOf(get, arrival) {
     .flatMap((id) => get(id)["prov:qualifiedAssociation"] ?? [])
     .map((id) => ({ agent: get(id)["prov:agent"]?.[0], role: get(id)["prov:hadRole"]?.[0] }))
     .sort((a, b) => `${a.role}${a.agent}`.localeCompare(`${b.role}${b.agent}`));
-  return { attributedTo: source["prov:wasAttributedTo"] ?? [], associations, facts: source };
+  const node = (term) => get(Array.isArray(term) ? term[0] : term);
+  return { attributedTo: source["prov:wasAttributedTo"] ?? [], associations, facts: source, node };
 }
 
 // A note raised twice at one place keeps both values, as a sorted list; a note raised once is its value.
