@@ -7,7 +7,7 @@ allergy/entryRelationship/@typeCode	out: the format's own structure, which says 
 allergy/entryRelationship/observation/@classCode	out: the template fixes it
 allergy/entryRelationship/observation/@moodCode	out: the template fixes it
 allergy/entryRelationship/observation/code	out: the template fixes it
-allergy/entryRelationship/observation/effectiveTime	3
+allergy/entryRelationship/observation/effectiveTime/high/@value	none
 allergy/entryRelationship/observation/entryRelationship/@inversionInd	out: the format's own structure, which says nothing of the person's record
 allergy/entryRelationship/observation/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
 allergy/entryRelationship/observation/entryRelationship/observation/@classCode	out: the template fixes it
@@ -15,14 +15,12 @@ allergy/entryRelationship/observation/entryRelationship/observation/@moodCode	ou
 allergy/entryRelationship/observation/entryRelationship/observation/code	out: the template fixes it
 allergy/entryRelationship/observation/entryRelationship/observation/statusCode	out: the template fixes it
 allergy/entryRelationship/observation/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
-allergy/entryRelationship/observation/entryRelationship/observation/text	3
+allergy/entryRelationship/observation/entryRelationship/observation/text	none
 allergy/entryRelationship/observation/entryRelationship/observation/value/@codeSystemName	out: a display or a code system's name repeats what its code names
-allergy/entryRelationship/observation/entryRelationship/observation/value/@displayName	out: a display or a code system's name repeats what its code names
 allergy/entryRelationship/observation/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
 allergy/entryRelationship/observation/id	out: a reaction is a nested part of the allergy, named by its content
 allergy/entryRelationship/observation/statusCode	out: the template fixes it
 allergy/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
-allergy/entryRelationship/observation/text	3
 allergy/entryRelationship/observation/value/@codeSystemName	out: a display or a code system's name repeats what its code names
 allergy/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
 allergy/participant/@typeCode	out: the format's own structure, which says nothing of the person's record

@@ -1,19 +1,24 @@
 //! The rules of an allergy alone: what the observations it holds say of its status, criticality
-//! and severity.
+//! and severity, and its reactions.
 
+use crate::absent::write_node_absent;
 use crate::coded::{code_key, key_in, read, system_key, Read, SNOMED_CT};
 use crate::entry::{along, each, has_template, said, status_values, Statements};
 use crate::naming::attribute;
-use crate::narrative::is_visible;
-use crate::{codes_of, labels_of};
+use crate::narrative::{is_visible, on_one_line, own_text, referenced};
+use crate::statement::{sort_among, Among, FirstTime, Timed};
+use crate::time::write_node_padded_time;
+use crate::{codes_of, labels_of, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
-use cascade_convert::{Ctx, Make, Out, Params, Rule};
+use cascade_convert::{Ctx, Make, Object, Out, Params, Rule, Subject};
 use serde_json::Value;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "observed" => Observed::make,
+        "severity-stated" => SeverityStated::make,
+        "reaction" => Reactions::make,
         "allergy-status" => AllergyStatus::make,
         "negated-allergy" => NegatedAllergy::make,
         _ => return None,
@@ -92,41 +97,22 @@ fn deeper_values<'d>(
 /// the row's `map` from a value written in the row's `system`.
 ///
 /// The values read are those of the observations with the row's `template` under an
-/// `entryRelationship` of the allergy, and, where the row names a template as `under`, those on
-/// an observation of that template the allergy holds: C-CDA R2.1 puts a severity on a reaction.
-/// The fact is the first value read, or, where the row lists the map's values as `ranked`, least
-/// first, the one ranked last of them. A ranked fact is written only where every value read that
-/// states a code is ranked, or where the one written is ranked last of all: a value it cannot
-/// rank may be the worst. Each value read that states a code and is not the fact written is
-/// reported at its code, holding it, as not carried; one whose code the map does not hold is
-/// reported only as below. A value's code that is none of the system the map holds is reported
-/// at the code, holding it, on the allergy and one observation deeper. A value's `displayName`
-/// on the allergy is reported unless it is a label of its code.
+/// `entryRelationship` of the allergy. The fact is the first value read that the map holds.
+/// A value's code that is none of the system the map holds is reported at the code, holding it,
+/// on the allergy and one observation deeper. A value's `displayName` on the allergy is reported
+/// unless it is a label of its code.
 struct Observed {
     predicate: String,
     gap: String,
     template: String,
     map: String,
     system: String,
-    under: Option<String>,
-    ranked: Option<Vec<String>>,
 }
 
 impl Observed {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        let ranked = row.optional("ranked").map(|ranked| {
-            ranked
-                .split_whitespace()
-                .map(str::to_owned)
-                .collect::<Vec<_>>()
-        });
-        if ranked.is_some() {
-            row.reports(&["not-carried"])?;
-        }
         Ok(Box::new(Observed {
             template: row.text("template")?,
-            under: row.optional("under"),
-            ranked,
             map: row.text("map")?,
             system: row.text("system")?,
             gap: row.gap()?,
@@ -145,54 +131,335 @@ impl Rule for Observed {
     );
 
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let mapped = |value: &Value| {
-            key_in(value, &self.system).and_then(|key| ctx.codes.mapped(&self.map, &key))
-        };
-        let mut read = Vec::new();
-        let mut stated = |step: &str, value: &Value| {
-            if let Some(code) = attribute(value, "@code") {
-                read.push((format!("{step}/@code"), code.to_owned(), mapped(value)));
-            }
-        };
+        let mut fact = None;
         for (step, value) in status_values(allergy, &self.template) {
-            stated(&step, value);
+            if let Some(key) = key_in(value, &self.system) {
+                fact = fact.or_else(|| ctx.codes.mapped(&self.map, &key));
+            }
             report_unmapped(&self.gap, &self.map, &self.system, &step, value, ctx, out);
             report_display_name(&self.map, &self.system, &step, value, ctx, out);
         }
-        for (step, outer, value) in deeper_values(allergy, &self.template) {
-            if self
-                .under
-                .as_deref()
-                .is_some_and(|under| has_template(outer, under))
-            {
-                stated(&step, value);
-            }
+        for (step, _, value) in deeper_values(allergy, &self.template) {
             report_unmapped(&self.gap, &self.map, &self.system, &step, value, ctx, out);
         }
-        let fact = match &self.ranked {
-            None => read.iter().find_map(|(_, _, value)| *value),
-            Some(ranked) => {
-                let rank = |value: Option<&str>| {
-                    value.and_then(|value| ranked.iter().position(|each| each == value))
-                };
-                let unranked = read.iter().any(|(_, _, value)| rank(*value).is_none());
-                let written = read
-                    .iter()
-                    .filter_map(|(_, _, value)| Some((rank(*value)?, (*value)?)))
-                    .max_by_key(|(place, _)| *place)
-                    .filter(|(place, _)| !unranked || place + 1 == ranked.len())
-                    .map(|(_, value)| value);
-                // A code the map does not hold is already reported at its code, as not mapped.
-                for (at, code, value) in &read {
-                    if value.is_some() && *value != written {
-                        out.refuse(out.gap("not-carried"), at, Some(term::text(code.as_str())));
-                    }
-                }
-                written
-            }
-        };
         if let Some(fact) = fact {
             out.write(&self.predicate, term::text(fact));
+        }
+    }
+}
+
+const SEVERITY: &str = "2.16.840.1.113883.10.20.22.4.8";
+const SEVERITIES: &str = "severities";
+const REACTION: &str = cascade!("reaction");
+const MANIFESTATION_TEXT: &str = cascade!("reactionManifestationText");
+const MANIFESTATION_CODE: &str = cascade!("reactionManifestationCode");
+const MANIFESTATION_CODE_OTHER: &str = cascade!("reactionManifestationCodeInOtherSystem");
+const REACTION_SEVERITY: &str = cascade!("reactionSeverity");
+const REACTION_SEVERITY_CODE: &str = cascade!("reactionSeverityCode");
+const REACTION_DESCRIPTION: &str = cascade!("reactionDescription");
+const ONSET_DATE: &str = cascade!("onsetDate");
+/// The key of a reaction's node, local to the record: the place of its observation follows it.
+const REACTION_KEY: &str = "reaction";
+
+/// The severity a statement's Severity Observations state, written on `on` as `word` and `code`.
+///
+/// Only the first value read that states a code is the statement's severity; each other is
+/// reported at its code as not carried. A SNOMED CT code is written as `code`, always, and as
+/// the word the `severities` map reads it as, where it holds it; a code the map does not hold,
+/// or one of another code system, is reported at its code, holding it, and a code of another
+/// system, or one that is no number, is written nowhere, for it has no SNOMED CT IRI. A value with a blank code is not the first;
+/// a Severity Observation whose entry negates it is reported at the observation, as the row's `negated` gap, and states none. Where `labels` is set, a `displayName` that is
+/// not a label of its code is reported. Whether anything was written.
+#[allow(clippy::too_many_arguments)]
+fn state_severity<'t>(
+    owner: &Value,
+    at: &str,
+    on: &Subject,
+    (word, code): (&'t str, &'t str),
+    labels: bool,
+    gap: &str,
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let mut stated = false;
+    let mut wrote = false;
+    let severities =
+        each(owner, "entryRelationship").flat_map(|(relationship_step, relationship)| {
+            each(relationship, "observation")
+                .filter(|(_, observation)| has_template(observation, SEVERITY))
+                .map(move |(step, observation)| (format!("{relationship_step}{step}"), observation))
+        });
+    for (observation_step, observation) in severities {
+        if attribute(observation, "@negationInd") == Some("true") {
+            out.refuse(out.gap("negated"), &format!("{at}{observation_step}"), None);
+            continue;
+        }
+        for (value_step, value) in each(observation, "value") {
+            let Some(written) = attribute(value, "@code") else {
+                continue;
+            };
+            let place = format!("{at}{observation_step}{value_step}");
+            if !is_visible(written) {
+                report_unmapped(gap, SEVERITIES, SNOMED_CT, &place, value, ctx, out);
+                continue;
+            }
+            if stated {
+                out.refuse(
+                    out.gap("only-first"),
+                    &format!("{place}/@code"),
+                    Some(term::text(written)),
+                );
+                continue;
+            }
+            stated = true;
+            report_unmapped(gap, SEVERITIES, SNOMED_CT, &place, value, ctx, out);
+            if labels {
+                report_display_name(SEVERITIES, SNOMED_CT, &place, value, ctx, out);
+            }
+            let Some(key) = key_in(value, SNOMED_CT) else {
+                continue;
+            };
+            if let Some(read) = ctx.codes.mapped(SEVERITIES, &key) {
+                out.write_on(on.clone(), word, term::text(read));
+                wrote = true;
+            }
+            let digits = written.trim_matches(SPACE);
+            if digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                if let Some(Read::Carried(iri, true)) = read(ctx.codes, SNOMED_CT, digits) {
+                    out.write_on(on.clone(), code, iri);
+                    wrote = true;
+                }
+            }
+        }
+    }
+    wrote
+}
+
+/// Whether an allergy says none is known: its entry negates it and it names no allergen. What it
+/// says of a reaction or a severity is no fact of a version that says so.
+fn says_none_known(allergy: &Value, ctx: &Ctx) -> bool {
+    attribute(allergy, "@negationInd") == Some("true") && !names_allergen(allergy, ctx)
+}
+
+/// **severity-stated.** The severity an allergy states itself: a Severity Observation directly
+/// under it, written as the row's `word` and `code` as the source said it, and never copied to a
+/// reaction. `state_severity` says how. An allergy that says none is known states none: each of
+/// its Severity Observations is reported at the observation, as the row's `none-known` gap.
+struct SeverityStated {
+    word: String,
+    code: String,
+    gap: String,
+}
+
+impl SeverityStated {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["only-first", "display-name", "none-known", "negated"])?;
+        Ok(Box::new(SeverityStated {
+            word: row
+                .optional_iri("word")
+                .ok_or("severity-stated: the row names no `word`")?,
+            code: row
+                .optional_iri("code")
+                .ok_or("severity-stated: the row names no `code`")?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for SeverityStated {
+    reads!(
+        "entryRelationship/observation/@negationInd",
+        "entryRelationship/observation/value/@code",
+        "entryRelationship/observation/value/@codeSystem",
+        "entryRelationship/observation/value/@displayName"
+    );
+
+    fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if says_none_known(allergy, ctx) {
+            for (relationship_step, relationship) in each(allergy, "entryRelationship") {
+                for (step, observation) in each(relationship, "observation") {
+                    if has_template(observation, SEVERITY) {
+                        let at = format!("{relationship_step}{step}");
+                        out.refuse(out.gap("none-known"), &at, None);
+                    }
+                }
+            }
+            return;
+        }
+        let on = Subject::Version;
+        let terms = (self.word.as_str(), self.code.as_str());
+        state_severity(allergy, "", &on, terms, true, &self.gap, ctx, out);
+    }
+}
+
+/// The text of a reaction's manifestation: the passage of the narrative the first `originalText`
+/// of the value that reads one references, on one line; else the first text written in an
+/// `originalText`; else the `displayName`, where it holds a character a reader sees.
+fn manifestation_text(value: &Value, ctx: &Ctx) -> Option<String> {
+    let originals = || items(member(value, "originalText"));
+    originals()
+        .iter()
+        .find_map(|original| referenced(original, ctx))
+        .map(on_one_line)
+        .or_else(|| {
+            originals()
+                .iter()
+                .find_map(|original| said(original).next().map(str::to_owned))
+        })
+        .or_else(|| {
+            attribute(value, "@displayName")
+                .filter(|display| is_visible(display))
+                .map(str::to_owned)
+        })
+}
+
+/// **reaction.** What one Reaction Observation of an allergy says, as a node of the allergy's
+/// version, linked by `cascade:reaction`: the manifestation, as its text and its codes; the
+/// observation's own `text`, as its description; its `effectiveTime`, as its onset; and the
+/// severity of the Severity Observation under it, as `state_severity` writes it. The node is
+/// told from the others of the record by the place of its observation, and the converter names
+/// it by what it holds, so reactions that say the same in every value are one node. A reaction that
+/// holds none of these makes no node, and neither does one of an allergy that says none is known: it
+/// is reported at the observation, as the row's `none-known` gap.
+///
+/// The manifestation's text is read as `coded-name` reads a name, from the value alone. Its codes,
+/// and its translations', are written as the row's `systems` lists them, as `codes-among` writes
+/// an allergen's, and a code in a system that has no IRI form is written typed by its system.
+struct Reactions {
+    systems: Vec<String>,
+    gap: String,
+    onset: FirstTime,
+}
+
+impl Reactions {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&[
+            "code",
+            "code-system",
+            "only-first",
+            "time-not-read",
+            "null-flavor",
+            "none-known",
+            "display-name",
+            "negated",
+            "nothing-carried",
+        ])?;
+        Ok(Box::new(Reactions {
+            systems: row
+                .text("systems")?
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect(),
+            onset: FirstTime::new(
+                ONSET_DATE.to_owned(),
+                vec!["value".to_owned(), "low".to_owned()],
+                vec!["high".to_owned()],
+                None,
+            )?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for Reactions {
+    reads!(
+        "value/@code",
+        "value/@codeSystem",
+        "value/@displayName",
+        "value/@nullFlavor",
+        "@negationInd",
+        "value/originalText",
+        "value/translation/@code",
+        "value/translation/@codeSystem",
+        "text",
+        "effectiveTime/@value",
+        "effectiveTime/@nullFlavor",
+        "effectiveTime/low/@value",
+        "effectiveTime/low/@nullFlavor",
+        "effectiveTime/high/@nullFlavor",
+        "entryRelationship/observation/@negationInd",
+        "entryRelationship/observation/value/@code",
+        "entryRelationship/observation/value/@codeSystem",
+        "entryRelationship/observation/value/@displayName"
+    );
+
+    fn apply<'t>(&'t self, reaction: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if says_none_known(ctx.record.resource, ctx) {
+            out.refuse(out.gap("none-known"), pointer, None);
+            return;
+        }
+        if attribute(reaction, "@negationInd") == Some("true") {
+            out.refuse(out.gap("negated"), pointer, None);
+            return;
+        }
+        let key = format!("{REACTION_KEY}{}{pointer}", ctx.record.step);
+        let on = Subject::Node(key.clone());
+        let mut wrote = false;
+        let mut flavored = Vec::new();
+        for (step, value) in each(reaction, "value") {
+            let place = format!("{pointer}{step}");
+            if attribute(value, "@nullFlavor").is_some() {
+                flavored.push(format!("{place}/@nullFlavor"));
+            }
+            if let Some(text) = manifestation_text(value, ctx) {
+                out.write_on(on.clone(), MANIFESTATION_TEXT, term::text(text));
+                wrote = true;
+            }
+            let translations = each(value, "translation")
+                .map(|(within, translation)| (format!("{place}{within}"), translation));
+            for (at, coding) in std::iter::once((place.clone(), value)).chain(translations) {
+                match sort_among(coding, &self.systems, true, ctx) {
+                    Some(Among::Listed(code)) => {
+                        out.write_on(on.clone(), MANIFESTATION_CODE, code);
+                        wrote = true;
+                    }
+                    Some(Among::Other(code)) => {
+                        out.write_on(on.clone(), MANIFESTATION_CODE_OTHER, code);
+                        wrote = true;
+                    }
+                    Some(Among::Not(gap, system)) => {
+                        out.refuse(out.gap(gap), &at, Some(term::text(system)));
+                    }
+                    None => {}
+                }
+            }
+        }
+        if let Some(description) = member(reaction, "text").and_then(|texts| own_text(texts, ctx)) {
+            out.write_on(on.clone(), REACTION_DESCRIPTION, term::text(description));
+            wrote = true;
+        }
+        if let Some(times) = member(reaction, "effectiveTime") {
+            let at = format!("{pointer}/effectiveTime");
+            match self.onset.read(times, &at, ctx, out) {
+                Timed {
+                    time: Some((time, padded)),
+                    ..
+                } => {
+                    out.write_on(on.clone(), ONSET_DATE, time);
+                    if let Some(written) = padded {
+                        write_node_padded_time(&key, ONSET_DATE, &written, out);
+                    }
+                    wrote = true;
+                }
+                Timed {
+                    reason: Some(reason),
+                    ..
+                } => {
+                    write_node_absent(&key, ONSET_DATE, &reason, out);
+                    wrote = true;
+                }
+                _ => {}
+            }
+        }
+        let severity = (REACTION_SEVERITY, REACTION_SEVERITY_CODE);
+        wrote |= state_severity(reaction, pointer, &on, severity, true, &self.gap, ctx, out);
+        if !wrote {
+            for place in flavored {
+                out.refuse(out.gap("nothing-carried"), &place, None);
+            }
+        }
+        if wrote {
+            out.write_on(Subject::Version, REACTION, Object::Node(key));
         }
     }
 }
@@ -294,18 +561,17 @@ impl Rule for AllergyStatus {
 }
 
 /// Whether an allergy names an allergen: a playing entity of it states a code, a name or a text
-/// of its code, or a code of its code's translations, that a reader sees. One with no code but a
-/// nullFlavor, and no name or text, names none.
-fn names_allergen(allergy: &Value) -> bool {
+/// of its code, or a code of its code's translations, that a reader sees; a text that only references the narrative
+/// counts where the reference reads a passage. One with no code but a nullFlavor, and no name or text, names none.
+fn names_allergen(allergy: &Value, ctx: &Ctx) -> bool {
     let entities = ["participant", "participantRole", "playingEntity"];
     along(allergy, &entities).iter().any(|(_, entity)| {
         let coded = each(entity, "code").any(|(_, code)| {
             attribute(code, "@code").is_some_and(is_visible)
                 || each(code, "translation")
                     .any(|(_, translation)| attribute(translation, "@code").is_some_and(is_visible))
-                || each(code, "originalText").any(|(_, text)| {
-                    said(text).any(is_visible) || !items(member(text, "reference")).is_empty()
-                })
+                || each(code, "originalText")
+                    .any(|(_, text)| said(text).any(is_visible) || referenced(text, ctx).is_some())
         });
         coded || each(entity, "name").any(|(_, name)| said(name).any(is_visible))
     })
@@ -360,7 +626,7 @@ impl Rule for NegatedAllergy {
         if attribute(allergy, "@negationInd") != Some("true") {
             return;
         }
-        if names_allergen(allergy) {
+        if names_allergen(allergy, ctx) {
             out.write(&self.predicate, term::text("refuted"));
             return;
         }

@@ -55,15 +55,26 @@ ccda:criticalityNotMapped a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 ccda:severityNotMapped a skos:Concept ;
-  skos:prefLabel "An allergy or its reaction states a severity outside the concept map of severities, and it is not carried."@en ;
+  skos:prefLabel "An allergy or its reaction states a severity code outside the concept map of severities, so no severity word is carried: a SNOMED CT code is carried as the severity's code alone, and a code of another system, which has no IRI, is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
 
-ccda:severityNotCarried a skos:Concept ;
-  skos:prefLabel "An allergy or its reaction states a severity that is not the one carried: an allergy has one severity, so only the most severe stated is, and none where one stated cannot be ranked and no other is severe."@en ;
+ccda:noneKnownAllergyDetailNotCarried a skos:Concept ;
+  skos:prefLabel "An allergy that says none is known also states a reaction or a severity, and neither is carried: a version that says none is known has no reaction and states no severity."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
+
+ccda:negatedAllergyDetailNotCarried a skos:Concept ;
+  skos:prefLabel "A Reaction Observation or a Severity Observation of an allergy is negated by its own entry, and it is not carried: no reaction or severity is written for a record that says there was none, for a negative never joins a positive."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:reactionNothingCarried a skos:Concept ;
+  skos:prefLabel "A Reaction Observation of an allergy states nothing that is carried, only a value with a nullFlavor, so no reaction is written."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
 
 ccda:codeSystemNotMapped a skos:Concept ;
   skos:prefLabel "A code is stated in a code system outside the concept map of code systems, so no IRI names it and it is not carried."@en ;

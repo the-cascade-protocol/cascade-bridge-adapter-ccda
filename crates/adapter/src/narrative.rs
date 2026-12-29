@@ -127,22 +127,29 @@ impl Narrative {
     }
 }
 
+/// A statement's own text, as `narrative` reads it: the passage of the narrative the first of
+/// `texts` that reads one references, as lines; else the text written in the first that has no
+/// reference, is not base64 and holds a visible character, as lines.
+pub(crate) fn own_text(texts: &Value, ctx: &Ctx) -> Option<String> {
+    let texts = items(Some(texts));
+    let by_reference = texts.iter().find_map(|text| referenced(text, ctx));
+    let written = || {
+        texts
+            .iter()
+            .filter(|text| member(text, "reference").is_none())
+            .filter(|text| {
+                !attribute(text, "@representation")
+                    .is_some_and(|representation| representation.eq_ignore_ascii_case("B64"))
+            })
+            .map(lines)
+            .find(|lines| is_visible(lines))
+    };
+    by_reference.map(str::to_owned).or_else(written)
+}
+
 impl Rule for Narrative {
     fn apply<'t>(&'t self, texts: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let texts = items(Some(texts));
-        let by_reference = texts.iter().find_map(|text| referenced(text, ctx));
-        let written = || {
-            texts
-                .iter()
-                .filter(|text| member(text, "reference").is_none())
-                .filter(|text| {
-                    !attribute(text, "@representation")
-                        .is_some_and(|representation| representation.eq_ignore_ascii_case("B64"))
-                })
-                .map(lines)
-                .find(|lines| is_visible(lines))
-        };
-        if let Some(passage) = by_reference.map(str::to_owned).or_else(written) {
+        if let Some(passage) = own_text(texts, ctx) {
             out.write(&self.predicate, term::text(passage));
         }
     }
