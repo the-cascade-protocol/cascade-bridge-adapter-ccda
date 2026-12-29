@@ -1,17 +1,9 @@
 medication/@classCode	out: the template fixes it
-medication/administrationUnitCode	7
 medication/consumable/manufacturedProduct/@classCode	out: the template fixes it
 medication/consumable/manufacturedProduct/id	9
 medication/consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystemName	out: a display or a code system's name repeats what its code names
 medication/consumable/manufacturedProduct/manufacturerOrganization	9
 medication/consumable/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
-medication/doseQuantity	7
-medication/effectiveTime/@institutionSpecified	7
-medication/effectiveTime/@operator	7
 medication/effectiveTime/@xsi:type	out: the schema type of a value, which the value itself shows
-medication/effectiveTime/period	7
-medication/entryRelationship	9
 medication/participant	9
 medication/performer	6
-medication/precondition	2
-medication/routeCode	7
