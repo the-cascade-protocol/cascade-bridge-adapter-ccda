@@ -168,7 +168,7 @@ dependencies = [
 [[package]]
 name = "cascade-convert"
 version = "0.1.0"
-source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=41abf4f1d6b65cfc1ad649f2cf1402cd79f8c4d1#41abf4f1d6b65cfc1ad649f2cf1402cd79f8c4d1"
+source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=91f63c4f8aaf48dbe71482bdcded34bf4a0eb927#91f63c4f8aaf48dbe71482bdcded34bf4a0eb927"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
