@@ -112,6 +112,26 @@ test("IVL_TS/low/@value is the reportEffectiveTime where the time has no value",
   assert.deepEqual(convert(add(noTime, TIME, `<low value="20250101"/>`), { at }).version["cascade:reportEffectiveTime"], ["2025-01-01^^xsd:date"]);
 });
 
+test("IVL_TS/high/@value is the reportEffectiveEndTime, unless it is the low's", () => {
+  const span = (high) => convert(add(noTime, TIME, `<low value="20250701"/><high value="${high}"/>`), { at }).version;
+  assert.deepEqual(span("20250702")["cascade:reportEffectiveEndTime"], ["2025-07-02^^xsd:date"]);
+  assert.deepEqual(span("20250702")["cascade:reportEffectiveTime"], ["2025-07-01^^xsd:date"]);
+  assert.equal(span("20250701")["cascade:reportEffectiveEndTime"], undefined);
+});
+
+test("IVL_TS/high/@nullFlavor is why reportEffectiveEndTime is absent, the low staying the time", () => {
+  const open = convert(add(noTime, TIME, `<low value="20250701"/><high nullFlavor="UNK"/>`), { at });
+  assert.equal(open.version["cascade:reportEffectiveEndTime"], undefined);
+  assert.deepEqual(open.absent["cascade:reportEffectiveEndTime"], "https://ns.cascadeprotocol.org/codes/nullflavor/UNK");
+  assert.deepEqual(open.version["cascade:reportEffectiveTime"], ["2025-07-01^^xsd:date"]);
+});
+
+test("IVL_TS/high/@value that is the low's in other words is no reportEffectiveEndTime", () => {
+  const same = (low, high) => convert(add(noTime, TIME, `<low value="${low}"/><high value="${high}"/>`), { at }).version;
+  assert.equal(same("202507010900", "20250701090000")["cascade:reportEffectiveEndTime"], undefined);
+  assert.deepEqual(same("20250701", "20250701090000")["cascade:reportEffectiveEndTime"], ["2025-07-01T09:00:00^^xsd:dateTime"]);
+});
+
 test("a report's code in SNOMED CT is a reportCode IRI under SNOMED CT's stem", () => {
   const snomed = carried(CODE_SYSTEM, "2.16.840.1.113883.6.96", "cascade:reportCode");
   assert.ok(snomed.includes("http://snomed.info/id/51990-0"));

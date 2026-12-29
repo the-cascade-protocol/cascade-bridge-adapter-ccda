@@ -24,7 +24,10 @@ rows:
       with: { system: 2.16.840.1.113883.5.83 } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:resultStatusNotMapped,
       with: { map: result-statuses } }
-  - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low, also: high } }
+  - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low } }
+  # CF-results: effectiveTime is effectiveDateTime or effectivePeriod, "If low and high are identical, use
+  # effectiveDateTime": a high that repeats the low is no end.
+  - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantEndTime, rule: first-time, with: { of: high, differing-from: low } }
   - { rule: result-value,
       gaps: { value: ccda:resultValueNotCarried, value-code: ccda:resultValueCodeNotCarried,
               number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive } }

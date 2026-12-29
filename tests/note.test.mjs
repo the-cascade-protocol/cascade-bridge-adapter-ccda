@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
 const at = "//entry/act";
@@ -263,10 +263,13 @@ test("an unstructured document's code with only a nullFlavor is reported by the 
   assert.equal(flavored.notes[LETTER_CODE]["ccda:documentType"], "UNK");
 });
 
-test("an unstructured document's effectiveTime with only a nullFlavor is reported by the flavour, not carried", () => {
+test("an unstructured document's effectiveTime with only a nullFlavor dates no note and is listed as not carried", () => {
   const untimed = change(unstructured, LETTER_TIME, undefined);
-  const flavored = convert(change(untimed, `${LETTER_TIME_NOTE}/@nullFlavor`, "NA"), { at: body });
-  assert.equal(flavored.notes[LETTER_TIME_NOTE]["ccda:documentTime"], "NA");
+  const flavored = change(untimed, `${LETTER_TIME_NOTE}/@nullFlavor`, "NA");
+  const converted = convert(flavored, { at: body });
+  assert.equal(converted.notes[LETTER_TIME_NOTE], undefined);
+  assert.equal(converted.version["cascade:noteOrDocumentDate"], undefined);
+  assert.equal(notCarried(flavored)["ClinicalDocument/effectiveTime/@nullFlavor"]?.count, 1);
 });
 
 test("an unstructured document's text that is a file reference with no media type is an attachment with none", () => {

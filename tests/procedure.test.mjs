@@ -141,6 +141,49 @@ test("IVL_TS/@value is procedureDate", () => {
   assert.deepEqual(day.version["cascade:procedureDate"], ["2024-02-14^^xsd:date"]);
 });
 
+const ranged = (low, high) => timed(`<effectiveTime><low value="${low}"/><high value="${high}"/></effectiveTime>`);
+
+test("IVL_TS/high/@value is procedureEndDate, and the low stays procedureDate", () => {
+  const stay = ranged("20240214", "20240216");
+  assert.deepEqual(stay.version["cascade:procedureDate"], ["2024-02-14^^xsd:date"]);
+  assert.deepEqual(stay.version["cascade:procedureEndDate"], ["2024-02-16^^xsd:date"]);
+});
+
+test("IVL_TS/high/@value that is the low's is no procedureEndDate: the procedure was one moment", () => {
+  assert.equal(ranged("20240214", "20240214").version["cascade:procedureEndDate"], undefined);
+});
+
+test("IVL_TS/high/@value is typed by its precision, and one short of the second is padded", () => {
+  const padded = ranged("20240214", "202402160930");
+  assert.deepEqual(padded.version["cascade:procedureEndDate"], ["2024-02-16T09:30:00^^xsd:dateTime"]);
+  const node = padded.node(padded.version["cascade:paddedDateTime"]);
+  assert.deepEqual(node["cascade:paddedDateTimeProperty"], ["cascade:procedureEndDate"]);
+  assert.deepEqual(node["cascade:timeAsWritten"], ["202402160930"]);
+});
+
+test("IVL_TS/high/@nullFlavor is why procedureEndDate is absent, and IVL_TS/@value alone has no end", () => {
+  const open = timed('<effectiveTime><low value="20240214"/><high nullFlavor="UNK"/></effectiveTime>');
+  assert.equal(open.version["cascade:procedureEndDate"], undefined);
+  assert.deepEqual(open.absent, { "cascade:procedureEndDate": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
+  assert.equal(version["cascade:procedureEndDate"], undefined);
+  assert.deepEqual(timed('<effectiveTime><low value="20240214"/></effectiveTime>').absent, {});
+});
+
+test("IVL_TS/high/@value that is the low's in other words is no procedureEndDate", () => {
+  assert.equal(ranged("201402140900", "20140214090000").version["cascade:procedureEndDate"], undefined);
+});
+
+test("a second IVL_TS whose low is the first's high does not drop the first's end", () => {
+  const two = timed('<effectiveTime><low value="20240214"/><high value="20240216"/></effectiveTime><effectiveTime><low value="20240216"/></effectiveTime>');
+  assert.deepEqual(two.version["cascade:procedureEndDate"], ["2024-02-16^^xsd:date"]);
+});
+
+test("IVL_TS/high/@value that is no time is reported, not carried", () => {
+  const unread = ranged("20240214", "2024-02-16");
+  assert.equal(unread.version["cascade:procedureEndDate"], undefined);
+  assert.equal(unread.notes["effectiveTime/high/@value"]["ccda:timeNotRead"], "2024-02-16");
+});
+
 // Kept beside allergy's IVL_TS/high/@value: the procedure's own date is the field that names it.
 test("IVL_TS/@value is part of what names a procedure that has no id", () => {
   const later = change(withoutId, ONSET, "20250214");

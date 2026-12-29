@@ -27,4 +27,8 @@ rows:
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
       with: { map: procedure-statuses, negated: not-done, planned-in: INT RQO PRP ARQ PRMS },
       gaps: { planned: ccda:plannedActStateNotCarried } }
-  - { path: "effectiveTime[]", predicate: cascade:procedureDate, rule: first-time, with: { of: value low, also: high } }
+  - { path: "effectiveTime[]", predicate: cascade:procedureDate, rule: first-time, with: { of: value low } }
+  # C-CDA on FHIR (CF-procedures) maps effectiveTime/low and /high to performedPeriod.start and .end, "when
+  # effectiveTime@value is not populated"; a high that repeats the low states one moment, and is no end
+  # (CF-results: "If low and high are identical, use effectiveDateTime").
+  - { path: "effectiveTime[]", predicate: cascade:procedureEndDate, rule: first-time, with: { of: high, differing-from: low } }

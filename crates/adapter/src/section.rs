@@ -6,7 +6,6 @@ use crate::coded::system_read;
 use crate::entry::{along, descendants, each, said, Around, NoteOf, Statement};
 use crate::naming::{self, attribute};
 use crate::narrative::{is_visible, lines, on_one_line, Anchors};
-use crate::time::read_time;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
 use cascade_convert::{CodeSystems, Table};
@@ -333,8 +332,8 @@ fn note<'d>(told: NoteOf, step: String, element: &'d Value, section: &str) -> St
 /// Reads the sections and the header of a document, given its statements and its IDs.
 ///
 /// An unstructured document's `nonXMLBody` is a note, and so is each section `read_section`
-/// makes one of. The document's own id, type and time are reported where no note carries
-/// them, as `report_ids`, `report_type` and `report_time` say.
+/// makes one of. The document's own id and type are reported where no note carries
+/// them, as `report_ids` and `report_type` say.
 pub(crate) fn read<'d>(
     document: &'d Value,
     statements: &[Statement<'d>],
@@ -364,8 +363,6 @@ pub(crate) fn read<'d>(
     let unstructured = !bodies.is_empty();
     report_ids(document, unstructured, body_id.as_ref(), &mut read.beside);
     report_type(document, unstructured, codes, &mut read.beside);
-    let dated = unstructured || !read.notes.is_empty();
-    report_time(document, dated, &mut read.beside);
     read.notes.extend(bodies);
     read
 }
@@ -497,22 +494,6 @@ fn report_type(
             gap: "document-type",
             at: step,
             holding,
-        });
-    }
-}
-
-/// Reports each time of the document that no note carries: every time, unless it is a time
-/// and some note is `dated` by it.
-fn report_time(document: &Value, dated: bool, beside: &mut Vec<Beside>) {
-    for (step, time) in each(document, "effectiveTime") {
-        let value = attribute(time, "@value");
-        if dated && value.is_some_and(|value| read_time(value).is_some()) {
-            continue;
-        }
-        beside.push(Beside {
-            gap: "document-time",
-            at: step,
-            holding: value.or(attribute(time, "@nullFlavor")).map(str::to_owned),
         });
     }
 }

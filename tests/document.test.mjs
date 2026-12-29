@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";
@@ -69,17 +69,108 @@ test("a document's code with only an originalText reference is reported by the r
   assert.deepEqual(noted(pointed, "code"), { "ccda:documentType": "#text1" });
 });
 
-test("a document's effectiveTime that a section's note is dated by is not reported", () => {
-  assert.equal(noted(source, "effectiveTime"), undefined);
+// The header's times are facts of the document's own node, written once whatever the number of records.
+const factsOf = (document, term) => converted(document).document.facts[term];
+const START = "cascade:documentServicePeriodStart";
+const END = "cascade:documentServicePeriodEnd";
+const LOW = `${DOCUMENT}/documentationOf/serviceEvent/effectiveTime/low/@value`;
+const HIGH = `${DOCUMENT}/documentationOf/serviceEvent/effectiveTime/high/@value`;
+const EVENT = `${DOCUMENT}/documentationOf/serviceEvent`;
+
+test("ClinicalDocument/effectiveTime is dct:created of the document, written once", () => {
+  assert.deepEqual(factsOf(source, "dct:created"), ["2025-07-02T09:00:00Z^^xsd:dateTime"]);
 });
 
-test("a document's effectiveTime that no note is dated by is reported by its value", () => {
-  assert.deepEqual(noted(NO_NOTE, "effectiveTime"), { "ccda:documentTime": "20250702090000+0000" });
+test("ClinicalDocument/effectiveTime is typed by the precision it is written to", () => {
+  const typed = (written) => factsOf(change(source, `${TIME}/@value`, written), "dct:created");
+  assert.deepEqual(typed("20250702"), ["2025-07-02^^xsd:date"]);
+  assert.deepEqual(typed("202507"), ["2025-07^^xsd:gYearMonth"]);
+  assert.deepEqual(typed("2025"), ["2025^^xsd:gYear"]);
+  assert.deepEqual(typed("20250702090000-0500"), ["2025-07-02T09:00:00-05:00^^xsd:dateTime"]);
 });
 
-test("a document's effectiveTime that states no value is reported with none", () => {
-  const unstated = change(source, `${TIME}/@value`, undefined);
-  assert.deepEqual(noted(unstated, "effectiveTime"), { "ccda:documentTime": undefined });
+test("ClinicalDocument/effectiveTime written short of the second is padded, and the time as written is reported", () => {
+  const padded = converted(change(source, `${TIME}/@value`, "202507020930-0500"));
+  assert.deepEqual(padded.document.facts["dct:created"], ["2025-07-02T09:30:00-05:00^^xsd:dateTime"]);
+  assert.deepEqual(padded.notes["/ClinicalDocument/effectiveTime/@value"], { "ccda:documentTimePadded": "202507020930-0500" });
+});
+
+test("ClinicalDocument/effectiveTime that is no time is reported, not carried; and none is no dct:created", () => {
+  const unread = converted(change(source, `${TIME}/@value`, "2025-07-02"));
+  assert.equal(unread.document.facts["dct:created"], undefined);
+  assert.deepEqual(unread.notes["/ClinicalDocument/effectiveTime/@value"], { "ccda:timeNotRead": "2025-07-02" });
+  assert.equal(factsOf(change(source, `${TIME}/@value`, undefined), "dct:created"), undefined);
+});
+
+test("ClinicalDocument/effectiveTime is no longer reported as the document's time, whether or not a note is dated by it", () => {
+  for (const document of [source, NO_NOTE, change(source, `${TIME}/@value`, undefined)]) {
+    assert.equal(noted(document, "effectiveTime"), undefined);
+  }
+});
+
+test("documentationOf/serviceEvent/effectiveTime low and high are the document's service period", () => {
+  assert.deepEqual(factsOf(source, START), ["2024-01-01^^xsd:date"]);
+  assert.deepEqual(factsOf(source, END), ["2024-06-30^^xsd:date"]);
+});
+
+test("documentationOf/serviceEvent/effectiveTime states a time to the precision it is written, and a padded one is reported", () => {
+  const written = converted(change(change(source, LOW, "2024"), HIGH, "202406301530"));
+  assert.deepEqual(written.document.facts[START], ["2024^^xsd:gYear"]);
+  assert.deepEqual(written.document.facts[END], ["2024-06-30T15:30:00^^xsd:dateTime"]);
+  const place = "/ClinicalDocument/documentationOf/serviceEvent/effectiveTime/high/@value";
+  assert.deepEqual(written.notes[place], { "ccda:documentTimePadded": "202406301530" });
+});
+
+test("documentationOf/serviceEvent/effectiveTime/high with no value or a nullFlavor writes no end, and the low is still carried", () => {
+  assert.equal(factsOf(change(source, HIGH, undefined), END), undefined);
+  const flavored = change(change(source, HIGH, undefined), `${HIGH.replace("/@value", "")}/@nullFlavor`, "UNK");
+  assert.equal(factsOf(flavored, END), undefined);
+  assert.equal(factsOf(flavored, "cascade:valueAbsentForReason"), undefined);
+  assert.deepEqual(factsOf(flavored, START), ["2024-01-01^^xsd:date"]);
+});
+
+test("documentationOf/serviceEvent/effectiveTime/low that is no time is reported, not carried", () => {
+  const unread = converted(change(source, LOW, "last spring"));
+  assert.equal(unread.document.facts[START], undefined);
+  const place = "/ClinicalDocument/documentationOf/serviceEvent/effectiveTime/low/@value";
+  assert.deepEqual(unread.notes[place], { "ccda:timeNotRead": "last spring" });
+});
+
+test("a second documentationOf/serviceEvent time is reported: the document's service period holds one", () => {
+  const second = add(source, DOCUMENT, '<documentationOf><serviceEvent><effectiveTime><low value="20230101"/></effectiveTime></serviceEvent></documentationOf>');
+  assert.deepEqual(factsOf(second, START), ["2024-01-01^^xsd:date"]);
+  assert.deepEqual(noted(second, "documentationOf[2]/serviceEvent/effectiveTime/low"), { "ccda:onlyFirstCarried": "20230101" });
+});
+
+test("a service period is of one event: the first's start and end, whatever a second states", () => {
+  const first = change(source, LOW, "20240101");
+  const open = change(change(first, HIGH, undefined), `${HIGH.replace("/@value", "")}/@nullFlavor`, "UNK");
+  const second = add(open, DOCUMENT, '<documentationOf><serviceEvent><effectiveTime><low value="20200101"/><high value="20210101"/></effectiveTime></serviceEvent></documentationOf>');
+  assert.deepEqual(factsOf(second, START), ["2024-01-01^^xsd:date"]);
+  assert.equal(factsOf(second, END), undefined);
+  assert.deepEqual(noted(second, "documentationOf[2]/serviceEvent/effectiveTime/low"), { "ccda:onlyFirstCarried": "20200101" });
+  assert.deepEqual(noted(second, "documentationOf[2]/serviceEvent/effectiveTime/high"), { "ccda:onlyFirstCarried": "20210101" });
+});
+
+test("a document's effectiveTime and a service period's nullFlavors are listed as not carried", () => {
+  const flavored = change(change(source, `${TIME}/@value`, undefined), `${TIME}/@nullFlavor`, "NA");
+  const event = `${LOW.replace("/low/@value", "")}`;
+  const both = add(add(change(change(flavored, LOW, undefined), HIGH, undefined), event, '<low nullFlavor="UNK"/>'), event, '<high nullFlavor="UNK"/>');
+  const left = notCarried(both);
+  assert.equal(left["ClinicalDocument/effectiveTime/@nullFlavor"]?.count, 1);
+  assert.equal(left["ClinicalDocument/documentationOf/serviceEvent/effectiveTime/low/@nullFlavor"]?.count, 1);
+  assert.equal(left["ClinicalDocument/documentationOf/serviceEvent/effectiveTime/high/@nullFlavor"]?.count, 1);
+});
+
+test("a document with no record writes no document node: its time and period are carried by no one", () => {
+  const empty = without(source, "//component/structuredBody", "//recordTarget", "//custodian");
+  assert.throws(() => converted(empty), /the places it made one at: none/);
+});
+
+test("documentationOf/serviceEvent with no effectiveTime writes no service period", () => {
+  const none = change(source, `${EVENT}/effectiveTime`, undefined);
+  assert.equal(factsOf(none, START), undefined);
+  assert.equal(factsOf(none, END), undefined);
 });
 
 // What the adapter does besides:
