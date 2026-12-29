@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./medication.xml", import.meta.url), "utf8");
 const at = "//entry/substanceAdministration";
@@ -127,17 +127,51 @@ test("MedicationActivity/statusCode/@code that the concept map does not hold is 
   assert.equal(converted(STATUS, "bogus").notes["statusCode/@code"]["ccda:medicationStatusNotMapped"], "bogus");
 });
 
-test("MedicationActivity/effectiveTime/low/@value is medicationUseStartDate", () => {
-  assert.deepEqual(version["cascade:medicationUseStartDate"], ["2024-01-15^^xsd:date"]);
+// A Medication Activity of an event tells of use; one intended plans it (C-CDA on FHIR CF-medications maps its
+// effectiveTime low and high to Dosage.timing.repeat.boundsPeriod).
+const taken = change(source, MOOD, "EVN");
+const USE = ["cascade:medicationUseStartDate", "cascade:medicationUseEndDate"];
+
+test("MedicationActivity/effectiveTime/low/@value of an event is medicationUseStartDate", () => {
+  assert.deepEqual(convert(taken, { at }).version["cascade:medicationUseStartDate"], ["2024-01-15^^xsd:date"]);
 });
 
-test("MedicationActivity/effectiveTime/@value is medicationUseStartDate where the time has no low", () => {
-  const written = change(change(change(source, `${TIME}/low`, undefined), `${TIME}/high`, undefined), ONSET, "2020");
+test("MedicationActivity/effectiveTime/@value of an event is medicationUseStartDate where the time has no low", () => {
+  const written = change(change(change(taken, `${TIME}/low`, undefined), `${TIME}/high`, undefined), ONSET, "2020");
   assert.deepEqual(convert(written, { at }).version["cascade:medicationUseStartDate"], ["2020^^xsd:gYear"]);
 });
 
-test("MedicationActivity/effectiveTime/high/@value is medicationUseEndDate", () => {
-  assert.deepEqual(version["cascade:medicationUseEndDate"], ["2024-04-15^^xsd:date"]);
+test("MedicationActivity/effectiveTime/high/@value of an event is medicationUseEndDate, and no bounds", () => {
+  const read = convert(taken, { at });
+  assert.deepEqual(read.version["cascade:medicationUseEndDate"], ["2024-04-15^^xsd:date"]);
+  const held = read.node(read.version["cascade:structuredDosage"]);
+  assert.equal(held["cascade:dosageBoundsPeriodStart"], undefined);
+  assert.equal(held["cascade:dosageBoundsPeriodEnd"], undefined);
+});
+
+test("MedicationActivity/effectiveTime/low and high of an intended one are its dosage's bounds, no use dates", () => {
+  const planned = change(change(source, `${TIME}/low/@value`, "20260301"), `${TIME}/high/@value`, "20260930");
+  const read = convert(planned, { at });
+  const held = read.node(read.version["cascade:structuredDosage"]);
+  assert.deepEqual(held["cascade:dosageBoundsPeriodStart"], ["2026-03-01^^xsd:date"]);
+  assert.deepEqual(held["cascade:dosageBoundsPeriodEnd"], ["2026-09-30^^xsd:date"]);
+  for (const term of USE) assert.equal(read.version[term], undefined, term);
+});
+
+test("MedicationActivity/effectiveTime/high/@value of an intended one, padded, is kept as written", () => {
+  const read = converted(`${TIME}/high/@value`, "202609300830");
+  const held = read.node(read.version["cascade:structuredDosage"]);
+  assert.deepEqual(held["cascade:dosageBoundsPeriodEnd"], ["2026-09-30T08:30:00^^xsd:dateTime"]);
+  const padded = read.node(held["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:dosageBoundsPeriodEnd"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["202609300830"]);
+  assert.equal(read.version["cascade:paddedDateTime"], undefined);
+});
+
+test("MedicationActivity/effectiveTime/high/@nullFlavor of an intended one is no reason, and is listed", () => {
+  const unknown = change(change(source, `${TIME}/high/@value`, undefined), `${TIME}/high/@nullFlavor`, "UNK");
+  assert.deepEqual(convert(unknown, { at }).absent, {});
+  assert.ok(Object.keys(notCarried(unknown)).some((place) => place.endsWith("effectiveTime/high/@nullFlavor")));
 });
 
 test("TS/@value of the author's time of a prescription is prescriptionWrittenDate", () => {
@@ -213,7 +247,7 @@ test("MedicationActivity: its sig, doseQuantity, routeCode and period are one do
 });
 
 test("MedicationActivity with nothing of a dosage has no dosage node", () => {
-  const bare = without(SIG_TEMPLATE, PERIODIC, ROUTE, DOSE);
+  const bare = without(SIG_TEMPLATE, PERIODIC, ROUTE, DOSE, `${TIME}/low`, `${TIME}/high`);
   assert.equal(convert(bare, { at }).version["cascade:structuredDosage"], undefined);
 });
 
@@ -316,6 +350,9 @@ test("PIVL_TS/period/low and high are the period and its maximum", () => {
   const read = added(INTERVAL, PERIODIC, without(PERIOD));
   assert.deepEqual(dosageOf(read)["cascade:dosageRepeatPeriod"], [`4${XSD_DECIMAL}`]);
   assert.deepEqual(dosageOf(read)["cascade:dosageRepeatPeriodMax"], [`6${XSD_DECIMAL}`]);
+  const lowOnly = added('<period><low value="4" unit="h"/></period>', PERIODIC, without(PERIOD));
+  assert.equal(dosageOf(lowOnly)["cascade:dosageRepeatPeriod"], undefined);
+  assert.equal(lowOnly.notes["effectiveTime[2]/period"]["ccda:timingPartNotCarried"], "4 h");
 });
 
 test("PIVL_TS/period/@unit that is not one of FHIR's units of time: no timing, reported", () => {
@@ -339,8 +376,9 @@ test("EIVL_TS/event/@code is when, and its offset is minutes", () => {
 
 test("EIVL_TS/offset that is an interval, or beside a meal that allows none, is reported", () => {
   const interval = eventful("AC", '<offset><low value="10" unit="min"/><high value="20" unit="min"/></offset>');
+  const wide = eventful("AC", '<offset><width value="10" unit="min"/></offset>');
   const meal = eventful("CM", '<offset value="10" unit="min"/>');
-  for (const [read, held] of [[interval, "10 min"], [meal, "10 min"]]) {
+  for (const [read, held] of [[interval, "10 min"], [wide, "10 min"], [meal, "10 min"]]) {
     assert.equal(dosageOf(read)["cascade:dosageOffset"], undefined);
     assert.equal(read.notes["effectiveTime[2]/offset"]["ccda:timingPartNotCarried"], held);
   }
@@ -367,6 +405,9 @@ test("MedicationActivity/effectiveTime[1]/@value alone is a dosageEvent, padded 
   const padded = read.node(dosageOf(read)["cascade:paddedDateTime"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["202401150830"]);
   assert.equal(dosageOf(convert(source, { at }))["cascade:dosageEvent"], undefined);
+  assert.equal(read.version["cascade:medicationUseStartDate"], undefined);
+  const odd = convert(change(single, ONSET, "20241345"), { at });
+  assert.equal(odd.notes["effectiveTime/@value"]["ccda:timeNotRead"], "20241345");
 });
 
 const precondition = (inside) => '<precondition typeCode="PRCN"><criterion>' +
