@@ -6,7 +6,7 @@ use crate::coded::{code_key, key_in, read, system_key, system_read, Read};
 use crate::entry::{along, descendants, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::time::{read_time, write_time};
+use crate::time::read_time;
 use crate::{codes_of, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
@@ -420,8 +420,12 @@ impl Rule for CodedName {
 /// translations, that is read and is written in one of the code systems the row's `systems`
 /// lists by their OIDs. A code in another system is reported at the statement, holding its
 /// code system, and so is a code of blanks, as a code not carried.
+///
+/// Where the row names an `other`, a code read in a system that has no IRI form for its codes is
+/// not reported: it is that predicate's, typed by its system.
 struct CodesAmong {
     predicate: String,
+    other: Option<String>,
     systems: Vec<String>,
 }
 
@@ -434,9 +438,43 @@ impl CodesAmong {
                 .split_whitespace()
                 .map(str::to_owned)
                 .collect(),
+            other: row.optional_iri("other"),
             predicate: row.predicate()?,
         }))
     }
+}
+
+/// Where one coding of a coded element stands among the code systems a row lists.
+pub(crate) enum Among {
+    /// A code of a listed system, as its IRI.
+    Listed(Term),
+    /// A code in a system that has no IRI form for its codes, typed by the system.
+    Other(Term),
+    /// A code that is not carried: the name of the gap it is reported under, and what it holds,
+    /// the code system.
+    Not(&'static str, String),
+}
+
+/// What one coding is, among the code systems `systems` lists by their OIDs: none where it
+/// states no code system or no code. A code in a system outside the list is `Other` where the
+/// caller `takes_other` and the system has no IRI form for its codes.
+pub(crate) fn sort_among(
+    coding: &Value,
+    systems: &[String],
+    takes_other: bool,
+    ctx: &Ctx,
+) -> Option<Among> {
+    let (system, code) = (
+        attribute(coding, "@codeSystem")?,
+        attribute(coding, "@code")?,
+    );
+    let among = systems.contains(&system_key(system));
+    Some(match read(ctx.codes, system, code) {
+        Some(Read::Carried(term, _)) if among => Among::Listed(term),
+        Some(Read::Carried(term, false)) if takes_other => Among::Other(term),
+        _ if code_key(code).is_empty() => Among::Not("code", system.to_owned()),
+        _ => Among::Not("code-system", system.to_owned()),
+    })
 }
 
 impl Rule for CodesAmong {
@@ -452,22 +490,17 @@ impl Rule for CodesAmong {
             .iter()
             .flat_map(|coded| std::iter::once(coded).chain(items(member(coded, "translation"))));
         for coding in codings {
-            let (Some(system), Some(code)) =
-                (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
-            else {
-                continue;
-            };
-            let among = self.systems.contains(&system_key(system));
-            match read(ctx.codes, system, code).filter(|_| among) {
-                Some(Read::Carried(term, _)) => out.write(&self.predicate, term),
-                _ => {
-                    let gap = if code_key(code).is_empty() {
-                        out.gap("code")
-                    } else {
-                        out.gap("code-system")
-                    };
-                    out.refuse(gap, "", Some(term::text(system)));
+            match sort_among(coding, &self.systems, self.other.is_some(), ctx) {
+                Some(Among::Listed(term)) => out.write(&self.predicate, term),
+                Some(Among::Other(term)) => {
+                    if let Some(other) = &self.other {
+                        out.write(other, term);
+                    }
                 }
+                Some(Among::Not(gap, system)) => {
+                    out.refuse(out.gap(gap), "", Some(term::text(system)));
+                }
+                None => {}
             }
         }
     }
@@ -611,7 +644,7 @@ impl Rule for FirstPassage {
 /// that place, in the same `effectiveTime`, is no time of this row: a high that repeats the low,
 /// read as a time (`201402140900` and `20140214090000` are one moment), is no end. A second
 /// `effectiveTime` is no other's low.
-struct FirstTime {
+pub(crate) struct FirstTime {
     predicate: String,
     of: Vec<String>,
     also: Vec<String>,
@@ -629,6 +662,21 @@ impl FirstTime {
             .map(|also| also.split(' ').map(str::to_owned).collect())
             .unwrap_or_default();
         let differing_from = row.optional("differing-from");
+        Ok(Box::new(FirstTime::new(
+            row.predicate()?,
+            of,
+            also,
+            differing_from,
+        )?))
+    }
+
+    /// The rule that reads the places `of` and `also` list, as a row's `with` gives them.
+    pub(crate) fn new(
+        predicate: String,
+        of: Vec<String>,
+        also: Vec<String>,
+        differing_from: Option<String>,
+    ) -> Result<FirstTime, String> {
         let mut reads = Vec::new();
         if let Some(place) = &differing_from {
             reads.push(match place.as_str() {
@@ -654,14 +702,22 @@ impl FirstTime {
                 other => return Err(format!("first-time reads value, low or high, not {other}")),
             });
         }
-        Ok(Box::new(FirstTime {
+        Ok(FirstTime {
             of,
             also,
             differing_from,
             reads,
-            predicate: row.predicate()?,
-        }))
+            predicate,
+        })
     }
+}
+
+/// What `first-time` read of a statement's times.
+pub(crate) struct Timed {
+    /// The time read, and, where it was padded to the second, the text it was written as.
+    pub(crate) time: Option<(Term, Option<String>)>,
+    /// Why there is no time, where a nullFlavor says: the reason's IRI.
+    pub(crate) reason: Option<String>,
 }
 
 impl Rule for FirstTime {
@@ -670,6 +726,36 @@ impl Rule for FirstTime {
     }
 
     fn apply<'t>(&'t self, times: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let timed = self.read(times, pointer, ctx, out);
+        match timed {
+            Timed {
+                time: Some((time, padded)),
+                ..
+            } => {
+                out.write(&self.predicate, time);
+                if let Some(written) = padded {
+                    cascade_convert::write::padded_time(&self.predicate, &written, out);
+                }
+            }
+            Timed {
+                reason: Some(reason),
+                ..
+            } => write_absent(&self.predicate, &reason, out),
+            _ => {}
+        }
+    }
+}
+
+impl FirstTime {
+    /// The time the statement's `times` give, or why it has none, refusing each value that is no
+    /// time and each nullFlavor that is no NullFlavor code.
+    pub(crate) fn read(
+        &self,
+        times: &Value,
+        pointer: &str,
+        ctx: &Ctx,
+        out: &mut Out<'_, '_>,
+    ) -> Timed {
         let at = |place: &str| -> Vec<(usize, String, &Value)> {
             let times = listed(times, pointer).into_iter().enumerate();
             if place == "value" {
@@ -694,7 +780,7 @@ impl Rule for FirstTime {
                 Some((of, read_time(written).map(|(read, _)| read), written))
             })
             .collect();
-        let mut read = false;
+        let mut time = None;
         for place in &self.of {
             for (of, step, element) in at(place) {
                 let Some(written) = attribute(element, "@value").filter(|written| {
@@ -709,12 +795,16 @@ impl Rule for FirstTime {
                 }) else {
                     continue;
                 };
-                let at = format!("{step}/@value");
-                let is_time = read_time(written).is_some();
-                if !is_time || !read {
-                    write_time(&self.predicate, written, &at, out);
+                match read_time(written) {
+                    Some((read, padded)) => {
+                        time = time.or(Some((read, padded.then(|| written.to_owned()))));
+                    }
+                    None => out.refuse(
+                        out.gap("time-not-read"),
+                        &format!("{step}/@value"),
+                        Some(term::text(written)),
+                    ),
                 }
-                read = read || is_time;
             }
         }
         let mut reason = None;
@@ -735,8 +825,9 @@ impl Rule for FirstTime {
                 }
             }
         }
-        if let (false, Some(reason)) = (read, reason) {
-            write_absent(&self.predicate, reason, out);
+        Timed {
+            reason: reason.filter(|_| time.is_none()).map(str::to_owned),
+            time,
         }
     }
 }

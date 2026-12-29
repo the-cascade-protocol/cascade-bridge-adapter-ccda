@@ -28,8 +28,9 @@ rows:
       with: { name: name } }
   # The code systems an allergen or a reaction is carried in: RxNorm, SNOMED CT, LOINC, ICD-10-CM,
   # ICD-9-CM, CPT, CVX (under either OID) and UNII. An NDC names a packaged product, not a substance.
+  # A code in a system that has no IRI form for its codes is the allergen's code in another system.
   - { path: "participant/participantRole/playingEntity/code[]", predicate: cascade:allergenCode, rule: codes-among,
-      with: { systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 2.16.840.1.113883.4.9" } }
+      with: { other: cascade:allergenCodeInOtherSystem, systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 2.16.840.1.113883.4.9" } }
   - { path: "value[]", predicate: cascade:allergyType, rule: first-mapped,
       with: { map: allergy-intolerance-types, system: 2.16.840.1.113883.6.96 } }
   - { path: "value[]", predicate: cascade:allergyCategory, rule: first-mapped,
@@ -40,16 +41,16 @@ rows:
       gaps: { status: ccda:allergyStatusNotMapped, act-status: ccda:actStatusNotCarried,
               concern-status: ccda:allergyConcernStatusNotMapped,
               concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus } }
-  # A Criticality Observation's value on the allergy. The most severe Severity Observation's value
-  # on the allergy or on any Reaction Observation: cascade:allergySeverity says why.
+  # A Criticality Observation's value on the allergy.
   - { predicate: cascade:allergyCriticality, rule: observed, gap: ccda:criticalityNotMapped,
       with: { template: 2.16.840.1.113883.10.20.22.4.145, map: criticalities, system: 2.16.840.1.113883.5.1063 } }
-  - { predicate: cascade:allergySeverity, rule: observed, gap: ccda:severityNotMapped,
-      with: { template: 2.16.840.1.113883.10.20.22.4.8, under: 2.16.840.1.113883.10.20.22.4.9,
-              ranked: mild moderate severe, map: severities, system: 2.16.840.1.113883.6.96 },
-      gaps: { not-carried: ccda:severityNotCarried } }
-  # The value of each Reaction Observation.
-  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]/value/@displayName", predicate: cascade:reactionManifestationText, rule: text }
-  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]/value[]", predicate: cascade:reactionManifestationCode, rule: codes-among,
+  # A Severity Observation directly under the allergy, as the allergy's own. C-CDA R2.1 puts severity
+  # on a reaction, and one under the allergy characterises the allergy: it is never copied to a reaction.
+  - { rule: severity-stated, gap: ccda:severityNotMapped,
+      with: { word: cascade:severityStatedForAllergy, code: cascade:severityCodeStatedForAllergy } }
+  # Each Reaction Observation, a node of the version: its manifestation, its text, its onset and the
+  # Severity Observation under it.
+  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]", rule: reaction,
+      gap: ccda:severityNotMapped,
       with: { systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 2.16.840.1.113883.4.9" } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low, also: high } }

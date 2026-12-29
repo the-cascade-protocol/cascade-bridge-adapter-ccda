@@ -1127,20 +1127,18 @@ test("ReactionObservation/effectiveTime/low/@value written in no form of an HL7 
   assert.deepEqual(dashed.notes[REACTION_TIME_NOTE], { "ccda:timeNotRead": "2008-02-26" });
 });
 
-test("ReactionObservation: reactions that say the same in every value are one node, and the merge is reported at the one merged away", () => {
+test("ReactionObservation: reactions that say the same in every value are one node, merged without a report", () => {
   const nausea = nestedObservation("4.9", `${NAUSEA}${severityOf("6736007")}`);
   const twice = convert(add(add(noReaction, at, nausea), at, nausea), { at });
   assert.equal(reactionsOf(twice).length, 1);
-  assert.deepEqual(twice.notes["entryRelationship[5]/observation"], { "ccda:reactionsIdentical": undefined });
-  assert.equal(twice.notes["entryRelationship[4]/observation"], undefined);
+  assert.equal(twice.notes["entryRelationship[5]/observation"], undefined);
 });
 
-test("ReactionObservation: reactions that differ in a value are two nodes, and none is reported merged", () => {
+test("ReactionObservation: reactions that differ in a value are two nodes", () => {
   const mild = nestedObservation("4.9", `${NAUSEA}${severityOf("255604002")}`);
   const moderate = nestedObservation("4.9", `${NAUSEA}${severityOf("6736007")}`);
   const two = convert(add(add(noReaction, at, mild), at, moderate), { at });
   assert.equal(reactionsOf(two).length, 2);
-  assert.equal(Object.values(two.notes).some((note) => "ccda:reactionsIdentical" in note), false);
 });
 
 test("ReactionObservation that says nothing carried makes no node", () => {

@@ -1,13 +1,17 @@
 //! An HL7 time, as the rules that read one read it.
 
 use cascade_convert::term::{self, Term};
-use cascade_convert::Out;
+use cascade_convert::write::local;
+use cascade_convert::{Object, Out, Subject};
 use oxsdatatypes::{Date, DateTime, GYear, GYearMonth};
 use regex::Regex;
 use std::str::FromStr;
 use std::sync::LazyLock;
 
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
+const PADDED_DATE_TIME: &str = cascade!("paddedDateTime");
+const PADDED_DATE_TIME_PROPERTY: &str = cascade!("paddedDateTimeProperty");
+const TIME_AS_WRITTEN: &str = cascade!("timeAsWritten");
 
 /// A time's digits, by how far it is written: its year, month, day, hour, minute and second,
 /// then its offset.
@@ -74,6 +78,22 @@ pub(crate) fn write_time<'t>(predicate: &'t str, written: &str, at: &str, out: &
     if padded {
         cascade_convert::write::padded_time(predicate, written, out);
     }
+}
+
+/// A time of a node of the version that was padded to the second, kept as written: a node of
+/// that node, `<node>-padded-` and the property's local name, that names the property and holds
+/// the source's text.
+pub(crate) fn write_node_padded_time<'t>(
+    node: &str,
+    predicate: &'t str,
+    as_written: &str,
+    out: &mut Out<'_, 't>,
+) {
+    let kept = format!("{node}-padded-{}", local(predicate));
+    let on = |key: &str| Subject::Node(key.to_owned());
+    out.write_on(on(node), PADDED_DATE_TIME, Object::Node(kept.clone()));
+    out.write_on(on(&kept), PADDED_DATE_TIME_PROPERTY, term::iri(predicate));
+    out.write_on(on(&kept), TIME_AS_WRITTEN, term::text(as_written));
 }
 
 #[cfg(test)]

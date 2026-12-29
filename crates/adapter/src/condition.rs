@@ -4,6 +4,7 @@ use crate::coded::{code_key, key_in, read, system_key, Read, SNOMED_CT};
 use crate::entry::{each, said, status_values, Statements, PROBLEM_STATUS};
 use crate::labels_of;
 use crate::naming::attribute;
+use crate::narrative::{is_visible, referenced};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -250,9 +251,11 @@ impl Rule for ProblemName {
 }
 
 /// **problem-refuted.** `refuted`, the row's predicate's value, for a problem its entry negates
-/// that does not say none is known: it is a condition ruled out. One whose values state no
-/// code and no text, or none, rules out no condition that is named: the row's `no-condition` gap
-/// reports it at the problem. Any other `negationInd` writes nothing.
+/// that does not say none is known: it is a condition ruled out. One names a condition by a value
+/// whose code is not blank, or whose `originalText` holds a text a reader sees or a reference
+/// that reads a passage of the narrative. One whose values name none, or that has none, rules
+/// out no condition that is named: the row's `no-condition` gap reports it at the problem. Any
+/// other `negationInd` writes nothing.
 struct ProblemRefuted {
     predicate: String,
 }
@@ -274,12 +277,14 @@ impl Rule for ProblemRefuted {
         "value/originalText"
     );
 
-    fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, problem: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         if attribute(problem, "@negationInd") == Some("true") && !says_none_known(problem) {
             out.write(&self.predicate, term::text("refuted"));
             let names_condition = each(problem, "value").any(|(_, value)| {
-                attribute(value, "@code").is_some()
-                    || each(value, "originalText").any(|(_, text)| said(text).next().is_some())
+                attribute(value, "@code").is_some_and(is_visible)
+                    || each(value, "originalText").any(|(_, text)| {
+                        said(text).any(is_visible) || referenced(text, ctx).is_some()
+                    })
             });
             if !names_condition {
                 out.refuse(out.gap("no-condition"), "", None);
