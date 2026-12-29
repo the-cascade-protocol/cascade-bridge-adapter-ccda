@@ -22,10 +22,17 @@ const example = readFileSync(new URL("C-CDA_R2-1_CCD.xml", LEDGER));
 
 // The example states the CCD template id and not the US Realm Header's, which `accepts` requires, so that the
 // adapter refuses it whole. The header's template id is put in here, in memory, and the file stays HL7's bytes.
-const document = add(
+const withHeader = add(
   example.toString("utf8"),
   "/ClinicalDocument",
   `<templateId root="${US_REALM_HEADER}"/>`,
+);
+// The example's ranges are all intervals; a range whose value is a text beside a text of its own is put in, in memory,
+// so that the ledger holds the place of a value that is reported.
+const document = add(
+  withHeader,
+  "//observation[code/@code='718-7']",
+  '<referenceRange><observationRange><text>by strip</text><value xsi:type="ST">negative</value></observationRange></referenceRange>',
 );
 const found = audit(document);
 

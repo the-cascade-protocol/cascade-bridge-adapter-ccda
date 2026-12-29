@@ -512,12 +512,60 @@ test("ResultObservation/referenceRange/observationRange/interpretationCode/@disp
   assert.equal(Object.keys(made.notes[RANGE_NOTE])[0], REFUSED);
 });
 
-test("ResultObservation/referenceRange/observationRange/interpretationCode/translation does not carry a code the interpretationCode itself does not", () => {
+test("ResultObservation/referenceRange/observationRange/interpretationCode/translation carries the type where the code itself is in a system the row does not list", () => {
   const translated = add(change(source, `${RANGE_TYPE}/@codeSystem`, "2.16.840.1.113883.6.88"), RANGE_TYPE,
-    '<translation code="N" codeSystem="2.16.840.1.113883.5.83"/>');
+    '<translation code="HH" codeSystem="2.16.840.1.113883.5.83"/>');
+  const made = convert(translated, { at });
+  assert.deepEqual(rangeOf(made)["cascade:referenceRangeTypeCode"], [`${FLAGS}/HH`]);
+  assert.equal(made.notes[RANGE_NOTE], undefined);
+  assert.ok("ccda:codeSystemNotMapped" in (made.notes[""] ?? {}), "the own code is still reported");
+});
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode/translation is no range where none of the codings is carried", () => {
+  const translated = add(change(source, `${RANGE_TYPE}/@codeSystem`, "2.16.840.1.113883.6.88"), RANGE_TYPE,
+    '<translation code="N" codeSystem="2.16.840.1.113883.6.88"/>');
   const made = convert(translated, { at });
   assert.equal(made.version["cascade:referenceRange"], undefined);
   assert.deepEqual(Object.keys(made.notes[RANGE_NOTE]), [REFUSED]);
+});
+
+test("ResultObservation/referenceRange/observationRange/interpretationCode/translation with no code or no code system is reported", () => {
+  const noCode = convert(add(source, RANGE_TYPE, '<translation codeSystem="2.16.840.1.113883.5.83"/>'), { at });
+  assert.ok("ccda:codeNotCarried" in noCode.notes[""], "no code");
+  const noSystem = convert(add(source, RANGE_TYPE, '<translation code="HH"/>'), { at });
+  assert.equal(noSystem.notes[""]["ccda:codeSystemNotMapped"], "HH");
+  assert.deepEqual(rangeOf(noSystem)["cascade:referenceRangeTypeCode"], [`${FLAGS}/N`]);
+});
+
+// A range's value that is no interval: its text where the range has none of its own, else reported at the value.
+const VALUE_GAP = "ccda:referenceRangeValueNotCarried";
+const stRange = (...extra) =>
+  add(change(change(change(source, RANGE_VALUE, undefined), RANGE_TEXT, undefined), RANGE_TYPE, undefined), RANGE,
+    `<value xsi:type="ST">negative</value>${extra.join("")}`);
+
+test("ResultObservation/referenceRange/observationRange/value of an ST alone is the referenceRangeText", () => {
+  const made = convert(stRange(), { at });
+  assert.deepEqual(rangeOf(made)["cascade:referenceRangeText"], ["negative"]);
+  assert.equal(made.notes[`${RANGE_NOTE}/value`], undefined);
+});
+
+test("ResultObservation/referenceRange/observationRange/value of an ST with an interpretationCode is a typed range with that text", () => {
+  const made = convert(stRange('<interpretationCode code="H" codeSystem="2.16.840.1.113883.5.83"/>'), { at });
+  assert.deepEqual(rangeOf(made)["cascade:referenceRangeText"], ["negative"]);
+  assert.deepEqual(rangeOf(made)["cascade:referenceRangeTypeCode"], [`${FLAGS}/H`]);
+});
+
+test("ResultObservation/referenceRange/observationRange/value of an ST beside a text of the range keeps the text and is reported at the value", () => {
+  const made = convert(stRange("<text>by strip</text>"), { at });
+  assert.deepEqual(rangeOf(made)["cascade:referenceRangeText"], ["by strip"]);
+  assert.deepEqual(made.notes[`${RANGE_NOTE}/value`], { [VALUE_GAP]: "negative" });
+});
+
+test("ResultObservation/referenceRange/observationRange/value of a plain quantity is reported at the value, holding its type", () => {
+  const plain = add(change(change(noRangeText, RANGE_VALUE, undefined), RANGE_TYPE, undefined), RANGE, '<value xsi:type="PQ" value="5" unit="mmol/L"/>');
+  const made = convert(plain, { at });
+  assert.equal(made.version["cascade:referenceRange"], undefined);
+  assert.deepEqual(made.notes[`${RANGE_NOTE}/value`], { [VALUE_GAP]: "PQ" });
 });
 
 test("ResultObservation/referenceRange/observationRange/interpretationCode not carried leaves the other ranges, and reports the one", () => {

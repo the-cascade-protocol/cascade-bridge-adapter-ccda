@@ -212,6 +212,12 @@ ccda:referenceRangeBoundNoNumber a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:referenceRangeValueNotCarried a skos:Concept ;
+  skos:prefLabel "The value of a reference range is not an interval and is not carried: it is no text where the range states a text of its own, or it is not a text (a quantity, an interval of a centre and a width, a value with no content), so it is reported and the range's other parts are carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:doseNumberRefused a skos:Concept ;
   skos:prefLabel "The value of a vaccination's doseQuantity is not in REAL's decimal form, or lies beyond twenty digits of the point, so it is not carried as a typed number: the vaccination states no dose quantity."@en ;
   skos:inScheme ccda:gaps ;

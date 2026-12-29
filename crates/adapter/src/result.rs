@@ -432,6 +432,39 @@ fn text_of(range: &Value, from_bounds: bool, ctx: &Ctx) -> Option<String> {
         })
 }
 
+/// Whether a range's `value` is an interval: it has a low or a high.
+fn is_interval(value: &Value) -> bool {
+    ["low", "high"]
+        .iter()
+        .any(|name| !items(member(value, name)).is_empty())
+}
+
+/// Whether a range's `value` states anything, not only a `nullFlavor`.
+fn states_something(value: &Value) -> bool {
+    said(value).next().is_some()
+        || ["@value", "@code", "@displayName"]
+            .iter()
+            .any(|name| attribute(value, name).is_some())
+        || ["originalText", "center", "width", "translation"]
+            .iter()
+            .any(|name| !items(member(value, name)).is_empty())
+}
+
+/// The text a range's `value` states that is not an interval: an `ST`'s content, a coded value's
+/// `originalText` or else its `displayName`, on one line.
+fn value_text(value: &Value, ctx: &Ctx) -> Option<String> {
+    let one_line = |text: &str| Some(on_one_line(text)).filter(|line| !line.is_empty());
+    if is_coded(type_of(value)) {
+        type_text(value, ctx).or_else(|| attribute(value, "@displayName").and_then(one_line))
+    } else if type_of(value) == "ST" {
+        referenced(value, ctx)
+            .and_then(one_line)
+            .or_else(|| said(value).next().and_then(one_line))
+    } else {
+        None
+    }
+}
+
 /// The low and the high of a range's `value`.
 fn bounds_of(range: &Value) -> (Stated<'_>, Stated<'_>) {
     items(member(range, "value"))
@@ -460,13 +493,19 @@ fn bounds_of(range: &Value) -> (Stated<'_>, Stated<'_>) {
 /// Its type is what its `interpretationCode` states: each code of the code and its translations
 /// that is in a system the row's `systems` lists as an IRI, and one in a system with no IRI form
 /// typed by its system, the source's own code and never read as another; a translation in any
-/// other system, or with no code, is reported as `codes-among` reports it. The code's
+/// other system, or with no code, is reported as `codes-among` reports it, and a translation
+/// with no code or no code system is reported under the gap of the one it lacks. The code's
 /// `originalText`, as a coded value's is read, is the type's text. No `interpretationCode` is no
-/// type. A range whose `interpretationCode` is stated but whose own code is not carried (a
-/// `nullFlavor`, no code or a blank one, a code of a system the row does not list) and has no
-/// text is no node and is reported once at the range: written with no type it would read as the
-/// normal range, which the source did not state. A range that states none of these makes no
-/// node. C-CDA states no population and no age for a range.
+/// type. A range whose `interpretationCode` is stated but none of whose codings, its own or a
+/// translation's, is carried (a `nullFlavor`, no code or a blank one, a code of a system the row
+/// does not list) and has no text for it is no node and is reported once at the range: written
+/// with no type it would read as the normal range, which the source did not state. A range that
+/// states none of these makes no node. C-CDA states no population and no age for a range.
+///
+/// A range's `value` that is not an interval (an `ST`, a coded value, a quantity, an interval of
+/// a centre and a width) is the range's text where the range has no text of its own and the value
+/// has one (an `ST`'s content, a coded value's `originalText` or `displayName`); otherwise it is
+/// reported at the value, holding that text or its `xsi:type`.
 struct ReferenceRange {
     systems: Vec<String>,
 }
@@ -495,6 +534,7 @@ impl ReferenceRange {
             "type",
             "code",
             "code-system",
+            "value",
         ])?;
         Ok(Box::new(ReferenceRange {
             systems: row
@@ -525,6 +565,17 @@ impl ReferenceRange {
                 Some(Among::Not(gap, system)) => {
                     out.refuse(out.gap(gap), "", Some(term::text(system)));
                 }
+                None if !std::ptr::eq(coding, coded) => {
+                    let (code, system) =
+                        (attribute(coding, "@code"), attribute(coding, "@codeSystem"));
+                    match (code, system) {
+                        (None, held) => out.refuse(out.gap("code"), "", held.map(term::text)),
+                        (Some(held), None) => {
+                            out.refuse(out.gap("code-system"), "", Some(term::text(held)));
+                        }
+                        _ => {}
+                    }
+                }
                 None => {}
             }
         }
@@ -551,8 +602,14 @@ impl Rule for ReferenceRange {
 
     fn apply<'t>(&'t self, range: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         if let Some(coded) = items(member(range, "interpretationCode")).first() {
-            let own = sort_among(coded, &self.systems, true, ctx);
-            let carried = matches!(own, Some(Among::Listed(_) | Among::Other(_)));
+            let carried = std::iter::once(coded)
+                .chain(items(member(coded, "translation")))
+                .any(|coding| {
+                    matches!(
+                        sort_among(coding, &self.systems, true, ctx),
+                        Some(Among::Listed(_) | Among::Other(_))
+                    )
+                });
             if !carried && type_text(coded, ctx).is_none() {
                 let stated = attribute(coded, "@code").or_else(|| attribute(coded, "@nullFlavor"));
                 out.refuse(out.gap("type"), pointer, stated.map(term::text));
@@ -589,7 +646,25 @@ impl Rule for ReferenceRange {
                 }
             }
         }
-        if let Some(text) = text_of(range, !left_out, ctx) {
+        let mut text = text_of(range, !left_out, ctx);
+        if let Some(value) = items(member(range, "value")).first() {
+            if !is_interval(value) && states_something(value) {
+                let said = value_text(value, ctx);
+                if text.is_none() && said.is_some() {
+                    text = said;
+                } else {
+                    let held = said.unwrap_or_else(|| {
+                        Some(type_of(value))
+                            .filter(|name| !name.is_empty())
+                            .unwrap_or("value")
+                            .to_owned()
+                    });
+                    let at = format!("{pointer}/value/0");
+                    out.refuse(out.gap("value"), &at, Some(term::text(held)));
+                }
+            }
+        }
+        if let Some(text) = text {
             out.write_on(on.clone(), RANGE_TEXT, term::text(text));
             wrote = true;
         }
