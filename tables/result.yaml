@@ -29,4 +29,5 @@ rows:
       gaps: { value: ccda:resultValueNotCarried, value-code: ccda:resultValueCodeNotCarried,
               number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive } }
   - { predicate: cascade:referenceRangeText, rule: reference-range,
-      gaps: { number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive } }
+      gaps: { number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive,
+              range: ccda:referenceRangeNotCarried } }

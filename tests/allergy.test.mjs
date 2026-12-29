@@ -96,6 +96,7 @@ const NULL_FLAVOR_CODES = [
 const noId = change(source, `${at}/id`, undefined);
 const noStatus = change(source, STATUS, undefined);
 const noOwnSeverity = change(source, SEVERITY, undefined);
+const noReactionSeverity = change(source, `${REACTION}/observation/entryRelationship`, undefined);
 const noLow = change(source, LOW, undefined);
 const noTime = change(source, TIME, undefined);
 const twoIds = add(source, at, `<id root="${OTHER_ROOT}"/>`);
@@ -123,6 +124,7 @@ const nestedObservation = (id, value) =>
   `<entryRelationship><observation><templateId root="${TEMPLATE}.${id}"/>${value}</observation></entryRelationship>`;
 const RASH = `<value xsi:type="CD" code="271807003" codeSystem="${SNOMED}" displayName="Rash"/>`;
 const UNMAPPED = `<value xsi:type="CE" code="1" codeSystem="${SNOMED}"/>`;
+const SEVERE = `<value xsi:type="CD" code="24484000" codeSystem="${SNOMED}" displayName="Severe"/>`;
 
 // An allergy written as the conformance corpus writes it, an observation directly in the concern act.
 const direct = readFileSync(new URL("./allergy-direct.xml", import.meta.url), "utf8");
@@ -712,22 +714,53 @@ test("SeverityObservation = 2.16.840.1.113883.10.20.22.4.8: its value is allergy
 });
 
 test("SeverityObservation/value/@code of mild and moderate are allergySeverity mild and moderate", () => {
-  assert.deepEqual(carried(SEVERITY_VALUE, "255604002", "cascade:allergySeverity"), ["mild"]);
-  assert.deepEqual(carried(SEVERITY_VALUE, "6736007", "cascade:allergySeverity"), ["moderate"]);
+  const severityOf = (code) => convert(change(noReactionSeverity, SEVERITY_VALUE, code), { at });
+  assert.deepEqual(severityOf("255604002").version["cascade:allergySeverity"], ["mild"]);
+  assert.deepEqual(severityOf("6736007").version["cascade:allergySeverity"], ["moderate"]);
 });
 
-test("SeverityObservation/value/@code of the first reaction is allergySeverity where the allergy states none", () => {
+test("SeverityObservation/value/@code of a reaction is allergySeverity where the allergy states none", () => {
   assert.deepEqual(carried(SEVERITY, undefined, "cascade:allergySeverity"), ["moderate"]);
 });
 
+test("SeverityObservation/value/@code of a reaction more severe than the allergy's own is allergySeverity", () => {
+  assert.deepEqual(carried(SEVERITY_VALUE, "255604002", "cascade:allergySeverity"), ["moderate"]);
+});
+
+test("SeverityObservation/value/@code of the most severe of two reactions is allergySeverity", () => {
+  const second = nestedObservation("4.9", `${RASH}${nestedObservation("4.8", SEVERE)}`);
+  const twoReactions = convert(add(noOwnSeverity, at, second), { at });
+  assert.deepEqual(twoReactions.version["cascade:allergySeverity"], ["severe"]);
+});
+
+test("SeverityObservation/value/@code of a reaction that is not the one carried is reported at its code", () => {
+  const milder = converted(SEVERITY_VALUE, "255604002");
+  assert.deepEqual(milder.version["cascade:allergySeverity"], ["moderate"]);
+  assert.deepEqual(milder.notes[SEVERITY_NOTE], { "ccda:severityNotCarried": "255604002" });
+  const reactionWorse = convert(change(change(source, SEVERITY_VALUE, "255604002"), REACTION_SEVERITY, "24484000"), { at });
+  assert.deepEqual(reactionWorse.version["cascade:allergySeverity"], ["severe"]);
+  assert.deepEqual(reactionWorse.notes[SEVERITY_NOTE], { "ccda:severityNotCarried": "255604002" });
+});
+
+test("SeverityObservation/value/@code held back by one the concept map does not hold is reported, not dropped silently", () => {
+  const held = converted(SEVERITY_VALUE, "1");
+  assert.equal(held.version["cascade:allergySeverity"], undefined);
+  assert.deepEqual(held.notes[REACTION_SEVERITY_NOTE], { "ccda:severityNotCarried": "6736007" });
+});
+
 test(
-  "SeverityObservation/value/@code that the concept map does not hold is reported, and the reaction's is used",
+  "SeverityObservation/value/@code that the concept map does not hold is reported, and no lesser one is carried",
   () => {
     const unmapped = converted(SEVERITY_VALUE, "1");
     assert.deepEqual(unmapped.notes[SEVERITY_NOTE], { "ccda:severityNotMapped": "1" });
-    assert.deepEqual(unmapped.version["cascade:allergySeverity"], ["moderate"]);
+    assert.equal(unmapped.version["cascade:allergySeverity"], undefined);
   },
 );
+
+test("SeverityObservation/value/@code that the concept map does not hold leaves a severe one carried", () => {
+  const unmapped = converted(REACTION_SEVERITY, "1");
+  assert.deepEqual(unmapped.version["cascade:allergySeverity"], ["severe"]);
+});
 
 test(
   "SeverityObservation/value/@code of a reaction that the concept map does not hold is reported at the reaction",
@@ -737,10 +770,10 @@ test(
   },
 );
 
-test("SeverityObservation/value/@codeSystem: a code outside SNOMED CT is reported, and the reaction's is used", () => {
+test("SeverityObservation/value/@codeSystem: a code outside SNOMED CT is reported; no lesser one is carried", () => {
   const loinc = converted(SEVERITY_SYSTEM, LOINC);
   assert.deepEqual(loinc.notes[SEVERITY_NOTE], { "ccda:severityNotMapped": "24484000" });
-  assert.deepEqual(loinc.version["cascade:allergySeverity"], ["moderate"]);
+  assert.equal(loinc.version["cascade:allergySeverity"], undefined);
 });
 
 test("SeverityObservation/value/@codeSystem: a reaction's code outside SNOMED CT is reported, not carried", () => {

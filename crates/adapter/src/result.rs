@@ -21,6 +21,9 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
+/// The code system of an `interpretationCode`: HL7 ObservationInterpretation.
+const OBSERVATION_INTERPRETATION: &str = "2.16.840.1.113883.5.83";
+
 const KIND: &str = cascade!("resultValueKind");
 const QUANTITY_KIND: &str = cascade!("QuantityResultValue");
 const RATIO_KIND: &str = cascade!("RatioResultValue");
@@ -386,23 +389,46 @@ fn bounds_of(range: &Value) -> Vec<(Stated<'_>, Stated<'_>)> {
         .collect()
 }
 
-/// **reference-range.** A result's first reference range, as text: the passage its
-/// `observationRange`'s `text` references, on one line; else the text written there; else its
-/// value's bounds, both with a hyphen between or the one after `>=` or `<=`, and their unit.
-/// Each later range is reported at the result, not carried.
+/// The text of a range: the passage its `observationRange`'s `text` references, on one line;
+/// else the text written there; else its value's bounds, with their unit.
+fn text_of(range: &Value, ctx: &Ctx) -> Option<String> {
+    let texts = range_texts(range);
+    texts
+        .iter()
+        .find_map(|text| referenced(text, ctx))
+        .map(on_one_line)
+        .or_else(|| {
+            texts
+                .iter()
+                .find_map(|text| said(text).next().map(str::to_owned))
+        })
+        .or_else(|| {
+            bounds_of(range)
+                .into_iter()
+                .find_map(|(low, high)| bounds_text(low, high, false, true))
+        })
+}
+
+/// **reference-range.** One reference range of a result: its only one, else the only one of
+/// them interpreted `N`, normal, as HL7's C-CDA on FHIR mapping reads them ("If C-CDA includes
+/// multiple reference ranges, only map the one with interpretationCode = N"). Of several with
+/// not exactly one interpreted `N` (in the ObservationInterpretation code system), none is read.
+/// Each range not read is reported at the result, holding its text and each bound as written,
+/// not carried.
 ///
-/// The bounds of one range are also numbers, nodes of the version as a value's are: the
-/// result's only range, else the only one of them interpreted `N`, normal. A bound is inside
-/// its range, so where a bound is not inclusive, or is no decimal, neither bound is a node:
-/// half a range would say it is one-sided. Each such bound of any range is reported at the
-/// result, holding it.
+/// The range read is written as text: the passage its `observationRange`'s `text` references,
+/// on one line; else the text written there; else its value's bounds, both with a hyphen
+/// between or the one after `>=` or `<=`, and their unit. Its bounds are also numbers, nodes of
+/// the version as a value's are. A bound is inside its range, so where a bound is not
+/// inclusive, or is no decimal, neither bound is a node: half a range would say it is
+/// one-sided. Each such bound of any range is reported at the result, holding it.
 struct ReferenceRange {
     predicate: String,
 }
 
 impl ReferenceRange {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["number", "bound"])?;
+        row.reports(&["number", "bound", "range"])?;
         Ok(Box::new(ReferenceRange {
             predicate: row.predicate()?,
         }))
@@ -411,36 +437,54 @@ impl ReferenceRange {
 
 impl Rule for ReferenceRange {
     reads!(
-        "referenceRange/0/observationRange/text",
+        "referenceRange/observationRange/text",
         "referenceRange/observationRange/value",
         "referenceRange/observationRange/interpretationCode/@code"
     );
 
     fn apply<'t>(&'t self, result: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let ranges = items(member(result, "referenceRange"));
-        for _ in ranges.iter().skip(1) {
-            out.refuse(
-                out.gap("only-first"),
-                "",
-                Some(term::text("referenceRange")),
-            );
-        }
-        if let Some(first) = ranges.first() {
-            let texts = range_texts(first);
-            let text = texts
-                .iter()
-                .find_map(|text| referenced(text, ctx))
-                .map(on_one_line)
-                .or_else(|| {
-                    texts
-                        .iter()
-                        .find_map(|text| said(text).next().map(str::to_owned))
-                })
-                .or_else(|| {
-                    bounds_of(first)
+        let normal: Vec<&Value> = ranges
+            .iter()
+            .filter(|range| {
+                along(range, &["observationRange", "interpretationCode"])
+                    .iter()
+                    .any(|(_, code)| {
+                        attribute(code, "@code") == Some("N")
+                            && attribute(code, "@codeSystem").is_some_and(|system| {
+                                system_key(system) == OBSERVATION_INTERPRETATION
+                            })
+                    })
+            })
+            .collect();
+        let chosen = match (ranges, normal.as_slice()) {
+            ([only], _) => Some(only),
+            (_, [only]) => Some(*only),
+            _ => None,
+        };
+        for range in ranges {
+            if chosen.is_some_and(|chosen| std::ptr::eq(chosen, range)) {
+                continue;
+            }
+            let mut held = Vec::new();
+            held.extend(text_of(range, ctx));
+            for (low, high) in bounds_of(range) {
+                held.extend(
+                    [low, high]
                         .into_iter()
-                        .find_map(|(low, high)| bounds_text(low, high, false, true))
-                });
+                        .flatten()
+                        .map(|(_, written)| written.to_owned()),
+                );
+            }
+            if held.is_empty() {
+                held.push("referenceRange".to_owned());
+            }
+            for each in held {
+                out.refuse(out.gap("range"), "", Some(term::text(each)));
+            }
+        }
+        if let Some(chosen) = chosen {
+            let text = text_of(chosen, ctx);
             if let Some(text) = text {
                 out.write(&self.predicate, term::text(text));
             }
@@ -457,19 +501,6 @@ impl Rule for ReferenceRange {
                 }
             }
         }
-        let normal: Vec<&Value> = ranges
-            .iter()
-            .filter(|range| {
-                along(range, &["observationRange", "interpretationCode"])
-                    .iter()
-                    .any(|(_, code)| attribute(code, "@code") == Some("N"))
-            })
-            .collect();
-        let chosen = match (ranges, normal.as_slice()) {
-            ([only], _) => Some(only),
-            (_, [only]) => Some(*only),
-            _ => None,
-        };
         for (low, high) in chosen.map(bounds_of).unwrap_or_default() {
             let refused = [low, high]
                 .into_iter()
