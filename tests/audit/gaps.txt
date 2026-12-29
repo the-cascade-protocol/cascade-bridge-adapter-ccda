@@ -1,0 +1,22 @@
+/ClinicalDocument/code ccda:documentType	9
+/ClinicalDocument/component/structuredBody/component[12]/section ccda:narrative	9
+/ClinicalDocument/component/structuredBody/component[13]/section ccda:narrative	9
+/ClinicalDocument/component/structuredBody/component[13]/section/entry[2]/organizer/component/observation/statusCode/@code ccda:resultStatusNotMapped	out: the status is outside the standard's own concept map
+/ClinicalDocument/component/structuredBody/component[13]/section/entry[2]/organizer/statusCode/@code ccda:reportStatusNotMapped	out: the status is outside the standard's own concept map
+/ClinicalDocument/component/structuredBody/component[2]/section ccda:narrative	9
+/ClinicalDocument/component/structuredBody/component[2]/section/entry ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
+/ClinicalDocument/component/structuredBody/component[2]/section/entry[2] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
+/ClinicalDocument/component/structuredBody/component[6]/section/entry ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
+/ClinicalDocument/component/structuredBody/component[6]/section/entry/substanceAdministration ccda:codeNotCarried	1
+/ClinicalDocument/component/structuredBody/component[6]/section/entry/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[2] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[2]/substanceAdministration ccda:codeNotCarried	1
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[2]/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[3] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[3]/substanceAdministration ccda:codeNotCarried	1
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[3]/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[4] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[4]/substanceAdministration ccda:codeNotCarried	1
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[4]/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
+/ClinicalDocument/component/structuredBody/component[6]/section/entry[5]/substanceAdministration ccda:codeNotCarried	1
+/ClinicalDocument/id ccda:documentId	9

@@ -1,6 +1,7 @@
 // What the adapter's small tests in tests/ call, on the module `sh adapter.sh build` builds into dist/:
 // `convert` runs the adapter over one document and gives back what it made as plain objects;
-// `change` copies a document with one place set or removed, and `add` with a fragment put in.
+// `audit` lists what it loses of a whole document; `change` copies a document with one place set or removed, and
+// `add` with a fragment put in.
 import { readFileSync, readdirSync } from "node:fs";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import xpath from "xpath";
@@ -86,6 +87,20 @@ function run(document) {
 export function notCarried(document) {
   const left = adapter.convert(new TextEncoder().encode(document), undefined, undefined, true).notCarried;
   return Object.fromEntries(left.map(({ place, count, first }) => [place, { count, first: plain(first) }]));
+}
+
+// What the adapter loses of a whole document: `notCarried`, each place nothing carries, sorted;
+// and `findings`, each gap it reported, as { record: the record's place, at: the place in it, gap }, both places as `plain` writes them.
+export function audit(document) {
+  const conversion = adapter.convert(new TextEncoder().encode(document), undefined, undefined, true);
+  return {
+    notCarried: conversion.notCarried.map(({ place }) => place).sort(),
+    findings: conversion.findings.map(({ record, at, gap }) => ({
+      record: plain(record),
+      at: plain(at ?? ""),
+      gap: short(gap),
+    })),
+  };
 }
 
 const STEP = /\*\[local-name\(\)='([^']*)' and namespace-uri\(\)='([^']*)'\]/g;

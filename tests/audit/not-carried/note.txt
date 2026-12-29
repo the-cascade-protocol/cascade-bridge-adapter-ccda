@@ -1,0 +1,2 @@
+note/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+note/entry	8

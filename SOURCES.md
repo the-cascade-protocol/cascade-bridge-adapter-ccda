@@ -2,7 +2,8 @@
 
 Where each file copied or transcribed from HL7 or a sibling repository came from. A file under `schema/` is a
 byte-for-byte copy, never edited: to change one, replace it from its source and update its row in the same commit.
-A file under `vocab/` is transcribed from the source named, row for row.
+A file under `vocab/` is transcribed from the source named, row for row. A file under `tests/audit/` that HL7 wrote is
+a byte-for-byte copy too.
 
 ## schema/
 
@@ -40,3 +41,12 @@ Read on 2026-10-07. Licence: [BSD-4-Clause](https://spdx.org/licenses/BSD-4-Clau
 | `ccda-result-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultStatus.xml> |
 | `ccda-report-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultReportStatus.xml> |
 | `ccda-null-flavors.ttl` | <https://terminology.hl7.org/CodeSystem-v3-NullFlavor.html> |
+
+## tests/audit/
+
+Read on 2026-12-28. HL7's published example of a CCD, the document `tests/audit.test.mjs` reads. HL7's repository states no licence file
+for it; HL7 publishes it as an implementer sample.
+
+| File | Source | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| `C-CDA_R2-1_CCD.xml` | <https://github.com/HL7/CDA-ccda-2.1/blob/6d3ed96160b45a111895da4df5510c7fad9de01f/examples/C-CDA_R2-1_CCD.xml> | 153230 | `e5d6d575f2441ffad00abfc993af786e66d079b3f09fe0db01b069b77bd0c1ff` |

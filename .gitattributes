@@ -4,3 +4,4 @@
 
 # A copied file's bytes must keep matching the checksum SOURCES.md records.
 schema/**             -text
+tests/audit/C-CDA_R2-1_CCD.xml  -text
