@@ -3,6 +3,7 @@
 
 use crate::absent::write_absent;
 use crate::coded::{code_key, key_in, read, system_key, system_read, Read, SNOMED_CT};
+use crate::dosage::{self, DOSAGE};
 use crate::entry::{along, descendants, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
@@ -230,14 +231,14 @@ fn listed<'v>(list: &'v Value, pointer: &str) -> Vec<(String, &'v Value)> {
 /// is why the predicate has no value where no code is carried, and beside a code is dropped. A
 /// code of such a system that no list holds is reported at the code where no code is carried,
 /// and a nullFlavor that is no NullFlavor code at the statement.
-struct Codes {
+pub(crate) struct Codes {
     predicate: String,
     other: String,
     only: Vec<String>,
 }
 
 impl Codes {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+    pub(crate) fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Codes {
             other: row
                 .optional_iri("other")
@@ -629,8 +630,8 @@ impl Rule for FirstPassage {
         match &self.node {
             None => out.write(&self.predicate, term::text(text)),
             Some(link) => {
-                // One sig a medication states, so one key: no two nodes of one link to merge.
-                let key = "sig".to_owned();
+                // The one dosage a medication states, which the other rules of it write on too.
+                let key = DOSAGE.to_owned();
                 out.write_on(Subject::Version, link, Object::Node(key.clone()));
                 out.write_on(Subject::Node(key), &self.predicate, term::text(text));
             }
@@ -646,6 +647,11 @@ impl Rule for FirstPassage {
 /// time is absent. A nullFlavor there, or at a place the row's `also` lists, that is no such
 /// code is reported at the statement.
 ///
+/// Where the row lists `moods`, it writes only for a statement in one of them. Where it names a
+/// link as `node`, the time is a member of the medication's one dosage node, which the link
+/// points at, and a nullFlavor gives no reason: the vocabulary names no dosage property as
+/// absent, so the nullFlavor is left for the list of what is not carried.
+///
 /// Where the row names a place as `differing-from`, a value there that is the written value of
 /// that place, in the same `effectiveTime`, is no time of this row: a high that repeats the low,
 /// read as a time (`201402140900` and `20140214090000` are one moment), is no end. A second
@@ -655,6 +661,8 @@ pub(crate) struct FirstTime {
     of: Vec<String>,
     also: Vec<String>,
     differing_from: Option<String>,
+    moods: Option<String>,
+    node: Option<String>,
     /// What the rule reads of a time: the value and the nullFlavor at each place of `of`, and
     /// the nullFlavor at each of `also`.
     reads: Vec<&'static str>,
@@ -668,12 +676,16 @@ impl FirstTime {
             .map(|also| also.split(' ').map(str::to_owned).collect())
             .unwrap_or_default();
         let differing_from = row.optional("differing-from");
-        Ok(Box::new(FirstTime::new(
-            row.predicate()?,
-            of,
-            also,
-            differing_from,
-        )?))
+        let moods = row.optional("moods");
+        let node = row.optional_iri("node");
+        let mut rule = FirstTime::new(row.predicate()?, of, also, differing_from)?;
+        // A row for some moods says what it read where it applies, not for every statement.
+        if moods.is_some() {
+            rule.reads = Vec::new();
+        }
+        rule.moods = moods;
+        rule.node = node;
+        Ok(Box::new(rule))
     }
 
     /// The rule that reads the places `of` and `also` list, as a row's `with` gives them.
@@ -712,6 +724,8 @@ impl FirstTime {
             of,
             also,
             differing_from,
+            moods: None,
+            node: None,
             reads,
             predicate,
         })
@@ -732,8 +746,22 @@ impl Rule for FirstTime {
     }
 
     fn apply<'t>(&'t self, times: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if let Some(moods) = &self.moods {
+            if !in_moods(moods, attribute(ctx.record.resource, "@moodCode")) {
+                return;
+            }
+            out.carried("/@moodCode");
+            self.carry(times, pointer, out);
+        }
         let timed = self.read(times, pointer, ctx, out);
         match timed {
+            Timed {
+                time: Some((time, padded)),
+                ..
+            } if self.node.is_some() => {
+                let link = self.node.as_deref().unwrap_or_default();
+                dosage::write_time(link, &self.predicate, time, padded.as_deref(), out);
+            }
             Timed {
                 time: Some((time, padded)),
                 ..
@@ -746,13 +774,34 @@ impl Rule for FirstTime {
             Timed {
                 reason: Some(reason),
                 ..
-            } => write_absent(&self.predicate, &reason, out),
+            } if self.node.is_none() => write_absent(&self.predicate, &reason, out),
             _ => {}
         }
     }
 }
 
 impl FirstTime {
+    /// Says it read each value at the row's places and, where it gives a reason, each nullFlavor.
+    fn carry(&self, times: &Value, pointer: &str, out: &mut Out<'_, '_>) {
+        let reasons = self.node.is_none();
+        for (step, time) in listed(times, pointer) {
+            for place in self.of.iter().chain(&self.also) {
+                let elements = match place.as_str() {
+                    "value" => vec![(String::new(), time)],
+                    place => along(time, &[place]),
+                };
+                for (within, _) in elements {
+                    if self.of.contains(place) {
+                        out.carried(&format!("{step}{within}/@value"));
+                    }
+                    if reasons {
+                        out.carried(&format!("{step}{within}/@nullFlavor"));
+                    }
+                }
+            }
+        }
+    }
+
     /// The time the statement's `times` give, or why it has none, refusing each value that is no
     /// time and each nullFlavor that is no NullFlavor code.
     pub(crate) fn read(

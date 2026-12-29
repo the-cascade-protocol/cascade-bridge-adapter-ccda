@@ -22,6 +22,7 @@ mod absent;
 mod allergy;
 mod coded;
 mod condition;
+mod dosage;
 mod entry;
 mod header;
 mod medication;
@@ -386,6 +387,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| condition::named(name))
         .or_else(|| allergy::named(name))
         .or_else(|| medication::named(name))
+        .or_else(|| dosage::named(name))
         .or_else(|| result::named(name))
         .or_else(|| note::named(name))
         .or_else(|| header::named(name))

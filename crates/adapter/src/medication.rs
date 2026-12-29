@@ -1,9 +1,11 @@
-//! The rules of a medication alone: its drug's codes, and the day a prescription was written.
+//! The rules of a medication alone: its drug's codes, the day a prescription was written and
+//! what it was given for.
 
 use crate::absent::write_absent;
 use crate::coded::{code_key, system_read};
 use crate::entry::along;
 use crate::naming::attribute;
+use crate::statement::Codes;
 use crate::time::write_time;
 use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, ndc_digits};
@@ -15,6 +17,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "drug-codes" => DrugCodes::make,
         "prescription-written" => PrescriptionWritten::make,
+        "indication" => Indication::make,
         _ => return None,
     })
 }
@@ -152,5 +155,48 @@ impl Rule for PrescriptionWritten {
             }
             _ => {}
         }
+    }
+}
+
+/// **indication.** What a medication was given for: the codes of an Indication's `value` and its
+/// translations, as `codes` reads them. An Indication its entry negates gives no reason, for a
+/// negative never joins a positive: it is reported, holding the first code, else the display, of
+/// its value.
+struct Indication {
+    codes: Box<dyn Rule>,
+    gap: String,
+}
+
+impl Indication {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Indication {
+            gap: row.gap()?,
+            codes: Codes::make(row)?,
+        }))
+    }
+}
+
+impl Rule for Indication {
+    reads!(
+        "@negationInd",
+        "value/@code",
+        "value/@codeSystem",
+        "value/@nullFlavor",
+        "value/translation/@code",
+        "value/translation/@codeSystem"
+    );
+
+    fn apply<'t>(&'t self, indication: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(values) = member(indication, "value") else {
+            return;
+        };
+        if attribute(indication, "@negationInd") == Some("true") {
+            let held = items(Some(values)).iter().find_map(|value| {
+                attribute(value, "@code").or_else(|| attribute(value, "@displayName"))
+            });
+            out.refuse(&self.gap, at, held.map(term::text));
+            return;
+        }
+        self.codes.apply(values, &format!("{at}/value"), ctx, out);
     }
 }

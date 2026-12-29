@@ -276,3 +276,51 @@ ccda:negatedObservationNotCarried a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
+
+ccda:negatedIndicationNotCarried a skos:Concept ;
+  skos:prefLabel "An Indication of a Medication Activity is negated by its own entry (negationInd true), and no reason is written for it, for a negative never joins a positive."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:dosageQuantityNotCarried a skos:Concept ;
+  skos:prefLabel "A number of a medication's dose, rate or maximum dose is not in REAL's decimal form or lies beyond twenty digits of the point, a bound of a dose or rate range is not inclusive, a dose or rate states a value beside bounds, or a part of a maximum dose stands without the other: the number is not carried, and a range or a maximum with it is carried as neither part."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:administrationUnitNotCarried a skos:Concept ;
+  skos:prefLabel "A Medication Activity states an administrationUnitCode that no bare number of its dose takes its words from: the dose states a unit of its own or is not stated or not carried, or the code states no words. Neither the code nor its words are carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:timingOperatorNotA a skos:Concept ;
+  skos:prefLabel "A periodic or event effectiveTime of a Medication Activity states an operator other than A, or none, whose default is I, a union with the other times: neither standard says what that is, and the time is not written."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:timingInstitutionSpecified a skos:Concept ;
+  skos:prefLabel "A periodic effectiveTime states institutionSpecified true, that the exact timing is up to the party carrying it out, which the vocabulary holds only as a code such as BID that an adapter does not infer: the whole timing, its period, unit and frequency, is not written."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:timingPartNotCarried a skos:Concept ;
+  skos:prefLabel "A part of a Medication Activity's timing is not written: a second periodic or event effectiveTime, a width, a period that is no decimal of zero or more in one of FHIR's units of time or whose bounds differ in unit, an event outside FHIR's EventTiming, or an offset that is no one value of whole minutes, or that stands with no event or with one of meals that allows none."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:instructionsNotJoined a skos:Concept ;
+  skos:prefLabel "A Medication Activity holds two or more Instruction Activities, and none of them is written: a dosage states one patient instruction, and an adapter never joins them."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:negatedInstructionNotCarried a skos:Concept ;
+  skos:prefLabel "An Instruction Activity of a Medication Activity is negated by its own entry (negationInd true), and no instruction is written for it, for a negative never joins a positive."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .

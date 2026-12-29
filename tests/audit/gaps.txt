@@ -17,4 +17,6 @@
 /ClinicalDocument/component/structuredBody/component[6]/section/entry[3]/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
 /ClinicalDocument/component/structuredBody/component[6]/section/entry[4] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
 /ClinicalDocument/component/structuredBody/component[6]/section/entry[4]/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	none
+/ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	none
 /ClinicalDocument/id ccda:documentId	9
