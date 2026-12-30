@@ -279,7 +279,7 @@ ccda:absentReasonNotCarried a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 ccda:duplicateOrganizationNotCarried a skos:Concept ;
-  skos:prefLabel "Two organization elements of one document carry the id one organization record is named by, and the record's one version is read from the custodian's, else the first author's: a name, an identifier or an address only the other holds is not carried."@en ;
+  skos:prefLabel "Two organization elements of one document carry the id one organization record is named by, and the record's one version is read from the custodian's, else the first author's: a name, an identifier, an address or a telecom only the other holds is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -578,6 +578,60 @@ ccda:evidenceMentionNotCarried a skos:Concept ;
 
 ccda:endNullFlavorNotCarried a skos:Concept ;
   skos:prefLabel "The end of a condition, an allergy or a reaction states a nullFlavor other than UNK, which does not say it resolved, and nothing is written from it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:nullFlavorNotHeld a skos:Concept ;
+  skos:prefLabel "A name, an address, a telecom, a time, an id or a code of a person or an organization states a nullFlavor beside what it states, or one where no term holds why a value is absent, and the nullFlavor is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:elementStatesNothing a skos:Concept ;
+  skos:prefLabel "An element of a person or an organization states nothing a term reads: it is empty or blank, or what it states is not of the form its term takes."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:useNotMapped a skos:Concept ;
+  skos:prefLabel "A use of a name, an address or a telecom is no code C-CDA on FHIR's concept map gives the term it would be written on, and it is not carried; what it is the use of is."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped .
+
+ccda:telecomSchemeNotMapped a skos:Concept ;
+  skos:prefLabel "A telecom's value has no URL scheme C-CDA on FHIR reads a contact point's system from, and the telecom is not carried: a contact point's value states its system."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped .
+
+ccda:languageNotCarried a skos:Concept ;
+  skos:prefLabel "A language communication's code is no BCP 47 language tag, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped .
+
+ccda:languageProficiencyNotCarried a skos:Concept ;
+  skos:prefLabel "A language communication states a mode or a proficiency level, which no Cascade predicate holds."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate .
+
+ccda:contactOrganizationNotCarried a skos:Concept ;
+  skos:prefLabel "A guardian or an associated entity names an organization, which no Cascade predicate of a contact party holds."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate .
+
+ccda:participantNotCarried a skos:Concept ;
+  skos:prefLabel "A participant of the document's header whose associated entity is neither a next of kin nor an emergency contact is no contact party of the patient, and is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate .
+
+ccda:useOrPeriodNotCarried a skos:Concept ;
+  skos:prefLabel "A name, an address or a telecom that nothing is written for, having no part, line or URL a term takes, states a use or a period, and neither is carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:patientObservationNotStated a skos:Concept ;
+  skos:prefLabel "A Birth Sex, Sex, Gender Identity or Tribal Affiliation Observation is negated, is not an event, was nullified, cancelled or aborted, or is of a subject other than the patient, its own or its section's, so it states nothing of the patient and is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

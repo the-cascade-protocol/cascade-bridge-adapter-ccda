@@ -10,7 +10,8 @@ ClinicalDocument/informant	6
 ClinicalDocument/informationRecipient	6
 ClinicalDocument/languageCode	9
 ClinicalDocument/legalAuthenticator	6
-ClinicalDocument/participant	9
+ClinicalDocument/participant/@typeCode	out: the associated entity's classCode says what party a participant is
+ClinicalDocument/participant/associatedEntity/associatedPerson/name/given/@qualifier	out: a name part's qualifier is no field of FHIR R4's HumanName; CL is read for the use it decides
 ClinicalDocument/realmCode	out: the realm a document is written for says nothing of the person's record
 ClinicalDocument/setId	9
 ClinicalDocument/title	9

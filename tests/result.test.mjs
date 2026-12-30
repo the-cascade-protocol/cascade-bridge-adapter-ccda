@@ -818,7 +818,7 @@ test("ResultObservation/referenceRange/observationRange/sdtc:precondition1: a cr
   assert.deepEqual(appliesTo(female), [["http://snomed.info/id/248152002"], undefined, undefined]);
   assert.deepEqual(rangeOf(female)["cascade:referenceRangeText"], rangeOf(convert(source, { at }))["cascade:referenceRangeText"]);
   const hl7 = conditional(precondition(`${SEX}${sexed("F", GENDER)}`));
-  assert.deepEqual(appliesTo(hl7), [undefined, [`F^^urn:oid:${GENDER}`], undefined]);
+  assert.deepEqual(appliesTo(hl7), [undefined, ["F^^http://terminology.hl7.org/CodeSystem/v3-AdministrativeGender"], undefined]);
 });
 
 test("sdtc:criterion1/text is referenceRangeAppliesToText, beside a code or alone", () => {

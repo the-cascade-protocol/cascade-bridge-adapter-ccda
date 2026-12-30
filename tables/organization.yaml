@@ -8,6 +8,7 @@ alone: true
 rows:
   - { predicate: foaf:name, rule: organization-name }
   - { predicate: org:identifier, rule: organization-identifiers }
-  - { path: addr, predicate: cascade:organizationAddress, rule: address }
+  - { path: addr, rule: address }
+  - { path: telecom, rule: contact-point }
   - { rule: document-roles }
   - { rule: duplicate-organizations, gap: ccda:duplicateOrganizationNotCarried }

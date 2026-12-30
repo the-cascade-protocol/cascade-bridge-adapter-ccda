@@ -34,6 +34,7 @@ mod note;
 mod organization;
 mod part;
 mod patient;
+mod person;
 mod result;
 mod section;
 mod specimen;
@@ -397,6 +398,7 @@ type Schema = (BTreeMap<String, String>, OnceLock<Result<Xsd, String>>);
 pub fn rule(name: &str) -> Option<cascade_convert::Make> {
     patient::named(name)
         .or_else(|| organization::named(name))
+        .or_else(|| person::named(name))
         .or_else(|| statement::named(name))
         .or_else(|| narrative::named(name))
         .or_else(|| condition::named(name))
@@ -574,6 +576,17 @@ impl Adapter for Ccda {
             return;
         };
         for (name, held) in root.as_object().into_iter().flatten() {
+            // With one patient, a participant is the patient's contact party, read in part, or is reported.
+            if name == "participant" && said.patients == 1 {
+                for (at, child) in items(Some(held)).iter().enumerate() {
+                    if person::is_contact(child) {
+                        let step = format!("/{name}/{at}");
+                        let called = format!("{DOCUMENT}/{name}");
+                        unread(child, &step, &called, "", &person::PARTICIPANT, found);
+                    }
+                }
+                continue;
+            }
             if READ_OF_HEADER.contains(&name.as_str()) {
                 continue;
             }
@@ -621,8 +634,22 @@ impl Adapter for Ccda {
             "section",
             "entry",
         ];
+        // What is observed of one patient is read onto the patient, and stands around no record.
+        let mut read = said.records.clone();
+        let observed = if said.patients == 1 {
+            person::observed(root)
+        } else {
+            Vec::new()
+        };
+        for (step, observation, template) in observed {
+            let called = format!("{DOCUMENT}/{}/observation", sections.join("/"));
+            let called = told_by_template(&called, observation);
+            let reads = person::observation_reads(observation, template, &self.codes);
+            unread(observation, &step, &called, "", &reads, found);
+            read.insert(step, String::new());
+        }
         for (entry_step, entry) in entry::along(root, &sections) {
-            around_records(entry, &entry_step, "entry", &said.records, found);
+            around_records(entry, &entry_step, "entry", &read, found);
         }
     }
 

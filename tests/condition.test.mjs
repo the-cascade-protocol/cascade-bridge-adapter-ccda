@@ -48,7 +48,7 @@ const STATUS_DISPLAY_NOTE = "entryRelationship/observation/value/@displayName";
 const SNOMED = "2.16.840.1.113883.6.96";
 const SNOMED_IRI = "http://snomed.info/id/";
 const NULL_FLAVOR_SYSTEM = "2.16.840.1.113883.5.1008";
-const OTHER_SYSTEM = "2.16.840.1.113883.5.1";
+const OTHER_SYSTEM = "2.16.840.1.113883.19.5";
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const NO_CODE = '<value xsi:type="CD" nullFlavor="NI"/>';
 const NO_STATUS = change(source, STATUS, undefined);
@@ -110,7 +110,7 @@ test("ProblemObservation/value/@code is a conditionCode, in the IRI of its code 
 
 test("ProblemObservation/value/@codeSystem: a code system with no IRI stem is conditionCodeInOtherSystem", () => {
   const other = carried(CODE_SYSTEM, OTHER_SYSTEM, "cascade:conditionCodeInOtherSystem");
-  assert.deepEqual(other, ["59621000^^urn:oid:2.16.840.1.113883.5.1"]);
+  assert.deepEqual(other, ["59621000^^urn:oid:2.16.840.1.113883.19.5"]);
 });
 
 test("ProblemObservation/value/@codeSystem: a code with no code system is reported, not carried", () => {
@@ -128,7 +128,7 @@ test("ProblemObservation/value/translation/@code is a conditionCode", () => {
 
 test("ProblemObservation/value/translation/@codeSystem: a code system with no IRI stem is in another system", () => {
   const other = carried(TRANSLATION_SYSTEM, OTHER_SYSTEM, "cascade:conditionCodeInOtherSystem");
-  assert.deepEqual(other, ["I10^^urn:oid:2.16.840.1.113883.5.1"]);
+  assert.deepEqual(other, ["I10^^urn:oid:2.16.840.1.113883.19.5"]);
 });
 
 test("ProblemObservation/value/@nullFlavor is why there is no conditionCode", () => {
