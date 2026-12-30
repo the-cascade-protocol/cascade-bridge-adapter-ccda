@@ -35,7 +35,7 @@ const TRANSLATION_SYSTEM = `${TRANSLATION}/@codeSystem`;
 
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const NULL_FLAVOR_SYSTEM = "2.16.840.1.113883.5.1008";
-const OTHER_SYSTEM = "2.16.840.1.113883.5.1";
+const OTHER_SYSTEM = "2.16.840.1.113883.19.5";
 const SNOMED = "2.16.840.1.113883.6.96";
 const UNKNOWN = { "cascade:procedureCode": `${CODES}/nullflavor/UNK` };
 const alone = change(source, TRANSLATION, undefined);
@@ -236,7 +236,7 @@ test(
   "ProcedureActivityProcedure/code/@codeSystem: a code system with no IRI stem is procedureCodeInOtherSystem",
   () => {
     const other = carried(CODE_SYSTEM, OTHER_SYSTEM, "cascade:procedureCodeInOtherSystem");
-    assert.deepEqual(other, ["73761001^^urn:oid:2.16.840.1.113883.5.1"]);
+    assert.deepEqual(other, ["73761001^^urn:oid:2.16.840.1.113883.19.5"]);
   },
 );
 
@@ -255,7 +255,7 @@ test("ProcedureActivityProcedure/code/translation/@code is a procedureCode", () 
 
 test("ProcedureActivityProcedure/code/translation/@codeSystem: a system with no IRI stem is in another system", () => {
   const other = carried(TRANSLATION_SYSTEM, OTHER_SYSTEM, "cascade:procedureCodeInOtherSystem");
-  assert.deepEqual(other, ["45378^^urn:oid:2.16.840.1.113883.5.1"]);
+  assert.deepEqual(other, ["45378^^urn:oid:2.16.840.1.113883.19.5"]);
 });
 
 test("ProcedureActivityProcedure/code/translation/@codeSystem: a SNOMED CT translation is a second code", () => {

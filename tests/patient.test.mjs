@@ -74,12 +74,12 @@ test(`${PATIENT_ROLE}/patient/name/@use that FHIR has no use for is reported, th
   assert.deepEqual(search.notes["patient/name"], { "ccda:useNotMapped": "SRCH" });
 });
 
-test(`${PATIENT_ROLE}/patient/name/@use of several codes writes the first that FHIR has a use for`, () => {
-  const use = (written) => name(change(source, `${PATIENT}/name/@use`, written))[0]["cascade:nameUse"];
-  assert.deepEqual(["C", "OR", "M", "OLD", "SRCH L"].map((code) => use(code)[0]), ["official", "official", "maiden", "old", "usual"]);
+test(`${PATIENT_ROLE}/patient/name/@use of several codes writes the use that says least current, and reports the rest`, () => {
+  const use = (written) => name(change(source, `${PATIENT}/name/@use`, written))[0]["cascade:nameUse"][0];
+  assert.deepEqual(["C", "OR", "M", "OLD", "T", "SRCH L"].map(use), ["official", "official", "maiden", "old", "temp", "usual"]);
+  assert.deepEqual(["L C", "C L", "OLD C", "M A"].map(use), ["official", "official", "old", "maiden"]);
   const two = converted(`${PATIENT}/name/@use`, "L C");
-  assert.deepEqual(named(two)[0]["cascade:nameUse"], ["usual"]);
-  assert.deepEqual(two.notes["patient/name"], { "ccda:onlyFirstCarried": "C" });
+  assert.deepEqual(two.notes["patient/name"], { "ccda:onlyFirstCarried": "L" });
 });
 
 test(`${PATIENT_ROLE}/patient/name/@nullFlavor is why the person has no name, and words beside one are carried`, () => {

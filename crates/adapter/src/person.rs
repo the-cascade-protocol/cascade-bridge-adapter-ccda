@@ -492,6 +492,52 @@ fn period<'t>(
     }
 }
 
+/// FHIR's uses of a name, the one of several that is written first: a name is current unless it says it is not.
+const NAME_USES: [&str; 7] = [
+    "old",
+    "anonymous",
+    "temp",
+    "maiden",
+    "nickname",
+    "official",
+    "usual",
+];
+
+/// A name's use, by C-CDA on FHIR's ConceptMap CF-NameUse of the EntityNameUse CDA R2 writes, else by FHIR's
+/// cm-name-use-v3 for a code that map does not hold. A code neither holds, and each that leads to another use than
+/// the one written, is reported.
+fn name_use(node: &mut Node, element: &Value, at: &At, nicknamed: bool, out: &mut Out) {
+    let mut uses = Vec::new();
+    for code in attribute(element, "@use").unwrap_or_default().split(SPACE) {
+        let term = match code {
+            "" => continue,
+            "L" => "usual",
+            "C" | "OR" => "official",
+            "A" => "nickname",
+            "P" if nicknamed => "nickname",
+            "P" | "ANON" => "anonymous",
+            "T" => "temp",
+            "OLD" => "old",
+            "M" => "maiden",
+            _ => {
+                at.refuse(out, "use-not-mapped", Some(code));
+                continue;
+            }
+        };
+        uses.push((term, code));
+    }
+    let Some(held) = NAME_USES
+        .into_iter()
+        .find(|term| uses.iter().any(|(used, _)| used == term))
+    else {
+        return;
+    };
+    node.say(out, cascade!("nameUse"), term::text(held));
+    for (_, code) in uses.into_iter().filter(|(used, _)| *used != held) {
+        at.refuse(out, "only-first", Some(code));
+    }
+}
+
 /// Writes one name of a person as a node, and says whether anything was written.
 fn name(element: &Value, at: &At, parent: &Subject, ctx: &Ctx, out: &mut Out) -> bool {
     let mut node = Node::new(parent, cascade!("name"), at);
@@ -527,28 +573,7 @@ fn name(element: &Value, at: &At, parent: &Subject, ctx: &Ctx, out: &mut Out) ->
         .chain(items(member(element, "family")))
         .filter_map(|part| attribute(part, "@qualifier"))
         .any(|qualifier| qualifier.split(SPACE).any(|one| one == "CL"));
-    // C-CDA on FHIR's ConceptMap CF-NameUse, of the EntityNameUse CDA R2 writes; then the codes FHIR's
-    // cm-name-use-v3 gives that CDA's schema does not list.
-    one_use(
-        &mut node,
-        cascade!("nameUse"),
-        element,
-        at,
-        |code| {
-            Some(match code {
-                "L" => "usual",
-                "C" | "OR" => "official",
-                "A" => "nickname",
-                "P" if nicknamed => "nickname",
-                "P" | "ANON" => "anonymous",
-                "T" => "temp",
-                "OLD" => "old",
-                "M" => "maiden",
-                _ => return None,
-            })
-        },
-        out,
-    );
+    name_use(&mut node, element, at, nicknamed, out);
     let bounds = [cascade!("namePeriodStart"), cascade!("namePeriodEnd")];
     period(&mut node, bounds, element, "validTime", at, ctx, out);
     true
