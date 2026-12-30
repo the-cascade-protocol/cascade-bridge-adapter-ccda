@@ -344,3 +344,18 @@ test("an unstructured document that has no id, code or time is named by what els
 test("NoteActivity/id/@extension is a dct:identifier", () => {
   assert.deepEqual(version["dct:identifier"], ["note-1^^urn:oid:2.16.840.1.113883.19.5.99999.9"]);
 });
+
+test("NoteActivity/text that is a table, written or referenced, is a line for each row, a tab between its cells", () => {
+  const table = '<table ID="vitals"><tbody><tr><td>BP</td><td>120</td></tr><tr ID="pulse"><td>Pulse</td><td>60</td></tr></tbody></table>';
+  const document = `<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3">
+    <templateId root="2.16.840.1.113883.10.20.22.1.1"/><id root="2.16.840.1.113883.19.5.99999.1" extension="d"/>
+    <component><structuredBody><component><section><code code="34109-9" codeSystem="2.16.840.1.113883.6.1"/>
+    <text>TEXT</text><entry><act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.202"/>
+    <id root="2.16.840.1.113883.19.5.99999.5" extension="n"/><code code="34109-9" codeSystem="2.16.840.1.113883.6.1"/>
+    NOTE<statusCode code="completed"/></act></entry></section></component></structuredBody></component></ClinicalDocument>`;
+  const noted = (text, narrative = "") => convert(document.replace("TEXT", narrative).replace("NOTE", `<text>${text}</text>`),
+    { at: "//entry/act" }).version["cascade:narrativeText"];
+  assert.deepEqual(noted(table), ["BP\t120\nPulse\t60"]);
+  assert.deepEqual(noted('<reference value="#vitals"/>', table), ["BP\t120\nPulse\t60"]);
+  assert.deepEqual(noted('<reference value="#pulse"/>', table), ["Pulse\t60"]);
+});

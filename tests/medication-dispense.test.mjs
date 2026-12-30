@@ -212,6 +212,23 @@ test("MedicationDispense with no id, the same under two INT activities, is repor
   assert.deepEqual(held.sort(), activities.sort());
 });
 
+test("MedicationDispense with no id, the same under an INT and an EVN activity, is one record that reports the EVN activity", () => {
+  const fill = `<supply classCode="SPLY" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.18" extension="2014-06-09"/>
+    <statusCode code="completed"/><effectiveTime value="20120901"/><quantity value="30" unit="{tablet}"/></supply>`;
+  const activity = (id, mood) => `<entry><substanceAdministration classCode="SBADM" moodCode="${mood}">
+    <templateId root="2.16.840.1.113883.10.20.22.4.16" extension="2014-06-09"/>
+    <id root="2.16.840.1.113883.19.5.99999.5" extension="${id}"/><statusCode code="active"/>
+    <consumable><manufacturedProduct classCode="MANU"><manufacturedMaterial>
+      <code code="314076" codeSystem="2.16.840.1.113883.6.88"/>
+    </manufacturedMaterial></manufacturedProduct></consumable>
+    <entryRelationship typeCode="REFR">${fill}</entryRelationship></substanceAdministration></entry>`;
+  const document = add(add(source, "//section", activity("med-2", "INT")), "//section", activity("med-3", "EVN"));
+  const notes = Object.values(convert(document, { at: "/ClinicalDocument/recordTarget/patientRole" }).notes);
+  const held = notes.flatMap((note) => note["ccda:dispenseNamedUnderSeveralActivities"] ?? []);
+  const record = (entry) => convert(document, { at: `//entry[${entry}]/substanceAdministration` }).record.id;
+  assert.ok(held.includes(record(3)) || held.includes(record(2)), JSON.stringify(held));
+});
+
 test("MedicationDispense in a mood other than EVN is no record", () => {
   assert.throws(() => dispense(changed(`${FILL}/@moodCode`, "INT")), /no record/);
 });

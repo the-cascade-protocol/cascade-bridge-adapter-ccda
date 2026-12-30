@@ -265,6 +265,18 @@ test(`${ROW}/td/@rowspan in a row an entry references keeps the next row's cells
   assert.equal(tabled(`<tbody>${rows}</tbody>`), "\tD");
 });
 
+test(`${ROW}/td/@rowspan is counted through a row that holds a table`, () => {
+  const inner = "<table><tbody><tr><td>i</td></tr></tbody></table>";
+  const rows = `<tr><td rowspan="2">A</td><td>B</td></tr><tr><td>${inner}</td></tr><tr><td>X</td><td>Y</td></tr>`;
+  assert.equal(tabled(`<tbody>${rows}</tbody>`), "A\tB\ni\nX\tY");
+});
+
+test("POCD_MT000040.Section/text/table/tr directly under the table is a row like any other, beside one referenced", () => {
+  const rows = '<tr ID="row1"><td rowspan="2">R</td><td>S</td></tr><tr><td>A</td></tr><tr><td>B</td><td>C</td></tr>';
+  assert.equal(tabled(rows), "\tA\nB\tC");
+  assert.equal(tabled('<tr><td>A</td><td>B</td></tr>'), "A\tB");
+});
+
 test(`${TEXT} of a section with a nullFlavor is no note`, () => {
   assert.throws(() => note(change(source, `${SECTION}/@nullFlavor`, "NI")), /no record/);
 });
