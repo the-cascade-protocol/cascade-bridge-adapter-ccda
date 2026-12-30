@@ -2,11 +2,9 @@ entry/@typeCode	out: the format's own structure, which says nothing of the perso
 entry/act	out: https://github.com/the-cascade-protocol/cascade-vocabulary/issues/820#issuecomment-8172970155
 entry/act/@classCode	out: the template fixes it
 entry/act/@moodCode	out: the template fixes it
-entry/act/author	6
 entry/act/effectiveTime	out: effectiveTime/high asserts when the concern was completed
 entry/act/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
 entry/act/id	out: the act around a record is no record, and its id names the wrapper
-entry/encounter	5
 entry/organizer[2.16.840.1.113883.10.20.22.4.108]	9
 entry/organizer[2.16.840.1.113883.10.20.22.4.135]	9
 entry/organizer[2.16.840.1.113883.10.20.22.4.66]	9

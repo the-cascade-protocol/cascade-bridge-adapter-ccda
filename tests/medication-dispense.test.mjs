@@ -244,12 +244,25 @@ test("MedicationDispense/performer that is only an organization is what the disp
   assert.deepEqual(dispense(document).version["prov:wasAttributedTo"], [organization.record.id]);
 });
 
-test("MedicationDispense/performer with a person, or an organization with no identifier, is reported", () => {
-  for (const inside of [`<assignedPerson><name>Sue</name></assignedPerson>${PHARMACY}`, "<representedOrganization><name>No Id</name></representedOrganization>"]) {
+test("MedicationDispense/performer is a performer: a person's name, or an organization's", () => {
+  for (const [inside, term, value] of [
+    [`<assignedPerson><name>Sue</name></assignedPerson>${PHARMACY}`, "foaf:name", "Sue"],
+    ["<representedOrganization><name>No Id</name></representedOrganization>", "cascade:participantOrganizationName", "No Id"],
+  ]) {
     const made = dispense(add(source, FILL, performer(inside)));
     assert.equal(made.version["prov:wasAttributedTo"], undefined);
-    assert.ok(made.notes["performer"]["ccda:dispensePerformerNotCarried"] !== undefined);
+    assert.deepEqual(made.node(made.version["cascade:performer"])[term], [value]);
   }
+});
+
+test("SupplyOrder/author is the dispense request's requester, performer its intendedDispenser", () => {
+  const person = "<assignedPerson><name>Doc</name></assignedPerson>";
+  const document = add(add(source, ORDER, `<author><assignedAuthor><id nullFlavor="UNK"/>${person}</assignedAuthor></author>`),
+    ORDER, performer(PHARMACY));
+  const made = medication(document);
+  const order = request(document);
+  assert.deepEqual(made.node(order["cascade:requester"])["foaf:name"], ["Doc"]);
+  assert.deepEqual(made.node(order["cascade:intendedDispenser"])["cascade:participantOrganizationName"], ["Corner Pharmacy"]);
 });
 
 test("MedicationDispense/id/@extension is a dct:identifier", () => {

@@ -1,4 +1,3 @@
 result/@classCode	out: the template fixes it
 result/@moodCode	out: the template fixes it
-result/author	6
 result/code/@codeSystemName	out: a display or a code system's name repeats what its code names

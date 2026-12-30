@@ -359,3 +359,44 @@ test("NoteActivity/text that is a table, written or referenced, is a line for ea
   assert.deepEqual(noted('<reference value="#vitals"/>', table), ["BP\t120\nPulse\t60"]);
   assert.deepEqual(noted('<reference value="#pulse"/>', table), ["Pulse\t60"]);
 });
+
+// A note's visit: its own entryRelationship/encounter, else the Encounter Activity that holds it, else the header's.
+const visitOf = (id) => `<id root="2.16.840.1.113883.19.5.99999.8" extension="${id}"/>`;
+const header = (id) => `<componentOf><encompassingEncounter>${visitOf(id)}<effectiveTime value="20240214"/></encompassingEncounter></componentOf>`;
+const own = (inside, attributes = "") =>
+  `<entryRelationship typeCode="COMP"${attributes}><encounter classCode="ENC" moodCode="EVN">${inside}</encounter></entryRelationship>`;
+const withHeader = add(source, "/ClinicalDocument", header("visit-h"));
+const headerVisit = () => convert(withHeader, { at: "/ClinicalDocument/componentOf/encompassingEncounter" }).record.id;
+const linkOf = (document) => convert(document, { at }).version["cascade:encounter"];
+
+test("NoteActivity with no encounter of its own and none holding it is of the header's visit", () => {
+  assert.deepEqual(linkOf(withHeader), [headerVisit()]);
+  assert.equal(linkOf(source), undefined);
+});
+
+test("NoteActivity/entryRelationship/encounter is the note's visit, ahead of the header's", () => {
+  const linked = linkOf(add(withHeader, at, own(visitOf("visit-own"))));
+  assert.equal(linked.length, 1);
+  assert.match(linked[0], /^urn:uuid:/);
+  assert.notDeepEqual(linked, [headerVisit()]);
+  assert.deepEqual(linkOf(add(withHeader, at, own(visitOf("visit-h")))), [headerVisit()]);
+});
+
+test("NoteActivity in an Encounter Activity is of that visit, ahead of the header's", () => {
+  const encounter = `<entry><encounter classCode="ENC" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.49" extension="2015-08-01"/>${visitOf("visit-held")}
+    <entryRelationship typeCode="COMP"><act classCode="ACT" moodCode="EVN">
+      <templateId root="2.16.840.1.113883.10.20.22.4.202" extension="2016-11-01"/>
+      <id root="2.16.840.1.113883.19.5.99999.5" extension="note-held"/>
+      <code code="34109-9" codeSystem="2.16.840.1.113883.6.1"/><text>Seen today</text><statusCode code="completed"/>
+    </act></entryRelationship></encounter></entry>`;
+  const document = add(withHeader, "//structuredBody/component[1]/section", encounter);
+  const held = convert(document, { at: "//encounter/entryRelationship/act" });
+  const visit = convert(document, { at: "//entry/encounter" }).record.id;
+  assert.deepEqual(held.version["cascade:encounter"], [visit]);
+});
+
+test("NoteActivity/entryRelationship[@negationInd=true] with an encounter id of nullFlavor NA has no visit", () => {
+  const none = add(withHeader, at, own('<id nullFlavor="NA"/>', ' negationInd="true"'));
+  assert.equal(linkOf(none), undefined);
+});

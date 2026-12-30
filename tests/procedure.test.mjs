@@ -516,3 +516,36 @@ test("reasonCondition is a condition's record only: an id of a supporting Proble
   assert.equal(read.version["cascade:reasonCondition"], undefined);
   assert.equal(read.notes["entryRelationship/observation"]["ccda:indicationReferenceNotCarried"], "sup-9");
 });
+
+const VISIT_ID = '<id root="2.16.840.1.113883.19.5.99999.8" extension="visit-1"/>';
+const HEADER_VISIT = `<componentOf><encompassingEncounter>${VISIT_ID}<effectiveTime value="20240214"/></encompassingEncounter></componentOf>`;
+
+test("ProcedureActivityProcedure/entryRelationship/encounter is the procedure's visit, and the header's is not", () => {
+  const headed = add(source, "/ClinicalDocument", HEADER_VISIT);
+  assert.equal(convert(headed, { at }).version["cascade:encounter"], undefined);
+  const stated = add(headed, at, `<entryRelationship typeCode="REFR" inversionInd="true"><encounter classCode="ENC" moodCode="EVN">${VISIT_ID}</encounter></entryRelationship>`);
+  const visit = convert(stated, { at: "/ClinicalDocument/componentOf/encompassingEncounter" }).record.id;
+  assert.deepEqual(convert(stated, { at }).version["cascade:encounter"], [visit]);
+});
+
+test("ProcedureActivityProcedure/participant[@typeCode=LOC] playingEntity/name is the locationName", () => {
+  const placed = add(source, at, '<participant typeCode="LOC"><participantRole classCode="SDLOC"><playingEntity classCode="PLC"><name>Room 4</name></playingEntity></participantRole></participant>');
+  assert.deepEqual(convert(placed, { at }).version["cascade:locationName"], ["Room 4"]);
+});
+
+test("ProcedureActivityProcedure/performer is a performer, one node for each", () => {
+  const performer = (family) => `<performer><assignedEntity><id nullFlavor="UNK"/><assignedPerson><name><family>${family}</family></name></assignedPerson></assignedEntity></performer>`;
+  const made = convert(add(add(source, at, performer("Lind")), at, performer("Holm")), { at });
+  const names = made.version["cascade:performer"].map((id) => made.node(id)["foaf:name"][0]).sort();
+  assert.deepEqual(names, ["Holm", "Lind"]);
+});
+
+test("ProcedureActivityProcedure/performer of a planned procedure, or an ordering provider, is no performer, and is reported", () => {
+  const performer = '<performer><assignedEntity><id nullFlavor="UNK"/><assignedPerson><name>Sue Lind</name></assignedPerson></assignedEntity></performer>';
+  const planned = convert(change(add(source, at, performer), MOOD, "INT"), { at });
+  assert.equal(planned.version["cascade:performer"], undefined);
+  assert.equal(planned.notes["performer"]["ccda:plannedPerformerNotCarried"], "Sue Lind");
+  const ordering = convert(add(source, at, performer.replace("<performer>", '<performer><functionCode code="OP" codeSystem="2.16.840.1.113883.12.443"/>')), { at });
+  assert.equal(ordering.version["cascade:performer"], undefined);
+  assert.equal(ordering.notes["performer"]["ccda:performerNotWhoActed"], "Sue Lind");
+});

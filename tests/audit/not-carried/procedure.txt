@@ -1,18 +1,14 @@
 procedure/@classCode	out: the template fixes it
-procedure/author	6
 procedure/code/@codeSystemName	out: a display or a code system's name repeats what its code names
 procedure/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
 procedure/entryRelationship/act	out: a planned act's coverage, left out (https://github.com/the-cascade-protocol/cascade-vocabulary/issues/820#issuecomment-8172970155)
 procedure/entryRelationship/observation/@classCode	out: the template fixes it
 procedure/entryRelationship/observation/@moodCode	out: the template fixes it
-procedure/entryRelationship/observation/author	6
 procedure/entryRelationship/observation/code	out: the template fixes it
 procedure/entryRelationship/observation/effectiveTime	none
 procedure/entryRelationship/observation/id	none
 procedure/entryRelationship/observation/priorityCode	none
 procedure/entryRelationship/observation/value	none
-procedure/participant	9
-procedure/performer	6
 procedure/priorityCode	none
 procedure/targetSiteCode/@codeSystemName	out: a display or a code system's name repeats what its code names
 procedure/value	out: the example's value states only its type
