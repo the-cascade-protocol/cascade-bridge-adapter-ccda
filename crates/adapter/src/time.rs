@@ -109,11 +109,7 @@ fn seconds(written: &str) -> Option<(i64, i64)> {
             .and_then(|part| part.as_str().split('.').next()?.parse().ok())
             .unwrap_or_default()
     };
-    // Days from the civil calendar's date, counted from March so that a leap day is last.
-    let (month, day) = (number(2), number(3));
-    let year = number(1) - i64::from(month <= 2);
-    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
-    let days = year * 365 + year / 4 - year / 100 + year / 400 + of_year - 719_468;
+    let days = days_from_civil(number(1), number(2), number(3));
     let offset = number(7);
     let offset = (offset / 100 * 60 + offset % 100) * 60;
     let unit = match (parts.get(5), parts.get(6)) {
@@ -125,14 +121,72 @@ fn seconds(written: &str) -> Option<(i64, i64)> {
     Some((at, unit))
 }
 
+/// The days from 1970 to a date of the civil calendar, counted from March so that a leap day is
+/// last.
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let year = year - i64::from(month <= 2);
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    year * 365 + year / 4 - year / 100 + year / 400 + of_year - 719_468
+}
+
+/// The first second a time with no offset may be, and the first after it, each as if it were
+/// UTC.
+fn local_span(written: &str) -> Option<(i64, i64)> {
+    read_time(written)?;
+    let parts = WRITTEN.captures(written)?;
+    if parts.get(7).is_some() {
+        return None;
+    }
+    let number =
+        |at: usize| -> Option<i64> { parts.get(at)?.as_str().split('.').next()?.parse().ok() };
+    let (year, month, day) = (number(1)?, number(2), number(3));
+    let start = days_from_civil(year, month.unwrap_or(1), day.unwrap_or(1)) * 86400
+        + number(4).unwrap_or(0) * 3600
+        + number(5).unwrap_or(0) * 60
+        + number(6).unwrap_or(0);
+    let end = match (month, day, number(4), number(5), number(6)) {
+        (None, ..) => days_from_civil(year + 1, 1, 1) * 86400,
+        (Some(month), None, ..) => days_from_civil(year + month / 12, month % 12 + 1, 1) * 86400,
+        (_, _, None, ..) => start + 86400,
+        (_, _, _, None, _) => start + 3600,
+        (.., None) => start + 60,
+        _ => start + 1,
+    };
+    Some((start, end))
+}
+
+/// Whether a time with no offset may be the instant another names: some offset from -12:00 to
+/// +14:00 makes them one, to the precision both write.
+fn may_be_at((at, unit): (i64, i64), zoneless: &str) -> bool {
+    local_span(zoneless)
+        .is_some_and(|(start, end)| start < at + unit + 14 * 3600 && at - 12 * 3600 < end)
+}
+
+/// Whether two times name the same instants: they are written alike, or each states a time of
+/// day and an offset and they are one second.
+pub(crate) fn same_instant(one: &str, other: &str) -> bool {
+    one == other
+        || seconds(one)
+            .zip(seconds(other))
+            .is_some_and(|((one, _), (other, _))| one == other)
+}
+
+/// How many of two times' digits both write.
+pub(crate) fn shared_digits(one: &str, other: &str) -> usize {
+    digits(one).len().min(digits(other).len())
+}
+
 /// Whether two times may be one. Two that each state a time of day and an offset are compared as
-/// instants, any other two by their digits; each as far as both are written.
+/// instants; one that does beside one with no offset by the offsets that would make them one; any
+/// other two by their digits; each as far as both are written.
 pub(crate) fn same_time(one: &str, other: &str) -> bool {
     match (seconds(one), seconds(other)) {
         (Some((at, unit)), Some((other_at, other_unit))) => {
             let unit = unit.max(other_unit);
             at.div_euclid(unit) == other_at.div_euclid(unit)
         }
+        (Some(zoned), None) if local_span(other).is_some() => may_be_at(zoned, other),
+        (None, Some(zoned)) if local_span(one).is_some() => may_be_at(zoned, one),
         _ if read_time(one).is_some() && read_time(other).is_some() => {
             let (one, other) = (digits(one), digits(other));
             let shared = one.len().min(other.len());

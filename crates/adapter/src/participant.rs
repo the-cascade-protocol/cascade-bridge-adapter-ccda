@@ -137,8 +137,6 @@ pub(crate) struct Clinicians {
     /// By the step of a record's element: the identifier that names it, and each other element
     /// that holds a name or an identifier the record's own does not.
     holding_more: HashMap<String, ((String, String), Vec<String>)>,
-    /// The identifiers that name a record.
-    naming: HashSet<(String, String)>,
 }
 
 /// The ids of a clinician's entity, each value without the white space around it, which is no
@@ -362,7 +360,6 @@ pub(crate) fn clinicians<'d>(
             element,
         });
         let more = more.into_iter().map(|at| members[at].0.clone()).collect();
-        said.naming.insert(id.clone());
         said.holding_more.insert(step.clone(), (id, more));
         said.records
             .extend(members.into_iter().map(|(step, _)| (step, name.clone())));
@@ -413,12 +410,7 @@ fn did_not_act(element: &Value) -> bool {
 /// Only a participant the record writes is held, as `read` says: `who()` is every one;
 /// `actor()` none of a planned statement, and none who did not perform the act; `supplier()`, a
 /// medication's, every one of a prescription and, of what the person takes, those who acted.
-pub(crate) fn told_by(
-    read: &str,
-    element: &Value,
-    statement: &Value,
-    clinicians: &Clinicians,
-) -> Option<String> {
+pub(crate) fn told_by(read: &str, element: &Value, statement: &Value) -> Option<String> {
     let left_out = match read {
         "actor()" => in_moods(PLANNED_MOODS, statement) || did_not_act(element),
         "supplier()" => match attribute(statement, "@moodCode") {
@@ -435,7 +427,6 @@ pub(crate) fn told_by(
     let person = held.person.and_then(|(_, person)| {
         held.entity
             .and_then(|(_, entity)| clinician_id(entity))
-            .filter(|id| clinicians.naming.contains(id))
             .map(|(system, value)| format!("id {system} {value}"))
             .or_else(|| {
                 items(member(person, "name"))
@@ -552,6 +543,8 @@ pub(crate) struct Node {
     pub(crate) called: Option<String>,
     /// What else it says of who took part, each with its step from the participation element.
     also: Vec<(String, String)>,
+    /// The first identifier of one it has no name for: what says who, where nothing names them.
+    identifier: Option<String>,
 }
 
 impl Node {
@@ -579,9 +572,10 @@ impl Node {
 
     /// Reports under `gap` all it says of who took part: the node is not written.
     pub(crate) fn refuse(&self, gap: &str, place: &Place, out: &mut Out) {
-        place.refuse(gap, "", self.called.as_deref(), out);
+        let who = self.called.as_deref().or(self.identifier.as_deref());
+        place.refuse(gap, "", who, out);
         for (sub, words) in &self.also {
-            if self.called.as_deref() != Some(words.as_str()) {
+            if who != Some(words.as_str()) {
                 place.refuse(gap, sub, Some(words), out);
             }
         }
@@ -648,6 +642,16 @@ pub(crate) fn emit<'t>(
             out.write_on(on(&kept), AS_WRITTEN, term::text(written));
         } else {
             write_node_padded_time(&key, predicate, &written, out);
+        }
+    }
+}
+
+/// Holds the identifiers of one that has no name, to be said where the node is refused.
+fn unnamed(element: &Value, sub: &str, node: &mut Node) {
+    for (step, id) in each(element, "id") {
+        if let Some(held) = attribute(id, "@extension").or_else(|| attribute(id, "@root")) {
+            node.identifier.get_or_insert_with(|| held.to_owned());
+            node.also.push((format!("{sub}{step}"), held.to_owned()));
         }
     }
 }
@@ -752,6 +756,9 @@ fn organization(
     {
         node.absent.push((ORGANIZATION_NAME, reason));
         states = true;
+    }
+    if name_of(element).is_none() {
+        unnamed(element, sub, node);
     }
     let record =
         naming(identifiers(element)).map(|(system, value)| named_by_identifier(&system, &value));
@@ -982,6 +989,9 @@ pub(crate) fn read(
     }
     if let Some((sub, entity)) = &held.entity {
         structure(place, sub, out);
+        if !node.facts.iter().any(|(predicate, _)| *predicate == NAME) {
+            unnamed(entity, sub, &mut node);
+        }
         let step = format!("{}{sub}", place.step(ctx));
         let clinicians = ctx.index.kept::<Clinicians>();
         let practitioner = clinicians.and_then(|said| said.records.get(&step));
@@ -1030,6 +1040,11 @@ pub(crate) fn read(
 }
 
 // ---------------------------------------------------------------- rules
+
+/// Whether a statement is in a mood of a plan or a request.
+pub(crate) fn is_planned(statement: &Value) -> bool {
+    in_moods(PLANNED_MOODS, statement)
+}
 
 /// Whether a mood is one of those listed, apart by spaces.
 fn in_moods(listed: &str, record: &Value) -> bool {

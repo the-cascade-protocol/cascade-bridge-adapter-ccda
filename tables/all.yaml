@@ -31,6 +31,7 @@ gaps:
   narrative: ccda:narrative
   section-title: ccda:sectionTitleNotCarried
   section-participant: ccda:sectionAuthorNotCarried
+  nested-section: ccda:nestedSectionNotRead
   family-observation: ccda:familyObservationWithoutRelative
   organizer-category: ccda:organizerCategoryNotApplied
   specimen-time-not-held: ccda:specimenTimeNotHeld

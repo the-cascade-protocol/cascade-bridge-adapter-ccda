@@ -177,3 +177,24 @@ test("a procedure with no id is told by a performer's NPI alone, else by the who
   assert.equal(procedure(unnamed(nameless("<given>Ann</given><family>Smith</family>"))), procedure(unnamed(nameless("ann smith"))));
   assert.notEqual(procedure(unnamed(nameless("<given>Ann</given><family>Smith</family>"))), procedure(unnamed(nameless("<given>Bob</given><family>Smith</family>"))));
 });
+
+test("a procedure with no id is not renamed by another person's id elsewhere, or the spacing of its place", () => {
+  const performed = unnamed(by("Ann Smith", ["1.2", "7"]));
+  const signed = add(performed, "/ClinicalDocument", '<legalAuthenticator><time value="2020"/><signatureCode code="S"/><assignedEntity><id root="1.2" extension="7"/><assignedPerson><name>Bob Jones</name></assignedPerson></assignedEntity></legalAuthenticator>');
+  assert.equal(procedure(signed), procedure(performed));
+  const place = (name) => unnamed(`<participant typeCode="LOC"><participantRole classCode="SDLOC"><playingEntity classCode="PLC"><name>${name}</name></playingEntity></participantRole></participant>`);
+  assert.equal(procedure(place("Room  4")), procedure(place("Room 4")));
+});
+
+test("a refused participant known only by an identifier is reported with it", () => {
+  const referred = (entity) => reported(performed(`<performer><functionCode code="OP" codeSystem="2.16.840.1.113883.12.443"/><assignedEntity>${entity}</assignedEntity></performer>`), "ccda:performerNotWhoActed");
+  const unknown = '<assignedPerson><name nullFlavor="UNK"/></assignedPerson>';
+  for (const [entity, words] of [
+    [`<id root="${NPI_ROOT}" extension="1234567893"/>${unknown}`, "1234567893"],
+    ['<id nullFlavor="NI"/><representedOrganization><id root="1.2.9" extension="o-1"/></representedOrganization>', "o-1"],
+    [`<id root="${NPI_ROOT}" extension="1234567893"/>${unknown}<representedOrganization><name>Lind Clinic</name></representedOrganization>`, "1234567893"],
+  ]) {
+    const told = referred(entity);
+    assert.ok(told.includes(words) && !told.includes(undefined), `${words}: ${JSON.stringify(told)}`);
+  }
+});

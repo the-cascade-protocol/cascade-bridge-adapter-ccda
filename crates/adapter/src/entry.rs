@@ -8,7 +8,7 @@ use crate::condition::says_none_known;
 use crate::family;
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{lines as text_lines, on_one_line, Anchors};
-use crate::participant::{self, Clinicians};
+use crate::participant;
 use crate::specimen::Specimens;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -76,6 +76,8 @@ pub(crate) struct Statements {
     pub(crate) header_visit: Option<String>,
     /// The records of the visits, by each id their elements state.
     pub(crate) visits: HashMap<String, BTreeSet<String>>,
+    /// The records of the visits that are planned.
+    pub(crate) planned_visits: BTreeSet<String>,
     /// The custodian's scope and the patient's, where the document states both.
     pub(crate) scopes: Option<(crate::naming::Id, crate::naming::Id)>,
     /// The steps of the elements around a record that are read.
@@ -100,11 +102,18 @@ pub(crate) struct Statements {
 
 impl Statements {
     /// The record of the visit an id names: the document's visit that states it, where one
-    /// does, else the record a visit with that id is named, unless the document gives the id's
+    /// does, or, of a planned visit and another, the one that is `planned` as what names it is;
+    /// else the record a visit with that id is named, unless the document gives the id's
     /// name to another record.
-    pub(crate) fn visit_named(&self, id: &crate::naming::Id) -> Option<String> {
+    pub(crate) fn visit_named(&self, id: &crate::naming::Id, planned: bool) -> Option<String> {
         if let Some(names) = self.visits.get(&id.written()) {
-            return names.first().filter(|_| names.len() == 1).cloned();
+            if names.len() == 1 {
+                return names.first().cloned();
+            }
+            let mut alike = names
+                .iter()
+                .filter(|name| self.planned_visits.contains(*name) == planned);
+            return alike.next().filter(|_| alike.next().is_none()).cloned();
         }
         let (custodian, patient) = self.scopes.as_ref()?;
         let named = crate::naming::named(&crate::naming::Naming {
@@ -713,11 +722,10 @@ fn severity_of_text(observation: &Value, anchors: &Anchors) -> Option<&'static s
         .find(|known| unvalued && words.eq_ignore_ascii_case(known))
 }
 
-/// What a key is read with: the narrative's anchors, and the document's clinicians.
+/// What a key is read with: the narrative's anchors.
 #[derive(Clone, Copy)]
 pub(crate) struct Keying<'a> {
     pub(crate) anchors: &'a Anchors,
-    pub(crate) clinicians: &'a Clinicians,
 }
 
 /// Adds the fields a table's `key` names that an element holds, each as `name=value`: those
@@ -758,11 +766,9 @@ fn keyed(
         };
         for held in reached {
             let values: Vec<String> = match last {
-                "who()" | "actor()" | "supplier()" => {
-                    participant::told_by(last, held, element, with.clinicians)
-                        .into_iter()
-                        .collect()
-                }
+                "who()" | "actor()" | "supplier()" => participant::told_by(last, held, element)
+                    .into_iter()
+                    .collect(),
                 "organization()" => participant::organization_told_by(held)
                     .into_iter()
                     .collect(),
@@ -772,7 +778,10 @@ fn keyed(
                     .map(str::to_owned)
                     .into_iter()
                     .collect(),
-                "text()" => said(held).map(str::to_owned).collect(),
+                "text()" => Some(on_one_line(&said(held).collect::<Vec<_>>().join(" ")))
+                    .filter(|words| !words.is_empty())
+                    .into_iter()
+                    .collect(),
                 "passage()" => items(member(held, "reference"))
                     .iter()
                     .filter_map(|reference| attribute(reference, "@value"))

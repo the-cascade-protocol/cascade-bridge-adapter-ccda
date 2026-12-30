@@ -418,6 +418,7 @@ pub(crate) fn read<'d>(
             read.beside
                 .extend(family::unrelated(section, &step, anchors));
             read_section(step.clone(), section, statements, &targets, &mut read);
+            nested(section, &step, &mut read.beside);
             // CDA hands a section's author down to its entries. A section's note carries its
             // own; of any other section it is reported.
             if !read.kept.contains_key(&step) {
@@ -435,6 +436,19 @@ pub(crate) fn read<'d>(
     }
     read.notes.extend(bodies);
     read
+}
+
+/// Reports each section inside a section, at any depth, with its title: no rule reads one.
+fn nested(section: &Value, step: &str, beside: &mut Vec<Beside>) {
+    for (within, inner) in along(section, &["component", "section"]) {
+        let at = format!("{step}{within}");
+        beside.push(Beside {
+            gap: "nested-section",
+            at: at.clone(),
+            holding: title_of(inner),
+        });
+        nested(inner, &at, beside);
+    }
 }
 
 /// Reads one section of the structured body.

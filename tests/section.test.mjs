@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, audit, change, convert } from "./small-tests.mjs";
+import { add, audit, change, convert, reported as values } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./document.xml", import.meta.url), "utf8");
 const noteSource = readFileSync(new URL("./note.xml", import.meta.url), "utf8");
@@ -337,4 +337,9 @@ test("a section that makes no note reports its author and its informant, once ea
   assert.equal(told.length, 2, JSON.stringify(told));
   const noted = add(source, SECTION, `<author><assignedAuthor>${person("Ann Lee")}</assignedAuthor></author>`);
   assert.deepEqual(audit(noted).findings.filter(({ gap }) => gap === "ccda:sectionAuthorNotCarried"), []);
+});
+
+test("a section inside a section is not read, and is reported once with its title", () => {
+  const inner = '<component><section><title>Inner</title><author><assignedAuthor><id nullFlavor="NI"/></assignedAuthor></author><component><section><title>Innermost</title></section></component></section></component>';
+  assert.deepEqual(values(add(source, SECTION, inner), "ccda:nestedSectionNotRead").sort(), ["Inner", "Innermost"]);
 });

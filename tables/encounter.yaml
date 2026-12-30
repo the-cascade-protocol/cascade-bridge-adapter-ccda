@@ -1,7 +1,7 @@
 # A visit: an Encounter Activity or a Planned Encounter directly in an entry, and the header's
 # encompassingEncounter. The header's is the activity's record where they state an id in common, an
-# OID root with no extension aside, and nothing they both state differs, times compared as instants
-# or as far as both are written; else, and always beside a planned activity, it is a record of its
+# OID root with no extension aside, and nothing they both state differs, times compared as instants, one
+# with no zone by some offset, or as far as both are written; else, and always beside a planned activity, it is a record of its
 # own. A Planned Encounter, and an
 # Encounter Activity in a mood of a plan or a request, is a planned visit: its time is the planned
 # time, and it has no status.

@@ -261,3 +261,34 @@ test("a time the header writes further than the activity is reported beside it",
   const coarse = change(change(source, `${at}/effectiveTime/low/@value`, "20240214"), `${at}/effectiveTime/high/@value`, "20240214");
   assert.ok(reported(coarse, "ccda:onlyFirstCarried").includes("20240214090000-0500"));
 });
+
+const timesOf = (element, low, high) => element.replace('<low value="20240214090000-0500"/><high value="20240214100000-0500"/></effectiveTime>\n              <sdtc:',
+  `<low value="${low}"/><high value="${high}"/></effectiveTime>\n              <sdtc:`);
+
+test("among the activities that agree with the header's visit, the one at its instants is it, whatever the order", () => {
+  const day = timesOf(ENTRY, "20240214", "20240214");
+  assert.notEqual(day, ENTRY);
+  for (const [both, exact, other] of [[day + ENTRY, "//entry[2]/encounter", "//entry/encounter"], [ENTRY + day, "//entry/encounter", "//entry[2]/encounter"]]) {
+    const document = source.replace(ENTRY, () => both);
+    assert.ok(named(convert(document, { at: exact }), "Iris Holm"), exact);
+    assert.equal(named(convert(document, { at: other }), "Iris Holm"), undefined, other);
+  }
+});
+
+test("a time with no zone agrees with a zoned one where an offset from -12:00 to +14:00 makes them one", () => {
+  const timed = (hl, hh, bl, bh) => change(change(change(change(source, `${HEADER}/effectiveTime/low/@value`, hl), `${HEADER}/effectiveTime/high/@value`, hh),
+    `${at}/effectiveTime/low/@value`, bl), `${at}/effectiveTime/high/@value`, bh);
+  assert.equal(visits(timed("20240214", "20240214", "20240215010000+0000", "20240215020000+0000")).size, 1);
+  assert.equal(visits(timed("20240214090000", "20240214100000", "20240214140000+0000", "20240214150000+0000")).size, 1);
+  assert.equal(visits(timed("20240214090000", "20240214100000", "20240215140000+0000", "20240215150000+0000")).size, 2);
+});
+
+test("a reference to an id a planned and another visit state is to the one as planned as what makes it", () => {
+  const procedure = (mood, template) => `<entry><procedure classCode="PROC" moodCode="${mood}"><templateId root="2.16.840.1.113883.10.20.22.4.${template}" extension="2014-06-09"/><id root="1.2.3" extension="p1"/><code code="73761001" codeSystem="2.16.840.1.113883.6.96"/><statusCode code="active"/><entryRelationship typeCode="COMP"><encounter classCode="ENC" moodCode="EVN"><id root="2.16.840.1.113883.19.5.99999.8" extension="visit-1"/></encounter></entryRelationship></procedure></entry>`;
+  const planned = change(source, `${at}/@moodCode`, "INT");
+  for (const [mood, template, visit] of [["EVN", "14", HEADER], ["INT", "41", at]]) {
+    const document = add(planned, "//structuredBody/component/section", procedure(mood, template));
+    const made = convert(document, { at: "//entry[2]/procedure" });
+    assert.deepEqual(made.version["cascade:encounter"], [convert(document, { at: visit }).record.id], mood);
+  }
+});

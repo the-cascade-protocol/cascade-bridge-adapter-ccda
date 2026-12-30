@@ -55,6 +55,7 @@ use cascade_convert::{
 };
 use serde_json::Value;
 use std::borrow::Cow;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 use xsd::Xsd;
@@ -850,12 +851,20 @@ impl Adapter for Ccda {
             holding: kept.remove(&note.step).map(|kept| kept.text),
             at: note.step,
         }));
+        // The activities the header's visit may be: which of them it is, is told once each is
+        // named.
+        let mut of_header_visit: Vec<String> = Vec::new();
         let header_visit = encounter::header_of(root).map(|header| {
-            let activity = statements.iter().find(|statement| {
-                statement.kind == "encounter" && encounter::is_of(header, statement.element)
-            });
-            if let Some(activity) = activity {
-                return activity.step.clone();
+            of_header_visit.extend(
+                statements
+                    .iter()
+                    .filter(|statement| {
+                        statement.kind == "encounter" && encounter::is_of(header, statement.element)
+                    })
+                    .map(|statement| statement.step.clone()),
+            );
+            if let Some(activity) = of_header_visit.first() {
+                return activity.clone();
             }
             // One that states an activity's id and differs from it is another visit.
             let shared = naming::identifier(header).is_some_and(|id| {
@@ -973,10 +982,7 @@ impl Adapter for Ccda {
             &kept,
             of_every_kind,
             &keys,
-            entry::Keying {
-                anchors: &anchors,
-                clinicians: &said_of_clinicians,
-            },
+            entry::Keying { anchors: &anchors },
         );
         let custodian = naming::custodian(root);
         let patients: Vec<&Stated> = stated.iter().filter(|one| one.of.is_none()).collect();
@@ -1101,12 +1107,26 @@ impl Adapter for Ccda {
                 of_every_kind,
                 keys.get(SUPPORTING).copied().unwrap_or_default(),
             ],
-            with: entry::Keying {
-                anchors: &anchors,
-                clinicians: &said_of_clinicians,
-            },
+            with: entry::Keying { anchors: &anchors },
         });
         index.keep(anchors);
+        // Of several, the header's visit is the nearest in its times, then the least by what
+        // tells it from another and by its record's name: never by the order of the entries.
+        if let Some(header) = encounter::header_of(root) {
+            let nearest = stated
+                .iter()
+                .filter(|one| of_header_visit.contains(&one.step))
+                .min_by_key(|one| {
+                    (
+                        Reverse(encounter::closeness(header, one.element)),
+                        &one.told_by,
+                        said.records.get(&one.step),
+                    )
+                });
+            if let Some(nearest) = nearest {
+                said.header_visit = Some(nearest.step.clone());
+            }
+        }
         // Each visit a statement can name: by each id of its element, and the header's.
         for statement in statements.iter().filter(|one| one.kind == "encounter") {
             let Some(name) = said.records.get(&statement.step).cloned() else {
@@ -1118,6 +1138,9 @@ impl Adapter for Ccda {
                 .chain(header)
                 .flat_map(|element| items(member(element, "id")))
                 .filter_map(naming::identifier_of);
+            if participant::is_planned(statement.element) {
+                said.planned_visits.insert(name.clone());
+            }
             for id in ids {
                 said.visits
                     .entry(id.written())

@@ -798,6 +798,12 @@ ccda:statementOfAnotherSubject a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:nestedSectionNotRead a skos:Concept ;
+  skos:prefLabel "A section inside a section is not read: nothing of it, its text, its entries, its author and its informant, is carried, and only its title is said here."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:nestedStatementNotRead a skos:Concept ;
   skos:prefLabel "An observation or a supply under a Medication Activity, or an observation of a Family History Organizer or Observation, is one no rule reads: nothing of it is carried."@en ;
   skos:inScheme ccda:gaps ;

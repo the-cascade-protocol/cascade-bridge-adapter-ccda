@@ -7,11 +7,9 @@ use crate::entry::{along, each, has_template, said, Statement, Statements};
 use crate::naming::{attribute, identifier_of, identifiers, naming, Id};
 use crate::narrative::on_one_line;
 use crate::part::{coded_element, display, written, Coded};
-use crate::participant::{
-    emit, is_encounter, read, Options, Place, TypeCode, Under, PLANNED_MOODS,
-};
+use crate::participant::{emit, is_encounter, is_planned, read, Options, Place, TypeCode, Under};
 use crate::statement::listed;
-use crate::time::{is_finer, read_time, same_time};
+use crate::time::{is_finer, read_time, same_instant, same_time, shared_digits};
 use cascade_convert::organization::named_by_identifier;
 use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
@@ -107,8 +105,7 @@ fn agree(one: &BTreeSet<(String, String)>, other: &BTreeSet<(String, String)>) -
 /// instant or as far as both write it, a code of one system, a discharge disposition. A planned
 /// activity is never the header's visit.
 pub(crate) fn is_of(header: &Value, activity: &Value) -> bool {
-    let planned = attribute(activity, "@moodCode")
-        .is_some_and(|mood| PLANNED_MOODS.split(' ').any(|one| one == mood));
+    let planned = is_planned(activity);
     let assigning = |id: &Id| id.extension.is_empty() && crate::coded::OID.is_match(&id.root);
     let ids = |element| {
         items(member(element, "id"))
@@ -133,6 +130,24 @@ pub(crate) fn is_of(header: &Value, activity: &Value) -> bool {
             &codes_at(header, "dischargeDispositionCode"),
             &codes_at(activity, "sdtc:dischargeDispositionCode"),
         )
+}
+
+/// How near an activity's times are to the header's: how many bounds name the same instants,
+/// then how much of the header's times it states.
+pub(crate) fn closeness(header: &Value, activity: &Value) -> (usize, usize) {
+    let ((start, end), (other_start, other_end)) = (bounds(header), bounds(activity));
+    let both = [start.zip(other_start), end.zip(other_end)];
+    let same = both
+        .iter()
+        .flatten()
+        .filter(|(one, other)| same_instant(one, other))
+        .count();
+    let stated = both
+        .iter()
+        .flatten()
+        .map(|(one, other)| shared_digits(one, other))
+        .sum();
+    (same, stated)
 }
 
 // ---------------------------------------------------------------- code
@@ -574,7 +589,7 @@ impl Rule for VisitLink {
                 let name = first
                     .as_ref()
                     .filter(|_| event)
-                    .and_then(|id| statements.visit_named(id));
+                    .and_then(|id| statements.visit_named(id, is_planned(statement)));
                 match name {
                     Some(name) => {
                         if self.one && linked.len() == 1 && !linked.contains(&name) {
