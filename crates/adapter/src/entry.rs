@@ -179,6 +179,27 @@ pub(crate) fn names_nothing(
         }
 }
 
+/// Whose a statement is: the `subject` nearest to it, its own or else that of the closest element around it that
+/// states one, as a section's holds for its entries. None where the statement is the patient's. `step` is the path
+/// from the document element to the statement.
+pub(crate) fn subject_of<'d>(document: &'d Value, step: &str) -> Option<&'d Value> {
+    let mut element = document;
+    let mut nearest = member(document, "subject");
+    let mut steps = step.split('/').skip(1);
+    while let (Some(name), Some(at)) = (steps.next(), steps.next()) {
+        let child = at
+            .parse()
+            .ok()
+            .and_then(|at: usize| items(member(element, name)).get(at));
+        let Some(child) = child else {
+            break;
+        };
+        element = child;
+        nearest = member(element, "subject").or(nearest);
+    }
+    nearest
+}
+
 pub(crate) fn each<'d>(
     parent: &'d Value,
     name: &'static str,

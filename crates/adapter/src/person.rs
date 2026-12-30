@@ -2,7 +2,7 @@
 //! marital status, the parties to contact, and what the Social History section states of the patient.
 
 use crate::absent::{write_absent, write_node_absent};
-use crate::coded::{self, code_key, system_read, Read};
+use crate::coded::{self, code_key, null_flavor_code, null_flavor_elsewhere, system_read, Read};
 use crate::entry::{self, has_template};
 use crate::naming::{as_identifier, attribute, identifier_of};
 use crate::narrative::is_visible;
@@ -12,7 +12,7 @@ use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::write::local;
-use cascade_convert::{Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
+use cascade_convert::{CodeSystems, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -36,10 +36,11 @@ macro_rules! dct {
 }
 
 /// The names a rule here reports under, which the tables give their gaps.
-const REPORTS: [&str; 15] = [
+const REPORTS: [&str; 16] = [
     "null-flavor",
     "null-flavor-not-held",
     "element-states-nothing",
+    "no-node",
     "only-first",
     "use-not-mapped",
     "time-not-read",
@@ -348,8 +349,14 @@ impl Node {
     }
 }
 
-fn text_of(element: &Value) -> Option<&str> {
-    attribute(element, "#text").filter(|text| is_visible(text))
+/// An element's text, without the white space around it and with one space for each run within, where it is
+/// visible.
+fn text_of(element: &Value) -> Option<String> {
+    let words: Vec<&str> = attribute(element, "#text")?
+        .split(SPACE)
+        .filter(|word| !word.is_empty())
+        .collect();
+    Some(words.join(" ")).filter(|text| is_visible(text))
 }
 
 /// The reason an element's `nullFlavor` gives, where it is a code of NullFlavor; one that is not is reported.
@@ -374,7 +381,7 @@ fn not_held(element: &Value, at: &At, ctx: &Ctx, out: &mut Out) {
 }
 
 /// The text of a part of a name or an address. A part that states none, and a `nullFlavor`, are reported.
-fn part_text<'v>(element: &'v Value, at: &At, ctx: &Ctx, out: &mut Out) -> Option<&'v str> {
+fn part_text(element: &Value, at: &At, ctx: &Ctx, out: &mut Out) -> Option<String> {
     let text = text_of(element);
     if attribute(element, "@nullFlavor").is_some() {
         not_held(element, at, ctx, out);
@@ -384,7 +391,7 @@ fn part_text<'v>(element: &'v Value, at: &At, ctx: &Ctx, out: &mut Out) -> Optio
     text
 }
 
-fn texts<'v>(of: &'v Value, name: &str, at: &At, ctx: &Ctx, out: &mut Out) -> Vec<(At, &'v str)> {
+fn texts(of: &Value, name: &str, at: &At, ctx: &Ctx, out: &mut Out) -> Vec<(At, String)> {
     at.each(of, name)
         .into_iter()
         .filter_map(|(at, element)| part_text(element, &at, ctx, out).map(|text| (at, text)))
@@ -392,12 +399,12 @@ fn texts<'v>(of: &'v Value, name: &str, at: &At, ctx: &Ctx, out: &mut Out) -> Ve
 }
 
 /// Writes the first of some texts, and reports each later one.
-fn first<'t>(node: &mut Node, predicate: &'t str, found: Vec<(At, &str)>, out: &mut Out<'_, 't>) {
+fn first<'t>(node: &mut Node, predicate: &'t str, found: Vec<(At, String)>, out: &mut Out<'_, 't>) {
     for (place, (at, text)) in found.into_iter().enumerate() {
         if place == 0 {
             node.say(out, predicate, term::text(text));
         } else {
-            at.refuse(out, "only-first", Some(text));
+            at.refuse(out, "only-first", Some(&text));
         }
     }
 }
@@ -406,12 +413,12 @@ fn first<'t>(node: &mut Node, predicate: &'t str, found: Vec<(At, &str)>, out: &
 fn joined<'t>(
     node: &mut Node,
     predicate: &'t str,
-    found: &[(At, &str)],
+    found: &[(At, String)],
     between: &str,
     out: &mut Out<'_, 't>,
 ) {
     if !found.is_empty() {
-        let texts: Vec<&str> = found.iter().map(|(_, text)| *text).collect();
+        let texts: Vec<&str> = found.iter().map(|(_, text)| text.as_str()).collect();
         node.say(out, predicate, term::text(texts.join(between)));
     }
 }
@@ -443,6 +450,24 @@ fn one_use<'t>(
     }
 }
 
+/// The first time a period states, for the finding that holds it.
+fn bound_of(time: &Value) -> Option<&str> {
+    ["low", "high"]
+        .into_iter()
+        .flat_map(|bound| items(member(time, bound)))
+        .find_map(|bound| attribute(bound, "@value"))
+}
+
+/// Reports the use and the periods of a name, an address or a telecom that no node is written for.
+fn no_node(element: &Value, period: &str, at: &At, out: &mut Out) {
+    if let Some(used) = attribute(element, "@use") {
+        at.refuse(out, "no-node", Some(used));
+    }
+    for (at, time) in at.each(element, period) {
+        at.refuse(out, "no-node", bound_of(time));
+    }
+}
+
 /// The start and the end a period states, on a node, each typed by the precision it is written to. A bound under a
 /// `nullFlavor` is why that time is absent.
 fn period<'t>(
@@ -454,7 +479,11 @@ fn period<'t>(
     ctx: &Ctx,
     out: &mut Out<'_, 't>,
 ) {
-    for (at, time) in at.each(element, name) {
+    for (place, (at, time)) in at.each(element, name).into_iter().enumerate() {
+        if place > 0 {
+            at.refuse(out, "only-first", bound_of(time));
+            continue;
+        }
         not_held(time, &at, ctx, out);
         let bounds = [("low", start), ("high", end)];
         if attribute(time, "@nullFlavor").is_none()
@@ -545,7 +574,7 @@ fn name(element: &Value, at: &At, parent: &Subject, ctx: &Ctx, out: &mut Out) ->
     if let Some((_, text)) = given.next() {
         node.say(out, foaf!("givenName"), term::text(text));
     }
-    let others: Vec<(At, &str)> = given.collect();
+    let others: Vec<(At, String)> = given.collect();
     joined(&mut node, cascade!("otherGivenNames"), &others, " ", out);
     let family = texts(element, "family", at, ctx, out);
     first(&mut node, foaf!("familyName"), family, out);
@@ -557,7 +586,7 @@ fn name(element: &Value, at: &At, parent: &Subject, ctx: &Ctx, out: &mut Out) ->
         joined(&mut node, predicate, &found, " ", out);
     }
     if let Some(text) = text_of(element) {
-        node.say(out, foaf!("name"), term::text(text.trim_matches(SPACE)));
+        node.say(out, foaf!("name"), term::text(text));
     }
     if !node.linked {
         let holds_parts = ["given", "family", "prefix", "suffix"]
@@ -565,6 +594,8 @@ fn name(element: &Value, at: &At, parent: &Subject, ctx: &Ctx, out: &mut Out) ->
             .any(|part| member(element, part).is_some());
         if !holds_parts && attribute(element, "@nullFlavor").is_none() {
             at.refuse(out, "element-states-nothing", attribute(element, "@use"));
+        } else {
+            no_node(element, "validTime", at, out);
         }
         return false;
     }
@@ -625,15 +656,14 @@ fn address(element: &Value, at: &At, parent: &Subject, ctx: &Ctx, out: &mut Out)
         first(&mut node, predicate, found, out);
     }
     if let Some(text) = text_of(element) {
-        node.say(
-            out,
-            cascade!("addressText"),
-            term::text(text.trim_matches(SPACE)),
-        );
+        node.say(out, cascade!("addressText"), term::text(text));
     }
     if !node.linked {
         match attribute(element, "@nullFlavor") {
-            Some(_) => not_held(element, at, ctx, out),
+            Some(_) => {
+                not_held(element, at, ctx, out);
+                no_node(element, "useablePeriod", at, out);
+            }
             None => at.refuse(out, "element-states-nothing", attribute(element, "@use")),
         }
         return;
@@ -689,6 +719,7 @@ fn contact_point(element: &Value, at: &At, parent: &Subject, ctx: &Ctx, out: &mu
             Some(_) => not_held(element, at, ctx, out),
             None => at.refuse(out, "element-states-nothing", None),
         }
+        no_node(element, "useablePeriod", at, out);
         return;
     };
     let uses: Vec<&str> = attribute(element, "@use")
@@ -813,7 +844,14 @@ impl Concept {
         }
         let code = attribute(coding, "@code").filter(|code| is_visible(code));
         let system = attribute(coding, "@codeSystem");
-        match (system, code) {
+        let elsewhere = system
+            .zip(code)
+            .and_then(|(system, code)| null_flavor_elsewhere(ctx.codes, system, code));
+        if let (Some(why), Some(code)) = (elsewhere, code) {
+            states = true;
+            self.reason(why.to_owned(), code, at);
+        }
+        match (system, code.filter(|_| elsewhere.is_none())) {
             (Some(system), Some(code)) => {
                 states = true;
                 match coded::read(ctx.codes, system, code) {
@@ -834,11 +872,11 @@ impl Concept {
                 states = true;
                 at.refuse(out, "code", Some(code));
             }
-            (Some(system), None) => {
+            (Some(system), None) if elsewhere.is_none() => {
                 states = true;
                 at.refuse(out, "code", Some(system));
             }
-            (None, None) => {}
+            (_, None) => {}
         }
         let original = part::written(coding, ctx);
         if original.is_none() && member(coding, "originalText").is_some() {
@@ -937,6 +975,9 @@ fn communication<'t>(element: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_
         let tag = attribute(language, "@code").map(|code| code.trim_matches(SPACE));
         if place > 0 {
             at.refuse(out, "only-first", tag);
+        } else if let Some(why) = tag.and_then(|tag| null_flavor_code(ctx.codes, tag)) {
+            not_held(language, &at, ctx, out);
+            node.absent(out, dct!("language"), why);
         } else if let Some(tag) = tag.filter(|tag| LANGUAGE_TAG.is_match(tag)) {
             not_held(language, &at, ctx, out);
             node.say(out, dct!("language"), term::text(tag));
@@ -1065,7 +1106,7 @@ fn contact_party(party: Party, at: &At, ctx: &Ctx, out: &mut Out) -> Node {
 fn organizations(holder: &Value, name: &str, at: &At, out: &mut Out) {
     for (at, organization) in at.each(holder, name) {
         let named = items(member(organization, "name")).iter().find_map(text_of);
-        at.refuse(out, "contact-organization", named);
+        at.refuse(out, "contact-organization", named.as_deref());
     }
 }
 
@@ -1144,7 +1185,7 @@ const SEX: &str = "2.16.840.1.113883.10.20.22.4.507";
 const GENDER_IDENTITY: &str = "2.16.840.1.113883.10.20.34.3.45";
 const TRIBAL_AFFILIATION: &str = "2.16.840.1.113883.10.20.22.4.506";
 
-/// Each observation of the Social History section that states something of the patient, with where it stands and
+/// Each observation of the Social History section that states something of a person, with where it stands and
 /// its template.
 pub(crate) fn observed(document: &Value) -> Vec<(String, &Value, &'static str)> {
     let sections = ["component", "structuredBody", "component", "section"];
@@ -1167,11 +1208,19 @@ pub(crate) fn observed(document: &Value) -> Vec<(String, &Value, &'static str)> 
 
 /// What an observation of the patient is read of: its words where a term holds them, and a `displayName` where it
 /// repeats a code.
-pub(crate) fn observation_reads(observation: &Value, template: &str) -> Vec<&'static str> {
+pub(crate) fn observation_reads(
+    observation: &Value,
+    template: &str,
+    codes: &CodeSystems,
+) -> Vec<&'static str> {
     let worded = template == GENDER_IDENTITY || template == TRIBAL_AFFILIATION;
-    let coded = items(member(observation, "value"))
-        .iter()
-        .any(|value| attribute(value, "@code").is_some());
+    let coded = items(member(observation, "value")).iter().any(|value| {
+        attribute(value, "@code").is_some_and(|code| {
+            attribute(value, "@codeSystem")
+                .and_then(|system| null_flavor_elsewhere(codes, system, code))
+                .is_none()
+        })
+    });
     let mut places = vec![
         "@classCode",
         "@moodCode",
@@ -1188,14 +1237,14 @@ pub(crate) fn observation_reads(observation: &Value, template: &str) -> Vec<&'st
 }
 
 /// Why an observation is no statement of the patient, where it is none.
-fn not_stated(observation: &Value) -> Option<&str> {
+fn not_stated<'d>(document: &Value, step: &str, observation: &'d Value) -> Option<&'d str> {
     let negated = attribute(observation, "@negationInd").filter(|value| *value == "true");
     let mood = attribute(observation, "@moodCode").filter(|mood| *mood != "EVN");
     let status = items(member(observation, "statusCode"))
         .iter()
         .filter_map(|status| attribute(status, "@code"))
         .find(|status| ["nullified", "cancelled", "aborted"].contains(status));
-    let other = member(observation, "subject").map(|_| "subject");
+    let other = entry::subject_of(document, step).map(|_| "subject");
     negated.map(|_| "negationInd").or(mood).or(status).or(other)
 }
 
@@ -1207,11 +1256,12 @@ fn observations<'t>(_: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
     let mut birth_sex = Concept::default();
     let mut identity = Concept::default();
     for (step, observation, template) in observed(ctx.record.envelope) {
+        let why = not_stated(ctx.record.envelope, &step, observation);
         let at = At {
             pointer: step,
             beside: true,
         };
-        if let Some(why) = not_stated(observation) {
+        if let Some(why) = why {
             at.refuse(out, "patient-observation", Some(why));
             continue;
         }
