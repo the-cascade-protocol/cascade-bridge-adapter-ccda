@@ -63,6 +63,8 @@ test("relatedSubject/subject/name is the relative's name, its parts in order, or
   assert.deepEqual(made.version["foaf:name"], ["Adam Meridian"]);
   const aunt = read(add(change(source, `${RELATIVE}/name`, undefined), RELATIVE, "<name>Aunt Susan</name>"));
   assert.deepEqual(aunt.version["foaf:name"], ["Aunt Susan"]);
+  const textual = add(change(source, `${RELATIVE}/name`, undefined), RELATIVE, "<name>Aunt Susan</name>");
+  assert.deepEqual(audit(textual).notCarried.filter((place) => place.includes("subject/name")), []);
 });
 
 test("relatedSubject/subject/name's use, period and a part's qualifier are listed as not carried", () => {
