@@ -372,3 +372,11 @@ test("ProcedureActivityProcedure/specimen of a planned procedure is no specimen 
   assert.throws(() => convert(planned, { at: `${at}/specimen/specimenRole` }), /no record/);
   assert.ok(audit(planned).findings.some(({ gap }) => gap === "ccda:plannedSpecimenNotCarried"));
 });
+
+test("ProcedureActivityProcedure/specimen of a cancelled or aborted procedure is no specimen taken, and is reported", () => {
+  for (const status of ["cancelled", "aborted"]) {
+    const notDone = change(add(source, at, SPECIMEN), STATUS, status);
+    assert.equal(convert(notDone, { at }).version["cascade:specimen"], undefined, status);
+    assert.ok(audit(notDone).findings.some(({ gap }) => gap === "ccda:plannedSpecimenNotCarried"), status);
+  }
+});

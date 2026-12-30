@@ -38,3 +38,12 @@ test("SocialHistoryObservation/@negationInd true is statedAbsent, and one that n
   assert.deepEqual(convert(denied, { at: SOCIAL }).version["cascade:statedAbsent"], ["true^^xsd:boolean"]);
   namesNothing(change(denied, `${SOCIAL_AT}/code`, undefined), SOCIAL);
 });
+
+test("SocialHistoryObservation with no id is told apart by its value's originalText", () => {
+  const drinks = (words) => `<entry><observation classCode="OBS" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.38"/><code code="11343-1" codeSystem="2.16.840.1.113883.6.1"/>
+    <statusCode code="completed"/><effectiveTime value="2020"/>
+    <value xsi:type="CD"><originalText>${words}</originalText></value></observation></entry>`;
+  const document = add(source, "(//section)[last()]", drinks("Beer") + drinks("Wine"));
+  assert.notEqual(convert(document, { at: entry(4) }).record.id, convert(document, { at: entry(5) }).record.id);
+});

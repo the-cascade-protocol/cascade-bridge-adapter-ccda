@@ -164,6 +164,12 @@ ccda:codeSystemObservationCategory a skos:Concept ;
   cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/observation-category"^^xsd:anyURI ;
   dct:source <https://terminology.hl7.org/CodeSystem-observation-category.html> .
 
+ccda:codeSystemObservationCategoryOfFhirR4 a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.4.642.4.1125" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/observation-category"^^xsd:anyURI ;
+  dct:source <https://hl7.org/fhir/R4/codesystem-observation-category.html> .
+
 ccda:codeSystemDiagnosticServiceSections a skos:Concept ;
   skos:inScheme ccda:codeSystems ;
   skos:notation "2.16.840.1.113883.18.29" ;

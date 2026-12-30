@@ -35,7 +35,8 @@ rows:
   - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantEndTime, rule: first-time, with: { of: high, differing-from: low } }
   - { rule: result-value,
       gaps: { value: ccda:resultValueNotCarried, value-code: ccda:resultValueCodeNotCarried,
-              number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive } }
+              number: ccda:resultNumberRefused, bound: ccda:resultBoundNotInclusive,
+              absent-detail: ccda:absentValueDetailNotCarried, qualifier: ccda:valueQualifierNotCarried } }
   # Each reference range, a node of the version: its text, its bounds, the code its interpretationCode states, and
   # who its sdtc:precondition1 says it applies to.
   - { path: "referenceRange/observationRange", rule: reference-range,

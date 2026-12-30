@@ -66,8 +66,6 @@ pub(crate) struct Statements {
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
     pub(crate) specimens: Specimens,
-    /// The categories each result has from its organizer, by its step.
-    pub(crate) inherited: HashMap<String, Vec<Value>>,
     /// How each note is told, by its step.
     pub(crate) notes: HashMap<String, NoteOf>,
     /// The kept text of each section that is a note, by its step.
@@ -348,11 +346,12 @@ fn field(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let (name, path) = line.split_once('=')?;
     let mut steps: Vec<&str> = path.split('/').collect();
     let last = steps.pop()?;
-    (!name.is_empty() && (last == "text()" || last.starts_with('@'))).then_some((name, steps, last))
+    let read = last == "text()" || last == "passage()" || last.starts_with('@');
+    (!name.is_empty() && read).then_some((name, steps, last))
 }
 
 /// Adds the fields a table's `key` names that an element holds, each as `name=value`.
-fn keyed(element: &Value, lines: &[String], fields: &mut Vec<String>) {
+fn keyed(element: &Value, lines: &[String], anchors: &Anchors, fields: &mut Vec<String>) {
     for (name, steps, last) in lines.iter().filter_map(|line| field(line)) {
         let mut reached = vec![element];
         for step in steps {
@@ -378,6 +377,12 @@ fn keyed(element: &Value, lines: &[String], fields: &mut Vec<String>) {
         for held in reached {
             if last == "text()" {
                 fields.extend(said(held).map(|text| format!("{name}={text}")));
+            } else if last == "passage()" {
+                let passages = items(member(held, "reference"))
+                    .iter()
+                    .filter_map(|reference| attribute(reference, "@value"))
+                    .filter_map(|written| anchors.passage(written));
+                fields.extend(passages.map(|text| format!("{name}={text}")));
             } else if let Some(value) = attribute(held, attribute_name) {
                 if only.is_none_or(|(is, listed)| (value == listed) == is) {
                     fields.push(format!("{name}={value}"));
@@ -401,6 +406,7 @@ pub(crate) fn key(
     kept: Option<&str>,
     of_every_kind: &[String],
     of_its_kind: &[String],
+    anchors: &Anchors,
 ) -> Option<String> {
     if let Some(told) = &statement.told {
         return fingerprint(told.iter().cloned());
@@ -411,18 +417,19 @@ pub(crate) fn key(
         "codeSystem=code/@codeSystem".to_owned(),
     ];
     match statement.note {
-        Some(NoteOf::Section) => keyed(statement.element, &code, &mut fields),
+        Some(NoteOf::Section) => keyed(statement.element, &code, anchors, &mut fields),
         Some(NoteOf::Body) => {
-            keyed(document, &code, &mut fields);
+            keyed(document, &code, anchors, &mut fields);
             keyed(
                 document,
                 &["effectiveTime=effectiveTime/@value".to_owned()],
+                anchors,
                 &mut fields,
             );
         }
         _ => {
-            keyed(statement.element, of_every_kind, &mut fields);
-            keyed(statement.element, of_its_kind, &mut fields);
+            keyed(statement.element, of_every_kind, anchors, &mut fields);
+            keyed(statement.element, of_its_kind, anchors, &mut fields);
             return fingerprint(fields);
         }
     }

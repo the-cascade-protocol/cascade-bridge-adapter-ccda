@@ -189,6 +189,7 @@ fn stated<'a, 'd>(
     kept: &HashMap<String, String>,
     of_every_kind: &[String],
     keys: &HashMap<&str, &[String]>,
+    anchors: &narrative::Anchors,
 ) -> Vec<Stated<'a, 'd>> {
     let patients = entry::along(root, &["recordTarget", "patientRole"]);
     let mut stated: Vec<Stated> = patients
@@ -210,7 +211,7 @@ fn stated<'a, 'd>(
             .get(statement.kind.as_str())
             .copied()
             .unwrap_or_default();
-        let key = entry::key(statement, root, kept, of_every_kind, of_its_kind);
+        let key = entry::key(statement, root, kept, of_every_kind, of_its_kind, anchors);
         let members = key
             .is_none()
             .then(|| entry::members(statement.element))
@@ -687,7 +688,7 @@ impl Adapter for Ccda {
             .filter(|table| table.kind != "all")
             .filter_map(|table| Some((table.source_type.as_deref()?, &table.key[..])))
             .collect();
-        let stated = stated(root, &statements, &kept, of_every_kind, &keys);
+        let stated = stated(root, &statements, &kept, of_every_kind, &keys, &anchors);
         let custodian = naming::custodian(root);
         let patients: Vec<&Stated> = stated.iter().filter(|one| one.of.is_none()).collect();
         let patient_scope = match patients.as_slice() {
@@ -711,11 +712,6 @@ impl Adapter for Ccda {
                 .chain(overridden)
                 .collect(),
             specimens: specimens_told,
-            inherited: statements
-                .iter()
-                .filter(|statement| !statement.class.inherited.is_empty())
-                .map(|statement| (statement.step.clone(), statement.class.inherited.clone()))
-                .collect(),
             ..entry::Statements::default()
         };
         for (at, one) in stated.iter().enumerate() {
@@ -726,7 +722,10 @@ impl Adapter for Ccda {
             };
             let repeated = is_repeated(&stated, at);
             let place = format!("{SELECTOR}{}", one.step);
-            let told = one.of.map(|_| naming::Told {
+            // A statement told by nothing but where it stands is named by its place.
+            let placed =
+                |statement: &&entry::Statement| !statement.told.as_ref().is_some_and(Vec::is_empty);
+            let told = one.of.filter(placed).map(|_| naming::Told {
                 class: self.tables[table].class.as_deref().unwrap_or_default(),
                 key: one.key.as_deref(),
                 members: one.members.as_deref(),

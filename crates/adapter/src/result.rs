@@ -7,7 +7,7 @@ use crate::coded::{
 };
 use crate::entry::{each, said};
 use crate::naming::attribute;
-use crate::narrative::{on_one_line, referenced};
+use crate::narrative::{is_visible, on_one_line, referenced};
 use crate::statement::{sort_among, Among};
 use crate::time::{read_time, write_time};
 use crate::{NULL_FLAVORS, SPACE};
@@ -176,13 +176,25 @@ fn bounds_text<'v>(
 /// its `originalText` references, on one line, else the text written there, else its
 /// `displayName`; one with none of these and no code carried is reported, holding its type.
 ///
+/// A coded value with no words and no code carried is no value, and is reported. A qualifier of a
+/// coded value is reported: no term holds it. An `IVL_PQ` with a `width` or a `center` is not
+/// carried.
+///
 /// A value with a `nullFlavor` has no kind, and the flavor is why; one that is no NullFlavor
-/// code is reported at the flavor.
+/// code is reported at the flavor. A value's words and codes are held only beside a kind, so what
+/// else such a value states is reported at the result, holding it.
 struct ResultValue;
 
 impl ResultValue {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["value", "value-code", "number", "bound"])?;
+        row.reports(&[
+            "value",
+            "value-code",
+            "number",
+            "bound",
+            "absent-detail",
+            "qualifier",
+        ])?;
         Ok(Box::new(ResultValue))
     }
 }
@@ -207,6 +219,11 @@ impl Rule for ResultValue {
                     Some(term::text(flavor)),
                 ),
             }
+            let mut stated = Vec::new();
+            stated_in(value, ctx, &mut stated);
+            for held in stated {
+                out.refuse(out.gap("absent-detail"), "", Some(term::text(held)));
+            }
             return;
         }
         match type_of(value) {
@@ -214,6 +231,11 @@ impl Rule for ResultValue {
             "BL" => return write_boolean(value, out),
             "TS" => return write_moment(value, out),
             "IVL_TS" => return write_period(value, ctx, out),
+            "IVL_PQ" => {
+                if let Some(part) = part_of(value, &["width", "center"]) {
+                    return refuse_value(part, out);
+                }
+            }
             _ => {}
         }
         let parts = Parts::of(value);
@@ -232,15 +254,41 @@ impl Rule for ResultValue {
             }
             return;
         };
+        if !refused && is_coded(parts.kind) {
+            return write_coded(value, parts.kind, ctx, out);
+        }
         out.write(KIND, term::iri(kind));
         if refused {
             parts.write_as_text(out);
-        } else if is_coded(parts.kind) {
-            write_coded(value, parts.kind, ctx, out);
         } else {
             parts.write_numbers(out);
         }
     }
+}
+
+/// Everything a value and its parts state, each as one text: a number with its unit, a code, a
+/// name, text written or referenced.
+fn stated_in(element: &Value, ctx: &Ctx, found: &mut Vec<String>) {
+    if let Some(written) = attribute(element, "@value") {
+        found.push(match attribute(element, "@unit") {
+            Some(unit) => format!("{written} {unit}"),
+            None => written.to_owned(),
+        });
+    }
+    for name in ["@code", "@displayName"] {
+        found.extend(attribute(element, name).map(str::to_owned));
+    }
+    let passage = referenced(element, ctx).map(on_one_line);
+    found.extend(said(element).map(on_one_line));
+    for (name, held) in element.as_object().into_iter().flatten() {
+        if name.starts_with(['@', '#']) || (name == "reference" && passage.is_some()) {
+            continue;
+        }
+        for part in items(Some(held)) {
+            stated_in(part, ctx, found);
+        }
+    }
+    found.extend(passage);
 }
 
 /// Reports a value that is not carried, holding `held`.
@@ -558,14 +606,22 @@ fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
                 .iter()
                 .find_map(|original| said(original).next().map(str::to_owned))
         })
-        .or_else(|| attribute(value, "@displayName").map(str::to_owned));
-    let named = !originals.is_empty() || attribute(value, "@displayName").is_some();
-    if let Some(text) = text {
-        out.write(VALUE_TEXT, term::text(text));
-    }
-    let mut carried = false;
+        .or_else(|| attribute(value, "@displayName").map(str::to_owned))
+        .filter(|text| is_visible(text));
+    let mut codes = Vec::new();
     let codings = std::iter::once(value).chain(items(member(value, "translation")));
     for coding in codings {
+        for qualifier in items(member(coding, "qualifier")) {
+            let mut stated = Vec::new();
+            for part in ["value", "name"] {
+                for held in items(member(qualifier, part)) {
+                    stated.extend(attribute(held, "@displayName").map(str::to_owned));
+                    stated.extend(attribute(held, "@code").map(str::to_owned));
+                }
+            }
+            let held = stated.into_iter().next().map(term::text);
+            out.refuse(out.gap("qualifier"), "", held);
+        }
         let (Some(system), Some(code)) =
             (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
         else {
@@ -574,12 +630,18 @@ fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
         if !ANSWER_SYSTEMS.contains(&system_key(system).as_str()) {
             out.refuse(out.gap("value-code"), "", Some(term::text(code)));
         } else if let Some(Read::Carried(term, true)) = read(ctx.codes, system, code) {
-            carried = true;
-            out.write(VALUE_CODE, term);
+            codes.push(term);
         }
     }
-    if !named && !carried {
-        out.refuse(out.gap("value"), "", Some(term::text(kind)));
+    if text.is_none() && codes.is_empty() {
+        return refuse_value(kind, out);
+    }
+    out.write(KIND, term::iri(CODED_KIND));
+    if let Some(text) = text {
+        out.write(VALUE_TEXT, term::text(text));
+    }
+    for code in codes {
+        out.write(VALUE_CODE, code);
     }
 }
 

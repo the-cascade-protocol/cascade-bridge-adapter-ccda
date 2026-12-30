@@ -13,3 +13,6 @@ rows:
   - { path: "specimenPlayingEntity/code[]", predicate: cascade:specimenTypeCode, rule: codes,
       with: { other: cascade:specimenTypeCodeInOtherSystem } }
   - { predicate: cascade:specimenCollectedTime, rule: specimen-collected }
+  # What only another mention of the specimen says.
+  - { predicate: dct:identifier, rule: specimen-other-identifiers }
+  - { predicate: cascade:specimenTypeText, rule: specimen-other-type-text }

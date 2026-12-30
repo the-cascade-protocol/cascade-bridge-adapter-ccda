@@ -4,7 +4,7 @@
 use crate::absent::write_absent;
 use crate::coded::{codings, is_name, is_stated_code, key_in, system_key, words_of, SNOMED_CT};
 use crate::entry::{each, said, Around, Statement, Statements};
-use crate::naming::{attribute, identifier, Id};
+use crate::naming::{attribute, identifier, identifiers, Id};
 use crate::narrative::{on_one_line, referenced, Anchors};
 use crate::section::Beside;
 use crate::time::write_time;
@@ -21,6 +21,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "specimen-type-text" => TypeText::make,
         "specimen-collected" => CollectedTime::make,
         "specimen-collection" => Collection::make,
+        "specimen-other-identifiers" => OtherIdentifiers::make,
+        "specimen-other-type-text" => OtherTypeText::make,
         _ => return None,
     })
 }
@@ -45,10 +47,42 @@ fn is_collection(procedure: &Value) -> bool {
         .any(|coding| key_in(coding, SNOMED_CT).as_deref() == Some(COLLECTION))
 }
 
-/// A procedure that was done: in no mood but the event's, and not negated.
+/// A procedure that was done: in no mood but the event's, not negated, and of no status but
+/// completed or active, so not cancelled or aborted.
 fn is_done(procedure: &Value) -> bool {
     attribute(procedure, "@moodCode").is_none_or(|mood| mood == "EVN")
         && attribute(procedure, "@negationInd") != Some("true")
+        && items(member(procedure, "statusCode"))
+            .iter()
+            .filter_map(|status| attribute(status, "@code"))
+            .all(|code| ["completed", "active"].contains(&code))
+}
+
+/// What a procedure that was not done names, to report: each specimen, holding its id, else its
+/// type's code.
+fn not_taken<'d>(procedure: &'d Value, step: &str) -> impl Iterator<Item = Beside> + 'd {
+    let step = step.to_owned();
+    roles(procedure).map(move |(role_step, role)| {
+        let coded = || {
+            items(member(role, "specimenPlayingEntity"))
+                .iter()
+                .flat_map(|entity| items(member(entity, "code")))
+                .find_map(|code| attribute(code, "@code").map(str::to_owned))
+        };
+        Beside {
+            gap: "planned-specimen",
+            at: format!("{step}{role_step}"),
+            holding: identifier(role)
+                .map(|id| {
+                    if id.extension.is_empty() {
+                        id.root
+                    } else {
+                        id.extension
+                    }
+                })
+                .or_else(coded),
+        }
+    })
 }
 
 /// A time a procedure states: as written, or why there is none.
@@ -81,6 +115,10 @@ pub(crate) struct Specimens {
     /// The specimens each statement holds, each by its step, by the statement's.
     held: HashMap<String, Vec<String>>,
     collected: HashMap<String, Time>,
+    /// The identifiers a specimen's other mentions give it, by its step.
+    identifiers: HashMap<String, Vec<(String, String)>>,
+    /// The words for its type that only another mention of a specimen states, by its step.
+    type_text: HashMap<String, String>,
     /// The Specimen Collection Procedures that were read, by their steps.
     pub(crate) procedures: HashSet<String>,
 }
@@ -94,6 +132,10 @@ struct Mention<'d> {
     collected: Vec<Time>,
     /// The time of the act that holds it, as written.
     act: Option<String>,
+    /// Whether a Specimen Collection Procedure holds it, whose own rule reports what it says.
+    of_collection: bool,
+    /// The roles of a Specimen Collection Procedure that name this specimen.
+    named_by: Vec<&'d Value>,
 }
 
 /// The roles of an element's `specimen` elements, each with its step from the element.
@@ -138,7 +180,8 @@ fn type_of(role: &Value, anchors: &Anchors) -> Vec<String> {
     fields
 }
 
-/// Specimens one statement's Specimen Collection Procedures add to its own, or give a time.
+/// What an organizer's Specimen Collection Procedures say of the specimens: a time for one the
+/// organizer or one of its results holds, else a specimen of the organizer's own.
 fn collections<'d>(
     organizer: &Statement<'d>,
     anchors: &Anchors,
@@ -146,16 +189,41 @@ fn collections<'d>(
     specimens: &mut Specimens,
     beside: &mut Vec<Beside>,
 ) {
-    let own = mentions.len() - roles(organizer.element).count();
-    let only = (mentions.len() - own == 1).then_some(own);
+    let own: Vec<usize> = (0..mentions.len())
+        .filter(|&at| mentions[at].holder == organizer.step)
+        .collect();
+    let only = match own.as_slice() {
+        [one] => Some(*one),
+        _ => None,
+    };
+    let below = format!("{}/component/", organizer.step);
+    let of_results: Vec<usize> = (0..mentions.len())
+        .filter(|&at| mentions[at].holder.starts_with(&below))
+        .collect();
     for (component_step, component) in each(organizer.element, "component") {
         for (procedure_step, procedure) in each(component, "procedure") {
-            if !is_collection(procedure) || !is_done(procedure) {
+            if !is_collection(procedure) {
                 continue;
             }
             let step = format!("{}{component_step}{procedure_step}", organizer.step);
+            if !is_done(procedure) {
+                beside.extend(not_taken(procedure, &step));
+                beside.extend(written(time_of(procedure)).map(|time| Beside {
+                    gap: "planned-specimen",
+                    at: format!("{step}/effectiveTime/0"),
+                    holding: Some(time),
+                }));
+                continue;
+            }
             specimens.procedures.insert(step.clone());
             let time = time_of(procedure);
+            let time_not_held = |time: &Option<Time>| {
+                written(time.clone()).map(|written| Beside {
+                    gap: "specimen-time-not-held",
+                    at: step.clone(),
+                    holding: Some(written),
+                })
+            };
             let mut none = true;
             for (role_step, role) in roles(procedure) {
                 none = false;
@@ -165,27 +233,49 @@ fn collections<'d>(
                     id.is_none()
                         && (fields.is_empty() || fields == type_of(mentions[only].role, anchors))
                 });
-                match same {
-                    Some(only) => mentions[only].collected.extend(time.clone()),
-                    None => mentions.push(Mention {
+                // Else what a result holds: the one of its id, or its only match by type.
+                let held: Vec<usize> = match (same, &id) {
+                    (Some(same), _) => vec![same],
+                    (None, Some(id)) => of_results
+                        .iter()
+                        .copied()
+                        .filter(|&at| identifier(mentions[at].role).as_ref() == Some(id))
+                        .collect(),
+                    (None, None) if fields.is_empty() => Vec::new(),
+                    (None, None) => of_results
+                        .iter()
+                        .copied()
+                        .filter(|&at| type_of(mentions[at].role, anchors) == fields)
+                        .collect(),
+                };
+                let one_specimen = held.windows(2).all(|pair| {
+                    let [a, b] = [&mentions[pair[0]], &mentions[pair[1]]];
+                    identifier(a.role) == identifier(b.role) && a.act == b.act
+                });
+                if held.is_empty() {
+                    mentions.push(Mention {
                         holder: organizer.step.clone(),
                         step: format!("{step}{role_step}"),
                         role,
                         around: organizer.around.clone(),
                         collected: time.clone().into_iter().collect(),
                         act: written(time_of(procedure)),
-                    }),
+                        of_collection: true,
+                        named_by: Vec::new(),
+                    });
+                } else if one_specimen {
+                    for &at in &held {
+                        mentions[at].collected.extend(time.clone());
+                        mentions[at].named_by.push(role);
+                    }
+                } else {
+                    beside.extend(time_not_held(&time));
                 }
             }
             if none {
-                match (only, &time) {
-                    (Some(only), _) => mentions[only].collected.extend(time),
-                    (None, Some(Time::Written(written))) => beside.push(Beside {
-                        gap: "specimen-time-not-held",
-                        at: step,
-                        holding: Some(written.clone()),
-                    }),
-                    (None, _) => {}
+                match only {
+                    Some(only) => mentions[only].collected.extend(time),
+                    None => beside.extend(time_not_held(&time)),
                 }
             }
         }
@@ -215,11 +305,7 @@ pub(crate) fn found<'d>(
             "result" | "report" => None,
             "procedure" if is_done(element) => time_of(element).filter(|_| is_collection(element)),
             "procedure" => {
-                beside.extend(roles(element).map(|(step, _)| Beside {
-                    gap: "planned-specimen",
-                    at: format!("{}{step}", statement.step),
-                    holding: None,
-                }));
+                beside.extend(not_taken(element, &statement.step));
                 continue;
             }
             _ => continue,
@@ -231,16 +317,22 @@ pub(crate) fn found<'d>(
             around: statement.around.clone(),
             collected: collected.clone().into_iter().collect(),
             act: written(time_of(element)),
+            of_collection: false,
+            named_by: Vec::new(),
         }));
-        if statement.kind == "report" {
-            collections(
-                statement,
-                anchors,
-                &mut mentions,
-                &mut specimens,
-                &mut beside,
-            );
-        }
+    }
+    let reports: Vec<&Statement> = statements
+        .iter()
+        .filter(|statement| statement.kind == "report")
+        .collect();
+    for organizer in &reports {
+        collections(
+            organizer,
+            anchors,
+            &mut mentions,
+            &mut specimens,
+            &mut beside,
+        );
     }
 
     struct Group {
@@ -249,6 +341,8 @@ pub(crate) fn found<'d>(
         told: Vec<String>,
         first: usize,
         mentions: Vec<usize>,
+        /// Where it stands, for one with no id and no time: its organizer, else its holder.
+        place: Option<String>,
     }
     // A time a collection procedure gives an id holds for every mention of the id.
     let mut times: HashMap<(String, String), Vec<Time>> = HashMap::new();
@@ -262,6 +356,7 @@ pub(crate) fn found<'d>(
     for (at, mention) in mentions.iter().enumerate() {
         let id = identifier(mention.role);
         let mut told = type_of(mention.role, anchors);
+        let mut place = None;
         if id.is_none() {
             let collected = written(mention.collected.first().cloned());
             if told.is_empty() && collected.is_none() {
@@ -272,13 +367,26 @@ pub(crate) fn found<'d>(
                 });
                 continue;
             }
-            told.extend(match collected {
+            let time = match collected {
                 Some(time) => Some(format!("collected={time}")),
                 None => mention.act.as_ref().map(|time| format!("time={time}")),
-            });
+            };
+            if time.is_none() {
+                let organizer = reports.iter().find(|report| {
+                    mention.holder == report.step
+                        || mention.holder.starts_with(&format!("{}/", report.step))
+                });
+                place = Some(
+                    organizer
+                        .map_or(&mention.holder, |report| &report.step)
+                        .clone(),
+                );
+            }
+            told.extend(time);
         }
         let same = groups.iter_mut().find(|group| {
             group.id == id
+                && group.place == place
                 && (group.told == told
                     || (id.is_some() && (group.told.is_empty() || told.is_empty())))
         });
@@ -295,6 +403,7 @@ pub(crate) fn found<'d>(
                 told,
                 first: at,
                 mentions: vec![at],
+                place,
             }),
         }
     }
@@ -343,6 +452,14 @@ pub(crate) fn found<'d>(
                 holding: Some(other.to_owned()),
             }));
         }
+        of_the_others(
+            &group.mentions,
+            group.first,
+            &mentions,
+            anchors,
+            &mut specimens,
+            &mut beside,
+        );
         found.push(Statement {
             kind: "specimen".to_owned(),
             step: first.step.clone(),
@@ -353,10 +470,170 @@ pub(crate) fn found<'d>(
                 ..first.around.clone()
             },
             class: Default::default(),
-            told: Some(group.told),
+            // Told by nothing, it is named by its place.
+            told: Some(if group.place.is_some() {
+                Vec::new()
+            } else {
+                group.told
+            }),
         });
     }
     (found, specimens, beside)
+}
+
+/// What the other mentions of one specimen add to the record, which its first mention writes:
+/// their identifiers, and words for its type where the first has none. What else they state that
+/// the first does not is reported.
+fn of_the_others(
+    group: &[usize],
+    first: usize,
+    mentions: &[Mention],
+    anchors: &Anchors,
+    specimens: &mut Specimens,
+    beside: &mut Vec<Beside>,
+) {
+    let entities = |role| items(member(role, "specimenPlayingEntity")).iter();
+    let text_of = |role| entities(role).find_map(|entity| type_words(entity, anchors).0);
+    let kept = &mentions[first];
+    let step = kept.step.clone();
+    let mut text = text_of(kept.role);
+    let mut ids: Vec<(String, String)> = Vec::new();
+    for &at in group {
+        let mention = &mentions[at];
+        let named = mention.named_by.iter().copied();
+        for role in std::iter::once(mention.role).chain(named) {
+            ids.extend(identifiers(role));
+        }
+        if at == first {
+            continue;
+        }
+        let other = text_of(mention.role);
+        if text.is_none() {
+            if let Some(other) = &other {
+                specimens.type_text.insert(step.clone(), other.clone());
+                text = Some(other.clone());
+            }
+        }
+        if mention.of_collection {
+            continue;
+        }
+        let mut report = |at: String, holding: Option<String>| {
+            beside.push(Beside {
+                gap: "specimen-mention",
+                at,
+                holding,
+            });
+        };
+        let held = |element: &Value| {
+            referenced_in(element, anchors)
+                .map(on_one_line)
+                .or_else(|| says(element))
+        };
+        for (name, value) in mention.role.as_object().into_iter().flatten() {
+            if name.starts_with(['@', '#'])
+                || ["id", "templateId", "specimenPlayingEntity"].contains(&name.as_str())
+            {
+                continue;
+            }
+            for (index, element) in items(Some(value)).iter().enumerate() {
+                if !items(member(kept.role, name)).contains(element) {
+                    report(format!("{}/{name}/{index}", mention.step), held(element));
+                }
+            }
+        }
+        for (entity_step, entity) in each(mention.role, "specimenPlayingEntity") {
+            let at = format!("{}{entity_step}", mention.step);
+            // A name beside a code is the first mention's own to report.
+            let named: Vec<&str> = each(entity, "name")
+                .filter_map(|(_, name)| said(name).next())
+                .collect();
+            if let Some(words) = type_words(entity, anchors).0 {
+                if Some(&words) != text.as_ref() && !named.contains(&words.as_str()) {
+                    report(at.clone(), Some(words));
+                }
+            }
+            for (name, value) in entity.as_object().into_iter().flatten() {
+                if name.starts_with(['@', '#']) || ["code", "templateId"].contains(&name.as_str()) {
+                    continue;
+                }
+                for (index, element) in items(Some(value)).iter().enumerate() {
+                    let stated =
+                        entities(kept.role).any(|kept| items(member(kept, name)).contains(element));
+                    let is_text = name == "name" && said(element).next() == text.as_deref();
+                    if !stated && !is_text {
+                        report(format!("{at}/{name}/{index}"), held(element));
+                    }
+                }
+            }
+        }
+    }
+    let first: Vec<(String, String)> = identifiers(kept.role).collect();
+    ids.retain(|id| !first.contains(id));
+    if !ids.is_empty() {
+        specimens.identifiers.insert(step, ids);
+    }
+}
+
+/// **specimen-other-identifiers.** The identifiers only another mention of the specimen gives.
+struct OtherIdentifiers {
+    predicate: String,
+}
+
+impl OtherIdentifiers {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(OtherIdentifiers {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for OtherIdentifiers {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let ids = ctx
+            .index
+            .kept::<Statements>()
+            .and_then(|statements| statements.specimens.identifiers.get(&ctx.record.step));
+        for (system, value) in ids.into_iter().flatten() {
+            out.write(
+                &self.predicate,
+                term::typed(value.as_str(), system.as_str()),
+            );
+        }
+    }
+}
+
+/// **specimen-other-type-text.** The words for the specimen's type that only another mention of
+/// it states.
+struct OtherTypeText {
+    predicate: String,
+}
+
+impl OtherTypeText {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(OtherTypeText {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for OtherTypeText {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let text = ctx
+            .index
+            .kept::<Statements>()
+            .and_then(|statements| statements.specimens.type_text.get(&ctx.record.step));
+        if let Some(text) = text {
+            out.write(&self.predicate, term::text(text.as_str()));
+        }
+    }
 }
 
 /// **specimens.** The record of each specimen the statement holds.
@@ -404,12 +681,20 @@ impl TypeText {
     }
 }
 
+/// The first passage the references of an element read.
+fn referenced_in<'a>(element: &Value, anchors: &'a Anchors) -> Option<&'a str> {
+    items(member(element, "reference"))
+        .iter()
+        .filter_map(|reference| attribute(reference, "@value"))
+        .find_map(|written| anchors.passage(written))
+}
+
 /// The words of a coding: its `originalText`, referenced or written, else its `displayName`.
-fn words(coding: &Value, ctx: &Ctx) -> Option<String> {
+fn words(coding: &Value, anchors: &Anchors) -> Option<String> {
     let originals = items(member(coding, "originalText"));
     originals
         .iter()
-        .find_map(|original| referenced(original, ctx).map(on_one_line))
+        .find_map(|original| referenced_in(original, anchors).map(on_one_line))
         .or_else(|| {
             originals
                 .iter()
@@ -421,6 +706,34 @@ fn words(coding: &Value, ctx: &Ctx) -> Option<String> {
                 .filter(|words| is_name(words))
                 .map(str::to_owned)
         })
+}
+
+/// The words for a specimen's type a `specimenPlayingEntity` states, and each `name` that is not
+/// them, with its step.
+fn type_words(entity: &Value, anchors: &Anchors) -> (Option<String>, Vec<(String, String)>) {
+    let code = items(member(entity, "code")).first();
+    // A translation's words are the code's where the code is a nullFlavor.
+    let translations = code
+        .filter(|code| attribute(code, "@nullFlavor").is_some())
+        .into_iter()
+        .flat_map(|code| items(member(code, "translation")));
+    let mut text = code
+        .into_iter()
+        .chain(translations)
+        .find_map(|coding| words(coding, anchors));
+    let coded = code.is_some_and(|code| codings(code).into_iter().any(is_stated_code));
+    let mut others = Vec::new();
+    for (step, name) in each(entity, "name") {
+        let Some(name) = said(name).next().filter(|name| is_name(name)) else {
+            continue;
+        };
+        if text.is_none() && !coded {
+            text = Some(name.to_owned());
+        } else if text.as_deref() != Some(name) {
+            others.push((step, name.to_owned()));
+        }
+    }
+    (text, others)
 }
 
 impl Rule for TypeText {
@@ -437,28 +750,13 @@ impl Rule for TypeText {
         let Some(entity) = items(Some(entities)).first() else {
             return;
         };
-        let code = items(member(entity, "code")).first();
-        // A translation's words are the code's where the code is a nullFlavor.
-        let translations = code
-            .filter(|code| attribute(code, "@nullFlavor").is_some())
-            .into_iter()
-            .flat_map(|code| items(member(code, "translation")));
-        let words = code
-            .into_iter()
-            .chain(translations)
-            .find_map(|coding| words(coding, ctx));
-        let coded = code.is_some_and(|code| codings(code).into_iter().any(is_stated_code));
-        let mut text = words;
-        for (step, name) in each(entity, "name") {
-            let Some(name) = said(name).next().filter(|name| is_name(name)) else {
-                continue;
-            };
-            if text.is_none() && !coded {
-                text = Some(name.to_owned());
-            } else if text.as_deref() != Some(name) {
-                let at = format!("{at}/0{step}");
-                out.refuse(out.gap("specimen-name"), &at, Some(term::text(name)));
-            }
+        let Some(anchors) = ctx.index.kept::<Anchors>() else {
+            return;
+        };
+        let (text, others) = type_words(entity, anchors);
+        for (step, name) in others {
+            let at = format!("{at}/0{step}");
+            out.refuse(out.gap("specimen-name"), &at, Some(term::text(name)));
         }
         if let Some(text) = text {
             out.write(&self.predicate, term::text(text));
@@ -519,6 +817,20 @@ impl Collection {
     }
 }
 
+/// What the observations of an `entryRelationship` say: each one's value, else its code, by its
+/// name where it has one.
+fn nested(element: &Value) -> Option<String> {
+    let named = |held: &Value| attribute(held, "@displayName").map(str::to_owned);
+    items(member(element, "observation"))
+        .iter()
+        .find_map(|observation| {
+            ["value", "code"]
+                .into_iter()
+                .flat_map(|name| items(member(observation, name)))
+                .find_map(|held| named(held).or_else(|| says(held)))
+        })
+}
+
 /// What an element says, in one text: its quantity, else its code, its name or its text.
 fn says(element: &Value) -> Option<String> {
     let quantity = attribute(element, "@value").map(|value| match attribute(element, "@unit") {
@@ -554,6 +866,7 @@ impl Rule for Collection {
                 let mut report = |at: String, element: &Value| {
                     let held = referenced(element, ctx)
                         .map(on_one_line)
+                        .or_else(|| nested(element))
                         .or_else(|| says(element))
                         .map(term::text);
                     out.refuse(&self.gap, &at, held);
