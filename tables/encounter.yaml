@@ -1,0 +1,67 @@
+# A visit: an Encounter Activity or a Planned Encounter directly in an entry, and the header's
+# encompassingEncounter. The header's is the activity's record where they state an id in common and
+# nothing they both state differs; else it is a record of its own. A Planned Encounter, and an
+# Encounter Activity in a mood of a plan or a request, is a planned visit: its time is the planned
+# time, and it has no status.
+kind: HealthcareEncounter
+from:
+  - { type: encounter, at: encounter, when: 2.16.840.1.113883.10.20.22.4.49 }
+  - { type: encounter, at: encounter, when: 2.16.840.1.113883.10.20.22.4.40,
+      with: { not: 2.16.840.1.113883.10.20.22.4.49, mood: INT RQO PRP ARQ PRMS APT } }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - translationCode=code/translation/@code
+  - translationCodeSystem=code/translation/@codeSystem
+  - negationInd=@negationInd=true
+  - mood=@moodCode!=EVN
+  - +discharge=sdtc:dischargeDispositionCode/@code
+  - +headerDischarge=dischargeDispositionCode/@code
+  - +location=participant[@typeCode=LOC]/participantRole/playingEntity/name/text()
+  - +headerLocation=location/healthCareFacility/location/name/text()
+  - +performerIdRoot=performer/assignedEntity/id/@root
+  - +performerId=performer/assignedEntity/id/@extension
+  - +performerName=performer/assignedEntity/assignedPerson/name/family/text()
+  - +responsibleIdRoot=responsibleParty/assignedEntity/id/@root
+  - +responsibleId=responsibleParty/assignedEntity/id/@extension
+  - +reason=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/value/coded()
+  - +diagnosis=entryRelationship/act[2.16.840.1.113883.10.20.22.4.80]/entryRelationship/observation[2.16.840.1.113883.10.20.22.4.4][@negationInd!=true]/value/coded()
+becomes: cascade:HealthcareEncounter
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
+  - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
+  - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  # The vocabulary gives a visit no added note.
+  - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]/text", rule: not-carried,
+      gap: ccda:commentNotCarried }
+  # C-CDA on FHIR (CF-encounters): the class from an ActCode code, in the code or a translation.
+  - { path: "code[]", rule: visit-code }
+  - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT } }
+  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:encounterStatusNotMapped,
+      with: { map: encounter-statuses, planned-in: INT RQO PRP ARQ PRMS APT },
+      gaps: { planned: ccda:plannedActStateNotCarried } }
+  - { path: "effectiveTime[]", predicate: cascade:plannedTime, rule: first-time,
+      with: { of: value low, moods: INT RQO PRP ARQ PRMS APT } }
+  - { rule: planned-end, gap: ccda:plannedEndNotCarried, with: { moods: INT RQO PRP ARQ PRMS APT } }
+  - { path: "effectiveTime[]", predicate: cascade:encounterPeriodStart, rule: first-time,
+      with: { of: value low, not-moods: INT RQO PRP ARQ PRMS APT } }
+  - { path: "effectiveTime[]", predicate: cascade:encounterPeriodEnd, rule: first-time,
+      with: { of: high, not-moods: INT RQO PRP ARQ PRMS APT } }
+  - { path: "sdtc:dischargeDispositionCode[]", predicate: cascade:encounterDischargeDispositionText, rule: coded-part,
+      with: { code: cascade:encounterDischargeDispositionCode, other: cascade:encounterDischargeDispositionCodeInOtherSystem } }
+  # CF-encounters: an Indication is why the visit was.
+  - { path: "entryRelationship[@typeCode=RSON]/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.19]",
+      predicate: cascade:reasonCode, rule: indication,
+      with: { other: cascade:reasonCodeInOtherSystem, text: cascade:reasonText, condition: cascade:reasonCondition },
+      gap: ccda:negatedIndicationNotCarried, gaps: { reference: ccda:indicationReferenceNotCarried } }
+  - { path: "entryRelationship[]", predicate: cascade:encounterDiagnosis, rule: encounter-diagnoses,
+      gap: ccda:encounterDiagnosisNotLinked }
+  - { path: "performer[]", predicate: cascade:encounterParticipant, rule: participation, with: { period: "true" } }
+  - { path: "participant[]", predicate: cascade:locationName, rule: location }
+  - { predicate: cascade:author, rule: authorship }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
+  - { rule: header-visit,
+      gaps: { provider: ccda:serviceProviderNotCarried, location: ccda:locationNotNamed } }

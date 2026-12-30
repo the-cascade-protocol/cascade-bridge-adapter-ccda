@@ -73,3 +73,6 @@ rows:
   - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high, unknown-only: "true" } }
   # CF-allergies: the earliest author/time is the recorded date.
   - { predicate: cascade:recordedDate, rule: recorded-date }
+  # The latest author is who recorded it.
+  - { predicate: cascade:recorder, rule: authorship, with: { latest: "true" } }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }

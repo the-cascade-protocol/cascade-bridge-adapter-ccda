@@ -44,3 +44,6 @@ rows:
               no-number: ccda:referenceRangeBoundNoNumber, type: ccda:referenceRangeTypeNotCarried,
               value: ccda:referenceRangeValueNotCarried, criterion: ccda:referenceRangeCriterionNotCarried },
       with: { systems: "2.16.840.1.113883.5.83 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1" } }
+  - { predicate: cascade:author, rule: authorship }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
+  - { path: "performer[]", predicate: cascade:resultPerformer, rule: participation, with: { attributed: "true" } }

@@ -21,6 +21,14 @@ key:
   - +reasonIdRoot=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@root
   - +reasonId=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@extension
   - +comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
+  - +performerIdRoot=performer/assignedEntity/id/@root
+  - +performerId=performer/assignedEntity/id/@extension
+  - +performerName=performer/assignedEntity/assignedPerson/name/family/text()
+  - +performerNameText=performer/assignedEntity/assignedPerson/name/text()
+  - +performerOrganization=performer/assignedEntity/representedOrganization/name/text()
+  - +location=participant[@typeCode=LOC]/participantRole/playingEntity/name/text()
+  - +visitIdRoot=entryRelationship/encounter/id/@root
+  - +visitId=entryRelationship/encounter/id/@extension
 becomes: cascade:MedicalProcedure
 
 rows:
@@ -56,3 +64,9 @@ rows:
   # (CF-results: "If low and high are identical, use effectiveDateTime").
   - { path: "effectiveTime[]", predicate: cascade:procedureEndDate, rule: first-time,
       with: { of: high, differing-from: low, not-moods: INT RQO PRP ARQ PRMS APT } }
+  # The latest author is who recorded it.
+  - { predicate: cascade:recorder, rule: authorship, with: { latest: "true" } }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
+  - { path: "participant[]", predicate: cascade:locationName, rule: location }
+  - { path: "performer[]", predicate: cascade:performer, rule: participation, with: { acted: INT RQO PRP ARQ PRMS APT } }
+  - { predicate: cascade:encounter, rule: visit-link, with: { one: "true" } }

@@ -414,8 +414,104 @@ ccda:dispenseFillNumberNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-ccda:dispensePerformerNotCarried a skos:Concept ;
-  skos:prefLabel "A medication dispense's performer is a person, or an organization with no identifier, or one of several organizations, and the dispense is not attributed to it."@en ;
+ccda:participantDeviceNotCarried a skos:Concept ;
+  skos:prefLabel "A participant is a device, which is no participant of a record, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+ccda:participantContactNotCarried a skos:Concept ;
+  skos:prefLabel "An address or a telecom of someone who took part, or of an organization with no identifier, is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:participantCodeNotCarried a skos:Concept ;
+  skos:prefLabel "A code of someone who took part says no specialty of the NUCC taxonomy and no function with a code system, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:participantIdNotCarried a skos:Concept ;
+  skos:prefLabel "An identifier of someone who took part names no record, and no term holds it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:clinicianIdentifierOfTwoPeople a skos:Concept ;
+  skos:prefLabel "The document gives one identifier to two people with different names, so it names no clinician."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:idRepeated ;
+  sh:resultSeverity sh:Warning .
+
+ccda:otherAuthorNotCarried a skos:Concept ;
+  skos:prefLabel "A statement has several authors and its record one recorder, the latest; another is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:performerNotWhoActed a skos:Concept ;
+  skos:prefLabel "A performer whose function is ordering, entering, referring or transcribing did not do the act, and is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+ccda:plannedPerformerNotCarried a skos:Concept ;
+  skos:prefLabel "Who is to perform a planned act is not who performed it, and no term holds it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+ccda:locationNotNamed a skos:Concept ;
+  skos:prefLabel "A place of the act states no name, and nothing of it is carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:managingOrganizationNotCarried a skos:Concept ;
+  skos:prefLabel "The patient's provider organization has no identifier, so it is no record the patient can name."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:serviceProviderNotCarried a skos:Concept ;
+  skos:prefLabel "A visit's service provider has no identifier, so it is no record the visit can name."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:visitNotLinked a skos:Concept ;
+  skos:prefLabel "An encounter a statement names is not written as its visit: it names no visit that can be named, is negated or planned, or the statement is of another subject."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:visitOfAnotherSubject a skos:Concept ;
+  skos:prefLabel "A visit, or a diagnosis of one, is about a subject other than the patient, and is no record."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:negatedVisit a skos:Concept ;
+  skos:prefLabel "An encounter its entry negates is no visit, and no term says one did not happen."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+ccda:encounterStatusNotMapped a skos:Concept ;
+  skos:prefLabel "A visit's statusCode is outside the concept map of encounter statuses, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+ccda:encounterDiagnosisNotLinked a skos:Concept ;
+  skos:prefLabel "An Encounter Diagnosis observation that is negated, is no event or is no Problem Observation is not linked from its visit."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:duplicatePractitionerNotCarried a skos:Concept ;
+  skos:prefLabel "Another element names the same clinician and holds a name or an identifier the record does not."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

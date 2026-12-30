@@ -96,7 +96,7 @@ fn day(written: &str) -> &str {
 /// Whether a time is earlier than another. Two that each state a time of day and an offset are
 /// compared as instants; any other two by their days, as far as both are written, so that a day
 /// is not earlier than the year it is in.
-fn is_earlier(written: &str, than: &str) -> bool {
+pub(crate) fn is_earlier(written: &str, than: &str) -> bool {
     match (instant(written), instant(than)) {
         (Some(one), Some(other)) => one < other,
         _ => {

@@ -1,0 +1,40 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ccda: <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#> .
+
+ccda:encounterStatuses a skos:ConceptScheme ;
+  skos:prefLabel "C-CDA act status to FHIR Encounter status"@en .
+
+ccda:encounterStatusAborted a skos:Concept ;
+  skos:inScheme ccda:encounterStatuses ;
+  skos:notation "aborted" ;
+  skos:exactMatch [ skos:notation "unknown" ; skos:inScheme <http://hl7.org/fhir/encounter-status> ] .
+
+ccda:encounterStatusActive a skos:Concept ;
+  skos:inScheme ccda:encounterStatuses ;
+  skos:notation "active" ;
+  skos:exactMatch [ skos:notation "in-progress" ; skos:inScheme <http://hl7.org/fhir/encounter-status> ] .
+
+ccda:encounterStatusCancelled a skos:Concept ;
+  skos:inScheme ccda:encounterStatuses ;
+  skos:notation "cancelled" ;
+  skos:exactMatch [ skos:notation "cancelled" ; skos:inScheme <http://hl7.org/fhir/encounter-status> ] .
+
+ccda:encounterStatusCompleted a skos:Concept ;
+  skos:inScheme ccda:encounterStatuses ;
+  skos:notation "completed" ;
+  skos:exactMatch [ skos:notation "finished" ; skos:inScheme <http://hl7.org/fhir/encounter-status> ] .
+
+ccda:encounterStatusNew a skos:Concept ;
+  skos:inScheme ccda:encounterStatuses ;
+  skos:notation "new" ;
+  skos:exactMatch [ skos:notation "unknown" ; skos:inScheme <http://hl7.org/fhir/encounter-status> ] .
+
+ccda:encounterStatusNullified a skos:Concept ;
+  skos:inScheme ccda:encounterStatuses ;
+  skos:notation "nullified" ;
+  skos:exactMatch [ skos:notation "entered-in-error" ; skos:inScheme <http://hl7.org/fhir/encounter-status> ] .
+
+ccda:encounterStatusSuspended a skos:Concept ;
+  skos:inScheme ccda:encounterStatuses ;
+  skos:notation "suspended" ;
+  skos:exactMatch [ skos:notation "onleave" ; skos:inScheme <http://hl7.org/fhir/encounter-status> ] .

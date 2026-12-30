@@ -27,6 +27,13 @@ key:
   - +repeatNull=repeatNumber/@nullFlavor
   - +series=entryRelationship/sequenceNumber/@value
   - +comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
+  - +performerIdRoot=performer/assignedEntity/id/@root
+  - +performerId=performer/assignedEntity/id/@extension
+  - +performerName=performer/assignedEntity/assignedPerson/name/family/text()
+  - +performerNameText=performer/assignedEntity/assignedPerson/name/text()
+  - +performerOrganization=performer/assignedEntity/representedOrganization/name/text()
+  - +location=participant[@typeCode=LOC]/participantRole/playingEntity/name/text()
+  - +manufacturer=consumable/manufacturedProduct/manufacturerOrganization/name/text()
 becomes: cascade:Vaccination
 
 rows:
@@ -69,3 +76,9 @@ rows:
       predicate: cascade:vaccinationReaction, rule: vaccination-reaction, gap: ccda:vaccinationReactionNotCarried,
       with: { systems: "2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103" } }
   - { predicate: cascade:protocolApplied, rule: dose-number, gap: ccda:doseNumberNotCarried }
+  - { predicate: cascade:author, rule: authorship }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
+  - { path: "participant[]", predicate: cascade:locationName, rule: location }
+  - { path: "performer[]", predicate: cascade:performer, rule: participation, with: { acted: INT RQO PRP ARQ PRMS APT } }
+  - { path: "consumable/manufacturedProduct/manufacturerOrganization[]", predicate: cascade:manufacturer,
+      rule: participation, with: { organization: "true", one: "true" } }

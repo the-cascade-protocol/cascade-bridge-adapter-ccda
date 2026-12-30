@@ -66,6 +66,14 @@ pub(crate) struct Statements {
     pub(crate) named: HashMap<String, HowNamed>,
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
+    /// The step of the record that reads the header's visit, where the document has one.
+    pub(crate) header_visit: Option<String>,
+    /// The records of the visits, by each id their elements state.
+    pub(crate) visits: HashMap<String, BTreeSet<String>>,
+    /// The custodian's scope and the patient's, where the document states both.
+    pub(crate) scopes: Option<(crate::naming::Id, crate::naming::Id)>,
+    /// The steps of the elements around a record that are read.
+    pub(crate) read_around: Vec<String>,
     /// The steps of the dispenses that are one record, by the record's name.
     pub(crate) dispenses: HashMap<String, Vec<String>>,
     pub(crate) specimens: Specimens,
@@ -79,6 +87,28 @@ pub(crate) struct Statements {
     /// document's first.
     pub(crate) beside: Vec<crate::section::Beside>,
     pub(crate) first: Option<String>,
+}
+
+impl Statements {
+    /// The record of the visit an id names: the document's visit that states it, where one
+    /// does, else the record a visit with that id is named, unless the document gives the id's
+    /// name to another record.
+    pub(crate) fn visit_named(&self, id: &crate::naming::Id) -> Option<String> {
+        if let Some(names) = self.visits.get(&id.written()) {
+            return names.first().filter(|_| names.len() == 1).cloned();
+        }
+        let (custodian, patient) = self.scopes.as_ref()?;
+        let named = crate::naming::named(&crate::naming::Naming {
+            document: "",
+            selector: "",
+            custodian: Some(custodian),
+            patient: Some(patient),
+            id: Some(id),
+            repeated: false,
+            told: None,
+        });
+        (!self.records.values().any(|held| *held == named.name)).then_some(named.name)
+    }
 }
 
 /// How a note is told.
