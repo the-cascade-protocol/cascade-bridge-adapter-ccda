@@ -1377,10 +1377,9 @@ test("ReactionObservation/effectiveTime/low/@value is the node's onsetDate, a ti
   const timed = convert(add(source, `${REACTION}/observation`, REACTION_TIME), { at });
   const [reaction] = reactionsOf(timed);
   assert.deepEqual(reaction["cascade:onsetDate"], ["2008-02-26T08:05:00-08:00^^xsd:dateTime"]);
-  const kept = timed.node(reaction["cascade:paddedDateTime"]);
+  const kept = timed.node(reaction["cascade:paddedDateTime"].find((id) => id.endsWith("-padded-onsetDate")));
   assert.deepEqual(kept["cascade:paddedDateTimeProperty"], ["cascade:onsetDate"]);
   assert.deepEqual(kept["cascade:timeAsWritten"], ["200802260805-0800"]);
-  assert.ok(reaction["cascade:paddedDateTime"][0].endsWith("-padded-onsetDate"));
   assert.deepEqual(timed.version["cascade:onsetDate"], ["2019-03-14^^xsd:date"]);
 });
 

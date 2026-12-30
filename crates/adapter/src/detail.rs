@@ -180,10 +180,11 @@ impl Rule for FindingSite {
         for value_held in items(Some(value)) {
             for (step, qualifier) in each(value_held, "qualifier") {
                 // HL7's CCD writes the name with no codeSystem.
-                let site = each(qualifier, "name").any(|(_, name)| match attribute(name, "@codeSystem") {
-                    Some(_) => key_in(name, SNOMED_CT).as_deref() == Some(FINDING_SITE),
-                    None => attribute(name, "@code") == Some(FINDING_SITE),
-                });
+                let site =
+                    each(qualifier, "name").any(|(_, name)| match attribute(name, "@codeSystem") {
+                        Some(_) => key_in(name, SNOMED_CT).as_deref() == Some(FINDING_SITE),
+                        None => attribute(name, "@code") == Some(FINDING_SITE),
+                    });
                 if site {
                     for (within, site) in each(qualifier, "value") {
                         self.part
