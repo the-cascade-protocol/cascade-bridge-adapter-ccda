@@ -180,6 +180,6 @@ test("section/subject of another person: its Encounter Activity is no visit of t
   // The visit and the diagnosis it holds.
   const told = audit(theirs).findings.filter(({ gap }) => gap === "ccda:visitOfAnotherSubject");
   assert.equal(told.length, 2, JSON.stringify(told));
-  assert.ok(told.some(({ record }) => record.endsWith("/entry/encounter")), JSON.stringify(told));
+  assert.ok(told.some(({ at: within }) => within.endsWith("/entry/encounter")), JSON.stringify(told));
   assert.deepEqual(converted(add(source, "//section", subject("SELF"))).record["rdf:type"], ["cascade:HealthcareEncounter"]);
 });
