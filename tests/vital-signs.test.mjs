@@ -320,3 +320,9 @@ test("a vital sign that has no id is also told apart by its value's displayName"
   const named = (place) => convert(document, { at: `//component[2]/section/entry[${place}]/organizer/component/observation` }).record.id;
   assert.notEqual(named(4), named(5));
 });
+
+test("a vital sign that has no id and a coded value is told by its code, not its displayName", () => {
+  const coded = (display) => change(add(change(source, `${SYSTOLIC_AT}/value`, undefined), SYSTOLIC_AT, `<value xsi:type="CD" code="271649006" codeSystem="2.16.840.1.113883.6.96" displayName="${display}"/>`), `${SYSTOLIC_AT}/id`, undefined);
+  const named = (display) => convert(coded(display), { at: SYSTOLIC }).record.id;
+  assert.equal(named("High"), named("high"));
+});

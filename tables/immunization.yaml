@@ -11,11 +11,7 @@ key:
   - negationInd=@negationInd
   - mood=@moodCode!=EVN
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
-  - +routeText=routeCode/@displayName
-  - +route=routeCode/@code
-  - +routeSystem=routeCode/@codeSystem
-  - +routeNull=routeCode/@nullFlavor
-  - +routeTranslation=routeCode/translation/@code
+  - +route=routeCode/coded()
   - +site=approachSiteCode/coded()
   - +refusal=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.53][@negationInd!=true]/code/coded()
   - +refusalValue=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.53][@negationInd!=true]/value/coded()

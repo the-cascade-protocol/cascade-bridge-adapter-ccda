@@ -498,3 +498,11 @@ test("ImmunizationActivity with no id is named by its Indication too", () => {
   assert.notEqual(named(why("195967001")), named(why("49727002")));
   assert.equal(named(change(unidentified, `${at}/routeCode/@codeSystemName`, "NCI")), named(unidentified));
 });
+
+test("an immunization that has no id is told by its route's and site's words without their case or spacing", () => {
+  const withoutId = change(change(change(source, `${at}/id`, undefined), `${at}/routeCode`, undefined), `${at}/approachSiteCode`, undefined);
+  const named = (route, site) =>
+    convert(add(withoutId, at, `<routeCode code="C28161" codeSystem="2.16.840.1.113883.3.26.1.1" displayName="${route}"/><approachSiteCode code="368208006" codeSystem="2.16.840.1.113883.6.96" displayName="${site}"/>`), { at }).record.id;
+  assert.equal(named("Intramuscular", "Left upper arm"), named("INTRAMUSCULAR", "left  upper arm"));
+  assert.notEqual(named("Intramuscular", "Left upper arm"), named("Intramuscular", "Right upper arm"));
+});

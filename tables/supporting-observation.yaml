@@ -10,7 +10,7 @@ key:
   - value=value/@value
   - unit=value/@unit
   - valueCode=value/@code
-  - valueDisplayName=value/@displayName
+  - +valueDisplayName=value[!@code]/@displayName
   - valueText=value/text()
   - translationValue=value/translation/@value
   - translationCode=value/translation/@code

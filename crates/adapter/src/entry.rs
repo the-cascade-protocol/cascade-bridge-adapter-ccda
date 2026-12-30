@@ -418,7 +418,7 @@ fn words_of_coding(coding: &Value, anchors: &Anchors) -> Option<String> {
 /// What a record writes of a coded element: each code and code system of it and of its
 /// translations, its words, of a translation where it has a `nullFlavor` and none, and the
 /// `nullFlavor`. No code system's name or version, and no `displayName` beside an
-/// `originalText`.
+/// `originalText`. The words are told apart without case or spacing.
 fn written_of_code(element: &Value, anchors: &Anchors) -> Vec<String> {
     let translations = items(member(element, "translation"));
     let mut written = Vec::new();
@@ -439,7 +439,10 @@ fn written_of_code(element: &Value, anchors: &Anchors) -> Vec<String> {
             .iter()
             .find_map(|one| words_of_coding(one, anchors))
     });
-    written.extend(words);
+    written.extend(words.map(|words| {
+        let words: Vec<&str> = words.split_whitespace().collect();
+        words.join(" ").to_lowercase()
+    }));
     written.extend(flavor.map(str::to_lowercase));
     written
 }
