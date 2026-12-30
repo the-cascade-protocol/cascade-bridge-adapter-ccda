@@ -288,7 +288,7 @@ fn write_unlisted(value: &Value, ctx: &Ctx, out: &mut Out) -> bool {
             }
             stated
         }
-        "PQ" => write_translated(value, out),
+        "PQ" => write_translated(value, ctx, out),
         kind if is_coded(kind) => {
             let stated = coded_text(value, true, ctx).is_some()
                 || answers(value).any(|coding| answer_code(coding, ctx).is_some());
@@ -303,9 +303,10 @@ fn write_unlisted(value: &Value, ctx: &Ctx, out: &mut Out) -> bool {
 
 /// A `PQ`'s first translation with a number that is a decimal, as a quantity: its unit is the
 /// code the translation writes, a UCUM unit where its code system is UCUM, else the unit's text;
-/// else its `displayName`. Every other number the value states is reported. False, having
-/// written and reported nothing, where no translation holds a decimal.
-fn write_translated(value: &Value, out: &mut Out) -> bool {
+/// else its `displayName`. Every other number, and every other part the value states, is
+/// reported, words whole. False, having written and reported nothing, where no translation holds
+/// a decimal.
+fn write_translated(value: &Value, ctx: &Ctx, out: &mut Out) -> bool {
     let numbers: Vec<(&Value, &str)> = items(member(value, "translation"))
         .iter()
         .filter_map(|translation| Some((translation, attribute(translation, "@value")?)))
@@ -350,7 +351,44 @@ fn write_translated(value: &Value, out: &mut Out) -> bool {
         unit: unit.filter(|_| ucum.is_none()).map(term::text),
     };
     cascade_convert::write::quantity("value", read, out);
+    let unit_from = if code.is_some() {
+        "@code"
+    } else {
+        "@displayName"
+    };
+    for held in unwritten(value, at, unit_from, ucum.is_some(), ctx) {
+        out.refuse(out.gap("value"), "", Some(term::text(held)));
+    }
     true
+}
+
+/// What a `PQ` states beside its numbers and what is written of its translation `at`: the unit
+/// written, from `unit_from`, and a code system that says the unit is UCUM.
+fn unwritten(value: &Value, at: usize, unit_from: &str, ucum: bool, ctx: &Ctx) -> Vec<String> {
+    let mut rest = value.clone();
+    let mut held = Vec::new();
+    let mut translations: Vec<&mut Value> = match rest.get_mut("translation") {
+        Some(Value::Array(translations)) => translations.iter_mut().collect(),
+        Some(translation) => vec![translation],
+        None => Vec::new(),
+    };
+    for (place, translation) in translations.iter_mut().enumerate() {
+        let system = attribute(translation, "@codeSystem")
+            .filter(|system| system_key(system) != UCUM || (place == at && !ucum));
+        held.extend(system.map(str::to_owned));
+        if let Some(members) = translation.as_object_mut() {
+            members.remove("@value");
+            if place == at {
+                members.remove(unit_from);
+            }
+        }
+    }
+    held.extend(attribute(value, "@unit").map(str::to_owned));
+    if let Some(members) = rest.as_object_mut() {
+        members.remove("@value");
+    }
+    stated_in(&rest, ctx, &mut held);
+    held
 }
 
 /// Everything a value and its parts state, each as one text: a number with its unit, a code, a

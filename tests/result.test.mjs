@@ -1512,3 +1512,31 @@ test("a laboratory result with no id is told apart by its value's translation", 
   const laboratory = (value) => value + category("laboratory");
   for (const pair of TRANSLATED) assert.equal(members(...pair.map(laboratory)).length, 3, pair[0]);
 });
+
+test("a specimen with no id that a result and its organizer both hold stays one record under the name it had when a collection procedure times it", () => {
+  const bare = specimen(URINE, "");
+  const held = onOrganizer(bare, onResult(bare));
+  const untimed = specimenOf(held, ORGANIZER).record.id;
+  const timed = onOrganizer(collection(TIMED, "", specimen("", "")), held);
+  const sample = specimenOf(timed, ORGANIZER);
+  assert.equal(sample.record.id, untimed);
+  assert.deepEqual(sample.version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
+  assert.deepEqual(convert(timed, { at }).version["cascade:specimen"], [untimed]);
+  assert.deepEqual(convert(timed, { at: ORGANIZER }).version["cascade:specimen"], [untimed]);
+  const other = onOrganizer(specimen(BLOOD, ""), onResult(bare));
+  const two = onOrganizer(collection(TIMED, "", specimen("", "")), other);
+  assert.notDeepEqual(convert(two, { at }).version["cascade:specimen"], convert(two, { at: ORGANIZER }).version["cascade:specimen"]);
+});
+
+test("ResultObservation/value of a PQ under OTH that states every part: each is written or reported, words whole", () => {
+  const made = withValue(`<value xsi:type="PQ" nullFlavor="OTH" value="7" unit="own-unit" displayName="shown">
+    <originalText>greater than 100 cells</originalText>
+    <translation value="100" code="cells" codeSystem="1.2.3" displayName="Cells"><originalText>about a hundred cells</originalText></translation>
+    <translation value="200" code="other-unit" displayName="Other unit"><originalText>two hundred</originalText></translation></value>`);
+  const quantity = made.node(made.version["cascade:resultQuantity"]);
+  assert.deepEqual([quantity["cascade:writtenValue"], quantity["cascade:unitText"]], [["100"], ["cells"]]);
+  const stated = (gap) => [made.notes[""][gap]].flat().sort();
+  assert.deepEqual(stated("ccda:onlyFirstCarried"), ["200", "7"]);
+  assert.deepEqual(stated("ccda:resultValueNotCarried"), ["1.2.3", "Cells", "Other unit", "about a hundred cells",
+    "greater than 100 cells", "other-unit", "own-unit", "shown", "two hundred"]);
+});

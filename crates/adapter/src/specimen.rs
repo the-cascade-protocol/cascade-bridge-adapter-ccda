@@ -290,8 +290,9 @@ fn written(time: Option<Time>) -> Option<String> {
 }
 
 /// The specimens the statements hold, as statements of their own: one for each id, whose type the
-/// mentions of it agree on, and, with no id, one for each type and time. One with no id that
-/// nothing names, no type and no collected time, is none and is reported.
+/// mentions of it agree on, and, with no id, one for each type and time of the act that holds it,
+/// which a collection procedure's collected time never changes. One with no id that nothing names,
+/// no type and no collected time, is none and is reported.
 pub(crate) fn found<'d>(
     statements: &[Statement<'d>],
     anchors: &Anchors,
@@ -358,8 +359,7 @@ pub(crate) fn found<'d>(
         let mut told = type_of(mention.role, anchors);
         let mut place = None;
         if id.is_none() {
-            let collected = written(mention.collected.first().cloned());
-            if told.is_empty() && collected.is_none() {
+            if told.is_empty() && written(mention.collected.first().cloned()).is_none() {
                 beside.push(Beside {
                     gap: "specimen-names-nothing",
                     at: mention.step.clone(),
@@ -367,10 +367,7 @@ pub(crate) fn found<'d>(
                 });
                 continue;
             }
-            let time = match collected {
-                Some(time) => Some(format!("collected={time}")),
-                None => mention.act.as_ref().map(|time| format!("time={time}")),
-            };
+            let time = mention.act.as_ref().map(|time| format!("time={time}"));
             if time.is_none() {
                 let organizer = reports.iter().find(|report| {
                     mention.holder == report.step
