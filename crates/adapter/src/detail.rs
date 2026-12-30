@@ -5,7 +5,9 @@ use crate::absent::write_node_absent;
 use crate::allergy::{manifest, node_time};
 use crate::coded::{code_key, key_in, writes_name, SNOMED_CT};
 use crate::entry::said;
-use crate::entry::{along, each, fields_of, has_template, id_of, Around, Statement, Statements};
+use crate::entry::{
+    along, each, fields_of, has_template, id_of, Around, Keying, Statement, Statements,
+};
 use crate::naming::{self, attribute, identifier, identifier_of, Id};
 use crate::narrative::{own_text, Anchors};
 use crate::part::CodedPart;
@@ -154,7 +156,7 @@ pub(crate) struct Among<'a, 'd> {
     pub(crate) patient: Option<&'a Id>,
     /// The key lines of every kind, and of a supporting observation.
     pub(crate) lines: [&'a [String]; 2],
-    pub(crate) anchors: &'a Anchors,
+    pub(crate) with: Keying<'a>,
 }
 
 /// For each supporting observation that is no record and has an id, by its step: the one record
@@ -200,10 +202,10 @@ pub(crate) fn linked(among: &Among) -> HashMap<String, Linked> {
             let found =
                 match (names.next(), names.next()) {
                     (Some(record), None) => {
-                        let said = fields_of(observation, among.lines, among.anchors);
+                        let said = fields_of(observation, among.lines, among.with);
                         let says_more = !with_id.iter().filter(|(_, other)| *other == record).any(
                             |(one, _)| {
-                                said.is_subset(&fields_of(one.element, among.lines, among.anchors))
+                                said.is_subset(&fields_of(one.element, among.lines, among.with))
                             },
                         );
                         Some(Linked {

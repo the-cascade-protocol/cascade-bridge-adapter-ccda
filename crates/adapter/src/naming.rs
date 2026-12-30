@@ -12,7 +12,7 @@ const FROM_DOCUMENT: &str = cascade!("RecordFromDocumentNamingRule");
 const FROM_CCDA: &str = cascade!("RecordFromCcdaNamingRule");
 const WITHOUT_ID: &str = cascade!("RecordFromCcdaWithoutIdNamingRule");
 const NPI_OID: &str = "2.16.840.1.113883.4.6";
-const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
+pub(crate) const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
 const ANY_URI: &str = "urn:ietf:rfc:3986";
 
 static UUID: LazyLock<Regex> = LazyLock::new(|| {

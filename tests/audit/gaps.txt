@@ -1,6 +1,8 @@
 /ClinicalDocument/authenticator/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/authenticator/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/authenticator/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/author/assignedAuthor/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/author/assignedAuthor/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/author/assignedAuthor/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/component/structuredBody/component[10]/section/entry/procedure/author/assignedAuthor/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/component/structuredBody/component[10]/section/entry/procedure/statusCode/@code ccda:plannedActStateNotCarried	out: the vocabulary states no status of a plan: a planned act states none, and where a plan stands is no status of an act done
@@ -78,10 +80,12 @@
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	out: the exact timing is left to who carries it out, which the vocabulary holds only as a code an adapter does not infer
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship/observation ccda:indicationReferenceNotCarried	out: the example's indication states an id no problem of the document has, and its codes are the reason
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[2]/supply/author/assignedAuthor/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[2]/supply/author/assignedAuthor/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[2]/supply/author/assignedAuthor/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[2]/supply/entryRelationship/act ccda:fillInstructionNotCarried	out: an instruction to the pharmacy, which no term holds
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply ccda:authorizingPrescriptionNotNamed	out: the dispense is under a reported use, which is no prescription
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/performer/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/performer/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/performer/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/repeatNumber/@value ccda:dispenseFillNumberNotCarried	out: which fill it is has no term, and is never the repeats allowed
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/performer/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
@@ -91,21 +95,29 @@
 /ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	out: the exact timing is left to who carries it out, which the vocabulary holds only as a code an adapter does not infer
 /ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/entryRelationship/observation ccda:indicationReferenceNotCarried	out: the example's indication states an id no problem of the document has, and its codes are the reason
 /ClinicalDocument/dataEnterer/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/dataEnterer/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/dataEnterer/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/documentationOf/serviceEvent/performer/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/documentationOf/serviceEvent/performer/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/documentationOf/serviceEvent/performer/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/informant/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/informant/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/informant/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/informant[2]/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/informant[2]/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/informant[2]/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/informant[3]/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/informant[3]/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/informant[3]/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/informant[4]/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/informant[4]/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/informant[4]/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/informant[5]/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/informant[5]/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/informant[5]/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/informant[6]/relatedEntity/code ccda:participantCodeNotCarried	out: no term holds what a related person is to the patient
 /ClinicalDocument/legalAuthenticator/assignedEntity/addr ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
+/ClinicalDocument/legalAuthenticator/assignedEntity/id ccda:participantIdNotCarried	out: the id names no clinician, having no person or being none the naming rule takes, and a participant holds no identifier
 /ClinicalDocument/legalAuthenticator/assignedEntity/telecom ccda:participantContactNotCarried	out: neither a participant nor a clinician's record holds an address or a telecom
 /ClinicalDocument/recordTarget/patientRole/patient/languageCommunication/modeCode ccda:languageProficiencyNotCarried	out: the vocabulary states no mode or proficiency of a language (principle 8)
 /ClinicalDocument/recordTarget/patientRole/patient/languageCommunication/proficiencyLevelCode ccda:languageProficiencyNotCarried	out: the vocabulary states no mode or proficiency of a language (principle 8)

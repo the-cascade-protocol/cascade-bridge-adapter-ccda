@@ -86,7 +86,7 @@ pub(crate) fn has_relative(organizer: &Value) -> bool {
             stated
                 || along(related, &["subject", "name"])
                     .into_iter()
-                    .any(|(_, name)| !RelativeName::written(name).is_empty())
+                    .any(|(_, name)| !written_name(name).is_empty())
         })
 }
 

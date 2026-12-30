@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, audit, change, convert, reported } from "./small-tests.mjs";
+import { add, audit, change, convert, records, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./encounter.xml", import.meta.url), "utf8");
 const at = "//entry/encounter";
@@ -92,7 +92,8 @@ test("EncounterActivity with no id is a visit", () => {
 test("EncounterActivity/@negationInd of true is no visit, and is reported", () => {
   const negated = change(change(source, HEADER, undefined), `${at}/@negationInd`, "true");
   assert.throws(() => converted(negated), /made no record/);
-  assert.equal(reported(negated, "ccda:negatedVisit").length, 1);
+  // The visit, and the diagnosis it holds.
+  assert.equal(reported(negated, "ccda:negatedVisit").length, 2);
 });
 
 test("PlannedEncounter is a planned visit at its plannedTime, with no status and no period", () => {
@@ -166,7 +167,10 @@ test("assignedEntity with a person and no identifier names no clinician", () => 
 });
 
 test("one identifier given to two people names no clinician", () => {
-  const two = change(source, `${HEADER}/responsibleParty/assignedEntity/id/@extension`, "1234567893");
+  // A local identifier: an NPI names one clinician whatever the names.
+  const local = change(source, `${at}/performer/assignedEntity/id/@root`, "1.2.3");
+  const shared = change(local, `${HEADER}/responsibleParty/assignedEntity/id/@root`, "1.2.3");
+  const two = change(shared, `${HEADER}/responsibleParty/assignedEntity/id/@extension`, "1234567893");
   assert.throws(() => convert(two, { at: `${at}/performer/assignedEntity` }), /made no record/);
   for (const name of ["Rosa Lind", "Iris Holm"]) {
     assert.equal(named(converted(two), name)["cascade:participantPractitioner"], undefined);
@@ -178,8 +182,82 @@ test("section/subject of another person: its Encounter Activity is no visit of t
   const theirs = add(source, "//section", subject("FTH"));
   assert.throws(() => converted(theirs), /no record/);
   // The visit and the diagnosis it holds.
-  const told = audit(theirs).findings.filter(({ gap }) => gap === "ccda:visitOfAnotherSubject");
+  const told = audit(theirs).findings.filter(({ gap }) => gap === "ccda:statementOfAnotherSubject");
   assert.equal(told.length, 2, JSON.stringify(told));
   assert.ok(told.some(({ at: within }) => within.endsWith("/entry/encounter")), JSON.stringify(told));
   assert.deepEqual(converted(add(source, "//section", subject("SELF"))).record["rdf:type"], ["cascade:HealthcareEncounter"]);
+});
+
+// A statement with no id is told from another by what its record writes.
+const ENTRY = /<entry[\s\S]*<\/entry>/.exec(source)[0];
+const visits = (document) => new Set(records(document).filter(({ type }) => type === "cascade:HealthcareEncounter").map(({ name }) => name));
+const noId = (document) => change(change(document, HEADER, undefined), `${at}/id`, undefined);
+// The document with its visit given twice, each written as `one` and `other` say.
+const twice = (document, one, other) => {
+  const entry = /<entry[\s\S]*<\/entry>/.exec(document)[0];
+  return document.replace(entry, () => one(entry) + other(entry));
+};
+
+test("two visits with no id that differ only in the organization that performed them are two", () => {
+  const performed = (name) => (entry) => entry.replace(/<performer>[\s\S]*<\/performer>/,
+    `<performer><assignedEntity><id nullFlavor="UNK"/><representedOrganization><name>${name}</name></representedOrganization></assignedEntity></performer>`);
+  assert.equal(visits(twice(noId(source), performed("North Cardiology"), performed("South Dental"))).size, 2);
+});
+
+test("two visits with no id that differ only in the words of their code are two", () => {
+  const coded = (words) => (entry) => entry.replace(/<code code="99213"[\s\S]*?<\/code>/, `<code nullFlavor="OTH"><originalText>${words}</originalText></code>`);
+  assert.equal(visits(twice(noId(source), coded("Cardiology visit"), coded("Dental visit"))).size, 2);
+});
+
+test("two header visits with no id that differ only in who was responsible are two", () => {
+  const alone = change(change(source, "//component/structuredBody", undefined), `${HEADER}/id`, undefined);
+  const nameless = change(alone, `${HEADER}/responsibleParty/assignedEntity/id`, undefined);
+  const other = change(nameless, `${HEADER}/responsibleParty/assignedEntity/assignedPerson/name/given`, "Ola");
+  assert.notEqual(convert(other, { at: HEADER }).record.id, convert(nameless, { at: HEADER }).record.id);
+});
+
+test("a planned activity is never the header's visit", () => {
+  const planned = change(change(change(source, `${at}/templateId/@root`, "2.16.840.1.113883.10.20.22.4.49"), `${at}/@moodCode`, "INT"), `${at}/effectiveTime`, undefined);
+  assert.equal(convert(planned, { at: HEADER }).version["cascade:planned"], undefined);
+  assert.equal(converted(planned).version["cascade:encounterPeriodStart"], undefined);
+});
+
+test("the header's times are the activity's where they name one instant, or agree as far as written", () => {
+  const timed = (low, high) => change(change(source, `${HEADER}/effectiveTime/low/@value`, low), `${HEADER}/effectiveTime/high/@value`, high);
+  for (const [low, high] of [["20240214140000+0000", "202402141500+0000"], ["20240214", "20240214"]]) {
+    assert.equal(visits(timed(low, high)).size, 1, low);
+  }
+  assert.equal(visits(timed("20240214090000+0000", "20240214100000+0000")).size, 2);
+});
+
+test("an id that is an OID root alone does not make the header's visit an activity's", () => {
+  const bare = change(change(source, `${HEADER}/id/@extension`, undefined), `${at}/id/@extension`, undefined);
+  assert.equal(visits(bare).size, 2);
+});
+
+test("a negated visit's diagnosis is no condition, and is reported", () => {
+  const negated = change(change(source, HEADER, undefined), `${at}/@negationInd`, "true");
+  assert.deepEqual(records(negated).filter(({ type }) => type === "cascade:ProblemOrDiagnosis"), []);
+  assert.ok(reported(negated, "ccda:negatedVisit").includes("Acute viral pharyngitis"));
+});
+
+test("a subject that is the patient as ONESELF, or names nobody, leaves a visit the patient's", () => {
+  for (const subject of ['<subject><relatedSubject classCode="PRS"><code code="ONESELF" codeSystem="2.16.840.1.113883.5.111"/></relatedSubject></subject>',
+    '<subject nullFlavor="NA"/>']) {
+    assert.deepEqual(converted(add(source, at, subject)).record["rdf:type"], ["cascade:HealthcareEncounter"], subject);
+  }
+});
+
+test("two header visits with no id that differ only in a participant or the service provider are two", () => {
+  const alone = change(change(source, "//component/structuredBody", undefined), `${HEADER}/id`, undefined);
+  const attended = (name) => add(alone, HEADER, `<encounterParticipant typeCode="ATND"><assignedEntity><id nullFlavor="UNK"/><assignedPerson><name>${name}</name></assignedPerson></assignedEntity></encounterParticipant>`);
+  assert.notEqual(convert(attended("Ola Berg"), { at: HEADER }).record.id, convert(attended("Kai Moe"), { at: HEADER }).record.id);
+  const provider = `${HEADER}/location/healthCareFacility/serviceProviderOrganization`;
+  const provided = (name) => change(change(alone, `${provider}/id`, undefined), `${provider}/name`, name);
+  assert.notEqual(convert(provided("North Clinic"), { at: HEADER }).record.id, convert(provided("South Clinic"), { at: HEADER }).record.id);
+});
+
+test("a time the header writes further than the activity is reported beside it", () => {
+  const coarse = change(change(source, `${at}/effectiveTime/low/@value`, "20240214"), `${at}/effectiveTime/high/@value`, "20240214");
+  assert.ok(reported(coarse, "ccda:onlyFirstCarried").includes("20240214090000-0500"));
 });

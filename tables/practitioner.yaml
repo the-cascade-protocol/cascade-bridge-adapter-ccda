@@ -8,5 +8,5 @@ alone: true
 
 rows:
   - { predicate: foaf:name, rule: practitioner-name }
-  - { predicate: dct:identifier, rule: identifiers }
+  - { predicate: dct:identifier, rule: practitioner-identifiers }
   - { rule: duplicate-practitioners, gap: ccda:duplicatePractitionerNotCarried }

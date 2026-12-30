@@ -247,8 +247,9 @@ fn stated<'a, 'd>(
     kept: &HashMap<String, section::Kept>,
     of_every_kind: &[String],
     keys: &HashMap<&str, &[String]>,
-    anchors: &narrative::Anchors,
+    with: entry::Keying,
 ) -> Vec<Stated<'a, 'd>> {
+    let anchors = with.anchors;
     let patients = entry::along(root, &["recordTarget", "patientRole"]);
     let mut stated: Vec<Stated> = patients
         .into_iter()
@@ -291,7 +292,7 @@ fn stated<'a, 'd>(
             kept,
             of_every_kind,
             of_its_kind,
-            anchors,
+            with,
         );
         let members = key
             .is_none()
@@ -789,16 +790,18 @@ impl Adapter for Ccda {
         // Nor is a visit its entry negates, or one of another subject.
         statements.retain(|statement| {
             let why = encounter::unrecorded(statement, root);
-            denied.extend(why.map(|gap| {
-                section::Beside {
-                    gap,
-                    at: statement.step.clone(),
-                    holding: statement
+            denied.extend(why.map(|gap| section::Beside {
+                gap,
+                at: statement.step.clone(),
+                holding: if statement.kind == "encounter" {
+                    statement
                         .element
                         .pointer("/id/0")
                         .and_then(|id| naming::attribute(id, "@extension"))
-                        .map(str::to_owned),
-                }
+                        .map(str::to_owned)
+                } else {
+                    entry::reported_words(&statement.kind, statement.element, &anchors)
+                },
             }));
             why.is_none()
         });
@@ -888,6 +891,80 @@ impl Adapter for Ccda {
             .filter(|table| table.kind != "all")
             .filter_map(|table| Some((table.source_type.as_deref()?, &table.key[..])))
             .collect();
+        let mut read_around = Vec::new();
+        let mut participations = participant::of_header(root);
+        let mut manufacturers = Vec::new();
+        for statement in &statements {
+            let (read, made) = participant::of_statement(statement, root);
+            participations.extend(read);
+            manufacturers.extend(made);
+            read_around.extend(
+                participant::authors(statement.element, root, statement.around.act.as_deref())
+                    .into_iter()
+                    .filter(|_| ["problem", "allergy"].contains(&statement.kind.as_str()))
+                    .filter_map(|(place, _)| match place {
+                        participant::Place::Beside(at) => Some(at),
+                        participant::Place::Resource(_) => None,
+                    }),
+            );
+        }
+        // The dispensing organizations first, as they give a record's version, then the rest.
+        let mut performers: Vec<(String, &Value)> = statements
+            .iter()
+            .filter(|statement| statement.kind == "medication-dispense")
+            .flat_map(|statement| {
+                entry::each(statement.element, "performer").flat_map(move |(step, performer)| {
+                    supply::performing_organizations(performer).into_iter().map(
+                        move |(within, organization)| {
+                            (format!("{}{step}{within}", statement.step), organization)
+                        },
+                    )
+                })
+            })
+            .collect();
+        let mut listed: HashSet<String> = performers.iter().map(|(step, _)| step.clone()).collect();
+        let provided = [
+            &["recordTarget", "patientRole", "providerOrganization"][..],
+            &[
+                "componentOf",
+                "encompassingEncounter",
+                "location",
+                "healthCareFacility",
+                "serviceProviderOrganization",
+            ],
+        ];
+        performers.extend(
+            participant::organizations_of(&participations)
+                .into_iter()
+                .chain(manufacturers)
+                .chain(provided.iter().flat_map(|path| entry::along(root, path)))
+                // The custodian and the header's authors are found by their own role.
+                .filter(|(step, _)| {
+                    !step.starts_with("/custodian/") && !step.starts_with("/author/")
+                })
+                .filter(|(step, _)| listed.insert(step.clone())),
+        );
+        let of_the_patient: Vec<naming::Id> = entry::along(root, &["recordTarget", "patientRole"])
+            .into_iter()
+            .flat_map(|(_, role)| {
+                let guardians = entry::along(role, &["patient", "guardian"]);
+                std::iter::once(role).chain(guardians.into_iter().map(|(_, guardian)| guardian))
+            })
+            .flat_map(|element| items(member(element, "id")))
+            .filter_map(naming::identifier_of)
+            .collect();
+        let of_organizations: HashSet<(String, String)> = performers
+            .iter()
+            .map(|(_, element)| *element)
+            .chain(
+                participant::organizations_of(&participant::of_header(root))
+                    .into_iter()
+                    .map(|(_, element)| element),
+            )
+            .flat_map(naming::identifiers)
+            .collect();
+        let (clinicians, said_of_clinicians) =
+            participant::clinicians(&participations, &of_the_patient, &of_organizations);
         let stated = stated(
             root,
             &self.codes,
@@ -895,7 +972,10 @@ impl Adapter for Ccda {
             &kept,
             of_every_kind,
             &keys,
-            &anchors,
+            entry::Keying {
+                anchors: &anchors,
+                clinicians: &said_of_clinicians,
+            },
         );
         let custodian = naming::custodian(root);
         let patients: Vec<&Stated> = stated.iter().filter(|one| one.of.is_none()).collect();
@@ -923,6 +1003,7 @@ impl Adapter for Ccda {
                 .chain(overridden)
                 .collect(),
             specimens: specimens_told,
+            read_around,
             ..entry::Statements::default()
         };
         for (at, one) in stated.iter().enumerate() {
@@ -979,6 +1060,7 @@ impl Adapter for Ccda {
                     let step = || one.step.clone();
                     said.around.insert(step(), statement.around.clone());
                     said.records.insert(step(), named.name.clone());
+                    said.recorded.insert(named.name.clone());
                     if statement.kind == "medication-dispense" {
                         said.dispenses
                             .entry(named.name.clone())
@@ -1012,7 +1094,10 @@ impl Adapter for Ccda {
                 of_every_kind,
                 keys.get(SUPPORTING).copied().unwrap_or_default(),
             ],
-            anchors: &anchors,
+            with: entry::Keying {
+                anchors: &anchors,
+                clinicians: &said_of_clinicians,
+            },
         });
         index.keep(anchors);
         // Each visit a statement can name: by each id of its element, and the header's.
@@ -1033,58 +1118,6 @@ impl Adapter for Ccda {
                     .insert(name.clone());
             }
         }
-        let mut participations = participant::of_header(root);
-        let mut manufacturers = Vec::new();
-        for statement in &statements {
-            let (read, made) = participant::of_statement(statement, root);
-            participations.extend(read);
-            manufacturers.extend(made);
-            said.read_around.extend(
-                participant::authors(statement.element, root, statement.around.act.as_deref())
-                    .into_iter()
-                    .filter(|_| ["problem", "allergy"].contains(&statement.kind.as_str()))
-                    .filter_map(|(place, _)| match place {
-                        participant::Place::Beside(at) => Some(at),
-                        participant::Place::Resource(_) => None,
-                    }),
-            );
-        }
-        // The dispensing organizations first, as they give a record's version, then the rest.
-        let mut performers: Vec<(String, &Value)> = statements
-            .iter()
-            .filter(|statement| statement.kind == "medication-dispense")
-            .flat_map(|statement| {
-                entry::each(statement.element, "performer").flat_map(move |(step, performer)| {
-                    supply::performing_organizations(performer).into_iter().map(
-                        move |(within, organization)| {
-                            (format!("{}{step}{within}", statement.step), organization)
-                        },
-                    )
-                })
-            })
-            .collect();
-        let mut listed: HashSet<String> = performers.iter().map(|(step, _)| step.clone()).collect();
-        let provided = [
-            &["recordTarget", "patientRole", "providerOrganization"][..],
-            &[
-                "componentOf",
-                "encompassingEncounter",
-                "location",
-                "healthCareFacility",
-                "serviceProviderOrganization",
-            ],
-        ];
-        performers.extend(
-            participant::organizations_of(&participations)
-                .into_iter()
-                .chain(manufacturers)
-                .chain(provided.iter().flat_map(|path| entry::along(root, path)))
-                // The custodian and the header's authors are found by their own role.
-                .filter(|(step, _)| {
-                    !step.starts_with("/custodian/") && !step.starts_with("/author/")
-                })
-                .filter(|(step, _)| listed.insert(step.clone())),
-        );
         let (organizations, said_of_organizations) = organization::found(root, &performers);
         if let Some(&table) = self.kinds.get("organization") {
             for organization in organizations {
@@ -1100,27 +1133,6 @@ impl Adapter for Ccda {
                 });
             }
         }
-        let of_the_patient: Vec<naming::Id> = entry::along(root, &["recordTarget", "patientRole"])
-            .into_iter()
-            .flat_map(|(_, role)| {
-                let guardians = entry::along(role, &["patient", "guardian"]);
-                std::iter::once(role).chain(guardians.into_iter().map(|(_, guardian)| guardian))
-            })
-            .flat_map(|element| items(member(element, "id")))
-            .filter_map(naming::identifier_of)
-            .collect();
-        let of_organizations: HashSet<(String, String)> = performers
-            .iter()
-            .map(|(_, element)| *element)
-            .chain(
-                participant::organizations_of(&participant::of_header(root))
-                    .into_iter()
-                    .map(|(_, element)| element),
-            )
-            .flat_map(naming::identifiers)
-            .collect();
-        let (clinicians, said_of_clinicians) =
-            participant::clinicians(&participations, &of_the_patient, &of_organizations);
         if let Some(&table) = self.kinds.get("practitioner") {
             for clinician in clinicians {
                 records.push(Record {

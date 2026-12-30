@@ -50,6 +50,9 @@ const moved = (source) => {
 const listed = (made, byDocument = new Set()) =>
   made.map(({ place, name }) => `${place} ${byDocument.has(place) ? "" : name}`).sort();
 const RELATIVES = "cascade:FamilyMemberHistory";
+const HEADER_VISIT = "/ClinicalDocument/componentOf/encompassingEncounter";
+// One record however many elements name it, standing where the first that is left does.
+const SHARED = ["cascade:Specimen", "cascade:HealthcarePractitioner", "cascade:Organization"];
 const kinds = new Set();
 
 for (const fixture of FIXTURES) {
@@ -59,13 +62,18 @@ for (const fixture of FIXTURES) {
     const byDocument = moved(source);
     for (const level of levels(made)) {
       const theirs = records(add(source, one(level), MOTHER));
-      // A family history states its own relative, nearer than a section's subject. A specimen is one record however
-      // many statements hold it, so it stands where the first that is left holds it.
+      // A family history states its own relative, nearer than a section's subject. The header's visit is a record
+      // of its own once no activity is it.
       const goes = (one) => under(one.place, level) && one.type !== RELATIVES;
-      const specimen = (one) => one.type === "cascade:Specimen";
-      const kept = made.filter((one) => !goes(one) && !specimen(one));
-      assert.deepEqual(listed(theirs.filter((one) => !specimen(one)), byDocument), listed(kept, byDocument), level);
-      if (made.some((one) => goes(one) && !specimen(one))) {
+      const shared = (one) => SHARED.includes(one.type);
+      const own = (one) => one.place === HEADER_VISIT && !made.some((other) => other.place === HEADER_VISIT);
+      const kept = made.filter((one) => !goes(one) && !shared(one));
+      assert.deepEqual(listed(theirs.filter((one) => !shared(one) && !own(one)), byDocument), listed(kept, byDocument), level);
+      const names = new Set(theirs.map((one) => one.name));
+      for (const one of made.filter((one) => !goes(one) && shared(one) && !byDocument.has(one.place))) {
+        assert.ok(names.has(one.name), `${level} loses ${one.place}`);
+      }
+      if (made.some((one) => goes(one) && !shared(one))) {
         assert.ok(reported(add(source, one(level), MOTHER), GAP).length > 0, `${level} is not reported`);
       }
       for (const one of made.filter(goes)) kinds.add(one.type);

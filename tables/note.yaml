@@ -11,8 +11,8 @@ key:
   - translationCode=code/translation/@code
   - translationCodeSystem=code/translation/@codeSystem
   - authorTime=author/time/@value
-  - +visitIdRoot=entryRelationship/encounter/id/@root
-  - +visitId=entryRelationship/encounter/id/@extension
+  - +visitIdRoot=entryRelationship[@negationInd!=true]/encounter[@negationInd!=true][@moodCode!=INT|RQO|PRP|ARQ|PRMS|APT]/id[!@nullFlavor]/@root
+  - +visitId=entryRelationship[@negationInd!=true]/encounter[@negationInd!=true][@moodCode!=INT|RQO|PRP|ARQ|PRMS|APT]/id[!@nullFlavor]/@extension
 becomes: cascade:ClinicalNoteOrDocument
 
 rows:

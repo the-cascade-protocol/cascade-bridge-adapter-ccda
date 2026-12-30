@@ -1,6 +1,8 @@
 # A visit: an Encounter Activity or a Planned Encounter directly in an entry, and the header's
-# encompassingEncounter. The header's is the activity's record where they state an id in common and
-# nothing they both state differs; else it is a record of its own. A Planned Encounter, and an
+# encompassingEncounter. The header's is the activity's record where they state an id in common, an
+# OID root with no extension aside, and nothing they both state differs, times compared as instants
+# or as far as both are written; else, and always beside a planned activity, it is a record of its
+# own. A Planned Encounter, and an
 # Encounter Activity in a mood of a plan or a request, is a planned visit: its time is the planned
 # time, and it has no status.
 kind: HealthcareEncounter
@@ -20,11 +22,11 @@ key:
   - +headerDischarge=dischargeDispositionCode/@code
   - +location=participant[@typeCode=LOC]/participantRole/playingEntity/name/text()
   - +headerLocation=location/healthCareFacility/location/name/text()
-  - +performerIdRoot=performer/assignedEntity/id/@root
-  - +performerId=performer/assignedEntity/id/@extension
-  - +performerName=performer/assignedEntity/assignedPerson/name/family/text()
-  - +responsibleIdRoot=responsibleParty/assignedEntity/id/@root
-  - +responsibleId=responsibleParty/assignedEntity/id/@extension
+  - +performer=performer/who()
+  - +responsible=responsibleParty/who()
+  - +headerParticipant=encounterParticipant/who()
+  - +provider=location/healthCareFacility/serviceProviderOrganization/organization()
+  - +words=code/coded()
   - +reason=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/value/coded()
   - +diagnosis=entryRelationship/act[2.16.840.1.113883.10.20.22.4.80]/entryRelationship/observation[2.16.840.1.113883.10.20.22.4.4][@negationInd!=true]/value/coded()
 becomes: cascade:HealthcareEncounter

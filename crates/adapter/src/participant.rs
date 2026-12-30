@@ -6,13 +6,13 @@ use crate::coded::{code_key, codings, says_why_absent, system_key, system_read};
 use crate::encounter::HEADER_STEP;
 use crate::entry::{along, each, has_template, is_concern, said, Statement, Statements};
 use crate::family;
-use crate::naming::{as_identifier, attribute, identifier_of, identifiers, naming, Id};
+use crate::naming::{as_identifier, attribute, identifier_of, identifiers, naming, Id, NPI};
 use crate::narrative::on_one_line;
 use crate::organization::name_of;
 use crate::part::{display, written};
 use crate::statement::{listed, CONCERN_ACTS};
 use crate::time::{is_earlier, read_time, write_node_padded_time};
-use crate::NULL_FLAVORS;
+use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::organization::{duplicates, named_by_identifier};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
@@ -20,6 +20,8 @@ use cascade_convert::write::local;
 use cascade_convert::{record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
 
 const PRACTITIONER_RULE: &str = cascade!("PractitionerNamingRule");
 const NAME: &str = "http://xmlns.com/foaf/0.1/name";
@@ -78,6 +80,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "location" => Location::make,
         "managing-organization" => ManagingOrganization::make,
         "practitioner-name" => PractitionerName::make,
+        "practitioner-identifiers" => PractitionerIdentifiers::make,
         "duplicate-practitioners" => DuplicatePractitioners::make,
         "document-participants" => DocumentParticipants::make,
         _ => return None,
@@ -134,23 +137,58 @@ pub(crate) struct Clinicians {
     /// By the step of a record's element: the identifier that names it, and each other element
     /// that holds a name or an identifier the record's own does not.
     holding_more: HashMap<String, ((String, String), Vec<String>)>,
+    /// The identifiers that name a record.
+    naming: HashSet<(String, String)>,
+}
+
+/// The ids of a clinician's entity, each value without the white space around it, which is no
+/// part of it. A value of white space alone is none.
+fn clinician_ids(entity: &Value) -> impl Iterator<Item = Id> + '_ {
+    items(member(entity, "id"))
+        .iter()
+        .filter_map(identifier_of)
+        .filter_map(|id| {
+            let extension = id.extension.trim_matches(SPACE).to_owned();
+            (!extension.is_empty() || id.extension.is_empty()).then_some(Id {
+                root: id.root,
+                extension,
+            })
+        })
+}
+
+/// Whether a value is an NPI: ten digits, the last the check digit of the nine before it by the
+/// Luhn formula, as if the prefix 80840, which adds 24, stood before them (45 CFR 162.406(a)).
+fn is_npi(value: &str) -> bool {
+    if value.len() != 10 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return false;
+    }
+    let digits: Vec<u32> = value.bytes().map(|byte| u32::from(byte - b'0')).collect();
+    let sum: u32 = digits[..9]
+        .iter()
+        .enumerate()
+        .map(|(at, &digit)| match at % 2 {
+            0 => digit * 2 / 10 + digit * 2 % 10,
+            _ => digit,
+        })
+        .sum::<u32>()
+        + 24;
+    (10 - sum % 10) % 10 == digits[9]
 }
 
 /// The identifier that names a clinician, by PractitionerNamingRule: of an entity's ids, an OID
-/// root with no extension and a tax id aside, the NPI, else the least by system, then value.
-/// Two different NPIs name none.
+/// root with no extension, a tax id and an NPI that is none aside, the NPI, else the least by
+/// system, then value. Two different NPIs name none.
 fn clinician_id(entity: &Value) -> Option<(String, String)> {
-    let named: Vec<(String, String)> = items(member(entity, "id"))
-        .iter()
-        .filter_map(identifier_of)
+    let named: Vec<(String, String)> = clinician_ids(entity)
         .filter(|id| {
             !(id.extension.is_empty() && crate::coded::OID.is_match(&id.root)) && id.root != TAX_ID
         })
         .filter_map(|id| as_identifier(&id))
+        .filter(|(system, value)| system != NPI || is_npi(value))
         .collect();
     let npis: BTreeSet<&str> = named
         .iter()
-        .filter(|(system, _)| system.ends_with("/us-npi"))
+        .filter(|(system, _)| system == NPI)
         .map(|(_, value)| value.as_str())
         .collect();
     if npis.len() > 1 {
@@ -201,10 +239,33 @@ fn name_words(person: &Value) -> Option<(Vec<String>, Vec<String>)> {
     (!whole.is_empty()).then(|| (Vec::new(), whole))
 }
 
+/// A name's words as two spellings of it are compared: with no accents.
+fn folded((family, given): (Vec<String>, Vec<String>)) -> (Vec<String>, Vec<String>) {
+    let fold = |words: Vec<String>| {
+        words
+            .iter()
+            .map(|word| word.nfd().filter(|c| !is_combining_mark(*c)).collect())
+            .collect()
+    };
+    (fold(family), fold(given))
+}
+
+/// Whether two words are one, or one is the other's initial.
+fn same_word(one: &str, other: &str) -> bool {
+    one == other
+        || (one.chars().count() == 1 && other.starts_with(one))
+        || (other.chars().count() == 1 && one.starts_with(other))
+}
+
 /// Whether two names may be one person's. Family names, where both state one, are the same, and
 /// the first given names agree as far as the shorter is written. A name in one piece holds
-/// every word of the other's family name, or all its words are the other's.
+/// every word of the other's family name, or all its words are the other's, an initial standing
+/// for a word that starts with it.
 fn may_be_one(one: &(Vec<String>, Vec<String>), other: &(Vec<String>, Vec<String>)) -> bool {
+    let holds = |words: &[String], all: &[String]| {
+        all.iter()
+            .all(|word| words.iter().any(|held| same_word(held, word)))
+    };
     match (one.0.is_empty(), other.0.is_empty()) {
         (false, false) => {
             one.0 == other.0
@@ -213,12 +274,9 @@ fn may_be_one(one: &(Vec<String>, Vec<String>), other: &(Vec<String>, Vec<String
                     _ => true,
                 }
         }
-        (false, true) => one.0.iter().all(|word| other.1.contains(word)),
-        (true, false) => other.0.iter().all(|word| one.1.contains(word)),
-        (true, true) => {
-            one.1.iter().all(|word| other.1.contains(word))
-                || other.1.iter().all(|word| one.1.contains(word))
-        }
+        (false, true) => holds(&other.1, &one.0),
+        (true, false) => holds(&one.1, &other.0),
+        (true, true) => holds(&other.1, &one.1) || holds(&one.1, &other.1),
     }
 }
 
@@ -240,6 +298,7 @@ pub(crate) fn clinicians<'d>(
 ) -> (Vec<Clinician<'d>>, Clinicians) {
     // The entities that name each identifier, in the order of the first of each.
     let mut groups: Vec<Group<'d>> = Vec::new();
+    let mut group_of: HashMap<(String, String), usize> = HashMap::new();
     let mut seen = HashSet::new();
     for (step, element) in of {
         let held = parts(element);
@@ -258,18 +317,23 @@ pub(crate) fn clinicians<'d>(
         let Some(id) = clinician_id(entity).filter(|id| !organizations.contains(id)) else {
             continue;
         };
-        match groups.iter_mut().find(|(named, _)| *named == id) {
-            Some((_, members)) => members.push((entity_step, entity)),
-            None => groups.push((id, vec![(entity_step, entity)])),
-        }
+        let at = *group_of.entry(id.clone()).or_insert_with(|| {
+            groups.push((id, Vec::new()));
+            groups.len() - 1
+        });
+        groups[at].1.push((entity_step, entity));
     }
     let mut records = Vec::new();
     let mut said = Clinicians::default();
     for (id, members) in groups {
-        let names: Vec<_> = members
+        // An NPI is given to one person, whatever its names; another identifier's are compared.
+        let names: BTreeSet<_> = members
             .iter()
+            .filter(|_| id.0 != NPI)
             .filter_map(|(_, entity)| name_words(items(member(entity, "assignedPerson")).first()?))
+            .map(folded)
             .collect();
+        let names: Vec<_> = names.into_iter().collect();
         let two = names
             .iter()
             .enumerate()
@@ -295,6 +359,7 @@ pub(crate) fn clinicians<'d>(
             element,
         });
         let more = more.into_iter().map(|at| members[at].0.clone()).collect();
+        said.naming.insert(id.clone());
         said.holding_more.insert(step.clone(), (id, more));
         said.records
             .extend(members.into_iter().map(|(step, _)| (step, name.clone())));
@@ -308,8 +373,101 @@ fn content(entity: &Value) -> BTreeSet<String> {
         .first()
         .and_then(name_words)
         .map(|(family, given)| format!("name {family:?} {given:?}"));
-    let ids = identifiers(entity).map(|(system, value)| format!("identifier {system} {value}"));
+    let ids = clinician_ids(entity)
+        .filter_map(|id| as_identifier(&id))
+        .map(|(system, value)| format!("identifier {system} {value}"));
     name.into_iter().chain(ids).collect()
+}
+
+// ---------------------------------------------------------------- what a key holds
+
+/// The moods of a plan or a request.
+pub(crate) const PLANNED_MOODS: &str = "INT RQO PRP ARQ PRMS APT";
+
+/// The words a key holds of an organization: what names it, else its name in lower case.
+pub(crate) fn organization_told_by(element: &Value) -> Option<String> {
+    naming(identifiers(element))
+        .map(|(system, value)| format!("id {system} {value}"))
+        .or_else(|| name_of(element).map(str::to_lowercase))
+}
+
+/// Whether a participant's function is one of a provider who did not perform the act.
+fn did_not_act(element: &Value) -> bool {
+    ["functionCode", "sdtc:functionCode"]
+        .iter()
+        .flat_map(|name| items(member(element, name)))
+        .flat_map(codings)
+        .any(|coding| {
+            attribute(coding, "@codeSystem").map(system_key).as_deref() == Some(PROVIDER_ROLE)
+                && attribute(coding, "@code")
+                    .is_some_and(|code| NOT_WHO_ACTED.contains(&code.trim()))
+        })
+}
+
+/// The words a key holds of a participation: of its person, the identifier that names them, else
+/// their whole name in lower case, and of its organization, as `organization_told_by` says.
+///
+/// Only a participant the record writes is held, as `read` says: `who()` is every one;
+/// `actor()` none of a planned statement, and none who did not perform the act; `supplier()`, a
+/// medication's, every one of a prescription and, of what the person takes, those who acted.
+pub(crate) fn told_by(
+    read: &str,
+    element: &Value,
+    statement: &Value,
+    clinicians: &Clinicians,
+) -> Option<String> {
+    let left_out = match read {
+        "actor()" => in_moods(PLANNED_MOODS, statement) || did_not_act(element),
+        "supplier()" => match attribute(statement, "@moodCode") {
+            Some("INT") => false,
+            Some("EVN") => did_not_act(element),
+            _ => true,
+        },
+        _ => false,
+    };
+    if left_out {
+        return None;
+    }
+    let held = parts(element);
+    let person = held.person.and_then(|(_, person)| {
+        held.entity
+            .and_then(|(_, entity)| clinician_id(entity))
+            .filter(|id| clinicians.naming.contains(id))
+            .map(|(system, value)| format!("id {system} {value}"))
+            .or_else(|| {
+                items(member(person, "name"))
+                    .iter()
+                    .map(family::written_name)
+                    .find(|name| !name.is_empty())
+                    .map(|name| name.to_lowercase())
+            })
+    });
+    let organization = held
+        .organization
+        .and_then(|(_, organization)| organization_told_by(organization));
+    (person.is_some() || organization.is_some()).then(|| {
+        format!(
+            "{}|{}",
+            person.unwrap_or_default(),
+            organization.unwrap_or_default()
+        )
+    })
+}
+
+/// What a participant element is called: its person's name, else its organization's.
+pub(crate) fn called(element: &Value) -> Option<String> {
+    let held = parts(element);
+    held.person
+        .and_then(|(_, person)| {
+            items(member(person, "name"))
+                .iter()
+                .map(family::written_name)
+                .find(|name| !name.is_empty())
+        })
+        .or_else(|| {
+            let (_, organization) = held.organization?;
+            name_of(organization).map(str::to_owned)
+        })
 }
 
 // ---------------------------------------------------------------- the node
@@ -389,6 +547,8 @@ pub(crate) struct Node {
     pub(crate) alone: Option<String>,
     /// What it calls who took part.
     pub(crate) called: Option<String>,
+    /// What else it says of who took part, each with its step from the participation element.
+    also: Vec<(String, String)>,
 }
 
 impl Node {
@@ -405,6 +565,23 @@ impl Node {
 
     fn state(&mut self, predicate: &'static str, object: Term) {
         self.facts.push((predicate, object));
+    }
+
+    /// Whether it names a person or an organization.
+    fn names_someone(&self) -> bool {
+        self.facts.iter().any(|(predicate, _)| {
+            [NAME, ORGANIZATION_NAME, ORGANIZATION, PRACTITIONER].contains(predicate)
+        })
+    }
+
+    /// Reports under `gap` all it says of who took part: the node is not written.
+    pub(crate) fn refuse(&self, gap: &str, place: &Place, out: &mut Out) {
+        place.refuse(gap, "", self.called.as_deref(), out);
+        for (sub, words) in &self.also {
+            if self.called.as_deref() != Some(words.as_str()) {
+                place.refuse(gap, sub, Some(words), out);
+            }
+        }
     }
 }
 
@@ -561,6 +738,7 @@ fn organization(
     structure(place, sub, out);
     let mut states = false;
     if let Some(name) = name_of(element) {
+        node.also.push((format!("{sub}/name"), name.to_owned()));
         node.state(ORGANIZATION_NAME, term::text(name));
         place.carried(&format!("{sub}/name"), out);
         states = true;
@@ -623,6 +801,7 @@ fn functions(element: &Value, place: &Place, ctx: &Ctx, node: &mut Node, out: &m
                 {
                     Some((key, uri)) => {
                         node.not_who_acted |= key == PROVIDER_ROLE && NOT_WHO_ACTED.contains(&code);
+                        node.also.push((step.clone(), code.to_owned()));
                         node.state(TYPE_CODE, term::typed(code, uri));
                         coded = true;
                     }
@@ -656,6 +835,7 @@ fn specialty(entity: &Value, place: &Place, sub: &str, ctx: &Ctx, node: &mut Nod
             if system.map(system_key).as_deref() == Some(NUCC) {
                 match value.zip(system.and_then(|system| system_read(ctx.codes, system))) {
                     Some((value, (_, uri))) => {
+                        node.also.push((at.clone(), value.to_owned()));
                         node.state(SPECIALTY_CODE_OTHER, term::typed(value, uri));
                         nucc.push(coding);
                     }
@@ -669,14 +849,17 @@ fn specialty(entity: &Value, place: &Place, sub: &str, ctx: &Ctx, node: &mut Nod
                 place.refuse("participant-code", &at, Some(&held), out);
             }
         }
-        match written(code, ctx) {
-            Some(words) if !nucc.is_empty() => node.state(SPECIALTY_TEXT, term::text(words)),
-            Some(words) => place.refuse("participant-code", &at, Some(&words), out),
-            None => {
-                if let Some(words) = nucc.iter().find_map(|one| display(one)) {
-                    node.state(SPECIALTY_TEXT, term::text(words));
-                }
+        let words = match written(code, ctx) {
+            Some(words) if !nucc.is_empty() => Some(words),
+            Some(words) => {
+                place.refuse("participant-code", &at, Some(&words), out);
+                None
             }
+            None => nucc.iter().find_map(|one| display(one)),
+        };
+        if let Some(words) = words {
+            node.also.push((at.clone(), words.clone()));
+            node.state(SPECIALTY_TEXT, term::text(words));
         }
         let nothing = codings(code).iter().all(|one| {
             attribute(one, "@code").is_none()
@@ -714,6 +897,7 @@ fn period(element: &Value, place: &Place, ctx: &Ctx, node: &mut Node, out: &mut 
         match attribute(held, "@value") {
             Some(written) => match read_time(written) {
                 Some((read, padded)) => {
+                    node.also.push((at.clone(), written.to_owned()));
                     node.state(predicate, read);
                     if padded {
                         node.padded.push((predicate, written.to_owned()));
@@ -945,16 +1129,16 @@ impl Rule for Participation {
             };
             if let Some(planned) = &self.acted {
                 if in_moods(planned, ctx.record.resource) {
-                    place.refuse("planned-performer", "", node.called.as_deref(), out);
+                    node.refuse("planned-performer", &place, out);
                     continue;
                 }
                 if node.not_who_acted {
-                    place.refuse("not-who-acted", "", node.called.as_deref(), out);
+                    node.refuse("not-who-acted", &place, out);
                     continue;
                 }
             }
             if self.one && written {
-                place.refuse("only-first", "", node.called.as_deref(), out);
+                node.refuse("only-first", &place, out);
                 continue;
             }
             written = true;
@@ -1007,7 +1191,8 @@ fn authored(author: &Value) -> Option<&str> {
 /// **authorship.** The authors of a statement, and, where it has none, of the concern act that
 /// holds it, as participants by the row's predicate. Where the row says `latest`, only the
 /// author with the latest time is written, the first of those that tie, and each other is
-/// reported; an author with no time is earlier than one with a time. An author's time is not
+/// reported; an author with no time is earlier than one with a time, and one who names nobody
+/// counts after every one who names someone. An author's time is not
 /// written here: the rules of a record's dates read it.
 struct Authorship {
     predicate: String,
@@ -1050,9 +1235,14 @@ impl Rule for Authorship {
         if self.latest {
             let mut latest = 0;
             for at in 1..read_authors.len() {
-                let later = match (read_authors[latest].1, read_authors[at].1) {
-                    (Some(held), Some(other)) => is_earlier(held, other),
-                    (None, Some(_)) => true,
+                // One who names nobody records only where no author names someone.
+                let (held, other) = (&read_authors[latest], &read_authors[at]);
+                let named = (held.2.names_someone(), other.2.names_someone());
+                let later = match (named, held.1, other.1) {
+                    ((false, true), _, _) => true,
+                    ((true, false), _, _) => false,
+                    (_, Some(held), Some(other)) => is_earlier(held, other),
+                    (_, None, Some(_)) => true,
                     _ => false,
                 };
                 if later {
@@ -1063,7 +1253,7 @@ impl Rule for Authorship {
                 if at == latest {
                     emit(node, &self.predicate, Under::Version, &place, ctx, out);
                 } else {
-                    place.refuse("other-author", "", node.called.as_deref(), out);
+                    node.refuse("other-author", &place, out);
                 }
             }
         } else {
@@ -1255,6 +1445,31 @@ impl Rule for PractitionerName {
     }
 }
 
+/// **practitioner-identifiers.** Each id of a clinician's entity that gives an identifier, as
+/// its value, without the white space around it, typed by its system. An NPI that is none is
+/// stated as written where another identifier names the clinician.
+struct PractitionerIdentifiers {
+    predicate: String,
+}
+
+impl PractitionerIdentifiers {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PractitionerIdentifiers {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for PractitionerIdentifiers {
+    reads!("id");
+
+    fn apply<'t>(&'t self, entity: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        for (system, value) in clinician_ids(entity).filter_map(|id| as_identifier(&id)) {
+            out.write(&self.predicate, term::typed(value, system));
+        }
+    }
+}
+
 /// **duplicate-practitioners.** Another element of the document that names the record's
 /// clinician and holds a name or an identifier the record's own element does not is reported at
 /// that element, holding the identifier the record is named by.
@@ -1364,7 +1579,7 @@ impl Rule for DocumentParticipants {
                     continue;
                 };
                 if one && written {
-                    place.refuse("only-first", "", node.called.as_deref(), out);
+                    node.refuse("only-first", &place, out);
                     continue;
                 }
                 written = true;

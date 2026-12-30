@@ -30,6 +30,7 @@ gaps:
   absent-reason: ccda:absentReasonNotCarried
   narrative: ccda:narrative
   section-title: ccda:sectionTitleNotCarried
+  section-participant: ccda:sectionAuthorNotCarried
   family-observation: ccda:familyObservationWithoutRelative
   organizer-category: ccda:organizerCategoryNotApplied
   specimen-time-not-held: ccda:specimenTimeNotHeld

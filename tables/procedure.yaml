@@ -21,14 +21,10 @@ key:
   - +reasonIdRoot=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@root
   - +reasonId=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@extension
   - +comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
-  - +performerIdRoot=performer/assignedEntity/id/@root
-  - +performerId=performer/assignedEntity/id/@extension
-  - +performerName=performer/assignedEntity/assignedPerson/name/family/text()
-  - +performerNameText=performer/assignedEntity/assignedPerson/name/text()
-  - +performerOrganization=performer/assignedEntity/representedOrganization/name/text()
+  - +performer=performer/actor()
   - +location=participant[@typeCode=LOC]/participantRole/playingEntity/name/text()
-  - +visitIdRoot=entryRelationship/encounter/id/@root
-  - +visitId=entryRelationship/encounter/id/@extension
+  - +visitIdRoot=entryRelationship[@negationInd!=true]/encounter[@negationInd!=true][@moodCode!=INT|RQO|PRP|ARQ|PRMS|APT]/id[!@nullFlavor]/@root
+  - +visitId=entryRelationship[@negationInd!=true]/encounter[@negationInd!=true][@moodCode!=INT|RQO|PRP|ARQ|PRMS|APT]/id[!@nullFlavor]/@extension
 becomes: cascade:MedicalProcedure
 
 rows:

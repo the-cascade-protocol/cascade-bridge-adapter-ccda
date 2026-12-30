@@ -486,8 +486,14 @@ ccda:visitNotLinked a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:sectionAuthorNotCarried a skos:Concept ;
+  skos:prefLabel "A section that makes no note states an author or an informant, which CDA hands down to its entries, and neither is carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:negatedVisit a skos:Concept ;
-  skos:prefLabel "An encounter its entry negates is no visit, and no term says one did not happen."@en ;
+  skos:prefLabel "An encounter its entry negates is no visit, and neither is it or anything it holds the patient's: no term says one did not happen."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:noPredicate ;
   sh:resultSeverity sh:Warning .

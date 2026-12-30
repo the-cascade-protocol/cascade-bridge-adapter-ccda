@@ -8,11 +8,7 @@ key:
   - codeSystem=code/@codeSystem
   - translationCode=code/translation/@code
   - translationCodeSystem=code/translation/@codeSystem
-  - +performerIdRoot=performer/assignedEntity/id/@root
-  - +performerId=performer/assignedEntity/id/@extension
-  - +performerName=performer/assignedEntity/assignedPerson/name/family/text()
-  - +performerNameText=performer/assignedEntity/assignedPerson/name/text()
-  - +performerOrganization=performer/assignedEntity/representedOrganization/name/text()
+  - +performer=performer/who()
 becomes: cascade:Observation
 
 rows:

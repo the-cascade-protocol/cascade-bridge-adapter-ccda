@@ -328,3 +328,13 @@ test("an entry after a comment is at its own place among the entries", () => {
   const second = convert(among, { at: "//entry[2]/procedure" });
   assert.deepEqual(second.notes[`${SECTION_PLACE}/entry[2]`], { "ccda:referenceReadsNothing": "none" });
 });
+
+test("a section that makes no note reports its author and its informant, once each", () => {
+  const person = (name) => `<id root="1.2.3" extension="${name}"/><assignedPerson><name>${name}</name></assignedPerson>`;
+  const silent = add(add(change(source, `${SECTION}/text`, undefined), SECTION, `<author><assignedAuthor>${person("Ann Lee")}</assignedAuthor></author>`),
+    SECTION, `<informant><assignedEntity>${person("Bo Ray")}</assignedEntity></informant>`);
+  const told = audit(silent).findings.filter(({ gap }) => gap === "ccda:sectionAuthorNotCarried");
+  assert.equal(told.length, 2, JSON.stringify(told));
+  const noted = add(source, SECTION, `<author><assignedAuthor>${person("Ann Lee")}</assignedAuthor></author>`);
+  assert.deepEqual(audit(noted).findings.filter(({ gap }) => gap === "ccda:sectionAuthorNotCarried"), []);
+});

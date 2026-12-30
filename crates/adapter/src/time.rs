@@ -93,6 +93,60 @@ fn day(written: &str) -> &str {
     &digits[..digits.len().min(8)]
 }
 
+/// A time's digits without its offset.
+fn digits(written: &str) -> &str {
+    written.split(['+', '-']).next().unwrap_or_default()
+}
+
+/// The seconds since 1970 of the instant a time names, and how many seconds its last written
+/// part spans, where it states a time of day and an offset.
+fn seconds(written: &str) -> Option<(i64, i64)> {
+    instant(written)?;
+    let parts = WRITTEN.captures(written)?;
+    let number = |at: usize| -> i64 {
+        parts
+            .get(at)
+            .and_then(|part| part.as_str().split('.').next()?.parse().ok())
+            .unwrap_or_default()
+    };
+    // Days from the civil calendar's date, counted from March so that a leap day is last.
+    let (month, day) = (number(2), number(3));
+    let year = number(1) - i64::from(month <= 2);
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let days = year * 365 + year / 4 - year / 100 + year / 400 + of_year - 719_468;
+    let offset = number(7);
+    let offset = (offset / 100 * 60 + offset % 100) * 60;
+    let unit = match (parts.get(5), parts.get(6)) {
+        (None, _) => 3600,
+        (Some(_), None) => 60,
+        _ => 1,
+    };
+    let at = days * 86400 + number(4) * 3600 + number(5) * 60 + number(6) - offset;
+    Some((at, unit))
+}
+
+/// Whether two times may be one. Two that each state a time of day and an offset are compared as
+/// instants, any other two by their digits; each as far as both are written.
+pub(crate) fn same_time(one: &str, other: &str) -> bool {
+    match (seconds(one), seconds(other)) {
+        (Some((at, unit)), Some((other_at, other_unit))) => {
+            let unit = unit.max(other_unit);
+            at.div_euclid(unit) == other_at.div_euclid(unit)
+        }
+        _ if read_time(one).is_some() && read_time(other).is_some() => {
+            let (one, other) = (digits(one), digits(other));
+            let shared = one.len().min(other.len());
+            one[..shared] == other[..shared]
+        }
+        _ => one == other,
+    }
+}
+
+/// Whether a time is written further than another, as to the minute beside the day.
+pub(crate) fn is_finer(written: &str, than: &str) -> bool {
+    digits(written).len() > digits(than).len()
+}
+
 /// Whether a time is earlier than another. Two that each state a time of day and an offset are
 /// compared as instants; any other two by their days, as far as both are written, so that a day
 /// is not earlier than the year it is in.
@@ -194,7 +248,7 @@ pub(crate) fn write_earliest<'t>(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_earlier, read_time};
+    use super::{is_earlier, read_time, same_time};
     use cascade_convert::term::{self, Term};
 
     fn read(written: &str) -> Option<(Term, bool)> {
@@ -269,6 +323,16 @@ mod tests {
         assert!(!is_earlier("20200101", "2020"));
         assert!(!is_earlier("2020", "20200101"));
         assert!(!is_earlier("202001010800", "202001012300+0000"));
+    }
+
+    #[test]
+    fn two_times_are_one_as_instants_or_as_far_as_both_are_written() {
+        assert!(same_time("20240214140000+0000", "20240214090000-0500"));
+        assert!(same_time("202403010030+0100", "202402292330+0000"));
+        assert!(same_time("2024021414+0000", "202402140930-0430"));
+        assert!(same_time("20240214", "20240214090000-0500"));
+        assert!(!same_time("20240214090000+0000", "20240214090000-0500"));
+        assert!(!same_time("20240214", "20240215"));
     }
 
     #[test]

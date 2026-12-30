@@ -4,12 +4,14 @@
 use crate::absent::write_absent;
 use crate::coded::{codings, system_key, system_read};
 use crate::entry::{along, each, has_template, said, Statement, Statements};
-use crate::naming::{attribute, identifier_of, identifiers, naming};
+use crate::naming::{attribute, identifier_of, identifiers, naming, Id};
 use crate::narrative::on_one_line;
 use crate::part::{coded_element, display, written, Coded};
-use crate::participant::{emit, is_encounter, read, Options, Place, TypeCode, Under};
+use crate::participant::{
+    emit, is_encounter, read, Options, Place, TypeCode, Under, PLANNED_MOODS,
+};
 use crate::statement::listed;
-use crate::time::read_time;
+use crate::time::{is_finer, read_time, same_time};
 use cascade_convert::organization::named_by_identifier;
 use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
@@ -100,23 +102,29 @@ fn agree(one: &BTreeSet<(String, String)>, other: &BTreeSet<(String, String)>) -
         })
 }
 
-/// Whether the header's visit is an Encounter Activity's: they state an id in common, and
-/// nothing both state differs: a bound of the period, a code of one system, a discharge
-/// disposition.
+/// Whether the header's visit is an Encounter Activity's: they state an id in common, an OID
+/// root with no extension aside, and nothing both state differs: a bound of the period, as an
+/// instant or as far as both write it, a code of one system, a discharge disposition. A planned
+/// activity is never the header's visit.
 pub(crate) fn is_of(header: &Value, activity: &Value) -> bool {
+    let planned = attribute(activity, "@moodCode")
+        .is_some_and(|mood| PLANNED_MOODS.split(' ').any(|one| one == mood));
+    let assigning = |id: &Id| id.extension.is_empty() && crate::coded::OID.is_match(&id.root);
     let ids = |element| {
         items(member(element, "id"))
             .iter()
             .filter_map(identifier_of)
+            .filter(|id| !assigning(id))
             .collect::<Vec<_>>()
     };
     let shared = ids(activity);
-    if !ids(header).iter().any(|id| shared.contains(id)) {
+    if planned || !ids(header).iter().any(|id| shared.contains(id)) {
         return false;
     }
     let ((start, end), (other_start, other_end)) = (bounds(header), bounds(activity));
     let differs = |one: Option<&str>, other: Option<&str>| {
-        one.zip(other).is_some_and(|(one, other)| one != other)
+        one.zip(other)
+            .is_some_and(|(one, other)| !same_time(one, other))
     };
     !differs(start, other_start)
         && !differs(end, other_end)
@@ -353,9 +361,16 @@ fn header_alone(header: &Value, activity: &Value, ctx: &Ctx, out: &mut Out) {
     let (start, end) = bounds(header);
     let (own_start, own_end) = bounds(activity);
     for (predicate, written, held) in [(START, start, own_start), (END, end, own_end)] {
-        let Some(written) = written.filter(|_| held.is_none()) else {
+        let Some(written) = written else {
             continue;
         };
+        if let Some(held) = held {
+            // The activity's is written; one the header writes further says more.
+            if is_finer(written, held) {
+                place.refuse("only-first", "/effectiveTime/0", Some(written), out);
+            }
+            continue;
+        }
         match read_time(written) {
             Some((read, padded)) => {
                 out.write(predicate, read);
@@ -613,9 +628,16 @@ fn holding(document: &Value, step: &str) -> Option<String> {
     }
 }
 
-/// A visit the source negates is no visit, and nothing it holds is the patient's: the reason a
+/// A visit the source negates is no visit, and nothing it holds is the patient's: why a
 /// statement is not written for that. One about another person is left out before this.
-pub(crate) fn unrecorded(statement: &Statement, _: &Value) -> Option<&'static str> {
-    (statement.kind == "encounter" && attribute(statement.element, "@negationInd") == Some("true"))
-        .then_some("negated-visit")
+pub(crate) fn unrecorded(statement: &Statement, document: &Value) -> Option<&'static str> {
+    let negated = |visit: &Value| attribute(visit, "@negationInd") == Some("true");
+    if statement.kind == "encounter" && negated(statement.element) {
+        return Some("negated-visit");
+    }
+    std::iter::successors(holding(document, &statement.step), |step| {
+        holding(document, step)
+    })
+    .any(|step| document.pointer(&step).is_some_and(negated))
+    .then_some("negated-visit")
 }

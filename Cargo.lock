@@ -141,6 +141,7 @@ dependencies = [
  "roxmltree",
  "serde_json",
  "sha2",
+ "unicode-normalization",
  "urlencoding",
  "xsd-schema",
 ]

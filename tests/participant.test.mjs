@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, reported } from "./small-tests.mjs";
+import { add, change, convert, records, reported } from "./small-tests.mjs";
 
 const sample = (name) => readFileSync(new URL(`./${name}.xml`, import.meta.url), "utf8");
 const who = (name) => `<id nullFlavor="UNK"/><assignedPerson><name>${name}</name></assignedPerson>`;
@@ -91,4 +91,74 @@ test("assignedEntity/id: two that name one clinician and hold different identifi
   const clinician = (root) => `<performer><assignedEntity><id root="2.16.840.1.113883.4.6" extension="1234567893"/><id root="${root}" extension="x"/><assignedPerson><name>Pat Doe</name></assignedPerson></assignedEntity></performer>`;
   const source = with_(sample("procedure"), "//entry/procedure", clinician("1.2.1"), clinician("1.2.2"));
   assert.equal(reported(source, "ccda:duplicatePractitionerNotCarried").length, 1);
+});
+
+// ---- which identifier names a clinician
+const NPI_ROOT = "2.16.840.1.113883.4.6";
+const PROC = "//entry/procedure";
+const by = (name, ...ids) => `<performer><assignedEntity>${ids.map(([root, extension]) => `<id root="${root}" extension="${extension}"/>`).join("")}<assignedPerson><name>${name}</name></assignedPerson></assignedEntity></performer>`;
+const performed = (...performers) => with_(sample("procedure"), PROC, ...performers);
+const clinicians = (document) => records(document).filter(({ type }) => type === "cascade:HealthcarePractitioner").map(({ name }) => name);
+
+test("a value under the NPI root that is no NPI names no clinician, and white space is no part of one", () => {
+  for (const value of ["N/A", " ", "0000000000", "5555555555"]) {
+    assert.deepEqual(clinicians(performed(by("Ann Smith", [NPI_ROOT, value]))), [], value);
+  }
+  const spaced = performed(by("Ann Smith", [NPI_ROOT, " 1234567893 "]));
+  assert.deepEqual(clinicians(spaced), clinicians(performed(by("Ann Smith", [NPI_ROOT, "1234567893"]))));
+  assert.deepEqual(convert(spaced, { at: `${PROC}/performer/assignedEntity` }).version["dct:identifier"], ["1234567893^^http://hl7.org/fhir/sid/us-npi"]);
+});
+
+test("a clinician named beside an NPI that is none is named by the other identifier, and states both", () => {
+  const document = performed(by("Ann Smith", [NPI_ROOT, "5555555555"], ["1.2.3", "a"]));
+  assert.deepEqual(clinicians(document), clinicians(performed(by("Ann Smith", ["1.2.3", "a"]))));
+  assert.deepEqual(convert(document, { at: `${PROC}/performer/assignedEntity` }).version["dct:identifier"],
+    ["5555555555^^http://hl7.org/fhir/sid/us-npi", "a^^urn:oid:1.2.3"]);
+});
+
+test("names do not undo an NPI, and another identifier's names are read with initials and without accents", () => {
+  const pair = (one, other, id) => clinicians(performed(by(one, id), by(other, id)));
+  assert.equal(pair("William Smith", "Bill Smith", [NPI_ROOT, "1234567893"]).length, 1);
+  assert.equal(pair("Smith, A.", "Ann Smith", ["1.2.3", "a"]).length, 1);
+  assert.equal(pair("<given>Ana</given><family>PEÑA</family>", "<given>Ana</given><family>Pena</family>", ["1.2.3", "a"]).length, 1);
+  assert.equal(pair("William Smith", "Bill Smith", ["1.2.3", "a"]).length, 0);
+});
+
+test("what a refused participant says of who took part is all reported", () => {
+  const refused = `<performer><functionCode code="OP" codeSystem="2.16.840.1.113883.12.443"/><assignedEntity><id nullFlavor="UNK"/><code code="207Q00000X" codeSystem="2.16.840.1.113883.6.101" displayName="Family Medicine"/><assignedPerson><name>Ann Smith</name></assignedPerson><representedOrganization><name>Lind Clinic</name></representedOrganization></assignedEntity></performer>`;
+  const told = reported(performed(refused), "ccda:performerNotWhoActed");
+  for (const words of ["Ann Smith", "Lind Clinic", "Family Medicine", "OP"]) assert.ok(told.includes(words), `${words}: ${told}`);
+  const earlier = `<author><time value="20190101"/><assignedAuthor><id nullFlavor="UNK"/><assignedPerson><name>Early</name></assignedPerson><representedOrganization><name>Old Clinic</name></representedOrganization></assignedAuthor></author>`;
+  const others = reported(performed(earlier, author("Late", "20200101")), "ccda:otherAuthorNotCarried");
+  for (const words of ["Early", "Old Clinic"]) assert.ok(others.includes(words), `${words}: ${others}`);
+});
+
+test("an author who is nobody records only where no author is named", () => {
+  const nobody = '<author nullFlavor="NA"><time value="20210101"/></author>';
+  const made = convert(performed(author("Ann Early", "20200101"), nobody), { at: PROC });
+  assert.deepEqual(names(made, "cascade:recorder"), ["Ann Early"]);
+  assert.equal(convert(performed(nobody), { at: PROC }).version["cascade:recorder"].length, 1);
+});
+
+// ---- what tells a procedure with no id from another
+const unnamed = (...fragments) => with_(change(sample("procedure"), `${PROC}/id`, undefined), PROC, ...fragments);
+const procedure = (document) => convert(document, { at: PROC }).record.id;
+const nameless = (name) => `<performer><assignedEntity><id nullFlavor="UNK"/><assignedPerson><name>${name}</name></assignedPerson></assignedEntity></performer>`;
+const referring = '<performer><functionCode code="OP" codeSystem="2.16.840.1.113883.12.443"/><assignedEntity><assignedPerson><name>Rae Fer</name></assignedPerson></assignedEntity></performer>';
+
+test("a procedure with no id is not renamed by what is only reported", () => {
+  assert.equal(procedure(unnamed(referring)), procedure(unnamed()));
+  const denied = '<entryRelationship typeCode="COMP" negationInd="true"><encounter classCode="ENC" moodCode="EVN"><id root="1.2.9" extension="v1"/></encounter></entryRelationship>';
+  assert.equal(procedure(unnamed(denied)), procedure(unnamed()));
+  const intended = change(unnamed(), `${PROC}/@moodCode`, "INT");
+  assert.equal(procedure(add(intended, PROC, nameless("Ann Smith"))), procedure(intended));
+});
+
+test("a procedure with no id is told by a performer's NPI alone, else by the whole name in lower case", () => {
+  const npi = [NPI_ROOT, "1234567893"];
+  const written = ["<given>Ann</given><family>Smith</family>", "Ann Smith", "ANN SMITH"].map((name) => procedure(unnamed(by(name, npi))));
+  assert.deepEqual(written, [written[0], written[0], written[0]]);
+  assert.equal(procedure(unnamed(by("William Smith", npi))), procedure(unnamed(by("Bill Smith", npi))));
+  assert.equal(procedure(unnamed(nameless("<given>Ann</given><family>Smith</family>"))), procedure(unnamed(nameless("ann smith"))));
+  assert.notEqual(procedure(unnamed(nameless("<given>Ann</given><family>Smith</family>"))), procedure(unnamed(nameless("<given>Bob</given><family>Smith</family>"))));
 });
