@@ -1585,3 +1585,11 @@ test("a result or laboratory result that has no id is also told apart by its val
     assert.notEqual(named("Negative"), named("Positive"));
   }
 });
+
+test("Specimen Collection Procedure with no specimen times every mention of the organizer's no-id specimen", () => {
+  const sample = specimen(URINE, "");
+  const document = onOrganizer(collection('<effectiveTime value="20250630"/>', "", ""), onOrganizer(sample, onResult(sample)));
+  const report = convert(document, { at: ORGANIZER }).version["cascade:specimen"];
+  assert.equal(report.length, 1);
+  assert.deepEqual(convert(document, { at }).version["cascade:specimen"], report);
+});
