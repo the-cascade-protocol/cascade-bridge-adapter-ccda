@@ -4,12 +4,11 @@
 use crate::absent::write_node_absent;
 use crate::coded::{code_key, codings, is_stated_code, system_key, words_of};
 use crate::entry::{along, each, has_template, said, Statements};
-use crate::naming::{attribute, identifiers, naming};
+use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
 use crate::participant::{self, emit, Options, Place, Under};
 use crate::time::{read_time, write_node_padded_time};
 use crate::{statement, NULL_FLAVORS, SPACE};
-use cascade_convert::organization::named_by_identifier;
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Object, Out, Params, Reads, Rule, Subject};

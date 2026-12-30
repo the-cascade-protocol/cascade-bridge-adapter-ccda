@@ -421,9 +421,7 @@ impl Rule for HeaderVisit {
             Place::Beside(HEADER_STEP.to_owned())
         };
         let discharged = !alone
-            && items(member(ctx.record.resource, "sdtc:dischargeDispositionCode"))
-                .first()
-                .is_some();
+            && !items(member(ctx.record.resource, "sdtc:dischargeDispositionCode")).is_empty();
         for (at, (step, code)) in each(header, "dischargeDispositionCode").enumerate() {
             let place = place.join(&step);
             if at > 0 || discharged {
@@ -619,7 +617,7 @@ pub(crate) fn unrecorded(statement: &Statement, document: &Value) -> Option<&'st
     let new = statement.kind == "encounter"
         || document
             .pointer(&statement.around.entry)
-            .is_some_and(|entry| items(member(entry, "encounter")).first().is_some());
+            .is_some_and(|entry| !items(member(entry, "encounter")).is_empty());
     if !new {
         return None;
     }

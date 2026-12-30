@@ -222,6 +222,9 @@ fn may_be_one(one: &(Vec<String>, Vec<String>), other: &(Vec<String>, Vec<String
     }
 }
 
+/// An identifier, and the entities that name it, each with its step.
+type Group<'d> = ((String, String), Vec<(String, &'d Value)>);
+
 /// The clinicians of a document that are records, and what the document says of each. `of` are
 /// the participation elements the rules read, each with its step from the document element, in
 /// the order that says which gives a record's version.
@@ -236,7 +239,7 @@ pub(crate) fn clinicians<'d>(
     organizations: &HashSet<(String, String)>,
 ) -> (Vec<Clinician<'d>>, Clinicians) {
     // The entities that name each identifier, in the order of the first of each.
-    let mut groups: Vec<((String, String), Vec<(String, &'d Value)>)> = Vec::new();
+    let mut groups: Vec<Group<'d>> = Vec::new();
     let mut seen = HashSet::new();
     for (step, element) in of {
         let held = parts(element);
@@ -1070,8 +1073,6 @@ impl Rule for Authorship {
         }
     }
 }
-
-const LOCATION_NAME: &str = cascade!("locationName");
 
 /// The places a `participant` of typeCode `LOC` names: each name of its playing entity.
 pub(crate) fn place_names(participant: &Value) -> Vec<(String, String)> {
