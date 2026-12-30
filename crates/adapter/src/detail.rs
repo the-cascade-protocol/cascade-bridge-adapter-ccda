@@ -5,8 +5,9 @@ use crate::absent::write_node_absent;
 use crate::allergy::{manifest, node_time};
 use crate::coded::{code_key, key_in, writes_name, SNOMED_CT};
 use crate::condition::says_none_known;
-use crate::entry::{along, each, has_template, Around, Statement, Statements};
-use crate::naming::{attribute, identifier_of};
+use crate::entry::said;
+use crate::entry::{along, each, fields_of, has_template, id_of, Around, Statement, Statements};
+use crate::naming::{self, attribute, identifier, identifier_of, Id};
 use crate::narrative::{own_text, Anchors};
 use crate::part::CodedPart;
 use crate::result::AGE_UNITS;
@@ -16,7 +17,7 @@ use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term;
 use cascade_convert::{CodeSystems, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 const EVIDENCE_DETAIL: &str = cascade!("evidenceDetail");
 const REASON_CONDITION: &str = cascade!("reasonCondition");
@@ -25,6 +26,8 @@ const REACTION_DATE: &str = cascade!("vaccinationReactionDate");
 const XSD_INTEGER: &str = "http://www.w3.org/2001/XMLSchema#integer";
 
 const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
+/// The kind of record a listed problem is, as its table calls it.
+const CONDITION: &str = "Condition";
 const AGE: &str = "2.16.840.1.113883.10.20.22.4.31";
 const ADMINISTERED_ACT: &str = "2.16.840.1.113883.10.20.22.4.118";
 const ACT_REASON: &str = "2.16.840.1.113883.5.8";
@@ -44,6 +47,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "procedure-reason" => ProcedureReason::make,
         "vaccination-reaction" => VaccinationReaction::make,
         "dose-number" => DoseNumber::make,
+        "priority-preference" => PriorityPreference::make,
         _ => return None,
     })
 }
@@ -69,20 +73,47 @@ fn supporting(statement: &Value) -> impl Iterator<Item = (String, &Value)> {
         })
 }
 
-/// The statements a problem's supporting observations are: each that names what was observed, a
-/// record of its own, which the problem's evidence names.
+/// What a supporting observation may state and be no more than a pointer to a record: its id
+/// and a code.
+const POINTER: [&str; 4] = ["templateId", "id", "code", "statusCode"];
+
+fn is_pointer(observation: &Value) -> bool {
+    identifier(observation).is_some()
+        && observation.as_object().is_some_and(|members| {
+            members
+                .keys()
+                .all(|name| name.starts_with('@') || POINTER.contains(&name.as_str()))
+        })
+}
+
+fn is_event(observation: &Value) -> bool {
+    attribute(observation, "@moodCode") == Some("EVN")
+}
+
+/// The statements a problem's supporting observations are: each event (mood EVN) that names
+/// what was observed, a record of its own, which the problem's evidence names. None is made of
+/// one whose id another statement of the document states, nor of one that holds an id and a code
+/// and no more: the evidence names the record the id is of (`linked`).
 pub(crate) fn observed<'d>(
     statements: &[Statement<'d>],
     anchors: &Anchors,
     systems: &CodeSystems,
 ) -> Vec<Statement<'d>> {
+    let stated: Vec<Id> = statements
+        .iter()
+        .filter_map(|statement| identifier(statement.element))
+        .collect();
     statements
         .iter()
         .filter(|statement| statement.kind == "problem")
         .flat_map(|problem| {
             supporting(problem.element)
                 .filter(|(_, observation)| {
-                    each(observation, "code").any(|(_, code)| writes_name(code, anchors, systems))
+                    is_event(observation)
+                        && !is_pointer(observation)
+                        && !identifier(observation).is_some_and(|id| stated.contains(&id))
+                        && each(observation, "code")
+                            .any(|(_, code)| writes_name(code, anchors, systems))
                 })
                 .map(|(step, observation)| Statement {
                     kind: "supporting-observation".to_owned(),
@@ -100,6 +131,98 @@ pub(crate) fn observed<'d>(
         })
         .filter(|found| !statements.iter().any(|one| one.step == found.step))
         .collect()
+}
+
+/// What the evidence of a supporting observation that is no record names.
+pub(crate) struct Linked {
+    record: String,
+    /// The observation's id.
+    id: String,
+    /// Whether the observation states what the statement it is the record of does not.
+    says_more: bool,
+}
+
+/// What `linked` looks among.
+pub(crate) struct Among<'a, 'd> {
+    pub(crate) document: &'d Value,
+    pub(crate) statements: &'a [Statement<'d>],
+    /// The record of each statement, by its step.
+    pub(crate) records: &'a HashMap<String, String>,
+    /// The custodian's scope and the patient's.
+    pub(crate) custodian: Option<&'a Id>,
+    pub(crate) patient: Option<&'a Id>,
+    /// The key lines of every kind, and of a supporting observation.
+    pub(crate) lines: [&'a [String]; 2],
+    pub(crate) anchors: &'a Anchors,
+}
+
+/// For each supporting observation that is no record and has an id, by its step: the one record
+/// the statements of the document with that id are; where no statement has it, and the
+/// observation is a pointer, the record the id names in the document's scope.
+pub(crate) fn linked(among: &Among) -> HashMap<String, Linked> {
+    let mut linked = HashMap::new();
+    let problems = among
+        .statements
+        .iter()
+        .filter(|statement| statement.kind == "problem");
+    for problem in problems {
+        for (step, observation) in supporting(problem.element) {
+            let step = format!("{}{step}", problem.step);
+            let Some(id) = identifier(observation) else {
+                continue;
+            };
+            if among.records.contains_key(&step) {
+                continue;
+            }
+            let with_id: Vec<(&Statement, &str)> = among
+                .statements
+                .iter()
+                .filter(|one| id_of(one, among.document).as_ref() == Some(&id))
+                .filter_map(|one| Some((one, among.records.get(&one.step)?.as_str())))
+                .collect();
+            let names: BTreeSet<&str> = with_id
+                .iter()
+                .filter(|(one, _)| one.step != problem.step)
+                .map(|(_, record)| *record)
+                .collect();
+            let mut names = names.into_iter();
+            let found =
+                match (names.next(), names.next()) {
+                    (Some(record), None) => {
+                        let said = fields_of(observation, among.lines, among.anchors);
+                        let says_more = !with_id.iter().filter(|(_, other)| *other == record).any(
+                            |(one, _)| {
+                                said.is_subset(&fields_of(one.element, among.lines, among.anchors))
+                            },
+                        );
+                        Some(Linked {
+                            record: record.to_owned(),
+                            id: id.written(),
+                            says_more,
+                        })
+                    }
+                    (None, _) if with_id.is_empty() && is_pointer(observation) => {
+                        among.custodian.zip(among.patient).map(|_| Linked {
+                            record: naming::named(&naming::Naming {
+                                document: "",
+                                selector: "",
+                                custodian: among.custodian,
+                                patient: among.patient,
+                                id: Some(&id),
+                                repeated: false,
+                                told: None,
+                            })
+                            .name,
+                            id: id.written(),
+                            says_more: false,
+                        })
+                    }
+                    _ => None,
+                };
+            linked.extend(found.map(|found| (step, found)));
+        }
+    }
+    linked
 }
 
 /// **comment.** A Comment Activity's text, a note on the statement it is under: the passage its
@@ -291,8 +414,9 @@ impl Rule for OnsetAge {
 }
 
 /// **evidence.** What supports a problem: an evidence for each supporting observation
-/// (`typeCode` SPRT), naming the record the observation is. One that is negated or not done, or
-/// that names nothing and is no record, supports nothing and is reported.
+/// (`typeCode` SPRT), naming the record the observation is, or that its id is of. One that is
+/// negated or not done, or no event, or that names nothing and is no record, supports nothing
+/// and is reported. One that states more than the record its id is of is reported too.
 struct Evidence {
     predicate: String,
     gap: String,
@@ -300,6 +424,7 @@ struct Evidence {
 
 impl Evidence {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["mention"])?;
         Ok(Box::new(Evidence {
             gap: row.gap()?,
             predicate: row.predicate()?,
@@ -315,13 +440,23 @@ impl Rule for Evidence {
     fn apply<'t>(&'t self, problem: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let statements = ctx.index.kept::<Statements>();
         for (step, observation) in supporting(problem) {
+            let from = format!("{}{step}", ctx.record.step);
+            let linked = statements.and_then(|kept| kept.linked.get(&from));
+            if let Some(mood) = attribute(observation, "@moodCode").filter(|mood| *mood != "EVN") {
+                out.refuse(&self.gap, &step, Some(term::text(mood)));
+                continue;
+            }
             let record = statements
-                .and_then(|kept| kept.records.get(&format!("{}{step}", ctx.record.step)))
-                .filter(|_| stands(observation));
+                .and_then(|kept| kept.records.get(&from))
+                .or(linked.map(|linked| &linked.record))
+                .filter(|_| is_event(observation) && stands(observation));
             let Some(record) = record else {
                 out.refuse(&self.gap, &step, None);
                 continue;
             };
+            if let Some(linked) = linked.filter(|linked| linked.says_more) {
+                out.refuse(out.gap("mention"), &step, Some(term::text(&linked.id)));
+            }
             let node = format!("evidence{}{step}", ctx.record.step);
             out.write_on(
                 Subject::Version,
@@ -352,6 +487,21 @@ impl RefusalReason {
             part: coded(row, predicate)?,
         }))
     }
+}
+
+/// What a report of a code that gives no reason holds: the code, else its words, else its
+/// nullFlavor.
+fn code_or_words(code: &Value) -> Option<term::Term> {
+    attribute(code, "@code")
+        .map(str::to_owned)
+        .or_else(|| {
+            items(member(code, "originalText"))
+                .iter()
+                .find_map(|original| said(original).next().map(str::to_owned))
+        })
+        .or_else(|| attribute(code, "@displayName").map(str::to_owned))
+        .or_else(|| attribute(code, "@nullFlavor").map(str::to_owned))
+        .map(term::text)
 }
 
 /// What a report of an element under a nullFlavor holds: its words, else the nullFlavor.
@@ -397,6 +547,11 @@ impl Rule for RefusalReason {
         let value = each(refusal, "value").next();
         let beside = listed.as_ref().and(value.as_ref());
         let Some((step, reason)) = listed.as_ref().or(value.as_ref()) else {
+            for (step, code) in each(refusal, "code") {
+                if let Some(held) = code_or_words(code) {
+                    out.refuse(out.gap("reason"), &format!("{at}{step}"), Some(held));
+                }
+            }
             return;
         };
         if !stands(refusal) {
@@ -417,10 +572,11 @@ impl Rule for RefusalReason {
     }
 }
 
-/// **procedure-reason.** Why a procedure was done: an Indication's `value` as `coded-part` reads
-/// it, and, where its id is one of a Problem Observation of the document that is a record, that
-/// record. One that is negated or not done gives no reason and is reported, and so is one that
-/// states only an id that no such problem has.
+/// **procedure-reason.** Why a procedure was done or a vaccine given: an Indication's `value` as
+/// `coded-part` reads it, and, where its id is one of a Problem Observation of the document that
+/// is a condition's record, that record. One that is negated or not done gives no reason and is
+/// reported. So is its id where no condition has it and it states no value, or where it is of a
+/// Problem Observation whose record is no condition.
 struct ProcedureReason {
     part: CodedPart,
 }
@@ -440,15 +596,17 @@ impl ProcedureReason {
     }
 }
 
-/// The record of the one Problem Observation of the document with one of an element's ids,
-/// neither negated nor saying none is known.
-fn problem_named<'a>(element: &Value, ctx: &'a Ctx) -> Option<&'a str> {
+/// The record of the one condition of the document with one of an element's ids, neither
+/// negated nor saying none is known, and whether a Problem Observation that is a record of
+/// another kind has one of them.
+fn problem_named<'a>(element: &Value, ctx: &'a Ctx) -> (Option<&'a str>, bool) {
     let ids: Vec<_> = each(element, "id")
         .filter_map(|(_, id)| identifier_of(id))
         .collect();
-    let records: BTreeSet<&str> = ctx
-        .index
-        .kept::<Statements>()?
+    let Some(kept) = ctx.index.kept::<Statements>() else {
+        return (None, false);
+    };
+    let found: Vec<(bool, &str)> = kept
         .records
         .iter()
         .filter(|(step, _)| {
@@ -461,10 +619,22 @@ fn problem_named<'a>(element: &Value, ctx: &'a Ctx) -> Option<&'a str> {
                         .any(|id| ids.contains(&id))
             })
         })
-        .map(|(_, record)| record.as_str())
+        .map(|(step, record)| {
+            let condition = kept
+                .named
+                .get(step)
+                .is_some_and(|named| named.kind == CONDITION);
+            (condition, record.as_str())
+        })
+        .collect();
+    let other = found.iter().any(|(condition, _)| !condition);
+    let records: BTreeSet<&str> = found
+        .into_iter()
+        .filter(|(condition, _)| *condition)
+        .map(|(_, record)| record)
         .collect();
     let mut records = records.into_iter();
-    records.next().filter(|_| records.next().is_none())
+    (records.next().filter(|_| records.next().is_none()), other)
 }
 
 impl Rule for ProcedureReason {
@@ -498,14 +668,14 @@ impl Rule for ProcedureReason {
                 self.part.apply(value, &at, ctx, out);
             }
         }
-        let problem = problem_named(indication, ctx);
+        let (problem, other) = problem_named(indication, ctx);
         if let Some(record) = problem {
             out.write(REASON_CONDITION, term::iri(record));
         }
         if let Some((step, written)) = id {
             out.carried(&format!("{at}{step}/@root"));
             out.carried(&format!("{at}{step}/@extension"));
-            if problem.is_none() && member(indication, "value").is_none() {
+            if problem.is_none() && (other || member(indication, "value").is_none()) {
                 out.refuse(out.gap("reference"), at, Some(term::text(written)));
             }
         }
@@ -673,4 +843,21 @@ impl Rule for DoseNumber {
             }
         }
     }
+}
+
+/// **priority-preference.** Reads of a Priority Preference only the template that says it is
+/// one, so that what it states is listed as not carried apart from a planned act's other
+/// relationships: no term holds a procedure's priority.
+struct PriorityPreference;
+
+impl PriorityPreference {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PriorityPreference))
+    }
+}
+
+impl Rule for PriorityPreference {
+    reads!("templateId/@root");
+
+    fn apply<'t>(&'t self, _: &Value, _: &str, _: &Ctx, _: &mut Out<'_, 't>) {}
 }

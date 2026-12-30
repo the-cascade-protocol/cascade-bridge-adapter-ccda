@@ -719,6 +719,10 @@ impl Rule for FirstPassage {
 /// points at, and a nullFlavor gives no reason: the vocabulary names no dosage property as
 /// absent, so the nullFlavor is left for the list of what is not carried.
 ///
+/// Where the row says `unknown-only`, the one reason a time is absent is `UNK`: any other
+/// nullFlavor at one of its places is reported, under the `end-null-flavor` gap. An end that
+/// does not apply, or is not told, does not say there was one.
+///
 /// Where the row names a place as `differing-from`, a value there that is the written value of
 /// that place, in the same `effectiveTime`, is no time of this row: a high that repeats the low,
 /// read as a time (`201402140900` and `20140214090000` are one moment), is no end. A second
@@ -735,6 +739,7 @@ pub(crate) struct FirstTime {
     /// What the rule reads of a time: the value and the nullFlavor at each place of `of`, and
     /// the nullFlavor at each of `also`.
     reads: Vec<&'static str>,
+    unknown_only: bool,
 }
 
 impl FirstTime {
@@ -749,6 +754,7 @@ impl FirstTime {
         let not_moods = row.optional("not-moods");
         let node = row.optional_iri("node");
         let moment = row.optional("moment").is_some();
+        let unknown_only = row.optional("unknown-only").is_some();
         let mut rule = FirstTime::new(row.predicate()?, of, also, differing_from)?;
         // A row for some moods says what it read where it applies, not for every statement.
         if moods.is_some() || not_moods.is_some() {
@@ -758,6 +764,7 @@ impl FirstTime {
         rule.not_moods = not_moods;
         rule.node = node;
         rule.moment = moment;
+        rule.unknown_only = unknown_only;
         Ok(Box::new(rule))
     }
 
@@ -801,9 +808,16 @@ impl FirstTime {
             not_moods: None,
             node: None,
             moment: false,
+            unknown_only: false,
             reads,
             predicate,
         })
+    }
+
+    /// The same rule, `UNK` the one reason its time is absent.
+    pub(crate) fn unknown_only(mut self) -> FirstTime {
+        self.unknown_only = true;
+        self
     }
 }
 
@@ -954,11 +968,17 @@ impl FirstTime {
             .map(|place| (place, true))
             .chain(self.also.iter().map(|place| (place, false)))
         {
-            for flavor in at(place)
+            for (step, flavor) in at(place)
                 .into_iter()
-                .filter_map(|(_, _, element)| attribute(element, "@nullFlavor"))
+                .filter_map(|(_, step, element)| Some((step, attribute(element, "@nullFlavor")?)))
             {
                 match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
+                    Some(_) if self.unknown_only && code_key(flavor) != code_key("UNK") => out
+                        .refuse(
+                            out.gap("end-null-flavor"),
+                            &format!("{step}/@nullFlavor"),
+                            Some(term::text(flavor)),
+                        ),
                     Some(listed) if is_read => reason = reason.or(Some(listed)),
                     Some(_) => {}
                     None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),

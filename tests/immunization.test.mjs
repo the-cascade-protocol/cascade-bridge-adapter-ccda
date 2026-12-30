@@ -459,3 +459,42 @@ test("ImmunizationRefusalReason/value beside a code of the value set is reported
   assert.equal(read.version["cascade:statusReasonCode"], undefined);
   assert.equal(read.notes["entryRelationship/observation/value"]["ccda:reasonNotCarried"], "105480006");
 });
+
+const refusedBy = (inside) => having(refusal(inside));
+
+test("ImmunizationRefusalReason/code outside the value set with no value is reported: its code, else its words", () => {
+  const act = 'codeSystem="2.16.840.1.113883.5.8"';
+  const cases = [
+    [`<code code="XYZ" ${act} displayName="Because"/>`, "XYZ"],
+    [`<code code="patobj" ${act}/>`, "patobj"],
+    ['<code code="PATOBJ"/>', "PATOBJ"],
+    ['<code nullFlavor="OTH"><originalText>Too young</originalText></code>', "Too young"],
+  ];
+  for (const [code, held] of cases) {
+    assert.equal(refusedBy(code).notes["entryRelationship/observation/code"]["ccda:reasonNotCarried"], held, code);
+  }
+});
+
+test("a reason's originalText under a nullFlavor is its text, and the nullFlavor reported", () => {
+  const read = refusedBy('<code code="71798-3" codeSystem="2.16.840.1.113883.6.1"/><value xsi:type="CD" nullFlavor="UNK"><originalText>She said no</originalText></value>');
+  assert.deepEqual(read.version["cascade:statusReasonText"], ["She said no"]);
+  assert.equal(read.notes["entryRelationship/observation/value/@nullFlavor"]["ccda:nullFlavorBesideWordsNotCarried"], "UNK");
+});
+
+const indication = (value) => related("RSON", observation("19", `<id root="2.16.840.1.113883.19.5.99999.6" extension="why-1"/><code code="404684003" codeSystem="${SNOMED}"/>${value}`));
+
+test("an immunization's Indication is its reasonText and reasonCode", () => {
+  const read = having(indication(`<value xsi:type="CD" code="195967001" codeSystem="${SNOMED}" displayName="Asthma"/>`)).version;
+  assert.deepEqual(read["cascade:reasonText"], ["Asthma"]);
+  assert.deepEqual(read["cascade:reasonCode"], [`${SNOMED_IRI}195967001`]);
+  const unknown = having(indication('<value xsi:type="CD" nullFlavor="UNK"><originalText>cough</originalText></value>')).version;
+  assert.deepEqual(unknown["cascade:reasonText"], ["cough"]);
+});
+
+test("ImmunizationActivity with no id is named by its Indication too", () => {
+  const unidentified = change(source, `${at}/id`, undefined);
+  const named = (document) => convert(document, { at }).record.id;
+  const why = (code) => add(unidentified, at, indication(`<value xsi:type="CD" code="${code}" codeSystem="${SNOMED}"/>`));
+  assert.notEqual(named(why("195967001")), named(why("49727002")));
+  assert.equal(named(change(unidentified, `${at}/routeCode/@codeSystemName`, "NCI")), named(unidentified));
+});

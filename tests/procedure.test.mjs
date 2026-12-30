@@ -487,12 +487,15 @@ test("ProcedureActivityProcedure with no id: what tells it from another is also 
   for (const [field, [one, two]] of Object.entries(pairs)) assert.notEqual(named(one), named(two), field);
 });
 
-test("Indication/value under a nullFlavor: OTH's words are the reason; any other, or nothing, is reported", () => {
+test("Indication/value under a nullFlavor: its words are the reason; nothing is reported, and so is a nullFlavor but OTH", () => {
   const value = (inside) => indication({ value: `<value xsi:type="CD" ${inside}/>`, id: "nothing" });
   const other = having(value('nullFlavor="OTH" displayName="Fall"')).version;
   assert.deepEqual(other["cascade:reasonText"], ["Fall"]);
   assert.equal(other["cascade:valueAbsentForReason"], undefined);
-  for (const [inside, held] of [['nullFlavor="NI" displayName="Fall"', "Fall"], ['nullFlavor="OTH"', "OTH"]]) {
+  const unknown = having(value('nullFlavor="NI" displayName="Fall"'));
+  assert.deepEqual(unknown.version["cascade:reasonText"], ["Fall"]);
+  assert.equal(unknown.notes["entryRelationship/observation/value/@nullFlavor"]["ccda:nullFlavorBesideWordsNotCarried"], "NI");
+  for (const [inside, held] of [['nullFlavor="OTH"', "OTH"]]) {
     const read = having(value(inside));
     assert.equal(read.version["cascade:reasonText"], undefined, inside);
     assert.equal(read.version["cascade:valueAbsentForReason"], undefined, inside);
@@ -504,4 +507,12 @@ test("ProcedureActivityProcedure/targetSiteCode beside one that is absent states
   const read = having(site("71854001", "Colon") + '<targetSiteCode nullFlavor="UNK"/>').version;
   assert.deepEqual(read["cascade:bodySiteText"], ["Colon"]);
   assert.equal(read["cascade:valueAbsentForReason"], undefined);
+});
+
+test("reasonCondition is a condition's record only: an id of a supporting Problem Observation is reported", () => {
+  const supporting = `<entryRelationship typeCode="SPRT"><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.4"/><id root="2.16.840.1.113883.19.5.99999.5" extension="sup-9"/><code code="55607006" codeSystem="${SNOMED}"/><statusCode code="completed"/><value xsi:type="CD" code="271737000" codeSystem="${SNOMED}" displayName="Anemia"/></observation></entryRelationship>`;
+  const document = add(withProblem(indication({ id: "sup-9" })), "//act/entryRelationship/observation", supporting);
+  const read = convert(document, { at });
+  assert.equal(read.version["cascade:reasonCondition"], undefined);
+  assert.equal(read.notes["entryRelationship/observation"]["ccda:indicationReferenceNotCarried"], "sup-9");
 });

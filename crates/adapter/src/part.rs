@@ -25,8 +25,9 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 /// element with a `nullFlavor` and neither takes a translation's. The record holds one text: a
 /// later element's words that differ are reported. An element with a `qualifier` says something
 /// narrower than its code and its `displayName`: neither is carried, the `originalText` alone is,
-/// and the element is reported. Under a `nullFlavor` that is not `OTH` or `UNC` there is no
-/// value, and the words beside it are reported.
+/// and the element is reported. A `nullFlavor` takes no words away. Words under one with no code
+/// are what the record holds, and no reason is why a code is absent; where the nullFlavor is not
+/// `OTH` or `UNC`, which say a value is outside the code list, it is reported.
 pub(crate) struct CodedPart {
     predicate: String,
     codes: Codes,
@@ -57,13 +58,13 @@ impl CodedPart {
     }
 
     /// Whether an element under a nullFlavor states nothing to write where no property is
-    /// absent for a reason: no code, and no words under `OTH` or `UNC`.
+    /// absent for a reason: no code, and no words of its own or of a translation.
     pub(crate) fn states_nothing(element: &Value, ctx: &Ctx) -> bool {
-        attribute(element, "@nullFlavor").is_some_and(|flavor| {
-            !coded(element)
-                && !(outside_the_list(flavor)
-                    && (written(element, ctx).is_some() || display(element).is_some()))
-        })
+        attribute(element, "@nullFlavor").is_some()
+            && !coded(element)
+            && !std::iter::once(element)
+                .chain(items(member(element, "translation")))
+                .any(|one| written(one, ctx).is_some() || display(one).is_some())
     }
 
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
@@ -136,22 +137,17 @@ impl Rule for CodedPart {
                             .find_map(|one| written(one, ctx).or_else(|| display(one)))
                     })
             };
-            let flavor = attribute(element, "@nullFlavor");
-            let absent = flavor.is_some_and(|flavor| !outside_the_list(flavor));
-            let words = match words {
-                Some(words) if absent => {
+            // Words under a nullFlavor with no code are the value, and no reason is why a code
+            // is absent.
+            let flavor = attribute(element, "@nullFlavor").filter(|_| !coded(element));
+            if let Some(flavor) = flavor.filter(|_| words.is_some()) {
+                if !outside_the_list(flavor) {
                     out.refuse(
                         out.gap("beside-null-flavor"),
-                        &step,
-                        Some(term::text(words)),
+                        &format!("{step}/@nullFlavor"),
+                        Some(term::text(flavor)),
                     );
-                    None
                 }
-                words => words,
-            };
-            // Under `OTH` or `UNC` words with no code are the value, and no reason is why it is
-            // absent.
-            if words.is_some() && flavor.is_some_and(outside_the_list) && !coded(element) {
                 whole.pop_if(|last| *last == *element);
             }
             match (&text, words) {

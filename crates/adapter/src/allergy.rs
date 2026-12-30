@@ -168,7 +168,7 @@ const ONSET_DATE: &str = cascade!("onsetDate");
 const ABATEMENT_DATE: &str = cascade!("abatementDate");
 const ADDED_NOTE: &str = cascade!("addedNoteText");
 /// The words cascade:reactionSeverity and cascade:severityStatedForAllergy hold.
-const SEVERITY_WORDS: [&str; 3] = ["mild", "moderate", "severe"];
+pub(crate) const SEVERITY_WORDS: [&str; 3] = ["mild", "moderate", "severe"];
 const COMMENT: &str = "2.16.840.1.113883.10.20.22.4.64";
 const REACTION_KEY: &str = "reaction";
 
@@ -476,7 +476,8 @@ impl Reactions {
                 vec!["high".to_owned()],
                 Vec::new(),
                 None,
-            )?,
+            )?
+            .unknown_only(),
             gap: row.gap()?,
         }))
     }

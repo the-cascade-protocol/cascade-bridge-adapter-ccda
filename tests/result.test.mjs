@@ -1593,3 +1593,10 @@ test("Specimen Collection Procedure with no specimen times every mention of the 
   assert.equal(report.length, 1);
   assert.deepEqual(convert(document, { at }).version["cascade:specimen"], report);
 });
+
+test("a result that has no id and a coded value is told by its code, not its displayName", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = (display) =>
+    convert(add(change(withoutId, VALUE, undefined), at, `<value xsi:type="CD" code="10828004" codeSystem="2.16.840.1.113883.6.96" displayName="${display}"/>`), { at }).record.id;
+  assert.equal(named("Positive"), named("positive"));
+});

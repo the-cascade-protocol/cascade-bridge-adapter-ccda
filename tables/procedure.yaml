@@ -15,11 +15,12 @@ key:
   - negationInd=@negationInd
   - mood=@moodCode!=EVN
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
-  - method=methodCode/whole()
-  - site=targetSiteCode/whole()
-  - reason=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19]/value/whole()
-  - reasonId=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19]/id/whole()
-  - comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64]/text/whole()
+  - +method=methodCode/coded()
+  - +site=targetSiteCode/coded()
+  - +reason=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/value/coded()
+  - +reasonIdRoot=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@root
+  - +reasonId=entryRelationship[@typeCode=RSON]/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@extension
+  - +comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
 becomes: cascade:MedicalProcedure
 
 rows:
@@ -39,6 +40,7 @@ rows:
   - { path: "entryRelationship[@typeCode=RSON]/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.19]",
       predicate: cascade:reasonText, rule: procedure-reason, gaps: { reference: ccda:indicationReferenceNotCarried },
       with: { code: cascade:reasonCode, other: cascade:reasonCodeInOtherSystem } }
+  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.143]", rule: priority-preference }
   - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT } }
   - { predicate: cascade:specimen, rule: specimens }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,

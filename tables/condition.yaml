@@ -11,13 +11,18 @@ key:
   - originalText=value/originalText/text()
   - negationInd=@negationInd
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
-  - type=code/whole()
-  - site=value/qualifier/value/whole()
-  - age=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.31]/value/whole()
-  - support=entryRelationship/observation/value/whole()
-  - supportCode=entryRelationship/observation/code/whole()
-  - supportId=entryRelationship/observation/id/whole()
-  - comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64]/text/whole()
+  - +type=code/coded()
+  - +site=value/qualifier[name@code=363698007]/value/coded()
+  - +age=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.31][@negationInd!=true]/value/@value
+  - +ageUnit=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.31][@negationInd!=true]/value/@unit
+  - +support=entryRelationship[@typeCode=SPRT]/observation[@moodCode=EVN][@negationInd!=true]/value/coded()
+  - +supportValue=entryRelationship[@typeCode=SPRT]/observation[@moodCode=EVN][@negationInd!=true]/value/@value
+  - +supportUnit=entryRelationship[@typeCode=SPRT]/observation[@moodCode=EVN][@negationInd!=true]/value/@unit
+  - +supportWords=entryRelationship[@typeCode=SPRT]/observation[@moodCode=EVN][@negationInd!=true]/value/text()
+  - +supportCode=entryRelationship[@typeCode=SPRT]/observation[@moodCode=EVN][@negationInd!=true]/code/coded()
+  - +supportIdRoot=entryRelationship[@typeCode=SPRT]/observation[@moodCode=EVN][@negationInd!=true]/id/@root
+  - +supportId=entryRelationship[@typeCode=SPRT]/observation[@moodCode=EVN][@negationInd!=true]/id/@extension
+  - +comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
 becomes: cascade:ProblemOrDiagnosis
 
 rows:
@@ -38,13 +43,14 @@ rows:
       gaps: { qualifier: ccda:valueQualifierNotCarried },
       with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
   - { predicate: cascade:ageAtOnset, rule: onset-age, gap: ccda:ageAtOnsetNotCarried }
-  - { predicate: cascade:evidence, rule: evidence, gap: ccda:evidenceNotLinked }
+  - { predicate: cascade:evidence, rule: evidence, gap: ccda:evidenceNotLinked,
+      gaps: { mention: ccda:evidenceMentionNotCarried } }
   - { predicate: cascade:clinicalStatus, rule: problem-status,
       gaps: { status: ccda:problemStatusNotMapped, concern-status: ccda:concernStatusNotMapped,
               concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus } }
   - { predicate: cascade:conditionCategory, rule: section-category, with: { map: problem-categories } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
-  - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high } }
+  - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high, unknown-only: "true" } }
   - { predicate: cascade:statedAbsent, rule: problem-stated-absent }
   # CF-problems: the earliest author/time is the recorded date, and the Date of Diagnosis act's effectiveTime the
   # asserted date.

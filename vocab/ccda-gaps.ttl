@@ -308,7 +308,7 @@ ccda:negatedIndicationNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:indicationReferenceNotCarried a skos:Concept ;
-  skos:prefLabel "An Indication of a Medication Activity or a procedure states no value, only the id of a problem, and no reason is written from it: of a medication whatever the id names, of a procedure where no problem of the document that is a record has it."@en ;
+  skos:prefLabel "An Indication states the id of a problem and no reason is written from the id: of a medication whatever the id names, where it states no value; of a procedure or an immunization where no condition of the document has it and it states no value, or where the Problem Observation that has it is no condition."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -522,8 +522,8 @@ ccda:commentNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-ccda:wordsBesideNullFlavorNotCarried a skos:Concept ;
-  skos:prefLabel "A coded element states a nullFlavor other than OTH or UNC and words beside it, which are not carried: it has no value."@en ;
+ccda:nullFlavorBesideWordsNotCarried a skos:Concept ;
+  skos:prefLabel "A coded element states words and no code under a nullFlavor other than OTH or UNC: the words are carried, and the nullFlavor is not."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -535,7 +535,7 @@ ccda:ageAtOnsetNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:evidenceNotLinked a skos:Concept ;
-  skos:prefLabel "A supporting observation of a problem is negated or not done, or names nothing observed, and no evidence of the problem names it."@en ;
+  skos:prefLabel "A supporting observation of a problem is negated or not done, is in a mood other than EVN, names nothing observed, or has an id that names no one record, and no evidence of the problem names it."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -547,7 +547,7 @@ ccda:severityTextNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:reasonNotCarried a skos:Concept ;
-  skos:prefLabel "A reason an act states for itself (a Refusal Reason or an Indication) is negated or not done, or a Refusal Reason states a value beside a code that gives the reason, and it is not carried."@en ;
+  skos:prefLabel "A reason an act states for itself (a Refusal Reason or an Indication) is negated or not done, a Refusal Reason states a value beside a code that gives the reason, or it states no value and a code outside the No Immunization Reason value set, and it is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -566,6 +566,18 @@ ccda:doseNumberNotCarried a skos:Concept ;
 
 ccda:procedureApproachSiteNotCarried a skos:Concept ;
   skos:prefLabel "A procedure's approachSiteCode is not carried: no term holds the site of the approach."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:evidenceMentionNotCarried a skos:Concept ;
+  skos:prefLabel "A supporting observation has the id of another statement of the document, whose record the evidence names, and states what that statement does not: it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:endNullFlavorNotCarried a skos:Concept ;
+  skos:prefLabel "The end of a condition, an allergy or a reaction states a nullFlavor other than UNK, which does not say it resolved, and nothing is written from it."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

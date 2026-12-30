@@ -1479,6 +1479,14 @@ test("AllergyIntoleranceObservation/effectiveTime/high/@nullFlavor is why there 
   assert.equal(convert(HIGH('nullFlavor="UNK"'), { at }).absent["cascade:abatementDate"], `${CODES}/nullflavor/UNK`);
 });
 
+test("AllergyIntoleranceObservation/effectiveTime/high: a nullFlavor other than UNK says nothing resolved, and is reported", () => {
+  for (const flavor of ["NA", "NI", "PINF"]) {
+    const read = convert(HIGH(`nullFlavor="${flavor}"`), { at });
+    assert.equal(read.absent["cascade:abatementDate"], undefined, flavor);
+    assert.deepEqual(reported(HIGH(`nullFlavor="${flavor}"`), "ccda:endNullFlavorNotCarried"), [flavor]);
+  }
+});
+
 test("ReactionObservation/effectiveTime/high/@value is the abatementDate of its own reaction", () => {
   const read = convert(add(source, REACTION_ELEMENT, '<effectiveTime><high value="20190401"/></effectiveTime>'), { at });
   assert.deepEqual(reactionOf(read)["cascade:abatementDate"], ["2019-04-01^^xsd:date"]);
