@@ -787,7 +787,7 @@ impl Adapter for Ccda {
             }));
             record
         });
-        // Nor is a visit its entry negates, or one of another subject.
+        // Nor is a visit its entry negates, or what that visit holds.
         statements.retain(|statement| {
             let why = encounter::unrecorded(statement, root);
             denied.extend(why.map(|gap| section::Beside {
