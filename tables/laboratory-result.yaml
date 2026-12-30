@@ -9,6 +9,7 @@ key:
   - value=value/@value
   - unit=value/@unit
   - valueCode=value/@code
+  - valueDisplayName=value/@displayName
   - valueText=value/text()
   - translationValue=value/translation/@value
   - translationCode=value/translation/@code
@@ -22,6 +23,7 @@ key:
   - valueOriginalPassage=value/originalText/passage()
   - valuePassage=value/passage()
   - negationInd=@negationInd=true
+  - comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64]/text/whole()
 becomes: cascade:LaboratoryTestResult
 
 rows:

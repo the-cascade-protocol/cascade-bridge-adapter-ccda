@@ -346,7 +346,7 @@ fn field(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let (name, path) = line.split_once('=')?;
     let mut steps: Vec<&str> = path.split('/').collect();
     let last = steps.pop()?;
-    let read = last == "text()" || last == "passage()" || last.starts_with('@');
+    let read = ["text()", "passage()", "whole()"].contains(&last) || last.starts_with('@');
     (!name.is_empty() && read).then_some((name, steps, last))
 }
 
@@ -375,7 +375,15 @@ fn keyed(element: &Value, lines: &[String], anchors: &Anchors, fields: &mut Vec<
             },
         };
         for held in reached {
-            if last == "text()" {
+            if last == "whole()" {
+                fields.extend(members(held).map(|all| format!("{name}={all}")));
+                let passages = descendants("", held)
+                    .into_iter()
+                    .filter(|(name, _)| *name == "reference")
+                    .filter_map(|(_, reference)| attribute(reference, "@value"))
+                    .filter_map(|written| anchors.passage(written));
+                fields.extend(passages.map(|text| format!("{name}={text}")));
+            } else if last == "text()" {
                 fields.extend(said(held).map(|text| format!("{name}={text}")));
             } else if last == "passage()" {
                 let passages = items(member(held, "reference"))

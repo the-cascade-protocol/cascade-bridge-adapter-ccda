@@ -1,5 +1,9 @@
 procedure/@classCode	out: the template fixes it
 procedure/author	6
 procedure/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+procedure/entryRelationship	out: a planned act's coverage, left out (https://github.com/the-cascade-protocol/cascade-vocabulary/issues/820#issuecomment-8172970155), and its priority preference, which no term holds
 procedure/participant	9
 procedure/performer	6
+procedure/priorityCode	out: no term holds a procedure's priority
+procedure/targetSiteCode/@codeSystemName	out: a display or a code system's name repeats what its code names
+procedure/value	out: the example's value states only its type

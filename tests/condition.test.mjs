@@ -577,6 +577,11 @@ test("ProblemObservation/value/qualifier naming a finding site is the bodySite; 
   assert.equal(second(add(source, VALUE, ARM)).version["cascade:bodySiteText"], undefined);
 });
 
+test("ProblemObservation/value/qualifier: a finding site's name with no codeSystem, as HL7's CCD writes it", () => {
+  const bare = '<qualifier><name code="363698007"/><value code="41224006" displayName="Left lower lobe of lung"/></qualifier>';
+  assert.deepEqual(qualified(bare).version["cascade:bodySiteText"], ["Left lower lobe of lung"]);
+});
+
 test("ProblemObservation/value/qualifier: two finding sites are two texts, and an empty one nothing", () => {
   const two = qualified(ARM + qualifier("363698007", "64033007", "Kidney")).version;
   assert.deepEqual(two["cascade:bodySiteText"], ["Kidney", "Left upper arm"]);
@@ -640,7 +645,7 @@ test("ProblemObservation/entryRelationship[@typeCode=SPRT] is a record of its ow
   const problem = first(document);
   const supporting = convert(beside(document), { at: SUPPORTED });
   assert.deepEqual(supporting.record["rdf:type"], ["cascade:Observation"]);
-  assert.deepEqual(supporting.version["cascade:testCode"], ["http://loinc.org/rdf#8480-6"]);
+  assert.deepEqual(supporting.version["cascade:testCode"], ["http://loinc.org/rdf/8480-6"]);
   assert.equal(supporting.version["cascade:observationCategory"], undefined);
   assert.deepEqual(problem.node(problem.version["cascade:evidence"])["cascade:evidenceDetail"], [supporting.record.id]);
   assert.equal(second(document).version["cascade:evidence"], undefined);

@@ -8,20 +8,20 @@ from:
   - { type: social-history, when: 2.16.840.1.113883.10.20.22.4.78 }
   - { type: social-history, when: 2.16.840.1.113883.10.20.22.4.85 }
   - { type: social-history, when: 2.16.840.1.113883.10.20.22.4.38 }
+  - { type: supporting-observation }
 
 rows:
   - { predicate: cascade:patient, rule: patient }
   - { predicate: dct:identifier, rule: identifiers }
+  - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]", predicate: cascade:addedNoteText, rule: comment }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:testName, rule: coded-name, with: { translations: under-null-flavor } }
   - { path: "code[]", predicate: cascade:testCode, rule: codes,
       with: { other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
   - { path: "methodCode[]", predicate: cascade:observationMethodText, rule: coded-part,
-      gaps: { qualified-code: ccda:qualifiedCodeNotCarried },
       with: { code: cascade:observationMethodCode, other: cascade:observationMethodCodeInOtherSystem } }
   - { path: "targetSiteCode[]", predicate: cascade:bodySiteText, rule: coded-part,
-      gaps: { qualified-code: ccda:qualifiedCodeNotCarried },
       with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
   - { path: "interpretationCode[]", predicate: cascade:resultInterpretationCode, rule: codes-in, gap: ccda:codeNotCarried,
       with: { system: 2.16.840.1.113883.5.83 } }

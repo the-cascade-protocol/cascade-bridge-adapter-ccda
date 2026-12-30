@@ -1462,7 +1462,7 @@ const HIGH = (attribute) => add(source, TIME, `<high ${attribute}/>`);
 const REACTION_ELEMENT = `${REACTION}/observation`;
 const reactionOf = (made) => made.node(made.version["cascade:reaction"]);
 const SEVERITY_OBSERVATION = `${SEVERITY}/observation`;
-const REACTION_SEVERITY_OBSERVATION = `${REACTION_ELEMENT}/entryRelationship/observation`;
+const INNER_SEVERITY = `${REACTION_ELEMENT}/entryRelationship/observation`;
 // A severity whose value says only that it is outside the code list, with the words of the observation's text.
 const worded = (observation, words) =>
   add(add(change(source, `${observation}/value`, undefined), observation, '<value xsi:type="CD" nullFlavor="OTH"/>'), observation, `<text>${words}</text>`);
@@ -1488,21 +1488,21 @@ test("ReactionObservation/effectiveTime/high/@value is the abatementDate of its 
 });
 
 test("SeverityObservation/text is the severity word only where its value has a nullFlavor", () => {
-  assert.deepEqual(reactionOf(convert(worded(REACTION_SEVERITY_OBSERVATION, "Mild "), { at }))["cascade:reactionSeverity"], ["mild"]);
+  assert.deepEqual(reactionOf(convert(worded(INNER_SEVERITY, "Mild "), { at }))["cascade:reactionSeverity"], ["mild"]);
   assert.deepEqual(convert(worded(SEVERITY_OBSERVATION, "Severe"), { at }).version["cascade:severityStatedForAllergy"], ["severe"]);
-  const free = worded(REACTION_SEVERITY_OBSERVATION, "rather bad");
+  const free = worded(INNER_SEVERITY, "rather bad");
   assert.equal(reactionOf(convert(free, { at }))["cascade:reactionSeverity"], undefined);
   assert.deepEqual(reported(free, "ccda:severityTextNotCarried"), ["rather bad"]);
 });
 
 test("SeverityObservation/text beside a coded value: the same word is read, another is reported", () => {
-  const same = add(source, REACTION_SEVERITY_OBSERVATION, "<text>Moderate</text>");
+  const same = add(source, INNER_SEVERITY, "<text>Moderate</text>");
   assert.deepEqual(reported(same, "ccda:severityTextNotCarried"), []);
   assert.ok(!audit(same).notCarried.some((place) => /observation[^/]*\/text/.test(place)));
-  const other = add(source, REACTION_SEVERITY_OBSERVATION, "<text>Mild</text>");
+  const other = add(source, INNER_SEVERITY, "<text>Mild</text>");
   assert.deepEqual(reported(other, "ccda:severityTextNotCarried"), ["Mild"]);
   assert.deepEqual(reactionOf(convert(other, { at }))["cascade:reactionSeverity"], ["moderate"]);
-  assert.deepEqual(reported(add(source, REACTION_SEVERITY_OBSERVATION, "<text/>"), "ccda:severityTextNotCarried"), []);
+  assert.deepEqual(reported(add(source, INNER_SEVERITY, "<text/>"), "ccda:severityTextNotCarried"), []);
 });
 
 test("CommentActivity of an allergy is its addedNoteText, and one of a reaction is the reaction's", () => {
@@ -1522,7 +1522,7 @@ test("AllergyIntoleranceObservation with no id: what tells it from another is al
     abatement: [source, HIGH('nullFlavor="UNK"')],
     "reaction end": [ends("20190401"), ends("20190402")],
     severity: [worded(SEVERITY_OBSERVATION, "Mild"), worded(SEVERITY_OBSERVATION, "Severe")],
-    "reaction severity": [worded(REACTION_SEVERITY_OBSERVATION, "Mild"), worded(REACTION_SEVERITY_OBSERVATION, "Severe")],
+    "reaction severity": [worded(INNER_SEVERITY, "Mild"), worded(INNER_SEVERITY, "Severe")],
     comment: [source, add(source, at, comment("Card"))],
     "reaction comment": [source, add(source, REACTION_ELEMENT, comment("Card"))],
   };

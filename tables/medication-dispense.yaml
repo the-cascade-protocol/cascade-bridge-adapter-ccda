@@ -13,10 +13,13 @@ key:
   - quantity=quantity/@value
   - unit=quantity/@unit
   - repeatNumber=repeatNumber/@value
+  - comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64]/text/whole()
 becomes: cascade:MedicationDispense
 
 rows:
   - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
+  - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]", predicate: cascade:addedNoteText, rule: comment }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { path: product/manufacturedProduct/manufacturedMaterial, predicate: cascade:drugName, rule: coded-name,

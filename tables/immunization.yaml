@@ -11,10 +11,21 @@ key:
   - negationInd=@negationInd
   - mood=@moodCode!=EVN
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
+  - route=routeCode/whole()
+  - site=approachSiteCode/whole()
+  - refusal=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.53]/code/whole()
+  - refusalValue=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.53]/value/whole()
+  - reaction=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.9]/value/whole()
+  - reactionTime=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.9]/effectiveTime/whole()
+  - repeat=repeatNumber/whole()
+  - series=entryRelationship/sequenceNumber/@value
+  - comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64]/text/whole()
 becomes: cascade:Vaccination
 
 rows:
   - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
+  - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]", predicate: cascade:addedNoteText, rule: comment }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { path: "consumable/manufacturedProduct/manufacturedMaterial[]", predicate: cascade:vaccineName, rule: coded-name }
@@ -34,4 +45,17 @@ rows:
   - { predicate: cascade:recordedDate, rule: recorded-date }
   - { path: "doseQuantity[]", predicate: cascade:vaccineDoseQuantity, rule: first-quantity, gap: ccda:vaccineDoseQuantityRefused }
   - { path: routeCode/@displayName, predicate: cascade:vaccinationRouteText, rule: first-said, together: true }
-  - { path: approachSiteCode/@displayName, predicate: cascade:vaccinationBodySiteText, rule: first-said, together: true }
+  - { path: "routeCode[]", predicate: cascade:vaccinationRouteCode, rule: codes,
+      with: { other: cascade:vaccinationRouteCodeInOtherSystem } }
+  - { path: "approachSiteCode[]", predicate: cascade:bodySiteText, rule: coded-part,
+      with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
+  - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.53]", predicate: cascade:statusReasonText,
+      rule: refusal-reason, with: { code: cascade:statusReasonCode, other: cascade:statusReasonCodeInOtherSystem } }
+  # C-CDA's template relates a reaction by CAUS, C-CDA on FHIR (CF-immunizations) reads MFST.
+  - { path: "entryRelationship[@typeCode=MFST]/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]",
+      predicate: cascade:vaccinationReaction, rule: vaccination-reaction, gap: ccda:vaccinationReactionNotCarried,
+      with: { systems: "2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103" } }
+  - { path: "entryRelationship[@typeCode=CAUS]/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]",
+      predicate: cascade:vaccinationReaction, rule: vaccination-reaction, gap: ccda:vaccinationReactionNotCarried,
+      with: { systems: "2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103" } }
+  - { predicate: cascade:protocolApplied, rule: dose-number, gap: ccda:doseNumberNotCarried }

@@ -1,6 +1,6 @@
 //! The organizations a document names: its custodian's, and each author's.
 
-use crate::naming::{attribute, identifiers, naming};
+use crate::naming::{as_identifier, attribute, identifier_of, identifiers, is_bare_uuid, naming};
 use cascade_convert::organization::{
     document_roles, duplicates, named_by_identifier, AUTHOR_ROLE, CUSTODIAN_ROLE,
 };
@@ -228,11 +228,15 @@ impl Rule for Name {
 /// UUID, gives none.
 struct Identifiers {
     predicate: String,
+    /// Where the row names a gap: an extension with no system is reported under it, and a
+    /// statement's bare UUID, which is its `sourceRecordId`, is not repeated.
+    no_system: Option<String>,
 }
 
 impl Identifiers {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Identifiers {
+            no_system: row.gap().ok(),
             predicate: row.predicate()?,
         }))
     }
@@ -242,8 +246,22 @@ impl Rule for Identifiers {
     reads!("id");
 
     fn apply<'t>(&'t self, element: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        for (system, value) in identifiers(element) {
-            out.write(&self.predicate, term::typed(value, system));
+        let ids = items(member(element, "id"))
+            .iter()
+            .filter_map(identifier_of);
+        for (at, id) in ids.enumerate() {
+            if self.no_system.is_some() && at == 0 && is_bare_uuid(&id) {
+                continue;
+            }
+            match (as_identifier(&id), &self.no_system) {
+                (Some((system, value)), _) => {
+                    out.write(&self.predicate, term::typed(value, system));
+                }
+                (None, Some(gap)) if !id.extension.is_empty() => {
+                    out.refuse(gap, "", Some(term::text(id.extension)));
+                }
+                _ => {}
+            }
         }
     }
 }

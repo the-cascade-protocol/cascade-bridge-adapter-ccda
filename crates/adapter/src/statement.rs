@@ -190,7 +190,11 @@ impl Rule for ReferencesReadingNothing {
 }
 
 /// The elements of a list a row's path gives, each with its step from the statement.
-fn listed<'v>(list: &'v Value, pointer: &str) -> Vec<(String, &'v Value)> {
+pub(crate) fn listed<'v>(list: &'v Value, pointer: &str) -> Vec<(String, &'v Value)> {
+    // One element, as a row whose path walks to each gives it, stands where its pointer says.
+    if list.is_object() {
+        return vec![(pointer.to_owned(), list)];
+    }
     items(Some(list))
         .iter()
         .enumerate()

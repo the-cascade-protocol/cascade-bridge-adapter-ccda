@@ -3,6 +3,13 @@ immunization/consumable/manufacturedProduct/@classCode	out: the template fixes i
 immunization/consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystemName	out: a display or a code system's name repeats what its code names
 immunization/consumable/manufacturedProduct/manufacturerOrganization	9
 immunization/consumable/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
-immunization/entryRelationship	out: the only one is an instruction act, which no part reads
+immunization/entryRelationship/@inversionInd	out: the format's own structure, which says nothing of the person's record
+immunization/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
+immunization/entryRelationship/act	out: an instruction act, which is left out, and a series act beside the sequenceNumber that is read
+immunization/entryRelationship/observation/@classCode	out: the template fixes it
+immunization/entryRelationship/observation/@moodCode	out: the template fixes it
+immunization/entryRelationship/observation/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+immunization/entryRelationship/observation/id	out: a reason is no record, so its id names nothing carried
+immunization/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
 immunization/performer	6
 immunization/routeCode/@codeSystemName	out: a display or a code system's name repeats what its code names

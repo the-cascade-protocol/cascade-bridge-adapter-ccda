@@ -77,6 +77,11 @@ fn root_iri(root: &str) -> Option<String> {
     }
 }
 
+/// Whether an id is a UUID alone, with no extension.
+pub(crate) fn is_bare_uuid(id: &Id) -> bool {
+    id.extension.is_empty() && UUID.is_match(&id.root)
+}
+
 /// An id as the identifier HL7's CDA-to-FHIR mapping makes of it: its system, and its value.
 ///
 /// A root and an extension give the extension, in the system the root's IRI names, an NPI's in

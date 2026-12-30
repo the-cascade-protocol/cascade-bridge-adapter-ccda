@@ -23,6 +23,7 @@ mod allergy;
 mod category;
 mod coded;
 mod condition;
+mod detail;
 mod dosage;
 mod entry;
 mod header;
@@ -394,6 +395,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| statement::named(name))
         .or_else(|| narrative::named(name))
         .or_else(|| condition::named(name))
+        .or_else(|| detail::named(name))
         .or_else(|| allergy::named(name))
         .or_else(|| medication::named(name))
         .or_else(|| supply::named(name))
@@ -662,6 +664,7 @@ impl Adapter for Ccda {
         }
         let (specimens, specimens_told, of_specimens) = specimen::found(&statements, &anchors);
         statements.extend(specimens);
+        statements.extend(detail::observed(&statements, &anchors, &self.codes));
         let overridden: Vec<section::Beside> = statements
             .iter()
             .filter_map(|statement| {

@@ -308,7 +308,7 @@ ccda:negatedIndicationNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:indicationReferenceNotCarried a skos:Concept ;
-  skos:prefLabel "An Indication of a Medication Activity states no value, only the id of a problem recorded elsewhere, and no reason is written from it."@en ;
+  skos:prefLabel "An Indication of a Medication Activity or a procedure states no value, only the id of a problem, and no reason is written from it: of a medication whatever the id names, of a procedure where no problem of the document that is a record has it."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -506,6 +506,66 @@ ccda:valueQualifierNotCarried a skos:Concept ;
 
 ccda:specimenMentionNotCarried a skos:Concept ;
   skos:prefLabel "A further mention of one specimen states something its first mention does not, or states it otherwise, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:identifierNoSystem a skos:Concept ;
+  skos:prefLabel "An id states an extension under a root that is neither an OID nor a UUID, so it has no identifier system and is not carried as an identifier."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:commentNotCarried a skos:Concept ;
+  skos:prefLabel "A Comment Activity is negated or not done, and no note is written from it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:wordsBesideNullFlavorNotCarried a skos:Concept ;
+  skos:prefLabel "A coded element states a nullFlavor other than OTH or UNC and words beside it, which are not carried: it has no value."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:ageAtOnsetNotCarried a skos:Concept ;
+  skos:prefLabel "An Age Observation is negated or not done, or its value is no number, and no age at onset is written from it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:evidenceNotLinked a skos:Concept ;
+  skos:prefLabel "A supporting observation of a problem is negated or not done, or names nothing observed, and no evidence of the problem names it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:severityTextNotCarried a skos:Concept ;
+  skos:prefLabel "A Severity Observation's text is not carried: it says other than its coded value, or is no severity word the vocabulary holds."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:reasonNotCarried a skos:Concept ;
+  skos:prefLabel "A reason an act states for itself (a Refusal Reason or an Indication) is negated or not done, or a Refusal Reason states a value beside a code that gives the reason, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:vaccinationReactionNotCarried a skos:Concept ;
+  skos:prefLabel "A Reaction Observation of an immunization is negated or not done, and no reaction is written from it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:doseNumberNotCarried a skos:Concept ;
+  skos:prefLabel "A dose number is not carried: it differs from the dose number written, or its Substance Administered Act is negated or not done."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:procedureApproachSiteNotCarried a skos:Concept ;
+  skos:prefLabel "A procedure's approachSiteCode is not carried: no term holds the site of the approach."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

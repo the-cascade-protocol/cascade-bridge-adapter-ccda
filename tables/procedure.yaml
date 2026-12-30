@@ -6,6 +6,7 @@ from:
   - { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.14 }
   - { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.41,
       with: { not: 2.16.840.1.113883.10.20.22.4.14, mood: INT RQO PRP ARQ PRMS APT } }
+  - { type: procedure, at: observation, when: 2.16.840.1.113883.10.20.22.4.13 }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
 key:
   - code=code/@code
@@ -14,14 +15,30 @@ key:
   - negationInd=@negationInd
   - mood=@moodCode!=EVN
   - status=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.6]/value/@code
+  - method=methodCode/whole()
+  - site=targetSiteCode/whole()
+  - reason=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19]/value/whole()
+  - reasonId=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19]/id/whole()
+  - comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64]/text/whole()
 becomes: cascade:MedicalProcedure
 
 rows:
   - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
+  - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]", predicate: cascade:addedNoteText, rule: comment }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:procedureName, rule: coded-name }
   - { path: "code[]", predicate: cascade:procedureCode, rule: codes, with: { other: cascade:procedureCodeInOtherSystem } }
+  # One element each, for a procedure holds any number of methods and sites.
+  - { path: methodCode, predicate: cascade:procedureMethodText, rule: coded-part,
+      with: { code: cascade:procedureMethodCode, other: cascade:procedureMethodCodeInOtherSystem } }
+  - { path: targetSiteCode, predicate: cascade:bodySiteText, rule: coded-part,
+      with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
+  - { path: approachSiteCode/@code, rule: not-carried, gap: ccda:procedureApproachSiteNotCarried }
+  - { path: "entryRelationship[@typeCode=RSON]/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.19]",
+      predicate: cascade:reasonText, rule: procedure-reason, gaps: { reference: ccda:indicationReferenceNotCarried },
+      with: { code: cascade:reasonCode, other: cascade:reasonCodeInOtherSystem } }
   - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT } }
   - { predicate: cascade:specimen, rule: specimens }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,

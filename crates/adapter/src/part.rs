@@ -4,7 +4,7 @@ use crate::coded::is_name;
 use crate::entry::said;
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::statement::Codes;
+use crate::statement::{listed, Codes};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -25,13 +25,21 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 /// element with a `nullFlavor` and neither takes a translation's. The record holds one text: a
 /// later element's words that differ are reported. An element with a `qualifier` says something
 /// narrower than its code and its `displayName`: neither is carried, the `originalText` alone is,
-/// and the element is reported.
-struct CodedPart {
+/// and the element is reported. Under a `nullFlavor` that is not `OTH` or `UNC` there is no
+/// value, and the words beside it are reported.
+pub(crate) struct CodedPart {
     predicate: String,
     codes: Codes,
 }
 
 impl CodedPart {
+    pub(crate) fn new(predicate: String, code: String, other: String) -> CodedPart {
+        CodedPart {
+            predicate,
+            codes: Codes::new(code, other),
+        }
+    }
+
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         let code = row
             .optional_iri("code")
@@ -39,7 +47,7 @@ impl CodedPart {
         let other = row
             .optional_iri("other")
             .ok_or("coded-part: the row names no `other`")?;
-        row.reports(&["qualified-code"])?;
+        row.reports(&["qualified-code", "beside-null-flavor"])?;
         Ok(Box::new(CodedPart {
             codes: Codes::new(code, other),
             predicate: row.predicate()?,
@@ -82,7 +90,7 @@ impl Rule for CodedPart {
         let mut text: Option<String> = None;
         // The elements whose codes say what was done, or where: none narrowed by a qualifier.
         let mut whole = Vec::new();
-        for element in items(Some(list)) {
+        for (step, element) in listed(list, at) {
             let qualified = member(element, "qualifier").is_some();
             let words = if qualified {
                 let held = display(element)
@@ -101,6 +109,22 @@ impl Rule for CodedPart {
                             .find_map(|one| written(one, ctx).or_else(|| display(one)))
                     })
             };
+            // HL7's `OTH` and its child `UNC` say the value is outside the code list; any other
+            // nullFlavor says there is none.
+            let absent = attribute(element, "@nullFlavor").is_some_and(|flavor| {
+                !["oth", "unc"].contains(&flavor.to_ascii_lowercase().as_str())
+            });
+            let words = match words {
+                Some(words) if absent => {
+                    out.refuse(
+                        out.gap("beside-null-flavor"),
+                        &step,
+                        Some(term::text(words)),
+                    );
+                    None
+                }
+                words => words,
+            };
             match (&text, words) {
                 (None, words) => text = words,
                 (Some(first), Some(words)) if *first != words => {
@@ -112,6 +136,10 @@ impl Rule for CodedPart {
         if let Some(text) = text {
             out.write(&self.predicate, term::text(text));
         }
-        self.codes.apply(&Value::Array(whole), at, ctx, out);
+        match (list.is_array(), whole.first()) {
+            (true, _) => self.codes.apply(&Value::Array(whole), at, ctx, out),
+            (false, Some(one)) => self.codes.apply(one, at, ctx, out),
+            (false, None) => {}
+        }
     }
 }
