@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, reported } from "./small-tests.mjs";
 
 const sample = (name) => readFileSync(new URL(`./${name}.xml`, import.meta.url), "utf8");
 const who = (name) => `<id nullFlavor="UNK"/><assignedPerson><name>${name}</name></assignedPerson>`;
@@ -85,4 +85,10 @@ test("ResultObservation/author is the author and performer the resultPerformer, 
   assert.deepEqual(names(made, "cascade:resultPerformer"), ["Lab Tech"]);
   assert.equal(made.version["cascade:performer"], undefined);
   assert.deepEqual(names(convert(document, { at: "//entry/organizer" }), "cascade:reportIssuer"), ["Pat Ologist"]);
+});
+
+test("assignedEntity/id: two that name one clinician and hold different identifiers leave one reported", () => {
+  const clinician = (root) => `<performer><assignedEntity><id root="2.16.840.1.113883.4.6" extension="1234567893"/><id root="${root}" extension="x"/><assignedPerson><name>Pat Doe</name></assignedPerson></assignedEntity></performer>`;
+  const source = with_(sample("procedure"), "//entry/procedure", clinician("1.2.1"), clinician("1.2.2"));
+  assert.equal(reported(source, "ccda:duplicatePractitionerNotCarried").length, 1);
 });
