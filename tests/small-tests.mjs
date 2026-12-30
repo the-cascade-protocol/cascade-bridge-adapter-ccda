@@ -33,6 +33,7 @@ const NAMED = {
   "http://www.w3.org/ns/org#": "org:",
   "http://purl.obolibrary.org/obo/": "obo:",
   "http://purl.org/dc/terms/": "dct:",
+  "http://www.w3.org/2006/vcard/ns#": "vcard:",
 };
 
 const PREFIXES = Object.entries(NAMED).sort(([a], [b]) => b.length - a.length);

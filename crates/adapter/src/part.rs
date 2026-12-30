@@ -98,7 +98,7 @@ pub(crate) fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
         .filter(|words| is_name(words))
 }
 
-fn display(coding: &Value) -> Option<String> {
+pub(crate) fn display(coding: &Value) -> Option<String> {
     attribute(coding, "@displayName")
         .filter(|words| is_name(words))
         .map(str::to_owned)

@@ -277,3 +277,27 @@ test("a document whose header claims the US Realm Header is detected as a C-CDA"
 test("a CDA whose header does not claim the US Realm Header is not read", () => {
   assert.throws(() => converted(change(source, `${DOCUMENT}/templateId/@root`, "1.2.3")), /does not read this document/);
 });
+
+const ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
+const participant = (classCode, person = '<name><given>Boris</given></name>') =>
+  `<participant typeCode="IND"><time><low value="2020"/></time><associatedEntity classCode="${classCode}">
+    <telecom use="MC" value="tel:12"/><associatedPerson>${person}</associatedPerson></associatedEntity></participant>`;
+const participating = (fragment) => converted(add(source, DOCUMENT, fragment));
+const parties = (one) => (one.version["cascade:contactParty"] ?? []).map(one.node);
+const patient = { at: "//recordTarget/patientRole" };
+
+test("a next of kin and an emergency contact participant are each a contact party of the patient", () => {
+  const one = convert(add(source, DOCUMENT, participant("NOK") + participant("ECON")), patient);
+  const found = parties(one);
+  assert.deepEqual(found.map((party) => party["cascade:relationshipToSubject"][0]).sort(), [`ECON^^${ROLE_CODE}`, `NOK^^${ROLE_CODE}`]);
+  assert.deepEqual(found[0]["cascade:contactPartyPeriodStart"], ["2020^^xsd:gYear"]);
+  assert.deepEqual(one.node(found[0]["cascade:name"])["foaf:givenName"], ["Boris"]);
+  assert.equal(one.version["cascade:contactPoint"], undefined);
+  assert.deepEqual(one.version["cascade:name"].length, 1);
+});
+
+test("a participant of another class is no contact party, and is reported", () => {
+  const other = participating(participant("CAREGIVER"));
+  assert.deepEqual(other.notes["/ClinicalDocument/participant"], { "ccda:participantNotCarried": "CAREGIVER" });
+  assert.deepEqual(parties(convert(add(source, DOCUMENT, participant("CAREGIVER")), patient)), []);
+});

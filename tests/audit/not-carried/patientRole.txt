@@ -1,14 +1,12 @@
-patientRole/addr	9
 patientRole/patient/administrativeGenderCode/@codeSystemName	out: a display or a code system's name repeats what its code names
 patientRole/patient/administrativeGenderCode/@displayName	out: a display or a code system's name repeats what its code names
 patientRole/patient/birthplace	out: it is left out of the first pass
-patientRole/patient/ethnicGroupCode	9
-patientRole/patient/guardian	9
-patientRole/patient/languageCommunication	9
-patientRole/patient/maritalStatusCode	9
-patientRole/patient/name/@use	9
-patientRole/patient/raceCode	9
+patientRole/patient/ethnicGroupCode/@codeSystemName	out: a display or a code system's name repeats what its code names
+patientRole/patient/guardian/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+patientRole/patient/guardian/guardianPerson/name/given/@qualifier	out: a name part's qualifier is no field of FHIR R4's HumanName; CL is read for the use it decides
+patientRole/patient/maritalStatusCode/@codeSystemName	out: a display or a code system's name repeats what its code names
+patientRole/patient/name/family/@qualifier	out: a name part's qualifier is no field of FHIR R4's HumanName; CL is read for the use it decides
+patientRole/patient/raceCode/@codeSystemName	out: a display or a code system's name repeats what its code names
 patientRole/patient/religiousAffiliationCode	out: it is left out of the first pass
-patientRole/patient/sdtc:raceCode	9
+patientRole/patient/sdtc:raceCode/@codeSystemName	out: a display or a code system's name repeats what its code names
 patientRole/providerOrganization	6
-patientRole/telecom	9

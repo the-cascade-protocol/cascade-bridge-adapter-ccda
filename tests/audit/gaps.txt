@@ -29,3 +29,5 @@
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/repeatNumber/@value ccda:dispenseFillNumberNotCarried	out: which fill it is has no term, and is never the repeats allowed
 /ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	none
 /ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/entryRelationship/observation ccda:indicationReferenceNotCarried	out: the example's indication states an id no problem of the document has, and its codes are the reason
+/ClinicalDocument/recordTarget/patientRole/patient/languageCommunication/modeCode ccda:languageProficiencyNotCarried	out: the vocabulary states no mode or proficiency of a language (principle 8)
+/ClinicalDocument/recordTarget/patientRole/patient/languageCommunication/proficiencyLevelCode ccda:languageProficiencyNotCarried	out: the vocabulary states no mode or proficiency of a language (principle 8)
