@@ -46,6 +46,8 @@ gaps:
   proficiency: ccda:languageProficiencyNotCarried
   contact-organization: ccda:contactOrganizationNotCarried
   participant: ccda:participantNotCarried
+  another-subject: ccda:statementOfAnotherSubject
+  nested-not-read: ccda:nestedStatementNotRead
   patient-observation: ccda:patientObservationNotStated
 
 rows:

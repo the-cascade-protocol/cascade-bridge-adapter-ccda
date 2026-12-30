@@ -308,7 +308,7 @@ ccda:negatedIndicationNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:indicationReferenceNotCarried a skos:Concept ;
-  skos:prefLabel "An Indication states the id of a problem and no reason is written from the id: of a medication where no condition of the document has it; of a procedure or an immunization where no condition of the document has it and it states no value, or where the Problem Observation that has it is no condition."@en ;
+  skos:prefLabel "An Indication states the id of a problem and no reason is written from the id: of a medication, each id no condition of the document has, or each where its ids name two conditions; of a procedure or an immunization where no condition of the document has it and it states no value, or where the Problem Observation that has it is no condition."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -445,7 +445,7 @@ ccda:organizerCategoryNotApplied a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:qualifiedCodeNotCarried a skos:Concept ;
-  skos:prefLabel "A method or a site is narrowed by a qualifier, so neither its code nor its displayName, which say something broader, is carried; its originalText is where it has one."@en ;
+  skos:prefLabel "A coded element is narrowed by a qualifier, so neither its code nor its displayName, which say something broader, is carried; its originalText is where it has one, unless the qualifier says it is absent."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -589,7 +589,7 @@ ccda:nullFlavorNotHeld a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:relatedDocumentNotCarried a skos:Concept ;
-  skos:prefLabel "A relatedDocument states neither a replacement nor an addendum (RPLC, APND) of a document it gives an identifier of, as XFRM does: nothing of it is written."@en ;
+  skos:prefLabel "A relatedDocument states neither a replacement nor an addendum (RPLC, APND) of a document it gives an identifier of, as XFRM does, and nothing of it is written; or one of its parent's ids gives no identifier or is the document's own, and that id is not written."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -637,7 +637,7 @@ ccda:relativeDeathNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:relativeConditionNotCarried a skos:Concept ;
-  skos:prefLabel "A Family History Observation is negated, is no event, is not completed, or names no condition: no condition of the relative is written of it, for a negative never joins a positive."@en ;
+  skos:prefLabel "A Family History Observation is negated, is no event, is not completed, says no condition is known, or names no condition: no condition of the relative is written of it, for a negative never joins a positive."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -692,6 +692,18 @@ ccda:useOrPeriodNotCarried a skos:Concept ;
 
 ccda:patientObservationNotStated a skos:Concept ;
   skos:prefLabel "A Birth Sex, Sex, Gender Identity or Tribal Affiliation Observation is negated, is not an event, was nullified, cancelled or aborted, or is of a subject other than the patient, its own or its section's, so it states nothing of the patient and is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:statementOfAnotherSubject a skos:Concept ;
+  skos:prefLabel "A statement's nearest subject, its own, its act's or organizer's, or its section's, is another person than the patient, or a Family History Observation's own subject is another person than its organizer's relative: no record and no condition is written of it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:nestedStatementNotRead a skos:Concept ;
+  skos:prefLabel "An observation or a supply under a Medication Activity, or an observation of a Family History Organizer or Observation, is one no rule reads: nothing of it is carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

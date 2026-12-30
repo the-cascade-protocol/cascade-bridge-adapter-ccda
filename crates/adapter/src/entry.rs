@@ -6,6 +6,7 @@ use crate::category::{class_of, Class};
 use crate::coded::{is_name, system_key, writes_name};
 use crate::condition::says_none_known;
 use crate::naming::attribute;
+use crate::naming::Id;
 use crate::narrative::{lines as text_lines, on_one_line, Anchors};
 use crate::specimen::Specimens;
 use crate::SPACE;
@@ -66,6 +67,9 @@ pub(crate) struct Statements {
     pub(crate) named: HashMap<String, HowNamed>,
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
+    /// The records of the Problem Observations that are not negated, by each of their ids, and whether each is a
+    /// condition.
+    pub(crate) problems: HashMap<Id, Vec<(bool, String)>>,
     /// The steps of the dispenses that are one record, by the record's name.
     pub(crate) dispenses: HashMap<String, Vec<String>>,
     pub(crate) specimens: Specimens,
@@ -149,9 +153,31 @@ pub(crate) fn names_nothing(
         }
 }
 
-/// Whose a statement is: the `subject` nearest to it, its own or else that of the closest element around it that
-/// states one, as a section's holds for its entries. None where the statement is the patient's. `step` is the path
-/// from the document element to the statement.
+const ROLE_CODE: &str = "2.16.840.1.113883.5.111";
+
+/// Whether a `subject` is the patient: it states no `relatedSubject`, or one whose code is SELF or ONESELF, of
+/// RoleCode or of no system.
+fn is_the_patient(subject: &Value) -> bool {
+    items(member(subject, "relatedSubject"))
+        .iter()
+        .all(|related| {
+            items(member(related, "code")).iter().any(|code| {
+                matches!(attribute(code, "@code"), Some("SELF" | "ONESELF"))
+                    && attribute(code, "@codeSystem")
+                        .is_none_or(|system| system_key(system) == ROLE_CODE)
+            })
+        })
+}
+
+/// Whether some `subject`s, an element's member, say it is about someone else than the patient.
+pub(crate) fn is_another(subjects: Option<&Value>) -> bool {
+    !items(subjects).iter().all(is_the_patient)
+}
+
+/// Whose a statement is, where it is not the patient's: the `subject` nearest to it, its own or else that of the
+/// closest element around it that states one, as a section's holds for its entries, where that one is another
+/// person. None where the statement is the patient's. `step` is the path from the document element to the
+/// statement.
 pub(crate) fn subject_of<'d>(document: &'d Value, step: &str) -> Option<&'d Value> {
     let mut element = document;
     let mut nearest = member(document, "subject");
@@ -167,7 +193,73 @@ pub(crate) fn subject_of<'d>(document: &'d Value, step: &str) -> Option<&'d Valu
         element = child;
         nearest = member(element, "subject").or(nearest);
     }
-    nearest
+    nearest.filter(|subjects| is_another(Some(subjects)))
+}
+
+/// The words of what a statement names at a path: a coded element's and its translations', else a name's text.
+fn words_at(element: &Value, path: &[&str], anchors: &Anchors) -> Option<String> {
+    along(element, path).into_iter().find_map(|(_, held)| {
+        std::iter::once(held)
+            .chain(items(member(held, "translation")))
+            .find_map(|coding| words_of_coding(coding, anchors))
+            .or_else(|| {
+                items(member(held, "code")).iter().find_map(|code| {
+                    std::iter::once(code)
+                        .chain(items(member(code, "translation")))
+                        .find_map(|coding| words_of_coding(coding, anchors))
+                })
+            })
+            .or_else(|| {
+                items(member(held, "name"))
+                    .iter()
+                    .find_map(|name| words_of_text(name, anchors))
+            })
+    })
+}
+
+/// The words a statement that is not written is reported with: those of its drug, product or substance, else of its
+/// value, else of its code; a note's are its text. One that names nothing in words gives its text, else its code.
+pub(crate) fn reported_words(kind: &str, element: &Value, anchors: &Anchors) -> Option<String> {
+    let text = || {
+        items(member(element, "text"))
+            .iter()
+            .find_map(|text| words_of_text(text, anchors))
+    };
+    let named: [&[&str]; 5] = [
+        &["consumable", "manufacturedProduct", "manufacturedMaterial"],
+        &["product", "manufacturedProduct", "manufacturedMaterial"],
+        &["participant", "participantRole", "playingEntity"],
+        &["value"],
+        &["code"],
+    ];
+    let note = if kind == "note" { text() } else { None };
+    note.or_else(|| {
+        named
+            .iter()
+            .find_map(|path| words_at(element, path, anchors))
+    })
+    .or_else(text)
+    .or_else(|| {
+        ["value", "code"].iter().find_map(|name| {
+            items(member(element, name))
+                .iter()
+                .find_map(|held| attribute(held, "@code").map(str::to_owned))
+        })
+    })
+}
+
+/// What an observation or a supply that is not read is reported with: the words of its value, else its value and
+/// unit, else the words `reported_words` gives.
+pub(crate) fn value_of(element: &Value, anchors: &Anchors) -> Option<String> {
+    words_at(element, &["value"], anchors)
+        .or_else(|| {
+            items(member(element, "value")).iter().find_map(|value| {
+                let written = attribute(value, "@value")?;
+                let unit = attribute(value, "@unit");
+                Some(unit.map_or_else(|| written.to_owned(), |unit| format!("{written} {unit}")))
+            })
+        })
+        .or_else(|| reported_words("", element, anchors))
 }
 
 pub(crate) fn each<'d>(
@@ -414,7 +506,7 @@ fn meets(element: &Value, condition: &str) -> bool {
 
 /// The words of a text element on one line: the passage its `reference` names, else what is
 /// written in it.
-fn words_of_text(text: &Value, anchors: &Anchors) -> Option<String> {
+pub(crate) fn words_of_text(text: &Value, anchors: &Anchors) -> Option<String> {
     let passage = items(member(text, "reference"))
         .iter()
         .filter_map(|reference| attribute(reference, "@value"))
@@ -578,6 +670,7 @@ pub(crate) fn fields_of(
 /// out. A statement that holds nothing but details has neither.
 pub(crate) fn key(
     statement: &Statement,
+    element: &Value,
     document: &Value,
     kept: Option<&str>,
     of_every_kind: &[String],
@@ -595,9 +688,7 @@ pub(crate) fn key(
         "codeSystem=code/@codeSystem".to_owned(),
     ];
     match statement.note {
-        Some(NoteOf::Section) => {
-            keyed(statement.element, &code, anchors, &mut fields, &mut details)
-        }
+        Some(NoteOf::Section) => keyed(element, &code, anchors, &mut fields, &mut details),
         Some(NoteOf::Body) => {
             keyed(document, &code, anchors, &mut fields, &mut details);
             keyed(
@@ -610,7 +701,7 @@ pub(crate) fn key(
         }
         _ => {
             for lines in [of_every_kind, of_its_kind] {
-                keyed(statement.element, lines, anchors, &mut fields, &mut details);
+                keyed(element, lines, anchors, &mut fields, &mut details);
             }
             let told = fingerprint(fields.iter().cloned());
             let key = told

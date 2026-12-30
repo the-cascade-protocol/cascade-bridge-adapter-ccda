@@ -126,6 +126,15 @@ function plain(place) {
   return place.replace(STEP, named).replace(/\[1\]/g, "");
 }
 
+// Each record the adapter makes of the XML text `document`: its place, as `plain` writes it, its type and its name.
+export function records(document) {
+  const { get, arrivals, placeOf } = run(document);
+  return arrivals.map((arrival) => {
+    const name = get(arrival["bridge:arrivedAs"][0])["prov:specializationOf"]?.[0];
+    return { place: plain(placeOf(arrival)), name, type: get(name)["rdf:type"]?.[0] };
+  });
+}
+
 // The values the adapter reports under `gap` anywhere in the XML text `document`.
 export function reported(document, gap) {
   const conversion = adapter.convert(new TextEncoder().encode(document), undefined, undefined, true);

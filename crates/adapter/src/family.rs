@@ -2,11 +2,12 @@
 //! of the person themself.
 
 use crate::absent::{write_absent, write_node_absent};
-use crate::coded::{key_in, SNOMED_CT};
+use crate::coded::{codings, key_in, system_key, SNOMED_CT};
+use crate::condition::{stating, NO_KNOWN_PROBLEMS};
 use crate::detail::{stands, write_ages};
-use crate::entry::{along, each, has_template, said};
+use crate::entry::{along, each, has_template, is_another, reported_words, said, value_of};
 use crate::naming::attribute;
-use crate::narrative::{on_one_line, own_text};
+use crate::narrative::{on_one_line, own_text, Anchors};
 use crate::part::{coded_element, Coded};
 use crate::section::Beside;
 use crate::SPACE;
@@ -30,6 +31,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 /// The templates of a Family History Death Observation and of a comment.
 const DEATH: &str = "2.16.840.1.113883.10.20.22.4.47";
+/// The template of an Age Observation.
+const AGE: &str = "2.16.840.1.113883.10.20.22.4.31";
 const COMMENT: &str = "2.16.840.1.113883.10.20.22.4.64";
 /// The templates of a Family History Organizer and a Family History Observation.
 const ORGANIZER: &str = "2.16.840.1.113883.10.20.22.4.45";
@@ -66,14 +69,66 @@ fn held(element: &Value) -> Option<&str> {
         .or_else(|| attribute(element, "@nullFlavor"))
 }
 
-/// Whether a Family History Organizer names the relative it is of.
+/// Whether a Family History Organizer names the relative it is of: a relationship, a name, or a reason the
+/// relationship is absent.
 pub(crate) fn has_relative(organizer: &Value) -> bool {
-    !along(organizer, &["subject", "relatedSubject"]).is_empty()
+    along(organizer, &["subject", "relatedSubject"])
+        .into_iter()
+        .any(|(_, related)| {
+            let stated = items(member(related, "code")).iter().any(|code| {
+                ["@code", "@displayName", "@nullFlavor"]
+                    .iter()
+                    .any(|name| attribute(code, name).is_some())
+                    || ["originalText", "translation"]
+                        .iter()
+                        .any(|name| member(code, name).is_some())
+            });
+            stated
+                || along(related, &["subject", "name"])
+                    .into_iter()
+                    .any(|(_, name)| !RelativeName::written(name).is_empty())
+        })
+}
+
+/// The relationship codes a `relatedSubject` states, each with its system.
+fn relationships(related: &Value) -> Vec<(String, &str)> {
+    items(member(related, "code"))
+        .iter()
+        .flat_map(codings)
+        .filter_map(|coding| {
+            let system = attribute(coding, "@codeSystem").map(system_key);
+            Some((system.unwrap_or_default(), attribute(coding, "@code")?))
+        })
+        .collect()
+}
+
+/// Whether a Family History Observation's own `subject` names another person than its organizer's relative. One
+/// that is the patient changes nothing, and one that restates the organizer's relative, by its relationship codes
+/// and no other person, is of that relative.
+fn of_another(observation: &Value, organizer: &Value) -> bool {
+    if !is_another(observation.get("subject")) {
+        return false;
+    }
+    let theirs = along(organizer, &["subject", "relatedSubject"]);
+    along(observation, &["subject", "relatedSubject"])
+        .into_iter()
+        .any(|(_, own)| {
+            !theirs.iter().any(|(_, their)| {
+                let codes = relationships(own);
+                let their_codes = relationships(their);
+                !codes.is_empty()
+                    && codes.iter().all(|code| their_codes.contains(code))
+                    && own
+                        .get("subject")
+                        .is_none_or(|person| their.get("subject") == Some(person))
+            })
+        })
 }
 
 /// The Family History Observations of a section's entries that are no relative's: each reported,
-/// holding its value's code.
-pub(crate) fn unrelated(section: &Value, at: &str) -> Vec<Beside> {
+/// holding its value's code. So is each observation of another template that a Family History
+/// Organizer holds, which no rule reads, holding its value.
+pub(crate) fn unrelated(section: &Value, at: &str, anchors: &Anchors) -> Vec<Beside> {
     let mut found = Vec::new();
     for (step, entry) in each(section, "entry") {
         let step = format!("{at}{step}");
@@ -81,13 +136,22 @@ pub(crate) fn unrelated(section: &Value, at: &str) -> Vec<Beside> {
             .map(|(within, observation)| (format!("{step}{within}"), observation))
             .collect();
         for (within, organizer) in each(entry, "organizer") {
-            if has_template(organizer, ORGANIZER) && !has_relative(organizer) {
+            if !has_template(organizer, ORGANIZER) {
+                continue;
+            }
+            let step = format!("{step}{within}");
+            let related = has_relative(organizer);
+            for (within, observation) in along(organizer, &["component", "observation"]) {
                 let step = format!("{step}{within}");
-                alone.extend(
-                    along(organizer, &["component", "observation"])
-                        .into_iter()
-                        .map(|(within, observation)| (format!("{step}{within}"), observation)),
-                );
+                if !has_template(observation, OBSERVATION) {
+                    found.push(Beside {
+                        gap: "nested-not-read",
+                        at: step,
+                        holding: value_of(observation, anchors),
+                    });
+                } else if !related {
+                    alone.push((step, observation));
+                }
             }
         }
         for (step, observation) in alone {
@@ -301,9 +365,24 @@ impl Rule for FamilyNarrative {
             Value::Array(items) => items.iter().collect(),
             one => vec![one],
         };
-        // Each observation's text read on its own, as `own_text` reads a statement's.
+        // Each observation's text read on its own, as `own_text` reads a statement's, but for an
+        // observation of another person, whose passage its report holds.
+        let organizer = ctx.record.resource;
+        let theirs: Vec<&Value> = along(organizer, &["component", "observation"])
+            .into_iter()
+            .filter(|(_, observation)| of_another(observation, organizer))
+            .flat_map(|(_, observation)| items(member(observation, "text")))
+            .collect();
+        let mine: Vec<&Value> = along(organizer, &["component", "observation"])
+            .into_iter()
+            .filter(|(_, observation)| {
+                has_template(observation, OBSERVATION) && !of_another(observation, organizer)
+            })
+            .flat_map(|(_, observation)| items(member(observation, "text")))
+            .collect();
         let passages: Vec<String> = each
             .into_iter()
+            .filter(|text| mine.contains(text) || !theirs.contains(text))
             .filter_map(|text| own_text(&Value::Array(vec![text.clone()]), ctx))
             .collect();
         if !passages.is_empty() {
@@ -312,11 +391,25 @@ impl Rule for FamilyNarrative {
     }
 }
 
+/// SNOMED CT No family history of (International 20260701).
+const NO_FAMILY_HISTORY: &str = "160266009";
+
+/// Whether a value says no condition is known: it states one of the codes of no known problems, as `condition.rs`
+/// lists them, or No family history of.
+fn says_none(value: &Value) -> bool {
+    stating(value).into_iter().any(|coding| {
+        key_in(coding, SNOMED_CT).is_some_and(|code| {
+            code == NO_FAMILY_HISTORY || NO_KNOWN_PROBLEMS.contains(&code.as_str())
+        })
+    })
+}
+
 /// **family-condition.** A Family History Observation, as a condition node of the version: what
 /// its `value` says, its age at onset, whether a Family History Death Observation says it was
 /// part of what the relative died of, and its comments. One that is negated, is no event or does
-/// not stand, or whose value says nothing, is reported and no node is made. Its own time is
-/// reported: it is no onset.
+/// not stand, or whose value says nothing or that none is known, is reported and no node is made.
+/// So is one whose own `subject` names another person: it is reported with its words. Its own
+/// time is reported: it is no onset.
 struct FamilyCondition {
     predicate: String,
     condition: String,
@@ -327,7 +420,16 @@ struct FamilyCondition {
 
 impl FamilyCondition {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["condition", "death", "age", "time", "only-first", "comment"])?;
+        row.reports(&[
+            "condition",
+            "death",
+            "age",
+            "time",
+            "only-first",
+            "comment",
+            "another-subject",
+            "nested-not-read",
+        ])?;
         Ok(Box::new(FamilyCondition {
             condition: "condition".to_owned(),
             death: "death".to_owned(),
@@ -349,6 +451,12 @@ impl FamilyCondition {
         for (step, relationship) in each(observation, "entryRelationship") {
             for (within, death) in each(relationship, "observation") {
                 if !has_template(death, DEATH) {
+                    let anchors = ctx.index.kept::<Anchors>();
+                    if let Some(anchors) = anchors.filter(|_| !has_template(death, AGE)) {
+                        let held = value_of(death, anchors).map(term::text);
+                        let place = format!("{at}{step}{within}");
+                        out.refuse(out.gap("nested-not-read"), &place, held);
+                    }
                     continue;
                 }
                 let place = format!("{at}{step}{within}");
@@ -403,6 +511,29 @@ impl Rule for FamilyCondition {
     }
 
     fn apply<'t>(&'t self, observation: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if of_another(observation, ctx.record.resource) {
+            let Some(anchors) = ctx.index.kept::<Anchors>() else {
+                return;
+            };
+            let words = reported_words("family-condition", observation, anchors);
+            out.refuse(
+                out.gap("another-subject"),
+                at,
+                words.clone().map(term::text),
+            );
+            for (step, text) in each(observation, "text") {
+                let passage = own_text(&Value::Array(vec![text.clone()]), ctx);
+                if let Some(passage) = passage.filter(|passage| Some(passage) != words.as_ref()) {
+                    let place = format!("{at}{step}");
+                    out.refuse(
+                        out.gap("another-subject"),
+                        &place,
+                        Some(term::text(passage)),
+                    );
+                }
+            }
+            return;
+        }
         out.carried(&format!("{at}/@negationInd"));
         out.carried(&format!("{at}/@moodCode"));
         out.carried(&format!("{at}/statusCode/0/@code"));
@@ -413,7 +544,8 @@ impl Rule for FamilyCondition {
             .as_ref()
             .map(|(_, value)| coded_element(value, ctx))
             .unwrap_or_default();
-        if !happened || said.is_empty() {
+        let none = value.as_ref().is_some_and(|(_, value)| says_none(value));
+        if !happened || none || said.is_empty() {
             let held = value.and_then(|(_, value)| held(value));
             out.refuse(out.gap(&self.condition), at, held.map(term::text));
             return;

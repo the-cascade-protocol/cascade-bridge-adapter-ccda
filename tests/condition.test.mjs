@@ -766,3 +766,9 @@ test("ProblemConcernAct/effectiveTime/high: a nullFlavor other than UNK says not
     assert.deepEqual(reported(high(flavor), "ccda:endNullFlavorNotCarried"), [flavor]);
   }
 });
+
+test("ProblemObservation/value/@code of NullFlavor under another code system is why the code is absent, and no code", () => {
+  const read = convert(change(change(source, `${VALUE}/translation`, undefined), CODE, "UNK"), { at });
+  assert.equal(read.version["cascade:conditionCode"], undefined);
+  assert.equal(read.absent["cascade:conditionCode"], "https://ns.cascadeprotocol.org/codes/nullflavor/UNK");
+});

@@ -1,6 +1,6 @@
 //! A coded element of an observation that says how or where it was made: its words and its codes.
 
-use crate::coded::{code_key, is_name, read, system_read, Read};
+use crate::coded::{code_key, codings, is_name, key_in, read, system_read, Read, SNOMED_CT};
 use crate::entry::said;
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
@@ -196,7 +196,39 @@ impl Coded {
     }
 }
 
+/// SNOMED CT's Known absent and Absent (International 20260701): as a qualifier's value, each says that what it
+/// narrows is not so.
+const ABSENT_QUALIFIERS: [&str; 2] = ["410516002", "2667000"];
+
+/// Whether a qualifier of a coded element says what it codes is absent.
+pub(crate) fn says_absent(element: &Value) -> bool {
+    items(member(element, "qualifier"))
+        .iter()
+        .flat_map(|qualifier| items(member(qualifier, "value")))
+        .flat_map(codings)
+        .any(|coding| {
+            key_in(coding, SNOMED_CT).is_some_and(|code| ABSENT_QUALIFIERS.contains(&code.as_str()))
+        })
+}
+
+/// A coded element with a `qualifier`, which says something narrower than its code and its `displayName`: as
+/// `coded-part` has it, neither is carried, the `originalText` alone is, and the element is reported. Where the
+/// qualifier says it is absent, nothing of it is, so that it never reads as present.
+fn qualified(element: &Value, ctx: &Ctx) -> Coded {
+    let held = display(element)
+        .or_else(|| attribute(element, "@code").map(str::to_owned))
+        .unwrap_or_else(|| "qualifier".to_owned());
+    Coded {
+        words: written(element, ctx).filter(|_| !says_absent(element)),
+        unread: vec![("qualified-code", String::new(), held)],
+        ..Coded::default()
+    }
+}
+
 pub(crate) fn coded_element(element: &Value, ctx: &Ctx) -> Coded {
+    if member(element, "qualifier").is_some() {
+        return qualified(element, ctx);
+    }
     let mut said = Coded::default();
     let flavor = attribute(element, "@nullFlavor");
     said.words = written(element, ctx)

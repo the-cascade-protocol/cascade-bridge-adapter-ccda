@@ -52,6 +52,7 @@ use cascade_convert::{
     Adapter, CodeSystems, Finding, Index, Record, Release, Scheme, Source, Table,
 };
 use serde_json::Value;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 use xsd::Xsd;
@@ -192,6 +193,7 @@ struct Stated<'a, 'd> {
 /// Each `patientRole` of a document's `recordTarget` elements, then each of its statements.
 fn stated<'a, 'd>(
     root: &'d Value,
+    codes: &CodeSystems,
     statements: &'a [entry::Statement<'d>],
     kept: &HashMap<String, section::Kept>,
     of_every_kind: &[String],
@@ -212,13 +214,36 @@ fn stated<'a, 'd>(
             told_by: format!("{:?}", patient::key(role)),
         })
         .collect();
+    // The ids that name a condition of the document.
+    let conditions: HashSet<naming::Id> = statements
+        .iter()
+        .filter(|statement| {
+            statement.kind == "problem"
+                && naming::attribute(statement.element, "@negationInd") != Some("true")
+        })
+        .flat_map(|statement| items(member(statement.element, "id")))
+        .filter_map(naming::identifier_of)
+        .collect();
     for statement in statements {
         let kept = kept.get(&statement.step).map(|kept| kept.told_by.as_str());
         let of_its_kind = keys
             .get(statement.kind.as_str())
             .copied()
             .unwrap_or_default();
-        let (key, told) = entry::key(statement, root, kept, of_every_kind, of_its_kind, anchors);
+        let element = if statement.kind == "medication" {
+            medication::as_keyed(statement.element, &conditions, anchors, codes)
+        } else {
+            Cow::Borrowed(statement.element)
+        };
+        let (key, told) = entry::key(
+            statement,
+            &element,
+            root,
+            kept,
+            of_every_kind,
+            of_its_kind,
+            anchors,
+        );
         let members = key
             .is_none()
             .then(|| entry::members(statement.element))
@@ -668,7 +693,15 @@ impl Adapter for Ccda {
             return (records, index);
         };
         let anchors = narrative::Anchors::of(root);
-        let (nameless, mut statements): (Vec<_>, Vec<_>) = entry::found(root, &self.tables)
+        // A statement about another person is no record of the patient. A family history is of the relative
+        // its organizer names.
+        let (mut theirs, found): (Vec<_>, Vec<_>) = entry::found(root, &self.tables)
+            .into_iter()
+            .partition(|statement| {
+                statement.kind != "family-history"
+                    && entry::subject_of(root, &statement.step).is_some()
+            });
+        let (nameless, mut statements): (Vec<_>, Vec<_>) = found
             .into_iter()
             .partition(|statement| entry::names_nothing(statement, &anchors, &self.codes));
         // An organizer that names no relative is no family history.
@@ -704,7 +737,12 @@ impl Adapter for Ccda {
         }
         let (specimens, specimens_told, of_specimens) = specimen::found(&statements, &anchors);
         statements.extend(specimens);
-        statements.extend(detail::observed(&statements, &anchors, &self.codes));
+        let (supporting, others): (Vec<_>, Vec<_>) =
+            detail::observed(&statements, &anchors, &self.codes)
+                .into_iter()
+                .partition(|statement| entry::subject_of(root, &statement.step).is_none());
+        statements.extend(supporting);
+        theirs.extend(others);
         let overridden: Vec<section::Beside> = statements
             .iter()
             .filter_map(|statement| {
@@ -716,9 +754,26 @@ impl Adapter for Ccda {
                 })
             })
             .collect();
-        let beside_statements = section::read(root, &statements, &self.tables, &anchors);
-        statements.extend(beside_statements.notes);
-        let kept = beside_statements.kept;
+        let mut beside_statements =
+            section::read(root, &statements, &theirs, &self.tables, &anchors);
+        let (notes, others): (Vec<_>, Vec<_>) = std::mem::take(&mut beside_statements.notes)
+            .into_iter()
+            .partition(|note| entry::subject_of(root, &note.step).is_none());
+        statements.extend(notes);
+        let mut kept = beside_statements.kept;
+        let mut about_others: Vec<section::Beside> = theirs
+            .iter()
+            .map(|statement| section::Beside {
+                gap: "another-subject",
+                at: statement.step.clone(),
+                holding: entry::reported_words(&statement.kind, statement.element, &anchors),
+            })
+            .collect();
+        about_others.extend(others.into_iter().map(|note| section::Beside {
+            gap: "another-subject",
+            holding: kept.remove(&note.step).map(|kept| kept.text),
+            at: note.step,
+        }));
         let of_every_kind = self
             .tables
             .iter()
@@ -730,7 +785,15 @@ impl Adapter for Ccda {
             .filter(|table| table.kind != "all")
             .filter_map(|table| Some((table.source_type.as_deref()?, &table.key[..])))
             .collect();
-        let stated = stated(root, &statements, &kept, of_every_kind, &keys, &anchors);
+        let stated = stated(
+            root,
+            &self.codes,
+            &statements,
+            &kept,
+            of_every_kind,
+            &keys,
+            &anchors,
+        );
         let custodian = naming::custodian(root);
         let patients: Vec<&Stated> = stated.iter().filter(|one| one.of.is_none()).collect();
         let patient_scope = match patients.as_slice() {
@@ -749,6 +812,7 @@ impl Adapter for Ccda {
                     holding: None,
                 })
                 .chain(denied)
+                .chain(about_others)
                 .chain(beside_statements.beside)
                 .chain(of_specimens)
                 .chain(overridden)
@@ -793,6 +857,18 @@ impl Adapter for Ccda {
                     .map(naming::Id::written),
             };
             said.named.insert(one.step.clone(), how_named);
+            if entry::has_template(one.element, detail::PROBLEM)
+                && naming::attribute(one.element, "@negationInd") != Some("true")
+            {
+                let condition = self.tables[table].kind == detail::CONDITION;
+                for id in items(member(one.element, "id"))
+                    .iter()
+                    .filter_map(naming::identifier_of)
+                {
+                    let held = said.problems.entry(id).or_default();
+                    held.push((condition, named.name.clone()));
+                }
+            }
             match one.of {
                 Some(statement) => {
                     let step = || one.step.clone();
@@ -822,6 +898,7 @@ impl Adapter for Ccda {
         }
         said.linked = detail::linked(&detail::Among {
             document: root,
+            theirs: &theirs,
             statements: &statements,
             records: &said.records,
             custodian: custodian.as_ref(),
