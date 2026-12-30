@@ -1,10 +1,12 @@
 //! The clinical statements of a document's sections that are records, and what tells one with
 //! no id from the others.
 
+use crate::category::{class_of, Class};
 use crate::coded::{system_key, writes_name};
 use crate::condition::says_none_known;
 use crate::naming::attribute;
 use crate::narrative::Anchors;
+use crate::specimen::Specimens;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
 use cascade_convert::{xml, CodeSystems, Table};
@@ -24,6 +26,10 @@ pub(crate) struct Statement<'d> {
     /// How a note is told; none for a statement of any other kind.
     pub(crate) note: Option<NoteOf>,
     pub(crate) around: Around,
+    /// Whether a result is a laboratory's.
+    pub(crate) class: Class,
+    /// What tells it from another of its kind, where its table's `key` cannot say.
+    pub(crate) told: Option<Vec<String>>,
 }
 
 /// Where a statement stands, each a step from the document element.
@@ -59,6 +65,7 @@ pub(crate) struct Statements {
     pub(crate) named: HashMap<String, HowNamed>,
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
+    pub(crate) specimens: Specimens,
     /// How each note is told, by its step.
     pub(crate) notes: HashMap<String, NoteOf>,
     /// The kept text of each section that is a note, by its step.
@@ -190,8 +197,8 @@ pub(crate) fn refused(table: &Table) -> Option<String> {
 /// A table's `at` is the path from the entry to its statements, and its `when` the template a
 /// statement states. Under `with`: `holder` is a template the element directly in the entry
 /// states, where the statement is under it; `section` lists the templates one of which the
-/// section states; `not` is a template the statement does not state; `mood` lists the moods it
-/// is in. A statement the source negates is a record like any other: its rules read the negation.
+/// section states; `not` lists templates the statement does not state; `mood` lists the moods
+/// it is in. A statement the source negates is a record like any other: its rules read the negation.
 pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<'d>> {
     let mut found: Vec<Statement> = Vec::new();
     let sections = ["component", "structuredBody", "component", "section"];
@@ -219,7 +226,9 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
                     for (step, element) in along(holder, &names[1..]) {
                         let matched = in_holder
                             && has_template(element, template)
-                            && said("not").is_none_or(|root| !has_template(element, root))
+                            && said("not").is_none_or(|roots| {
+                                !roots.split(' ').any(|root| has_template(element, root))
+                            })
                             && said("mood")
                                 .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")));
                         if !matched {
@@ -239,6 +248,13 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
                                 act: within_act.then(|| format!("{entry_step}{holder_step}")),
                                 first_of_entry,
                             },
+                            class: if kind == "result" {
+                                let organizer = (names[0] == "organizer").then_some(holder);
+                                class_of(element, organizer)
+                            } else {
+                                Class::default()
+                            },
+                            told: None,
                         });
                     }
                 }
@@ -384,6 +400,9 @@ pub(crate) fn key(
     of_every_kind: &[String],
     of_its_kind: &[String],
 ) -> Option<String> {
+    if let Some(told) = &statement.told {
+        return fingerprint(told.iter().cloned());
+    }
     let mut fields = Vec::new();
     let code = [
         "code=code/@code".to_owned(),

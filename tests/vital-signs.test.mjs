@@ -125,10 +125,10 @@ test("VitalSignObservation in a concern act, ccda#77: a measurement nested in an
   assert.deepEqual(quantityOf(made)["cascade:ucumUnit"], ["kg"]);
 });
 
-test("ResultObservation in a concern act, ccda#77: a lab result nested in another entry is a record as any other", () => {
+test("ResultObservation in a concern act, ccda#77: a result nested in another entry is a record as any other", () => {
   const nested = add(source, `${SECTION}[2]/section`, nestedIn(measurement(RESULT, "nested-2")));
   const made = convert(nested, { at: "//component[2]/section/entry[4]/act/entryRelationship/observation" });
-  assert.deepEqual(made.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.deepEqual(made.record["rdf:type"], ["cascade:Observation"]);
   const negated = add(source, `${SECTION}[2]/section`, nestedIn(measurement(RESULT, "nested-5", ' negationInd="true"')));
   const denied = convert(negated, { at: "//component[2]/section/entry[4]/act/entryRelationship/observation" });
   assert.deepEqual(denied.version["cascade:statedAbsent"], ABSENT);

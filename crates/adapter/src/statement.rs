@@ -219,6 +219,15 @@ pub(crate) struct Codes {
 }
 
 impl Codes {
+    /// The rule that writes a code read as an IRI as `predicate` and any other as `other`.
+    pub(crate) fn new(predicate: String, other: String) -> Codes {
+        Codes {
+            predicate,
+            other,
+            only: Vec::new(),
+        }
+    }
+
     pub(crate) fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Codes {
             other: row
@@ -1310,11 +1319,12 @@ impl Rule for Members {
                 .map(move |(within, held)| (format!("{step}{within}"), held))
         });
         for (step, held) in held {
-            let record = statements
-                .records
-                .get(&format!("{}{step}", ctx.record.step));
+            let place = format!("{}{step}", ctx.record.step);
+            let record = statements.records.get(&place);
             match (record, &self.gap) {
                 (Some(record), _) => out.write(&self.predicate, term::iri(record.as_str())),
+                // A Specimen Collection Procedure says of the specimen, and is no member.
+                (None, _) if statements.specimens.procedures.contains(&place) => {}
                 (None, Some(gap)) => {
                     let holding = items(member(held, "templateId"))
                         .iter()

@@ -18,4 +18,9 @@ key:
   - negationInd=@negationInd=true
 becomes: cascade:Observation
 
-rows: []
+rows:
+  - { path: "sdtc:category[]", predicate: cascade:observationCategory, rule: categories,
+      gaps: { category: ccda:observationCategoryNotCarried } }
+  # CF-results: the template says which category the observation is of.
+  - { predicate: cascade:observationCategory, rule: template-category,
+      with: { category: vital-signs, system: 2.16.840.1.113883.4.642.1.1125 } }

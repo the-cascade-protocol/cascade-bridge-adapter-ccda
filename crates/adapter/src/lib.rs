@@ -20,6 +20,7 @@ macro_rules! reads {
 
 mod absent;
 mod allergy;
+mod category;
 mod coded;
 mod condition;
 mod dosage;
@@ -30,9 +31,11 @@ mod naming;
 mod narrative;
 mod note;
 mod organization;
+mod part;
 mod patient;
 mod result;
 mod section;
+mod specimen;
 mod statement;
 mod supply;
 mod time;
@@ -373,6 +376,8 @@ pub struct Ccda {
     codes: CodeSystems,
     /// The table of each kind of statement, by the name of its element.
     kinds: HashMap<String, usize>,
+    /// The table of a result that is a laboratory's.
+    laboratory: Option<usize>,
     /// The source schema's files where the adapter was given them, and the schema read from
     /// them, the first time a document is checked.
     schema: Option<Schema>,
@@ -393,6 +398,9 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| supply::named(name))
         .or_else(|| dosage::named(name))
         .or_else(|| result::named(name))
+        .or_else(|| category::named(name))
+        .or_else(|| part::named(name))
+        .or_else(|| specimen::named(name))
         .or_else(|| note::named(name))
         .or_else(|| header::named(name))
         .or_else(|| cascade_convert::rules::shared(name))
@@ -468,16 +476,21 @@ impl Ccda {
         if let Some(why) = tables.iter().find_map(entry::refused) {
             return Err(why);
         }
+        // A laboratory's result is found as any result is, and told apart by what it states.
+        let laboratory = tables
+            .iter()
+            .position(|table| table.class.as_deref() == Some(cascade!("LaboratoryTestResult")));
         let kinds = tables
             .iter()
             .enumerate()
-            .filter(|(_, table)| table.kind != "all")
+            .filter(|(place, table)| table.kind != "all" && Some(*place) != laboratory)
             .filter_map(|(place, table)| Some((table.source_type.clone()?, place)))
             .collect();
         Ok(Ccda {
             tables,
             codes,
             kinds,
+            laboratory,
             schema: schema
                 .contains_key(SCHEMA)
                 .then(|| (schema, OnceLock::new())),
@@ -646,6 +659,19 @@ impl Adapter for Ccda {
         for statement in &mut statements {
             statement.around.first_of_entry = entries.insert(statement.around.entry.clone());
         }
+        let (specimens, specimens_told, of_specimens) = specimen::found(&statements, &anchors);
+        statements.extend(specimens);
+        let overridden: Vec<section::Beside> = statements
+            .iter()
+            .filter_map(|statement| {
+                let holding = statement.class.overridden.clone()?;
+                Some(section::Beside {
+                    gap: "organizer-category",
+                    at: statement.step.clone(),
+                    holding: Some(holding),
+                })
+            })
+            .collect();
         let beside_statements =
             section::read(root, &statements, &self.tables, &self.codes, &anchors);
         statements.extend(beside_statements.notes);
@@ -681,11 +707,16 @@ impl Adapter for Ccda {
                 })
                 .chain(denied)
                 .chain(beside_statements.beside)
+                .chain(of_specimens)
+                .chain(overridden)
                 .collect(),
+            specimens: specimens_told,
             ..entry::Statements::default()
         };
         for (at, one) in stated.iter().enumerate() {
-            let Some(&table) = self.kinds.get(one.kind) else {
+            let laboratory = one.of.is_some_and(|statement| statement.class.laboratory);
+            let found = self.laboratory.filter(|_| laboratory);
+            let Some(table) = found.or_else(|| self.kinds.get(one.kind).copied()) else {
                 continue;
             };
             let repeated = is_repeated(&stated, at);

@@ -751,7 +751,7 @@ test("a result that has no id is named by its code, code system, and value, unit
 
 test("a result observation in a Results section of the template without entries required is a result", () => {
   const older = change(source, "//structuredBody/component/section/templateId/@root", "2.16.840.1.113883.10.20.22.2.3");
-  assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:Observation"]);
 });
 
 test("ResultObservation with a name only in a translation, under a nullFlavor, keeps it", () => {

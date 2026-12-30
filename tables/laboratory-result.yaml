@@ -1,0 +1,19 @@
+# A laboratory result: a result (`result.yaml`) whose sdtc:category, or, where it states none, its Result
+# Organizer's, says laboratory. Its class says that category, so it states no observationCategory beside it.
+# What it carries is in `observation.yaml`.
+kind: Observation
+from: { type: result, when: 2.16.840.1.113883.10.20.22.4.2 }
+key:
+  - code=code/@code
+  - codeSystem=code/@codeSystem
+  - value=value/@value
+  - unit=value/@unit
+  - valueCode=value/@code
+  - valueText=value/text()
+  - negationInd=@negationInd=true
+becomes: cascade:LaboratoryTestResult
+
+rows:
+  - { path: "sdtc:category[]", predicate: cascade:observationCategory, rule: categories, with: { class: laboratory },
+      gaps: { category: ccda:observationCategoryNotCarried } }
+  - { predicate: cascade:specimen, rule: specimens }

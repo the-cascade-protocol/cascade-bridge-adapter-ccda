@@ -202,7 +202,7 @@ ccda:reportStatusNotMapped a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 ccda:resultValueNotCarried a skos:Concept ;
-  skos:prefLabel "A result states its value as a data type no Cascade predicate carries, or as a code with neither a name nor a code in SNOMED CT or LOINC to carry, and the value is not carried."@en ;
+  skos:prefLabel "A result states its value as a data type no Cascade predicate carries, as one that states nothing of its type or cannot be held whole by it (a boolean or a time that is none, a period with a width, a text in base64), or as a code with neither a name nor a code in SNOMED CT or LOINC to carry, and the value is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:noPredicate .
 
@@ -242,7 +242,7 @@ ccda:referenceRangeBoundNoNumber a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:referenceRangeValueNotCarried a skos:Concept ;
-  skos:prefLabel "The value of a reference range is not an interval and is not carried: it is no text where the range states a text of its own, or it is not a text (a quantity, an interval of a centre and a width, a value with no content), so it is reported and the range's other parts are carried."@en ;
+  skos:prefLabel "The value of a reference range is not an interval and is not carried: it is no text where the range states a text of its own, or it is not a text (a quantity, an interval of a centre and a width, a value with no content), so it is reported and the range's other parts are carried. A code of a coded value whose words are the range's text is reported the same way."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -436,4 +436,52 @@ ccda:dispenseNamedUnderSeveralActivities a skos:Concept ;
   skos:prefLabel "Medication dispenses under different Medication Activities get one record name, so they are one record, and not every prescription they were dispensed against is named."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:observationCategoryNotCarried a skos:Concept ;
+  skos:prefLabel "A category an sdtc:category states is not carried: one of a laboratory result beyond that it is a laboratory's, since a category is stated only of an observation of no narrower class, or one with no code and code system to write."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+ccda:organizerCategoryNotApplied a skos:Concept ;
+  skos:prefLabel "A Result Organizer's sdtc:category says laboratory and a Result Observation in it states a category of its own that does not, so the observation is not read as a laboratory result."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:qualifiedCodeNotCarried a skos:Concept ;
+  skos:prefLabel "A method or a site is narrowed by a qualifier, so neither its code nor its displayName, which say something broader, is carried; its originalText is where it has one."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:specimenNameNotCarried a skos:Concept ;
+  skos:prefLabel "A specimen's playing entity states a name that is not the words of its type, and it is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+ccda:specimenTimeNotHeld a skos:Concept ;
+  skos:prefLabel "A Specimen Collection Procedure states when a specimen was collected and no one specimen is told that it is of, so the time is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:plannedSpecimenNotCarried a skos:Concept ;
+  skos:prefLabel "A procedure that was not done (planned, or negated) names a specimen, which is none that was taken, and nothing of it is carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+ccda:specimenNamesNothing a skos:Concept ;
+  skos:prefLabel "A specimen has no id, no code or name of what it is, and no time it was collected, so it makes no record."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:specimenCollectionDetailNotCarried a skos:Concept ;
+  skos:prefLabel "What a Specimen Collection Procedure states beside its specimen and when it was collected (its method, site, quantity, who did it) is no part of a specimen and is not carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:noPredicate ;
   sh:resultSeverity sh:Warning .

@@ -1,6 +1,7 @@
-# A laboratory result: a Result Observation of a Result Organizer in a Results section, or one in a concern act: a
+# A result: a Result Observation of a Result Organizer in a Results section, or one in a concern act: a
 # measurement nested in another entry is said all the same (PRINCIPLES.md 4). One its entry negates (negationInd
-# true) is a record too, stated absent. What it carries is in `observation.yaml`.
+# true) is a record too, stated absent. One whose sdtc:category says laboratory is a laboratory result
+# (`laboratory-result.yaml`). What it carries is in `observation.yaml`.
 kind: Observation
 from:
   - { type: result, at: organizer/component/observation, when: 2.16.840.1.113883.10.20.22.4.2,
@@ -16,6 +17,9 @@ key:
   - valueCode=value/@code
   - valueText=value/text()
   - negationInd=@negationInd=true
-becomes: cascade:LaboratoryTestResult
+becomes: cascade:Observation
 
-rows: []
+rows:
+  - { path: "sdtc:category[]", predicate: cascade:observationCategory, rule: categories,
+      gaps: { category: ccda:observationCategoryNotCarried } }
+  - { predicate: cascade:specimen, rule: specimens }

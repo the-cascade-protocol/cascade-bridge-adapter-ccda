@@ -1,12 +1,15 @@
-//! The rules of a laboratory result alone: its value, of one of five kinds, and its reference
-//! range.
+//! The rules of a result and of an observation read as one: its value, of one of the
+//! vocabulary's kinds, and its reference range.
 
 use crate::absent::write_absent;
-use crate::coded::{code_key, is_coded, key_in, read, system_key, type_of, Read, LOINC, SNOMED_CT};
+use crate::coded::{
+    code_key, codings, is_coded, key_in, read, system_key, type_of, Read, LOINC, SNOMED_CT,
+};
 use crate::entry::{each, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
 use crate::statement::{sort_among, Among};
+use crate::time::{read_time, write_time};
 use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term;
@@ -28,6 +31,14 @@ const RATIO_KIND: &str = cascade!("RatioResultValue");
 const RANGE_KIND: &str = cascade!("RangeResultValue");
 const CODED_KIND: &str = cascade!("CodedResultValue");
 const TEXT_KIND: &str = cascade!("TextResultValue");
+const BOOLEAN_KIND: &str = cascade!("BooleanResultValue");
+const DATE_TIME_KIND: &str = cascade!("DateTimeResultValue");
+const PERIOD_KIND: &str = cascade!("PeriodResultValue");
+const VALUE_BOOLEAN: &str = cascade!("resultValueBoolean");
+const VALUE_DATE_TIME: &str = cascade!("resultValueDateTime");
+const PERIOD_START: &str = cascade!("resultValuePeriodStart");
+const PERIOD_END: &str = cascade!("resultValuePeriodEnd");
+const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
 const VALUE_TEXT: &str = cascade!("resultValueText");
 const UNIT_TEXT: &str = cascade!("resultUnitText");
 const VALUE_CODE: &str = cascade!("resultValueCode");
@@ -138,11 +149,18 @@ fn bounds_text<'v>(
     cascade_convert::write::bounds_text(bound(low), bound(high), unit)
 }
 
-/// **result-value.** A result's first value, of one of five kinds by its `xsi:type`: a `PQ`,
-/// `INT` or `REAL`, or an `IVL_PQ` with one bound, is a quantity; an `RTO` a ratio; an `IVL_PQ`
-/// with two bounds a range; a `CD`, `CE`, `CV` or `CO` is coded; an `ST` is text. A value of
-/// another type is reported at the result, holding the type. Each later value is reported at
-/// the result, not carried.
+/// **result-value.** A result's first value, of a kind by its `xsi:type`: a `PQ`, `INT` or
+/// `REAL`, or an `IVL_PQ` with one bound, is a quantity; an `RTO` a ratio; an `IVL_PQ` with two
+/// bounds a range; a `CD`, `CE`, `CV` or `CO` is coded; an `ST` or an `ED` is text, an `ED`'s the
+/// passage it references, else its own; a `BL` is a boolean; a `TS` a date-time; an `IVL_TS` a
+/// period. A value of another type, or of none, is reported at the result, holding the type, and
+/// so is one that states nothing of its kind. Each later value is reported at the result, not
+/// carried.
+///
+/// An `ED` in base64, compressed or of a media type that is no text is reported. A `BL`, a `TS`
+/// or an `IVL_TS` that its kind cannot hold whole is not carried at all: a value that is no
+/// boolean or no time, and of an `IVL_TS` a `value`, a `width`, a `center` or a bound that is not
+/// inclusive. A bound of a period with a `nullFlavor` is why that bound is absent.
 ///
 /// Each number is a node of the version, written twice: as the source wrote
 /// it and as a canonical decimal, with its unit, a UCUM code. The one bound of an interval has
@@ -191,25 +209,149 @@ impl Rule for ResultValue {
             }
             return;
         }
+        match type_of(value) {
+            "ED" | "ST" => return write_words(value, ctx, out),
+            "BL" => return write_boolean(value, out),
+            "TS" => return write_moment(value, out),
+            "IVL_TS" => return write_period(value, ctx, out),
+            _ => {}
+        }
         let parts = Parts::of(value);
         let refused = parts.report_refused(out);
-        if let Some(kind) = parts.kind_iri(refused) {
-            out.write(KIND, term::iri(kind));
-        }
-        if attribute(value, "@xsi:type").is_some() && !parts.is_taken() {
-            out.refuse(out.gap("value"), "", Some(term::text(parts.kind)));
-        }
+        let kind = parts
+            .kind_iri(refused)
+            .filter(|_| !parts.states_no_number());
+        let Some(kind) = kind else {
+            if attribute(value, "@xsi:type").is_some() || states_something(value) {
+                let held = Some(parts.kind).filter(|name| !name.is_empty());
+                out.refuse(
+                    out.gap("value"),
+                    "",
+                    Some(term::text(held.unwrap_or("value"))),
+                );
+            }
+            return;
+        };
+        out.write(KIND, term::iri(kind));
         if refused {
             parts.write_as_text(out);
-        } else if parts.kind == "ST" {
-            if let Some(text) = said(value).next() {
-                out.write(VALUE_TEXT, term::text(text));
-            }
         } else if is_coded(parts.kind) {
             write_coded(value, parts.kind, ctx, out);
         } else {
             parts.write_numbers(out);
         }
+    }
+}
+
+/// Reports a value that is not carried, holding `held`.
+fn refuse_value(held: &str, out: &mut Out) {
+    out.refuse(out.gap("value"), "", Some(term::text(held)));
+}
+
+/// An `ED` or an `ST`: the passage it references, on one line, else the text written in it.
+fn write_words(value: &Value, ctx: &Ctx, out: &mut Out) {
+    let encoded = attribute(value, "@representation")
+        .filter(|representation| representation.eq_ignore_ascii_case("B64"))
+        .or_else(|| attribute(value, "@compression"))
+        .or_else(|| {
+            attribute(value, "@mediaType")
+                .filter(|media| !media.to_ascii_lowercase().starts_with("text/"))
+        });
+    if let Some(encoded) = encoded {
+        return refuse_value(encoded, out);
+    }
+    let own = || {
+        let runs: Vec<&str> = said(value).collect();
+        Some(runs.join(" ")).filter(|text| !text.is_empty())
+    };
+    let text = referenced(value, ctx)
+        .map(on_one_line)
+        .filter(|passage| !passage.is_empty())
+        .or_else(own);
+    let Some(text) = text else {
+        let reference = items(member(value, "reference"))
+            .iter()
+            .find_map(|reference| attribute(reference, "@value"));
+        return refuse_value(reference.unwrap_or(type_of(value)), out);
+    };
+    out.write(KIND, term::iri(TEXT_KIND));
+    out.write(VALUE_TEXT, term::text(text));
+}
+
+fn write_boolean(value: &Value, out: &mut Out) {
+    match attribute(value, "@value") {
+        Some(written @ ("true" | "false")) => {
+            out.write(KIND, term::iri(BOOLEAN_KIND));
+            out.write(VALUE_BOOLEAN, term::typed(written, XSD_BOOLEAN));
+        }
+        written => refuse_value(written.unwrap_or("BL"), out),
+    }
+}
+
+/// The name of a part of an interval that no value of a kind holds.
+fn part_of<'a>(value: &Value, names: &[&'a str]) -> Option<&'a str> {
+    names
+        .iter()
+        .copied()
+        .find(|name| member(value, name).is_some())
+}
+
+fn write_moment(value: &Value, out: &mut Out) {
+    if let Some(part) = part_of(value, &["low", "high", "width", "center"]) {
+        return refuse_value(part, out);
+    }
+    match attribute(value, "@value") {
+        Some(written) if read_time(written).is_some() => {
+            out.write(KIND, term::iri(DATE_TIME_KIND));
+            write_time(VALUE_DATE_TIME, written, "", out);
+        }
+        written => refuse_value(written.unwrap_or("TS"), out),
+    }
+}
+
+/// An `IVL_TS`: its low and its high, each a time or why there is none, or nothing of it.
+fn write_period(value: &Value, ctx: &Ctx, out: &mut Out) {
+    if let Some(point) = attribute(value, "@value") {
+        return refuse_value(point, out);
+    }
+    if let Some(part) = part_of(value, &["width", "center"]) {
+        return refuse_value(part, out);
+    }
+    let mut times = Vec::new();
+    let mut absent = Vec::new();
+    let mut refused = false;
+    for (name, predicate) in [("low", PERIOD_START), ("high", PERIOD_END)] {
+        let Some(bound) = items(member(value, name)).first() else {
+            continue;
+        };
+        if let Some(written) = attribute(bound, "@value") {
+            if read_time(written).is_none() {
+                refused = true;
+                refuse_value(written, out);
+            } else if is_open(bound) {
+                refused = true;
+                out.refuse(out.gap("bound"), "", Some(term::text(written)));
+            }
+            times.push((predicate, written));
+        } else if let Some(flavor) = attribute(bound, "@nullFlavor") {
+            match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
+                Some(reason) => absent.push((predicate, reason)),
+                None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),
+            }
+        }
+    }
+    if refused {
+        return;
+    }
+    if times.is_empty() && absent.is_empty() {
+        return refuse_value("IVL_TS", out);
+    }
+    out.write(KIND, term::iri(PERIOD_KIND));
+    for (predicate, written) in times {
+        write_time(predicate, written, "", out);
+    }
+    for (predicate, reason) in absent {
+        write_absent(predicate, reason, out);
     }
 }
 
@@ -250,10 +392,9 @@ impl<'v> Parts<'v> {
         self.kind == "IVL_PQ"
     }
 
-    /// Whether the value is of a type the rule reads.
-    fn is_taken(&self) -> bool {
-        let numeric = self.is_number() || self.is_ratio() || self.is_interval();
-        numeric || is_coded(self.kind) || self.kind == "ST"
+    /// Whether it is a number that states none.
+    fn states_no_number(&self) -> bool {
+        self.is_number() && self.own.is_none()
     }
 
     /// How many bounds an interval states.
@@ -299,8 +440,6 @@ impl<'v> Parts<'v> {
             Some(RANGE_KIND)
         } else if is_coded(self.kind) {
             Some(CODED_KIND)
-        } else if self.kind == "ST" {
-            Some(TEXT_KIND)
         } else {
             None
         }
@@ -849,6 +988,15 @@ impl Rule for ReferenceRange {
                     });
                     let at = format!("{pointer}/value/0");
                     out.refuse(out.gap("value"), &at, Some(term::text(held)));
+                }
+                // The text says what a coded value says, and no term holds its code.
+                if is_coded(type_of(value)) && text.is_some() {
+                    for coding in codings(value) {
+                        if let Some(code) = attribute(coding, "@code") {
+                            let at = format!("{pointer}/value/0");
+                            out.refuse(out.gap("value"), &at, Some(term::text(code)));
+                        }
+                    }
                 }
             }
         }

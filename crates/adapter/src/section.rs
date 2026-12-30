@@ -326,6 +326,8 @@ fn note<'d>(told: NoteOf, step: String, element: &'d Value, section: &str) -> St
             act: None,
             first_of_entry: false,
         },
+        class: Default::default(),
+        told: None,
     }
 }
 
