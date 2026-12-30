@@ -39,6 +39,7 @@ gaps:
   specimen-mention: ccda:specimenMentionNotCarried
   null-flavor-not-held: ccda:nullFlavorNotHeld
   element-states-nothing: ccda:elementStatesNothing
+  no-node: ccda:useOrPeriodNotCarried
   use-not-mapped: ccda:useNotMapped
   telecom-scheme: ccda:telecomSchemeNotMapped
   identifier-no-system: ccda:identifierNoSystem

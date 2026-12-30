@@ -3,7 +3,7 @@
 use crate::entry::said;
 use crate::naming::attribute;
 use crate::narrative::{is_visible, Anchors};
-use crate::{NULL_FLAVOR_CODES, SPACE};
+use crate::{NULL_FLAVORS, NULL_FLAVOR_CODES, SPACE};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::CodeSystems;
@@ -19,6 +19,27 @@ const SAYING_WHY_ABSENT: [&str; 2] = ["2.16.840.1.113883.5.1008", "2.16.840.1.11
 /// Whether a code system as written is one whose codes say why a value is absent.
 pub(crate) fn says_why_absent(system: Option<&str>) -> bool {
     system.is_some_and(|system| SAYING_WHY_ABSENT.contains(&system_key(system).as_str()))
+}
+
+const ROLE_CODE: &str = "2.16.840.1.113883.5.111";
+
+/// The reason a code gives, as its IRI, where it is a code of NullFlavor in the upper case HL7 writes it in.
+pub(crate) fn null_flavor_code<'a>(codes: &'a CodeSystems, code: &str) -> Option<&'a str> {
+    let code = code.trim_matches(SPACE);
+    codes
+        .mapped(NULL_FLAVORS, &code_key(code))
+        .filter(|_| code == code.to_ascii_uppercase())
+}
+
+/// The reason a code of NullFlavor written under another code system gives: such a code is no
+/// code, unless that system defines it, as RoleCode does `INV`.
+pub(crate) fn null_flavor_elsewhere<'a>(
+    codes: &'a CodeSystems,
+    system: &str,
+    code: &str,
+) -> Option<&'a str> {
+    let own = system_key(system) == ROLE_CODE && code.trim_matches(SPACE) == "INV";
+    null_flavor_code(codes, code).filter(|_| !own && !says_why_absent(Some(system)))
 }
 
 /// The displays of HL7 v3's NullFlavor codes (CodeSystem v3-NullFlavor, read 2026-12-29), in
