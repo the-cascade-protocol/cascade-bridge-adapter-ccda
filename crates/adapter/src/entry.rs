@@ -66,6 +66,8 @@ pub(crate) struct Statements {
     pub(crate) named: HashMap<String, HowNamed>,
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
+    /// The steps of the dispenses that are one record, by the record's name.
+    pub(crate) dispenses: HashMap<String, Vec<String>>,
     pub(crate) specimens: Specimens,
     /// What the evidence of each supporting observation that is no record names, by its step.
     pub(crate) linked: HashMap<String, crate::detail::Linked>,

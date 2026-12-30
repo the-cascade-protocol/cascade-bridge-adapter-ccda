@@ -356,59 +356,73 @@ impl Rule for OnsetAge {
     }
 
     fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let mut first: Option<(&str, Option<&str>)> = None;
-        for (step, observation) in along(problem, &["entryRelationship", "observation"]) {
-            if !has_template(observation, AGE) {
+        let age = (
+            "age-at-onset".to_owned(),
+            Subject::Version,
+            self.predicate.as_str(),
+        );
+        write_ages(problem, "", age, &self.gap, out);
+    }
+}
+
+/// Writes the age the first Age Observation under a statement states, as a quantity node `node`
+/// that `on` links by `predicate`, the statement standing at `at`. One that does not stand,
+/// states no number, or states another age than the first is reported.
+pub(crate) fn write_ages<'t>(
+    statement: &Value,
+    at: &str,
+    (node, on, predicate): (String, Subject, &'t str),
+    gap: &str,
+    out: &mut Out<'_, 't>,
+) {
+    let mut first: Option<(&str, Option<&str>)> = None;
+    for (step, observation) in along(statement, &["entryRelationship", "observation"]) {
+        if !has_template(observation, AGE) {
+            continue;
+        }
+        let step = format!("{at}{step}");
+        for (within, value) in each(observation, "value") {
+            let place = format!("{step}{within}");
+            let written = attribute(value, "@value");
+            let unit =
+                attribute(value, "@unit").filter(|unit| !unit.trim_matches(SPACE).is_empty());
+            for member in ["@value", "@unit", "@nullFlavor"] {
+                out.carried(&format!("{place}/{member}"));
+            }
+            if !stands(observation) {
+                if let Some(written) = written {
+                    out.refuse(gap, &step, Some(term::text(written)));
+                }
                 continue;
             }
-            for (within, value) in each(observation, "value") {
-                let place = format!("{step}{within}");
-                let written = attribute(value, "@value");
-                let unit =
-                    attribute(value, "@unit").filter(|unit| !unit.trim_matches(SPACE).is_empty());
-                for member in ["@value", "@unit", "@nullFlavor"] {
-                    out.carried(&format!("{place}/{member}"));
+            let Some(written) = written else {
+                // No age is absent for a reason: the nullFlavor is reported.
+                if let Some(flavor) = attribute(value, "@nullFlavor") {
+                    out.refuse(gap, &step, Some(term::text(flavor)));
                 }
-                if !stands(observation) {
-                    if let Some(written) = written {
-                        out.refuse(&self.gap, &step, Some(term::text(written)));
-                    }
-                    continue;
+                continue;
+            };
+            if let Some(age) = first {
+                if age != (written, unit) {
+                    out.refuse(out.gap("only-first"), &step, Some(term::text(written)));
                 }
-                let Some(written) = written else {
-                    // No age is absent for a reason: the nullFlavor is reported.
-                    if let Some(flavor) = attribute(value, "@nullFlavor") {
-                        out.refuse(&self.gap, &step, Some(term::text(flavor)));
-                    }
-                    continue;
-                };
-                if let Some(age) = first {
-                    if age != (written, unit) {
-                        out.refuse(out.gap("only-first"), &step, Some(term::text(written)));
-                    }
-                    continue;
-                }
-                let Some(decimal) = read_decimal(written) else {
-                    out.refuse(&self.gap, &step, Some(term::text(written)));
-                    continue;
-                };
-                first = Some((written, unit));
-                let node = "age-at-onset";
-                out.write_on(
-                    Subject::Version,
-                    &self.predicate,
-                    Object::Node(node.to_owned()),
-                );
-                let ucum = unit.filter(|unit| AGE_UNITS.contains(unit));
-                let read = cascade_convert::write::Quantity {
-                    written,
-                    canonical: &decimal,
-                    comparator: None,
-                    ucum: ucum.map(term::text),
-                    unit: unit.map(term::text),
-                };
-                cascade_convert::write::quantity(node, read, out);
+                continue;
             }
+            let Some(decimal) = read_decimal(written) else {
+                out.refuse(gap, &step, Some(term::text(written)));
+                continue;
+            };
+            first = Some((written, unit));
+            out.write_on(on.clone(), predicate, Object::Node(node.clone()));
+            let ucum = unit.filter(|unit| AGE_UNITS.contains(unit));
+            let read = cascade_convert::write::Quantity {
+                written,
+                canonical: &decimal,
+                comparator: None,
+                ucum: ucum.map(term::text),
+                unit: unit.map(term::text),
+            };
+            cascade_convert::write::quantity(&node, read, out);
         }
     }
 }
@@ -599,7 +613,7 @@ impl ProcedureReason {
 /// The record of the one condition of the document with one of an element's ids, neither
 /// negated nor saying none is known, and whether a Problem Observation that is a record of
 /// another kind has one of them.
-fn problem_named<'a>(element: &Value, ctx: &'a Ctx) -> (Option<&'a str>, bool) {
+pub(crate) fn problem_named<'a>(element: &Value, ctx: &'a Ctx) -> (Option<&'a str>, bool) {
     let ids: Vec<_> = each(element, "id")
         .filter_map(|(_, id)| identifier_of(id))
         .collect();

@@ -2,7 +2,7 @@
 //! Medication Dispenses, each a record of its own.
 
 use crate::absent::write_node_absent;
-use crate::coded::code_key;
+use crate::coded::{code_key, codings, is_stated_code, system_key, words_of};
 use crate::entry::{along, each, has_template, said, Statements};
 use crate::naming::{attribute, identifiers, naming};
 use crate::narrative::{on_one_line, referenced};
@@ -110,6 +110,7 @@ impl SupplyOrder {
             "time-not-read",
             "null-flavor",
             "only-first",
+            "product",
         ])?;
         Ok(Box::new(SupplyOrder))
     }
@@ -289,6 +290,92 @@ impl SupplyOrder {
     }
 }
 
+/// The drug a supply order names, held against the medication's own: a code of it the medication
+/// states too, or, where it states none, words the medication has for its drug, add nothing;
+/// any other is reported.
+fn compare_product(medication: &Value, order: &Value, at: &str, out: &mut Out) {
+    let coding = |coding: &Value| {
+        is_stated_code(coding).then(|| {
+            let system = attribute(coding, "@codeSystem").map(system_key);
+            let code = attribute(coding, "@code")
+                .unwrap_or_default()
+                .trim_matches(SPACE);
+            (system, code.to_owned())
+        })
+    };
+    let folded = |words: &str| on_one_line(words).to_lowercase();
+    let drug = ["consumable", "manufacturedProduct", "manufacturedMaterial"];
+    let materials: Vec<&Value> = along(medication, &drug)
+        .into_iter()
+        .map(|(_, material)| material)
+        .collect();
+    let codes: Vec<&Value> = materials
+        .iter()
+        .flat_map(|material| items(member(material, "code")))
+        .flat_map(codings)
+        .collect();
+    let stated: Vec<_> = codes.iter().filter_map(|one| coding(one)).collect();
+    let mut names: Vec<String> = codes
+        .iter()
+        .take(1)
+        .flat_map(|code| words_of(code, None))
+        .map(folded)
+        .collect();
+    let named = |material: &Value| -> Vec<String> {
+        items(member(material, "name"))
+            .iter()
+            .flat_map(said)
+            .map(str::to_owned)
+            .collect()
+    };
+    names.extend(
+        materials
+            .iter()
+            .flat_map(|material| named(material))
+            .map(|name| folded(&name)),
+    );
+    let product = ["product", "manufacturedProduct", "manufacturedMaterial"];
+    for (step, material) in along(order, &product) {
+        let at = format!("{at}{step}");
+        let mut coded = false;
+        let mut words = named(material);
+        for (within, _) in each(material, "name") {
+            out.carried(&format!("{at}{within}"));
+        }
+        for (within, code) in each(material, "code") {
+            let at = format!("{at}{within}");
+            words.extend(words_of(code, None).into_iter().map(str::to_owned));
+            for part in [
+                "@code",
+                "@codeSystem",
+                "@displayName",
+                "@nullFlavor",
+                "originalText",
+            ] {
+                out.carried(&format!("{at}/{part}"));
+            }
+            for (translation, _) in each(code, "translation") {
+                out.carried(&format!("{at}{translation}/@code"));
+                out.carried(&format!("{at}{translation}/@codeSystem"));
+                out.carried(&format!("{at}{translation}/@displayName"));
+            }
+            for one in codings(code) {
+                let Some(one) = coding(one) else {
+                    continue;
+                };
+                coded = true;
+                if !stated.contains(&one) {
+                    out.refuse(out.gap("product"), &at, Some(term::text(one.1)));
+                }
+            }
+        }
+        let other = words.iter().find(|word| !names.contains(&folded(word)));
+        if let Some(word) = other.filter(|_| !coded) {
+            out.refuse(out.gap("product"), &at, Some(term::text(word.as_str())));
+        }
+    }
+}
+
 impl Rule for SupplyOrder {
     fn reads(&self) -> Reads<'_> {
         Reads::Members(&[])
@@ -314,6 +401,7 @@ impl Rule for SupplyOrder {
                 let held = SupplyOrder::instruction(act, ctx).map(term::text);
                 out.refuse(out.gap("fill-instruction"), &at, held);
             }
+            compare_product(medication, order, &at, out);
             out.carried(&format!("{at}/@moodCode"));
             let mood = attribute(order, "@moodCode");
             if mood != Some("INT") {
@@ -575,12 +663,14 @@ impl Rule for AuthorizingPrescription {
             Some(record) => out.write(&self.predicate, term::iri(record.as_str())),
             None => out.refuse(out.gap(&self.not_named), "", mood(activity).map(term::text)),
         }
-        let name = statements.records.get(step);
         let other = statements
             .records
-            .iter()
-            .filter(|(other, record)| other.as_str() != step && Some(*record) == name)
-            .filter_map(|(other, _)| holder(other))
+            .get(step)
+            .and_then(|record| statements.dispenses.get(record))
+            .into_iter()
+            .flatten()
+            .filter(|other| other.as_str() != step)
+            .filter_map(|other| holder(other))
             .filter(|other| prescription(other) != named)
             .map(|other| match statements.records.get(other) {
                 Some(record) => (record.as_str(), true),

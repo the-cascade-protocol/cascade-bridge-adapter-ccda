@@ -93,7 +93,7 @@ test("ClinicalDocument/setId is documentSetIdentifier, and versionNumber pav:ver
 test("a setId that gives no identifier, and a versionNumber with no value, are reported", () => {
   const set = add(source, DOCUMENT, '<setId root="Riverside" extension="set-1"/><versionNumber nullFlavor="UNK"/>');
   assert.equal(facts(set, "cascade:documentSetIdentifier"), undefined);
-  assert.equal(noted(set, "setId")["ccda:documentValueNotCarried"], "Riverside");
+  assert.equal(noted(set, "setId")["ccda:documentValueNotCarried"], "Riverside|set-1");
   assert.equal(noted(set, "versionNumber")["ccda:documentValueNotCarried"], "UNK");
 });
 

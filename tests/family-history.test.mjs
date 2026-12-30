@@ -68,10 +68,10 @@ test("relatedSubject/subject/name is the relative's name, its parts in order, or
 test("a second name, and a name with a nullFlavor alone, are reported", () => {
   const two = read(add(source, RELATIVE, "<name>Ad</name>"));
   assert.deepEqual(two.version["foaf:name"], ["Adam Meridian"]);
-  assert.equal(two.notes["subject/relatedSubject/subject"]["ccda:relativeNameNotCarried"], "Ad");
+  assert.equal(two.notes["subject/relatedSubject/subject/name[2]"]["ccda:relativeNameNotCarried"], "Ad");
   const unknown = read(add(change(source, `${RELATIVE}/name`, undefined), RELATIVE, '<name nullFlavor="UNK"/>'));
   assert.equal(unknown.version["foaf:name"], undefined);
-  assert.equal(unknown.notes["subject/relatedSubject/subject"]["ccda:relativeNameNotCarried"], "UNK");
+  assert.equal(unknown.notes["subject/relatedSubject/subject/name"]["ccda:relativeNameNotCarried"], "UNK");
 });
 
 test("the relative's administrativeGenderCode and birthTime are administrativeGender and dateOfBirth", () => {
@@ -90,7 +90,7 @@ test("sdtc:deceasedInd that is no boolean is reported, and says nothing", () => 
   const bare = change(source, `${RELATIVE}/sdtc:deceasedTime`, undefined);
   const odd = read(change(bare, `${RELATIVE}/sdtc:deceasedInd/@value`, "maybe"));
   assert.equal(odd.version["cascade:deceased"], undefined);
-  assert.equal(odd.notes["subject/relatedSubject/subject"]["ccda:relativeDeathNotCarried"], "maybe");
+  assert.equal(odd.notes["subject/relatedSubject/subject/sdtc:deceasedInd"]["ccda:relativeDeathNotCarried"], "maybe");
 });
 
 test("Family History Observation is a condition node of the version, with its words and code, and no term of the person's", () => {

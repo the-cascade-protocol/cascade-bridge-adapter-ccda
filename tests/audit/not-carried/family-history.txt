@@ -1,0 +1,21 @@
+family-history/@classCode	out: the template fixes it
+family-history/@moodCode	out: the template fixes it
+family-history/component/observation/@classCode	out: the template fixes it
+family-history/component/observation/code	out: the kind of finding, which the value states
+family-history/component/observation/effectiveTime	out: the clinically relevant time of the observation, which is no onset and has no term
+family-history/component/observation/entryRelationship/@inversionInd	out: the format's own structure, which says nothing of the person's record
+family-history/component/observation/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
+family-history/component/observation/entryRelationship/observation/@classCode	out: the template fixes it
+family-history/component/observation/entryRelationship/observation/code	out: the template fixes it
+family-history/component/observation/entryRelationship/observation/id	out: an age or a death observation is no node, and holds no identifier
+family-history/component/observation/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
+family-history/component/observation/entryRelationship/observation/value/@displayName	out: a display or a code system's name repeats what its code names
+family-history/component/observation/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
+family-history/component/observation/id	out: a relative's condition is a node of the version, which has no identifier
+family-history/component/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
+family-history/component/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
+family-history/subject/relatedSubject/@classCode	out: the template fixes it
+family-history/subject/relatedSubject/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+family-history/subject/relatedSubject/subject/administrativeGenderCode/@codeSystemName	out: a display or a code system's name repeats what its code names
+family-history/subject/relatedSubject/subject/administrativeGenderCode/@displayName	out: a display or a code system's name repeats what its code names
+family-history/subject/relatedSubject/subject/sdtc:id	out: the relative is no record, and a family history holds no identifier of the relative

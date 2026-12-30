@@ -26,6 +26,7 @@ mod condition;
 mod detail;
 mod dosage;
 mod entry;
+mod family;
 mod header;
 mod medication;
 mod naming;
@@ -158,7 +159,8 @@ const SELECTOR: &str = "/ClinicalDocument/0";
 /// The children of the document element the adapter reads whole: what tells a C-CDA, the
 /// patients, the organizations, the body, and the id and type that a note carries or
 /// `beside-records` reports. The header's times are read in part, as `header::READ_IN_PART` says.
-const READ_OF_HEADER: [&str; 7] = [
+const READ_OF_HEADER: [&str; 8] = [
+    "title",
     "templateId",
     "recordTarget",
     "custodian",
@@ -412,6 +414,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| specimen::named(name))
         .or_else(|| note::named(name))
         .or_else(|| header::named(name))
+        .or_else(|| family::named(name))
         .or_else(|| cascade_convert::rules::shared(name))
 }
 
@@ -641,6 +644,10 @@ impl Adapter for Ccda {
         let (nameless, mut statements): (Vec<_>, Vec<_>) = entry::found(root, &self.tables)
             .into_iter()
             .partition(|statement| entry::names_nothing(statement, &anchors, &self.codes));
+        // An organizer that names no relative is no family history.
+        statements.retain(|statement| {
+            statement.kind != "family-history" || family::has_relative(statement.element)
+        });
         // Nor is a negated allergy that denies one thing by name, or names one it cannot write.
         let mut denied = Vec::new();
         statements.retain(|statement| {
@@ -682,8 +689,7 @@ impl Adapter for Ccda {
                 })
             })
             .collect();
-        let beside_statements =
-            section::read(root, &statements, &self.tables, &self.codes, &anchors);
+        let beside_statements = section::read(root, &statements, &self.tables, &anchors);
         statements.extend(beside_statements.notes);
         let kept = beside_statements.kept;
         let of_every_kind = self
@@ -765,6 +771,12 @@ impl Adapter for Ccda {
                     let step = || one.step.clone();
                     said.around.insert(step(), statement.around.clone());
                     said.records.insert(step(), named.name.clone());
+                    if statement.kind == "medication-dispense" {
+                        said.dispenses
+                            .entry(named.name.clone())
+                            .or_default()
+                            .push(step());
+                    }
                     said.notes.extend(statement.note.map(|note| (step(), note)));
                 }
                 None if patients.len() == 1 => said.patient = Some(named.name.clone()),

@@ -1,12 +1,13 @@
 //! A coded element of an observation that says how or where it was made: its words and its codes.
 
-use crate::coded::is_name;
+use crate::coded::{code_key, is_name, read, system_read, Read};
 use crate::entry::said;
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
 use crate::statement::{listed, Codes};
+use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member};
-use cascade_convert::term;
+use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
 use serde_json::Value;
 
@@ -37,7 +38,7 @@ pub(crate) struct CodedPart {
 
 /// Whether a coded element's nullFlavor is HL7's `OTH` or its child `UNC`, which say the value
 /// is outside the code list; any other says there is none.
-fn outside_the_list(flavor: &str) -> bool {
+pub(crate) fn outside_the_list(flavor: &str) -> bool {
     ["oth", "unc"].contains(&flavor.to_ascii_lowercase().as_str())
 }
 
@@ -84,7 +85,7 @@ impl CodedPart {
 }
 
 /// The `originalText` of a coding that names something.
-fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
+pub(crate) fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
     let originals = items(member(coding, "originalText"));
     originals
         .iter()
@@ -170,4 +171,91 @@ impl Rule for CodedPart {
             (false, None) => {}
         }
     }
+}
+
+/// What a coded element says, for a rule that writes it on a node of the version or of the
+/// document: its words, as `coded-part` reads them; each code of it and of its translations; why
+/// it has no code, where it says neither; and what of it is not read.
+#[derive(Default)]
+pub(crate) struct Coded {
+    pub(crate) words: Option<String>,
+    /// Each code, and whether it is the IRI of a code of a listed system.
+    pub(crate) codes: Vec<(Term, bool)>,
+    /// Each code, typed by its system's URI.
+    pub(crate) typed: Vec<Term>,
+    /// The reason's IRI.
+    pub(crate) absent: Option<String>,
+    /// What is reported: the name of its gap, its pointer from the element, and what it holds.
+    pub(crate) unread: Vec<(&'static str, String, String)>,
+}
+
+impl Coded {
+    /// Whether nothing of the element says what it is, or why that is absent.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.words.is_none() && self.codes.is_empty() && self.absent.is_none()
+    }
+}
+
+pub(crate) fn coded_element(element: &Value, ctx: &Ctx) -> Coded {
+    let mut said = Coded::default();
+    let flavor = attribute(element, "@nullFlavor");
+    said.words = written(element, ctx)
+        .or_else(|| display(element))
+        .or_else(|| {
+            flavor?;
+            items(member(element, "translation"))
+                .iter()
+                .find_map(|one| written(one, ctx).or_else(|| display(one)))
+        });
+    let mut reason = flavor.and_then(|flavor| {
+        let listed = ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor));
+        if listed.is_none() {
+            let held = flavor.to_owned();
+            said.unread
+                .push(("null-flavor", "/@nullFlavor".to_owned(), held));
+        }
+        listed.map(str::to_owned)
+    });
+    let translations = items(member(element, "translation"))
+        .iter()
+        .enumerate()
+        .map(|(at, translation)| (format!("/translation/{at}"), translation));
+    for (step, coding) in std::iter::once((String::new(), element)).chain(translations) {
+        let code = attribute(coding, "@code");
+        let system = attribute(coding, "@codeSystem");
+        match system
+            .zip(code)
+            .and_then(|(system, code)| read(ctx.codes, system, code))
+        {
+            Some(Read::Carried(term, is_iri)) => {
+                said.codes.push((term, is_iri));
+                let typed = system
+                    .and_then(|system| system_read(ctx.codes, system))
+                    .zip(code);
+                if let Some(((_, uri), code)) = typed {
+                    said.typed.push(term::typed(code.trim_matches(SPACE), uri));
+                }
+            }
+            Some(Read::AbsentReason(listed)) => reason = reason.or(Some(listed)),
+            Some(Read::NotListed(code)) => {
+                said.unread
+                    .push(("absent-reason", format!("{step}/@code"), code));
+            }
+            None => {
+                if let Some(stated) = system.or(code) {
+                    said.unread.push(("code", step, stated.to_owned()));
+                }
+            }
+        }
+    }
+    if said.codes.is_empty() {
+        if said.words.is_none() {
+            said.absent = reason;
+        } else if let Some(flavor) = flavor.filter(|flavor| !outside_the_list(flavor)) {
+            let held = flavor.to_owned();
+            said.unread
+                .push(("beside-null-flavor", "/@nullFlavor".to_owned(), held));
+        }
+    }
+    said
 }

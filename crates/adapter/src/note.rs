@@ -4,7 +4,7 @@
 use crate::coded::{system_read, LOINC};
 use crate::entry::{along, said, NoteOf, Statements};
 use crate::naming::{attribute, identifiers};
-use crate::narrative::{is_visible, lines, on_one_line, referenced};
+use crate::narrative::{is_visible, lines_by_row, on_one_line, referenced_by_row};
 use crate::time::{earliest, read_time, write_time};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, text_from_base64};
@@ -265,9 +265,9 @@ impl Rule for NoteText {
             text_from_base64(&xml::runs(text).concat())
                 .filter(|_| is_base64 && media_type.is_none_or(is_plain))
         };
-        let words = referenced(text, ctx)
+        let words = referenced_by_row(text, ctx)
             .map(str::to_owned)
-            .or_else(|| Some(lines(text)).filter(|lines| !is_base64 && is_visible(lines)))
+            .or_else(|| Some(lines_by_row(text)).filter(|lines| !is_base64 && is_visible(lines)))
             .or_else(decoded);
         let is_read = words.is_some();
         if let Some(words) = words {

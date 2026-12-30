@@ -20,6 +20,13 @@ pub(crate) fn lines_with_rows(element: &Value) -> String {
     passage.lines.join("\n")
 }
 
+/// Whether a table's row stands under an element.
+pub(crate) fn holds_rows(element: &Value) -> bool {
+    descendants("", element)
+        .iter()
+        .any(|(name, _)| *name == "tr")
+}
+
 #[derive(Default)]
 struct Passage {
     lines: Vec<String>,
@@ -95,9 +102,6 @@ impl Columns {
     /// [text]: https://html.spec.whatwg.org/multipage/dom.html#rendered-text-collection-steps
     /// [model]: https://html.spec.whatwg.org/multipage/tables.html#forming-a-table
     pub(crate) fn row(&mut self, row: &Value) -> String {
-        if descendants("", row).iter().any(|(name, _)| *name == "tr") {
-            return lines_with_rows(row);
-        }
         let mut below: Vec<usize> = self.0.iter().map(|rows| rows.saturating_sub(1)).collect();
         let (mut line, mut written, mut column) = (String::new(), 0, 0);
         for child in children(row) {
@@ -122,6 +126,10 @@ impl Columns {
             column = next;
         }
         self.0 = below;
+        // A row that holds a table takes its place among the rows as any other does.
+        if holds_rows(row) {
+            return lines_with_rows(row);
+        }
         if line.trim_matches('\t').is_empty() {
             line.clear();
         }

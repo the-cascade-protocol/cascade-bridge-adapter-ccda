@@ -7,12 +7,10 @@ medication/consumable/manufacturedProduct/templateId	out: a template id names th
 medication/effectiveTime/@xsi:type	out: the schema type of a value, which the value itself shows
 medication/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
 medication/entryRelationship/observation/@classCode	out: the template fixes it
-medication/entryRelationship/observation/@moodCode	out: the template fixes it
 medication/entryRelationship/observation/code	out: it describes the problem, which is the reason's own record to state
 medication/entryRelationship/observation/effectiveTime	out: it describes the problem, which is the reason's own record to state
 medication/entryRelationship/observation/statusCode	out: the template fixes it
 medication/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
-medication/entryRelationship/observation/value/@displayName	out: a display or a code system's name repeats what its code names
 medication/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
 medication/entryRelationship/supply/@classCode	out: the template fixes it
 medication/entryRelationship/supply/author	6
@@ -26,8 +24,18 @@ medication/entryRelationship/supply/entryRelationship/act/code/@displayName	out:
 medication/entryRelationship/supply/entryRelationship/act/statusCode	out: the template fixes it
 medication/entryRelationship/supply/entryRelationship/act/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/entryRelationship/supply/id/@nullFlavor	out: FHIR R4 gives a dispense request no identifier
+medication/entryRelationship/supply/product/manufacturedProduct/@classCode	out: the template fixes it
+medication/entryRelationship/supply/product/manufacturedProduct/id	out: a product has no identifier on a version
+medication/entryRelationship/supply/product/manufacturedProduct/manufacturerOrganization	9
+medication/entryRelationship/supply/product/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/entryRelationship/supply/statusCode	out: the status of the order is not the status of the medication
 medication/entryRelationship/supply/templateId	out: a template id names the template, which the adapter reads to choose a rule
+medication/participant/@typeCode	out: the format's own structure, which says nothing of the person's record
+medication/participant/participantRole/@classCode	out: the template fixes it
+medication/participant/participantRole/code	out: the template fixes it
+medication/participant/participantRole/playingEntity/@classCode	out: the template fixes it
+medication/participant/participantRole/playingEntity/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+medication/participant/participantRole/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/performer	6
 medication/precondition/@typeCode	out: the format's own structure, which says nothing of the person's record
 medication/precondition/criterion/code	out: the template fixes it

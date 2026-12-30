@@ -372,7 +372,7 @@ test("MedicationActivity: two with no id that differ only in their vehicle are t
     `${VEHICLE(`<name>${name}</name>`)}</substanceAdministration>\n          </entry>`);
   const two = add(add(change(source, "//section/entry", undefined), "//structuredBody/component/section", vehicle("Saline")),
     "//structuredBody/component/section", vehicle("Dextrose"));
-  const [first, second] = ["//entry[1]/substanceAdministration", "//entry[2]/substanceAdministration"]
+  const [first, second] = ["//entry/substanceAdministration", "//entry[2]/substanceAdministration"]
     .map((place) => convert(two, { at: place }));
   assert.notEqual(first.record.id, second.record.id);
 });
