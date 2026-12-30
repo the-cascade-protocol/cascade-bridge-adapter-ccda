@@ -30,8 +30,7 @@ gaps:
   absent-reason: ccda:absentReasonNotCarried
   narrative: ccda:narrative
   section-title: ccda:sectionTitleNotCarried
-  document-id: ccda:documentId
-  document-type: ccda:documentType
+  family-observation: ccda:familyObservationWithoutRelative
   organizer-category: ccda:organizerCategoryNotApplied
   specimen-time-not-held: ccda:specimenTimeNotHeld
   planned-specimen: ccda:plannedSpecimenNotCarried
@@ -47,6 +46,8 @@ gaps:
   proficiency: ccda:languageProficiencyNotCarried
   contact-organization: ccda:contactOrganizationNotCarried
   participant: ccda:participantNotCarried
+  another-subject: ccda:statementOfAnotherSubject
+  nested-not-read: ccda:nestedStatementNotRead
   patient-observation: ccda:patientObservationNotStated
 
 rows:
@@ -55,3 +56,6 @@ rows:
       gaps: { id-repeated: ccda:entryIdRepeated, scope: ccda:namingScopeNotStated, patient: ccda:patientOfStatementNotStated } }
   - { rule: beside-records }
   - { rule: document-times }
+  - { rule: document-header,
+      gaps: { id: ccda:documentId, type: ccda:documentType, value: ccda:documentValueNotCarried,
+              related: ccda:relatedDocumentNotCarried } }

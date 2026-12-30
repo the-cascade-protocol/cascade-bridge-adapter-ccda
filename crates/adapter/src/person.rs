@@ -964,7 +964,7 @@ fn ethnicity<'t>(patient: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't
     category(patient, pointer, elements, terms, ctx, out);
 }
 
-static LANGUAGE_TAG: LazyLock<Regex> = LazyLock::new(|| {
+pub(crate) static LANGUAGE_TAG: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$").expect("a regular expression")
 });
 
@@ -975,7 +975,11 @@ fn communication<'t>(element: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_
         let tag = attribute(language, "@code").map(|code| code.trim_matches(SPACE));
         if place > 0 {
             at.refuse(out, "only-first", tag);
-        } else if let Some(why) = tag.and_then(|tag| null_flavor_code(ctx.codes, tag)) {
+        } else if let Some(why) = tag
+            // HL7 writes a NullFlavor here as `@nullFlavor`, so any other is a tag: `NA` is Nauru's.
+            .filter(|tag| *tag == "UNK")
+            .and_then(|tag| null_flavor_code(ctx.codes, tag))
+        {
             not_held(language, &at, ctx, out);
             node.absent(out, dct!("language"), why);
         } else if let Some(tag) = tag.filter(|tag| LANGUAGE_TAG.is_match(tag)) {

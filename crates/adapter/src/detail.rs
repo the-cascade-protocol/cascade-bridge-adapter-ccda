@@ -4,7 +4,6 @@
 use crate::absent::write_node_absent;
 use crate::allergy::{manifest, node_time};
 use crate::coded::{code_key, key_in, writes_name, SNOMED_CT};
-use crate::condition::says_none_known;
 use crate::entry::said;
 use crate::entry::{along, each, fields_of, has_template, id_of, Around, Statement, Statements};
 use crate::naming::{self, attribute, identifier, identifier_of, Id};
@@ -25,9 +24,9 @@ const DOSE_NUMBER: &str = cascade!("doseNumber");
 const REACTION_DATE: &str = cascade!("vaccinationReactionDate");
 const XSD_INTEGER: &str = "http://www.w3.org/2001/XMLSchema#integer";
 
-const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
+pub(crate) const PROBLEM: &str = "2.16.840.1.113883.10.20.22.4.4";
 /// The kind of record a listed problem is, as its table calls it.
-const CONDITION: &str = "Condition";
+pub(crate) const CONDITION: &str = "Condition";
 const AGE: &str = "2.16.840.1.113883.10.20.22.4.31";
 const ADMINISTERED_ACT: &str = "2.16.840.1.113883.10.20.22.4.118";
 const ACT_REASON: &str = "2.16.840.1.113883.5.8";
@@ -146,6 +145,8 @@ pub(crate) struct Linked {
 pub(crate) struct Among<'a, 'd> {
     pub(crate) document: &'d Value,
     pub(crate) statements: &'a [Statement<'d>],
+    /// The statements that are about another person.
+    pub(crate) theirs: &'a [Statement<'d>],
     /// The record of each statement, by its step.
     pub(crate) records: &'a HashMap<String, String>,
     /// The custodian's scope and the patient's.
@@ -161,6 +162,11 @@ pub(crate) struct Among<'a, 'd> {
 /// observation is a pointer, the record the id names in the document's scope.
 pub(crate) fn linked(among: &Among) -> HashMap<String, Linked> {
     let mut linked = HashMap::new();
+    let of_another: Vec<Id> = among
+        .theirs
+        .iter()
+        .filter_map(|statement| identifier(statement.element))
+        .collect();
     let problems = among
         .statements
         .iter()
@@ -171,6 +177,11 @@ pub(crate) fn linked(among: &Among) -> HashMap<String, Linked> {
             let Some(id) = identifier(observation) else {
                 continue;
             };
+            // One about another person, or whose id is such a statement's, names no record.
+            if of_another.contains(&id) || crate::entry::subject_of(among.document, &step).is_some()
+            {
+                continue;
+            }
             if among.records.contains_key(&step) {
                 continue;
             }
@@ -356,59 +367,73 @@ impl Rule for OnsetAge {
     }
 
     fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let mut first: Option<(&str, Option<&str>)> = None;
-        for (step, observation) in along(problem, &["entryRelationship", "observation"]) {
-            if !has_template(observation, AGE) {
+        let age = (
+            "age-at-onset".to_owned(),
+            Subject::Version,
+            self.predicate.as_str(),
+        );
+        write_ages(problem, "", age, &self.gap, out);
+    }
+}
+
+/// Writes the age the first Age Observation under a statement states, as a quantity node `node`
+/// that `on` links by `predicate`, the statement standing at `at`. One that does not stand,
+/// states no number, or states another age than the first is reported.
+pub(crate) fn write_ages<'t>(
+    statement: &Value,
+    at: &str,
+    (node, on, predicate): (String, Subject, &'t str),
+    gap: &str,
+    out: &mut Out<'_, 't>,
+) {
+    let mut first: Option<(&str, Option<&str>)> = None;
+    for (step, observation) in along(statement, &["entryRelationship", "observation"]) {
+        if !has_template(observation, AGE) {
+            continue;
+        }
+        let step = format!("{at}{step}");
+        for (within, value) in each(observation, "value") {
+            let place = format!("{step}{within}");
+            let written = attribute(value, "@value");
+            let unit =
+                attribute(value, "@unit").filter(|unit| !unit.trim_matches(SPACE).is_empty());
+            for member in ["@value", "@unit", "@nullFlavor"] {
+                out.carried(&format!("{place}/{member}"));
+            }
+            if !stands(observation) {
+                if let Some(written) = written {
+                    out.refuse(gap, &step, Some(term::text(written)));
+                }
                 continue;
             }
-            for (within, value) in each(observation, "value") {
-                let place = format!("{step}{within}");
-                let written = attribute(value, "@value");
-                let unit =
-                    attribute(value, "@unit").filter(|unit| !unit.trim_matches(SPACE).is_empty());
-                for member in ["@value", "@unit", "@nullFlavor"] {
-                    out.carried(&format!("{place}/{member}"));
+            let Some(written) = written else {
+                // No age is absent for a reason: the nullFlavor is reported.
+                if let Some(flavor) = attribute(value, "@nullFlavor") {
+                    out.refuse(gap, &step, Some(term::text(flavor)));
                 }
-                if !stands(observation) {
-                    if let Some(written) = written {
-                        out.refuse(&self.gap, &step, Some(term::text(written)));
-                    }
-                    continue;
+                continue;
+            };
+            if let Some(age) = first {
+                if age != (written, unit) {
+                    out.refuse(out.gap("only-first"), &step, Some(term::text(written)));
                 }
-                let Some(written) = written else {
-                    // No age is absent for a reason: the nullFlavor is reported.
-                    if let Some(flavor) = attribute(value, "@nullFlavor") {
-                        out.refuse(&self.gap, &step, Some(term::text(flavor)));
-                    }
-                    continue;
-                };
-                if let Some(age) = first {
-                    if age != (written, unit) {
-                        out.refuse(out.gap("only-first"), &step, Some(term::text(written)));
-                    }
-                    continue;
-                }
-                let Some(decimal) = read_decimal(written) else {
-                    out.refuse(&self.gap, &step, Some(term::text(written)));
-                    continue;
-                };
-                first = Some((written, unit));
-                let node = "age-at-onset";
-                out.write_on(
-                    Subject::Version,
-                    &self.predicate,
-                    Object::Node(node.to_owned()),
-                );
-                let ucum = unit.filter(|unit| AGE_UNITS.contains(unit));
-                let read = cascade_convert::write::Quantity {
-                    written,
-                    canonical: &decimal,
-                    comparator: None,
-                    ucum: ucum.map(term::text),
-                    unit: unit.map(term::text),
-                };
-                cascade_convert::write::quantity(node, read, out);
+                continue;
             }
+            let Some(decimal) = read_decimal(written) else {
+                out.refuse(gap, &step, Some(term::text(written)));
+                continue;
+            };
+            first = Some((written, unit));
+            out.write_on(on.clone(), predicate, Object::Node(node.clone()));
+            let ucum = unit.filter(|unit| AGE_UNITS.contains(unit));
+            let read = cascade_convert::write::Quantity {
+                written,
+                canonical: &decimal,
+                comparator: None,
+                ucum: ucum.map(term::text),
+                unit: unit.map(term::text),
+            };
+            cascade_convert::write::quantity(&node, read, out);
         }
     }
 }
@@ -599,42 +624,33 @@ impl ProcedureReason {
 /// The record of the one condition of the document with one of an element's ids, neither
 /// negated nor saying none is known, and whether a Problem Observation that is a record of
 /// another kind has one of them.
-fn problem_named<'a>(element: &Value, ctx: &'a Ctx) -> (Option<&'a str>, bool) {
-    let ids: Vec<_> = each(element, "id")
-        .filter_map(|(_, id)| identifier_of(id))
-        .collect();
-    let Some(kept) = ctx.index.kept::<Statements>() else {
-        return (None, false);
-    };
-    let found: Vec<(bool, &str)> = kept
-        .records
-        .iter()
-        .filter(|(step, _)| {
-            ctx.record.envelope.pointer(step).is_some_and(|problem| {
-                has_template(problem, PROBLEM)
-                    && attribute(problem, "@negationInd") != Some("true")
-                    && !says_none_known(problem)
-                    && each(problem, "id")
-                        .filter_map(|(_, id)| identifier_of(id))
-                        .any(|id| ids.contains(&id))
-            })
-        })
-        .map(|(step, record)| {
-            let condition = kept
-                .named
-                .get(step)
-                .is_some_and(|named| named.kind == CONDITION);
-            (condition, record.as_str())
-        })
+pub(crate) fn problem_named<'a>(element: &Value, ctx: &'a Ctx) -> (Option<&'a str>, bool) {
+    let found: Vec<&(bool, String)> = each(element, "id")
+        .flat_map(|(_, id)| problems_with(id, ctx))
         .collect();
     let other = found.iter().any(|(condition, _)| !condition);
     let records: BTreeSet<&str> = found
         .into_iter()
         .filter(|(condition, _)| *condition)
-        .map(|(_, record)| record)
+        .map(|(_, record)| record.as_str())
         .collect();
     let mut records = records.into_iter();
     (records.next().filter(|_| records.next().is_none()), other)
+}
+
+/// The records of the Problem Observations that have an `id`, as `Statements::problems` holds them.
+fn problems_with<'a>(id: &Value, ctx: &'a Ctx) -> &'a [(bool, String)] {
+    let kept = ctx.index.kept::<Statements>();
+    kept.zip(identifier_of(id))
+        .and_then(|(kept, id)| kept.problems.get(&id))
+        .map_or(&[], Vec::as_slice)
+}
+
+/// Whether an `id` is that of a condition of the document.
+pub(crate) fn names_condition(id: &Value, ctx: &Ctx) -> bool {
+    problems_with(id, ctx)
+        .iter()
+        .any(|(condition, _)| *condition)
 }
 
 impl Rule for ProcedureReason {

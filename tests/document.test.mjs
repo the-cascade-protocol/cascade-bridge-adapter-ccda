@@ -30,28 +30,48 @@ const NO_NOTE = change(source, "//section/text", undefined);
 const noId = without(source, `${ID}/@root`, `${ID}/@extension`);
 const noCode = without(source, `${CODE}/@code`, `${CODE}/@codeSystem`);
 
-// The reported and not carried:
+// The header's facts, written once on the document's own node.
 
-test("a document's id is reported by its root and extension, no note being named by it", () => {
-  assert.deepEqual(noted(source, "id"), { "ccda:documentId": `${DOCUMENT_ROOT}|doc-1` });
+const facts = (document, term) => converted(document).document.facts[term];
+const LOINC_IRI = "http://loinc.org/rdf/34133-9";
+const ID_SYSTEM = `urn:oid:${DOCUMENT_ROOT}`;
+
+test("ClinicalDocument/title is dct:title, and languageCode dct:language", () => {
+  assert.deepEqual(facts(source, "dct:title"), ["Sections"]);
+  assert.deepEqual(facts(source, "dct:language"), ["en-US"]);
 });
 
-test("a document's id with a root and no extension is reported by the root", () => {
+test("ClinicalDocument/title that is blank, and languageCode with no code, are reported", () => {
+  const blank = change(source, `${DOCUMENT}/title`, " ");
+  assert.equal(facts(blank, "dct:title"), undefined);
+  assert.ok("ccda:documentValueNotCarried" in noted(blank, "title"));
+  const unknown = change(change(source, `${DOCUMENT}/languageCode/@code`, undefined), `${DOCUMENT}/languageCode/@nullFlavor`, "UNK");
+  assert.equal(facts(unknown, "dct:language"), undefined);
+  assert.deepEqual(noted(unknown, "languageCode"), { "ccda:documentValueNotCarried": "UNK" });
+});
+
+test("ClinicalDocument/languageCode that is no BCP 47 tag is reported, never dct:language", () => {
+  const named = change(source, `${DOCUMENT}/languageCode/@code`, "en US");
+  assert.equal(facts(named, "dct:language"), undefined);
+  assert.deepEqual(noted(named, "languageCode"), { "ccda:documentValueNotCarried": "en US" });
+});
+
+test("ClinicalDocument/id is dct:identifier of the document, a root alone being its IRI", () => {
+  assert.deepEqual(facts(source, "dct:identifier"), [`doc-1^^${ID_SYSTEM}`]);
+  assert.equal(noted(source, "id"), undefined);
   const rooted = change(source, `${ID}/@extension`, undefined);
-  assert.deepEqual(noted(rooted, "id"), { "ccda:documentId": DOCUMENT_ROOT });
+  assert.deepEqual(facts(rooted, "dct:identifier"), [`${ID_SYSTEM}^^urn:ietf:rfc:3986`]);
 });
 
-test("a document's id with only an assigning authority's name is reported by the name", () => {
+test("a document's id that gives no identifier is reported", () => {
   const named = change(noId, `${ID}/@assigningAuthorityName`, "Meridian");
   assert.deepEqual(noted(named, "id"), { "ccda:documentId": "Meridian" });
-});
-
-test("a document's id that states nothing is reported with no value", () => {
   assert.deepEqual(noted(noId, "id"), { "ccda:documentId": undefined });
 });
 
-test("a document's code is reported by its code, no note being typed by it", () => {
-  assert.deepEqual(noted(source, "code"), { "ccda:documentType": "34133-9" });
+test("ClinicalDocument/code is the document's type", () => {
+  assert.deepEqual(facts(source, "cascade:noteOrDocumentTypeCode"), [LOINC_IRI]);
+  assert.equal(noted(source, "code"), undefined);
 });
 
 test("a document's code with only a displayName is reported by the name", () => {
@@ -67,6 +87,48 @@ test("a document's code with only an originalText reference is reported by the r
   const unnamed = without(noCode, `${CODE}/@displayName`);
   const pointed = add(unnamed, CODE, '<originalText><reference value="#text1"/></originalText>');
   assert.deepEqual(noted(pointed, "code"), { "ccda:documentType": "#text1" });
+});
+
+test("ClinicalDocument/setId is documentSetIdentifier, and versionNumber pav:version as a string", () => {
+  const set = add(source, DOCUMENT, `<setId root="${DOCUMENT_ROOT}" extension="set-1"/><versionNumber value="2"/>`);
+  assert.deepEqual(facts(set, "cascade:documentSetIdentifier"), [`set-1^^${ID_SYSTEM}`]);
+  assert.deepEqual(facts(set, "http://purl.org/pav/version"), ["2"]);
+  assert.equal(noted(set, "setId"), undefined);
+});
+
+test("a setId that gives no identifier, and a versionNumber with no value, are reported", () => {
+  const set = add(source, DOCUMENT, '<setId root="Riverside" extension="set-1"/><versionNumber nullFlavor="UNK"/>');
+  assert.equal(facts(set, "cascade:documentSetIdentifier"), undefined);
+  assert.equal(noted(set, "setId")["ccda:documentValueNotCarried"], "Riverside|set-1");
+  assert.equal(noted(set, "versionNumber")["ccda:documentValueNotCarried"], "UNK");
+});
+
+const related = (typeCode, id = `<id root="${DOCUMENT_ROOT}" extension="doc-0"/>`) =>
+  add(source, DOCUMENT, `<relatedDocument typeCode="${typeCode}"><parentDocument>${id}</parentDocument></relatedDocument>`);
+
+test("relatedDocument RPLC is replacesDocumentIdentifier, APND appendsToDocumentIdentifier, never a record", () => {
+  const replaced = related("RPLC");
+  assert.deepEqual(facts(replaced, "cascade:replacesDocumentIdentifier"), [`doc-0^^${ID_SYSTEM}`]);
+  assert.equal(facts(replaced, "dct:replaces"), undefined);
+  const appended = related("APND");
+  assert.deepEqual(facts(appended, "cascade:appendsToDocumentIdentifier"), [`doc-0^^${ID_SYSTEM}`]);
+  assert.equal(facts(appended, "cascade:appends"), undefined);
+});
+
+test("relatedDocument XFRM, and one whose parent has no identifier, are reported and write nothing", () => {
+  const transformed = related("XFRM");
+  assert.equal(facts(transformed, "cascade:replacesDocumentIdentifier"), undefined);
+  assert.equal(noted(transformed, "relatedDocument")["ccda:relatedDocumentNotCarried"], "XFRM");
+  const unnamed = related("RPLC", '<id nullFlavor="UNK"/>');
+  assert.equal(facts(unnamed, "cascade:replacesDocumentIdentifier"), undefined);
+  assert.equal(noted(unnamed, "relatedDocument")["ccda:relatedDocumentNotCarried"], "RPLC");
+});
+
+test("serviceEvent/code is documentedActText and its codes", () => {
+  const event = add(source, `${DOCUMENT}/documentationOf/serviceEvent`,
+    '<code code="73761001" codeSystem="2.16.840.1.113883.6.96" displayName="Colonoscopy"/>');
+  assert.deepEqual(facts(event, "cascade:documentedActText"), ["Colonoscopy"]);
+  assert.deepEqual(facts(event, "cascade:documentedActCode"), ["http://snomed.info/id/73761001"]);
 });
 
 // The header's times are facts of the document's own node, written once whatever the number of records.
@@ -238,4 +300,29 @@ test("a participant of another class is no contact party, and is reported", () =
   const other = participating(participant("CAREGIVER"));
   assert.deepEqual(other.notes["/ClinicalDocument/participant"], { "ccda:participantNotCarried": "CAREGIVER" });
   assert.deepEqual(parties(convert(add(source, DOCUMENT, participant("CAREGIVER")), patient)), []);
+});
+
+test("relatedDocument: a parent's id with no root is reported beside a good one", () => {
+  const document = related("RPLC", `<id root="${DOCUMENT_ROOT}" extension="doc-0"/><id extension="old-7"/>`);
+  assert.deepEqual(facts(document, "cascade:replacesDocumentIdentifier"), [`doc-0^^${ID_SYSTEM}`]);
+  assert.equal(noted(document, "relatedDocument/parentDocument/id[2]")["ccda:relatedDocumentNotCarried"], "old-7");
+});
+
+test("relatedDocument: the document's own id is neither one it replaces nor one it appends to, and is reported", () => {
+  for (const [kind, term] of [["RPLC", "cascade:replacesDocumentIdentifier"], ["APND", "cascade:appendsToDocumentIdentifier"]]) {
+    const own = related(kind, `<id root="${DOCUMENT_ROOT}" extension="doc-1"/>`);
+    assert.equal(facts(own, term), undefined);
+    assert.equal(noted(own, "relatedDocument/parentDocument/id")["ccda:relatedDocumentNotCarried"], `${DOCUMENT_ROOT}|doc-1`);
+  }
+});
+
+test("ClinicalDocument/code: a translation with no system, and an originalText, are reported", () => {
+  const written = add(source, CODE, '<originalText>Visit summary</originalText><translation code="XX-1"/>');
+  assert.equal(noted(written, "code/translation")["ccda:codeNotCarried"], "XX-1");
+  assert.equal(noted(written, "code/originalText")["ccda:documentValueNotCarried"], "Visit summary");
+});
+
+test("serviceEvent/code with no system is reported holding its code", () => {
+  const event = add(source, `${DOCUMENT}/documentationOf/serviceEvent`, '<code code="xyz"/>');
+  assert.deepEqual(noted(event, "documentationOf/serviceEvent/code"), { "ccda:documentValueNotCarried": "xyz" });
 });

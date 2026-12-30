@@ -12,6 +12,12 @@ key:
   - drugName=consumable/manufacturedProduct/manufacturedMaterial/name/text()
   - negationInd=@negationInd=true
   - +comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
+  - +form=administrationUnitCode/coded()
+  - +vehicle=participant/participantRole[2.16.840.1.113883.10.20.22.4.24]/playingEntity/code/coded()
+  - +vehicleName=participant/participantRole[2.16.840.1.113883.10.20.22.4.24]/playingEntity/name/text()
+  - +reason=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/value/coded()
+  - +reasonIdRoot=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@root
+  - +reasonId=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@extension
 becomes: cascade:PrescribedOrReportedMedication
 
 rows:
@@ -28,10 +34,16 @@ rows:
   - { path: "consumable/manufacturedProduct/manufacturedMaterial/code[]", predicate: cascade:rxNormCode, rule: drug-codes,
       with: { ndc: cascade:ndcCode, other: cascade:medicationCodeInOtherSystem },
       gaps: { ndc-not-normalised: ccda:ndcNotNormalised } }
+  # A Drug Vehicle (2.16.840.1.113883.10.20.22.4.24), what the medication is given in.
+  - { path: "participant/participantRole[templateId/@root=2.16.840.1.113883.10.20.22.4.24]", predicate: cascade:ingredient, rule: vehicle,
+      with: { text: cascade:ingredientText, code: cascade:ingredientCode, other: cascade:ingredientCodeInOtherSystem,
+              active: cascade:ingredientIsActive },
+      gap: ccda:vehicleNamesNothing }
   # What it was given for: the value of an Indication, a problem's code and its translations
   # (C-CDA on FHIR CF-medications: "/entryRelationship[@typeCode="RSON"]/observation/value" to ".reasonCode").
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.19]",
-      predicate: cascade:reasonCode, rule: indication, with: { other: cascade:reasonCodeInOtherSystem },
+      predicate: cascade:reasonCode, rule: indication,
+      with: { other: cascade:reasonCodeInOtherSystem, text: cascade:reasonText, condition: cascade:reasonCondition },
       gap: ccda:negatedIndicationNotCarried, gaps: { reference: ccda:indicationReferenceNotCarried } }
 
   # The medication's one dosage (cascade:structuredDosage): every row below writes on its one node. A Medication
@@ -40,9 +52,10 @@ rows:
   # C-CDA R2.1 Medication Free Text Sig (2.16.840.1.113883.10.20.22.4.147), its `text`: "free text instructions".
   - { path: "entryRelationship/substanceAdministration[templateId/@root=2.16.840.1.113883.10.20.22.4.147]/text[]",
       predicate: cascade:dosageText, rule: first-passage, together: true, with: { node: cascade:structuredDosage } }
-  # doseQuantity and, for a bare number, the unit's words from administrationUnitCode.
-  - { rule: medication-dose,
-      gaps: { quantity: ccda:dosageQuantityNotCarried, administration-unit: ccda:administrationUnitNotCarried } }
+  # doseQuantity, and administrationUnitCode, the form, whose words are a bare number's unit and the form's text.
+  - { rule: medication-dose, predicate: cascade:medicationFormText,
+      with: { code: cascade:medicationFormCode, other: cascade:medicationFormCodeInOtherSystem },
+      gaps: { quantity: ccda:dosageQuantityNotCarried } }
   - { path: rateQuantity, rule: medication-rate, gaps: { quantity: ccda:dosageQuantityNotCarried } }
   - { path: maxDoseQuantity, rule: medication-maximum, gaps: { quantity: ccda:dosageQuantityNotCarried } }
   - { predicate: cascade:dosageRouteCode, rule: dosage-codes,
@@ -86,6 +99,8 @@ rows:
   - { rule: supply-order,
       gaps: { mood: ccda:supplyOrderNotInIntentMood, several: ccda:severalSupplyOrders,
               quantity: ccda:dispenseRequestQuantityNotCarried, repeats: ccda:repeatsAllowedNotCarried,
-              fill-instruction: ccda:fillInstructionNotCarried } }
+              fill-instruction: ccda:fillInstructionNotCarried, product: ccda:supplyProductDiffers } }
   # Each Medication Dispense is its own record (medication-dispense.yaml).
   - { rule: dispensed }
+  # An observation or a supply no row above reads.
+  - { rule: nested-not-read }

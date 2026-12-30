@@ -1,0 +1,46 @@
+# A relative and their conditions: a Family History Organizer that names the relative. Nothing of
+# it is the person's own: each condition is a node of the relative's version.
+kind: FamilyMemberHistory
+from: { type: family-history, at: organizer, when: 2.16.840.1.113883.10.20.22.4.45, with: { mood: EVN } }
+# What tells one with no id from another, beside what `all.yaml` gives every kind.
+key:
+  - relationship=subject/relatedSubject/code/coded()
+  - nameGiven=subject/relatedSubject/subject/name/given/text()
+  - nameFamily=subject/relatedSubject/subject/name/family/text()
+  - name=subject/relatedSubject/subject/name/text()
+  - gender=subject/relatedSubject/subject/administrativeGenderCode/@code
+  - birthTime=subject/relatedSubject/subject/birthTime/@value
+  - deceasedInd=subject/relatedSubject/subject/sdtc:deceasedInd/@value
+  - deceasedTime=subject/relatedSubject/subject/sdtc:deceasedTime/@value
+  - condition=component/observation[2.16.840.1.113883.10.20.22.4.46]/value/coded()
+  - negated=component/observation/@negationInd=true
+  - age=component/observation/entryRelationship/observation[2.16.840.1.113883.10.20.22.4.31]/value/@value
+  - ageUnit=component/observation/entryRelationship/observation[2.16.840.1.113883.10.20.22.4.31]/value/@unit
+  - +death=component/observation/entryRelationship/observation[2.16.840.1.113883.10.20.22.4.47]/value/@code
+  - +comment=component/observation/entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
+becomes: cascade:FamilyMemberHistory
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
+  - { path: statusCode/@code, predicate: cascade:familyHistoryStatus, rule: family-status,
+      gap: ccda:familyHistoryStatusNotMapped }
+  - { path: subject/relatedSubject/code, predicate: cascade:relationshipToSubject, rule: relationship,
+      with: { text: cascade:relationshipToSubjectText } }
+  - { path: subject/relatedSubject/subject, predicate: foaf:name, rule: relative-name, gap: ccda:relativeNameNotCarried }
+  - { path: subject/relatedSubject/subject/administrativeGenderCode, predicate: cascade:administrativeGender,
+      rule: administrative-gender, gap: ccda:administrativeGenderNotMapped }
+  - { path: "subject/relatedSubject/subject/birthTime[]", predicate: cascade:dateOfBirth, rule: first-time,
+      with: { of: value } }
+  - { path: "subject/relatedSubject/subject/sdtc:deceasedTime[]", predicate: cascade:dateOfDeath, rule: first-time,
+      with: { of: value } }
+  - { path: subject/relatedSubject/subject, predicate: cascade:deceased, rule: relative-deceased,
+      gap: ccda:relativeDeathNotCarried }
+  # What the observations' text points to, which the section's note leaves to the record.
+  - { path: "component/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.46]/text[]",
+      predicate: cascade:narrativeText, rule: family-narrative, together: true }
+  # A Family History Observation (2.16.840.1.113883.10.20.22.4.46), one condition.
+  - { path: "component/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.46]",
+      predicate: cascade:familyMemberCondition, rule: family-condition,
+      gaps: { condition: ccda:relativeConditionNotCarried, death: ccda:deathObservationNotCarried,
+              age: ccda:ageAtOnsetNotCarried, time: ccda:relativeConditionTimeNotCarried } }

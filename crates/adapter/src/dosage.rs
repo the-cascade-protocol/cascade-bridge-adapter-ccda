@@ -5,10 +5,12 @@
 //! A rule here says what it read at the place it read it, so that an element it does not take
 //! stays listed as not carried.
 
+use crate::absent::write_absent;
 use crate::coded::{read, system_key, system_read, type_of, Read, SNOMED_CT};
 use crate::entry::{along, each, has_template, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
+use crate::part::{coded_element, says_absent};
 use crate::time::{read_time, write_node_padded_time};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, read_decimal};
@@ -258,18 +260,31 @@ fn write_amounts(
     used
 }
 
-/// **medication-dose.** A Medication Activity's `doseQuantity`, the dose: a number, else a range.
-/// A bare number, one with no `unit` or the unit `1`, is counted in the unit the
-/// `administrationUnitCode` names, whose words, its `originalText` or else its `displayName`,
-/// are the unit's text; its code has no term, and stays not carried. An
-/// `administrationUnitCode` no number takes its words from is reported, holding the words, else
-/// the code. A number that is no decimal, and a bound that is not inclusive, are reported.
-struct Dose;
+/// **medication-dose.** A Medication Activity's `doseQuantity`, the dose: a number, else a range;
+/// and its `administrationUnitCode`, the medication's form. A bare number, one with no `unit` or
+/// the unit `1`, is counted in the unit the form names, whose words, its `originalText` or else
+/// its `displayName`, are the unit's text. The words are the row's predicate too, so that the form
+/// is never a code alone. The form's codes are the row's `code` where they are IRIs and `other`
+/// where not.
+/// A number that is no decimal, and a bound that is not inclusive, are reported.
+struct Dose {
+    text: String,
+    code: String,
+    other: String,
+}
 
 impl Dose {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["quantity", "administration-unit"])?;
-        Ok(Box::new(Dose))
+        row.reports(&["quantity"])?;
+        Ok(Box::new(Dose {
+            code: row
+                .optional_iri("code")
+                .ok_or("medication-dose: the row names no `code`")?,
+            other: row
+                .optional_iri("other")
+                .ok_or("medication-dose: the row names no `other`")?,
+            text: row.predicate()?,
+        }))
     }
 }
 
@@ -280,31 +295,55 @@ impl Rule for Dose {
 
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let form = each(medication, "administrationUnitCode").next();
-        let text = form.as_ref().and_then(|(step, form)| {
+        let text = form.as_ref().and_then(|(_, form)| {
             let original = passage_of(form, "originalText", ctx);
-            let display = attribute(form, "@displayName").map(str::to_owned);
-            out.carried(&format!("{step}/originalText"));
-            out.carried(&format!("{step}/@displayName"));
-            original.or(display)
+            // A qualified form is its originalText alone, as `coded_element` reads it.
+            let display =
+                attribute(form, "@displayName").filter(|_| form.get("qualifier").is_none());
+            original
+                .filter(|_| !says_absent(form))
+                .or_else(|| display.map(str::to_owned))
         });
         let names = Amounts {
             one: (DOSE, "dose"),
             low: (DOSE_LOW, "dose-low"),
             high: (DOSE_HIGH, "dose-high"),
         };
-        let mut used = false;
         if let Some((step, dose)) = each(medication, "doseQuantity").next() {
-            used = write_amounts(dose, &step, text.as_deref(), &names, out);
+            write_amounts(dose, &step, text.as_deref(), &names, out);
         }
-        if let (Some((step, form)), false) = (form, used) {
-            let held = text.as_deref().or_else(|| attribute(form, "@code"));
-            if let Some(held) = held {
-                out.refuse(
-                    out.gap("administration-unit"),
-                    &step,
-                    Some(term::text(held)),
-                );
-            }
+        let Some((step, form)) = form else {
+            return;
+        };
+        let said = coded_element(form, ctx);
+        for part in [
+            "@code",
+            "@codeSystem",
+            "@displayName",
+            "@nullFlavor",
+            "originalText",
+        ] {
+            out.carried(&format!("{step}/{part}"));
+        }
+        for (translation, _) in each(form, "translation") {
+            out.carried(&format!("{step}{translation}/@code"));
+            out.carried(&format!("{step}{translation}/@codeSystem"));
+        }
+        for (gap, within, held) in &said.unread {
+            let held = Some(term::text(held.as_str()));
+            out.refuse(out.gap(gap), &format!("{step}{within}"), held);
+        }
+        if said.is_empty() && said.unread.is_empty() {
+            out.refuse(out.gap("code"), &step, None);
+        }
+        for (code, is_iri) in said.codes {
+            out.write(if is_iri { &self.code } else { &self.other }, code);
+        }
+        if let Some(words) = said.words {
+            out.write(&self.text, term::text(words));
+        }
+        if let Some(reason) = said.absent {
+            write_absent(&self.code, &reason, out);
         }
     }
 }
@@ -789,7 +828,16 @@ impl Rule for Timing {
     }
 }
 
-/// **as-needed.** A Medication Activity that states a `precondition` is taken as needed, as
+/// Whether an element holds more than a null flavor.
+fn says_something(element: &Value) -> bool {
+    attribute(element, "@nullFlavor").is_none()
+        || ["@code", "@displayName", "originalText", "translation"]
+            .iter()
+            .any(|name| element.get(name).is_some())
+}
+
+/// **as-needed.** A Medication Activity that states a `precondition` with a criterion that says
+/// something, and neither it nor its value is `NA`, not applicable, is taken as needed, as
 /// CF-medications says: "The presence of a precondition element indicates asNeededBoolean should
 /// be true." A criterion's `value` is the reason: its codes and its translations', and its
 /// words, the `originalText` of the value, else the criterion's `text`, else, where no code is
@@ -864,8 +912,19 @@ impl Rule for AsNeeded {
             if attribute(precondition, "@nullFlavor").is_some() {
                 continue;
             }
-            stated = true;
             for (step, criterion) in each(precondition, "criterion") {
+                // One that does not apply, or that says nothing, is no reason to take it as needed.
+                let says = ["code", "value", "text"]
+                    .iter()
+                    .flat_map(|name| items(member(criterion, name)))
+                    .any(says_something);
+                let inapplicable = std::iter::once(criterion)
+                    .chain(items(member(criterion, "value")))
+                    .any(|element| attribute(element, "@nullFlavor") == Some("NA"));
+                if inapplicable || !says {
+                    continue;
+                }
+                stated = true;
                 criteria.push(AsNeeded::criterion(format!("{at}{step}"), criterion, ctx));
             }
         }

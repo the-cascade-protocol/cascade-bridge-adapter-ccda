@@ -135,11 +135,11 @@ impl Rule for ProblemStatus {
 
 /// The SNOMED CT codes that a negated problem's value states to say the person has no known
 /// problems: 64572001 Disease, as C-CDA R2.1 says it, and 55607006 Problem, which sources send.
-const NO_KNOWN_PROBLEMS: [&str; 2] = ["64572001", "55607006"];
+pub(crate) const NO_KNOWN_PROBLEMS: [&str; 2] = ["64572001", "55607006"];
 
 /// The codings a problem's value states its concept by: itself, where its own code names
 /// something; else its translations.
-fn stating(value: &Value) -> Vec<&Value> {
+pub(crate) fn stating(value: &Value) -> Vec<&Value> {
     let own = attribute(value, "@code").is_some_and(is_visible)
         && !says_why_absent(attribute(value, "@codeSystem"));
     if own {

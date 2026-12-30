@@ -114,6 +114,13 @@ test("ResultObservation/code/@codeSystem other than LOINC or SNOMED CT is a test
   assert.deepEqual(other["cascade:testCode"], ["http://snomed.info/id/59573005"]);
 });
 
+test("ResultObservation/code/@code of a source's own system that is spelled as a NullFlavor is the test's code: NA is sodium", () => {
+  const own = change(change(source, `${CODE}/@code`, "NA"), `${CODE}/@codeSystem`, "1.2.840.114350.1.13.5.7");
+  const read = convert(change(own, `${CODE}/@displayName`, "Sodium"), { at });
+  assert.deepEqual(read.version["cascade:testCodeInOtherSystem"], ["NA^^urn:oid:1.2.840.114350.1.13.5.7"]);
+  assert.equal(read.absent["cascade:testCode"], undefined);
+});
+
 test("ResultObservation/code/@code and @codeSystem of a code with either missing are not carried", () => {
   assert.deepEqual(carried(CODE_SYSTEM, undefined, "cascade:testCode"), ["http://snomed.info/id/59573005"]);
   assert.deepEqual(carried(CODE_CODE, undefined, "cascade:testCode"), ["http://snomed.info/id/59573005"]);

@@ -451,3 +451,12 @@ test("a patient's birthTime that is no time is no dateOfBirth, and is reported a
   assert.equal(odd.version["cascade:dateOfBirth"], undefined);
   assert.deepEqual(odd.notes["patient/birthTime/@value"], { "ccda:timeNotRead": "19651345" });
 });
+
+test(`${PATIENT_ROLE}/patient/raceCode and maritalStatusCode NA of a local system are that system's codes, and a language NA is Nauru`, () => {
+  const local = 'codeSystem="2.16.840.1.113883.19.5.99999.7"';
+  const one = withPerson(`<raceCode code="NA" ${local}/><maritalStatusCode code="NA" ${local}/>
+    <languageCommunication><languageCode code="NA"/></languageCommunication>`);
+  assert.deepEqual(listed(one, "cascade:race")[0]["cascade:raceCode"], ["NA^^urn:oid:2.16.840.1.113883.19.5.99999.7"]);
+  assert.deepEqual(one.version["cascade:maritalStatusCodeInOtherSystem"], ["NA^^urn:oid:2.16.840.1.113883.19.5.99999.7"]);
+  assert.deepEqual(listed(one, "cascade:communication")[0]["dct:language"], ["NA"]);
+});

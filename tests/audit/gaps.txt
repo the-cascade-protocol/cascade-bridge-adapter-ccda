@@ -1,4 +1,3 @@
-/ClinicalDocument/code ccda:documentType	9
 /ClinicalDocument/component/structuredBody/component[10]/section/entry/procedure/statusCode/@code ccda:plannedActStateNotCarried	out: the vocabulary states no status of a plan: a planned act states none, and where a plan stands is no status of an act done
 /ClinicalDocument/component/structuredBody/component[11]/section/entry[3]/act/entryRelationship/observation ccda:codeNotCarried	out: the example's finding site names no code system, so its code cannot be read
 /ClinicalDocument/component/structuredBody/component[12]/section ccda:narrative	9
@@ -12,6 +11,8 @@
 /ClinicalDocument/component/structuredBody/component[2]/section ccda:narrative	9
 /ClinicalDocument/component/structuredBody/component[2]/section/entry ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
 /ClinicalDocument/component/structuredBody/component[2]/section/entry[2] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
+/ClinicalDocument/component/structuredBody/component[4]/section/entry/organizer/component/observation/effectiveTime ccda:relativeConditionTimeNotCarried	out: the clinically relevant time of the observation, which is no onset and has no term
+/ClinicalDocument/component/structuredBody/component[4]/section/entry/organizer/component[2]/observation/effectiveTime ccda:relativeConditionTimeNotCarried	out: the clinically relevant time of the observation, which is no onset and has no term
 /ClinicalDocument/component/structuredBody/component[6]/section/entry ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
 /ClinicalDocument/component/structuredBody/component[6]/section/entry/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
 /ClinicalDocument/component/structuredBody/component[6]/section/entry[2] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
@@ -21,11 +22,12 @@
 /ClinicalDocument/component/structuredBody/component[6]/section/entry[4] ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it
 /ClinicalDocument/component/structuredBody/component[6]/section/entry[4]/substanceAdministration ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	none
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship/observation ccda:indicationReferenceNotCarried	out: the example's indication states an id no problem of the document has, and its codes are the reason
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[2]/supply/entryRelationship/act ccda:fillInstructionNotCarried	none
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply ccda:authorizingPrescriptionNotNamed	none
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/performer ccda:dispensePerformerNotCarried	6
-/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/repeatNumber/@value ccda:dispenseFillNumberNotCarried	none
+/ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/repeatNumber/@value ccda:dispenseFillNumberNotCarried	out: which fill it is has no term, and is never the repeats allowed
 /ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	none
-/ClinicalDocument/id ccda:documentId	9
+/ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/entryRelationship/observation ccda:indicationReferenceNotCarried	out: the example's indication states an id no problem of the document has, and its codes are the reason
 /ClinicalDocument/recordTarget/patientRole/patient/languageCommunication/modeCode ccda:languageProficiencyNotCarried	out: the vocabulary states no mode or proficiency of a language (principle 8)
 /ClinicalDocument/recordTarget/patientRole/patient/languageCommunication/proficiencyLevelCode ccda:languageProficiencyNotCarried	out: the vocabulary states no mode or proficiency of a language (principle 8)

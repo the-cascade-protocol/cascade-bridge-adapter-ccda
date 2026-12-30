@@ -2,14 +2,14 @@
 //! Medication Dispenses, each a record of its own.
 
 use crate::absent::write_node_absent;
-use crate::coded::code_key;
-use crate::entry::{along, each, has_template, said, Statements};
+use crate::coded::{code_key, codings, is_stated_code, system_key, words_of};
+use crate::entry::{along, each, has_template, reported_words, said, subject_of, Statements};
 use crate::naming::{attribute, identifiers, naming};
-use crate::narrative::{on_one_line, referenced};
+use crate::narrative::{on_one_line, referenced, Anchors};
 use crate::time::{read_time, write_node_padded_time};
 use crate::{statement, NULL_FLAVORS, SPACE};
 use cascade_convert::organization::named_by_identifier;
-use cascade_convert::rules::{items, member, read_decimal};
+use cascade_convert::rules::{items, member, ndc_digits, read_decimal};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
@@ -25,6 +25,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
+const NDC: &str = "2.16.840.1.113883.6.69";
 const SUPPLY_ORDER: &str = "2.16.840.1.113883.10.20.22.4.17";
 const DISPENSE: &str = "2.16.840.1.113883.10.20.22.4.18";
 const INSTRUCTION: &str = "2.16.840.1.113883.10.20.22.4.20";
@@ -110,6 +111,8 @@ impl SupplyOrder {
             "time-not-read",
             "null-flavor",
             "only-first",
+            "product",
+            "another-subject",
         ])?;
         Ok(Box::new(SupplyOrder))
     }
@@ -289,6 +292,116 @@ impl SupplyOrder {
     }
 }
 
+/// The drug a supply order names, held against the medication's own: a code of it the medication
+/// states too, or, where it states none, words the medication has for its drug, add nothing;
+/// any other is reported.
+fn compare_product(
+    medication: &Value,
+    order: &Value,
+    at: &str,
+    anchors: Option<&Anchors>,
+    out: &mut Out,
+) {
+    // A code as it is compared: an NDC as its 11 digits where its segments are known, which an
+    // NDC of 10 digits without its hyphens does not say.
+    let coding = |coding: &Value| {
+        is_stated_code(coding).then(|| {
+            let system = attribute(coding, "@codeSystem").map(system_key);
+            let written = attribute(coding, "@code")
+                .unwrap_or_default()
+                .trim_matches(SPACE);
+            let code = (system.as_deref() == Some(NDC))
+                .then_some(written)
+                .and_then(ndc_digits)
+                .unwrap_or_else(|| written.to_owned());
+            (system, code)
+        })
+    };
+    let folded = |words: &str| on_one_line(words).to_lowercase();
+    let drug = ["consumable", "manufacturedProduct", "manufacturedMaterial"];
+    let materials: Vec<&Value> = along(medication, &drug)
+        .into_iter()
+        .map(|(_, material)| material)
+        .collect();
+    let codes: Vec<&Value> = materials
+        .iter()
+        .flat_map(|material| items(member(material, "code")))
+        .flat_map(codings)
+        .collect();
+    let stated: Vec<_> = codes.iter().filter_map(|one| coding(one)).collect();
+    let mut names: Vec<String> = codes
+        .iter()
+        .take(1)
+        .flat_map(|code| words_of(code, anchors))
+        .map(folded)
+        .collect();
+    let named = |material: &Value| -> Vec<String> {
+        items(member(material, "name"))
+            .iter()
+            .flat_map(said)
+            .map(str::to_owned)
+            .collect()
+    };
+    names.extend(
+        materials
+            .iter()
+            .flat_map(|material| named(material))
+            .map(|name| folded(&name)),
+    );
+    let product = ["product", "manufacturedProduct", "manufacturedMaterial"];
+    for (step, material) in along(order, &product) {
+        let at = format!("{at}{step}");
+        let mut coded = false;
+        let mut words = named(material);
+        for (within, _) in each(material, "name") {
+            out.carried(&format!("{at}{within}"));
+        }
+        for (within, code) in each(material, "code") {
+            let at = format!("{at}{within}");
+            words.extend(words_of(code, anchors).into_iter().map(str::to_owned));
+            for part in [
+                "@code",
+                "@codeSystem",
+                "@displayName",
+                "@nullFlavor",
+                "originalText",
+            ] {
+                out.carried(&format!("{at}/{part}"));
+            }
+            for (translation, _) in each(code, "translation") {
+                out.carried(&format!("{at}{translation}/@code"));
+                out.carried(&format!("{at}{translation}/@codeSystem"));
+                out.carried(&format!("{at}{translation}/@displayName"));
+            }
+            for one in codings(code) {
+                let Some(one) = coding(one) else {
+                    continue;
+                };
+                coded = true;
+                if !stated.contains(&one) {
+                    let written = codings(code)
+                        .into_iter()
+                        .filter(|held| coding(held).as_ref() == Some(&one))
+                        .find_map(|held| attribute(held, "@code"))
+                        .map_or(one.1.as_str(), |held| held.trim_matches(SPACE));
+                    out.refuse(out.gap("product"), &at, Some(term::text(written)));
+                }
+            }
+        }
+        let other = words.iter().find(|word| !names.contains(&folded(word)));
+        if let Some(word) = other.filter(|_| !coded) {
+            out.refuse(out.gap("product"), &at, Some(term::text(word.as_str())));
+        }
+        // A drug given by a reference that names no words is not known to be the medication's.
+        let pointer = along(material, &["code", "originalText", "reference"])
+            .into_iter()
+            .find_map(|(_, reference)| attribute(reference, "@value"));
+        if let Some(pointer) = pointer.filter(|_| !coded && words.is_empty()) {
+            out.refuse(out.gap("product"), &at, Some(term::text(pointer)));
+        }
+    }
+}
+
 impl Rule for SupplyOrder {
     fn reads(&self) -> Reads<'_> {
         Reads::Members(&[])
@@ -297,6 +410,14 @@ impl Rule for SupplyOrder {
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mut orders = Vec::new();
         for (at, order) in supplies(medication, SUPPLY_ORDER) {
+            if subject_of(ctx.record.envelope, &format!("{}{at}", ctx.record.step)).is_some() {
+                let words = ctx
+                    .index
+                    .kept::<Anchors>()
+                    .and_then(|anchors| reported_words("supply-order", order, anchors));
+                out.refuse(out.gap("another-subject"), &at, words.map(term::text));
+                continue;
+            }
             for (step, act) in along(order, &["entryRelationship", "act"]) {
                 if !has_template(act, INSTRUCTION) {
                     continue;
@@ -314,6 +435,7 @@ impl Rule for SupplyOrder {
                 let held = SupplyOrder::instruction(act, ctx).map(term::text);
                 out.refuse(out.gap("fill-instruction"), &at, held);
             }
+            compare_product(medication, order, &at, ctx.index.kept::<Anchors>(), out);
             out.carried(&format!("{at}/@moodCode"));
             let mood = attribute(order, "@moodCode");
             if mood != Some("INT") {
@@ -575,12 +697,14 @@ impl Rule for AuthorizingPrescription {
             Some(record) => out.write(&self.predicate, term::iri(record.as_str())),
             None => out.refuse(out.gap(&self.not_named), "", mood(activity).map(term::text)),
         }
-        let name = statements.records.get(step);
         let other = statements
             .records
-            .iter()
-            .filter(|(other, record)| other.as_str() != step && Some(*record) == name)
-            .filter_map(|(other, _)| holder(other))
+            .get(step)
+            .and_then(|record| statements.dispenses.get(record))
+            .into_iter()
+            .flatten()
+            .filter(|other| other.as_str() != step)
+            .filter_map(|other| holder(other))
             .filter(|other| prescription(other) != named)
             .map(|other| match statements.records.get(other) {
                 Some(record) => (record.as_str(), true),

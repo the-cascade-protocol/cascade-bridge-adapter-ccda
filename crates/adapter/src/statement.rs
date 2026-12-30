@@ -1349,6 +1349,7 @@ impl Rule for Members {
                 (Some(record), _) => out.write(&self.predicate, term::iri(record.as_str())),
                 // A Specimen Collection Procedure says of the specimen, and is no member.
                 (None, _) if statements.specimens.procedures.contains(&place) => {}
+                (None, _) if statements.others.contains(&place) => {}
                 (None, Some(gap)) => {
                     let holding = items(member(held, "templateId"))
                         .iter()

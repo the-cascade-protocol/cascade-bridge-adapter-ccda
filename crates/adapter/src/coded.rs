@@ -31,15 +31,22 @@ pub(crate) fn null_flavor_code<'a>(codes: &'a CodeSystems, code: &str) -> Option
         .filter(|_| code == code.to_ascii_uppercase())
 }
 
-/// The reason a code of NullFlavor written under another code system gives: such a code is no
-/// code, unless that system defines it, as RoleCode does `INV`.
+/// The arcs of the code systems HL7 publishes.
+const HL7_SYSTEMS: [&str; 2] = ["2.16.840.1.113883.5.", "2.16.840.1.113883.6."];
+
+/// The reason a code of NullFlavor written under another code system gives, where the adapter lists the system
+/// or HL7 publishes it: such a code is no code, unless that system defines it, as RoleCode does `INV`. Under any
+/// other system, a hospital's own, it is that system's code: `NA` is sodium in many.
 pub(crate) fn null_flavor_elsewhere<'a>(
     codes: &'a CodeSystems,
     system: &str,
     code: &str,
 ) -> Option<&'a str> {
     let own = system_key(system) == ROLE_CODE && code.trim_matches(SPACE) == "INV";
-    null_flavor_code(codes, code).filter(|_| !own && !says_why_absent(Some(system)))
+    let known = system_read(codes, system).is_some_and(|(key, uri)| {
+        !uri.starts_with("urn:oid:") || HL7_SYSTEMS.iter().any(|arc| key.starts_with(arc))
+    });
+    null_flavor_code(codes, code).filter(|_| known && !own && !says_why_absent(Some(system)))
 }
 
 /// The displays of HL7 v3's NullFlavor codes (CodeSystem v3-NullFlavor, read 2026-12-29), in
@@ -206,12 +213,17 @@ pub(crate) fn system_read(codes: &CodeSystems, system: &str) -> Option<(String, 
 /// A code is read where, trimmed of white space, it is not empty and its system, trimmed, less
 /// a `urn:oid:` before it and in lower case, is one the adapter lists or an OID: in the listed
 /// system's URI, else in `urn:oid:` and the OID. A code of HL7's NullFlavor or FHIR's
-/// data-absent-reason says why a value is absent, and is no code of what the value would be.
+/// data-absent-reason says why a value is absent, and is no code of what the value would be; so
+/// is a code of NullFlavor written under another system (`null_flavor_elsewhere`).
 pub(crate) fn read(codes: &CodeSystems, system: &str, code: &str) -> Option<Read> {
+    let elsewhere = null_flavor_elsewhere(codes, system, code);
     let (key, system) = system_read(codes, system)?;
     let code = code.trim_matches(SPACE);
     if code.is_empty() {
         return None;
+    }
+    if let Some(reason) = elsewhere {
+        return Some(Read::AbsentReason(reason.to_owned()));
     }
     let iri = codes.code_iri(&system, code);
     if SAYING_WHY_ABSENT.contains(&key.as_str()) {

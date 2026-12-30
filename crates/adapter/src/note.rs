@@ -4,7 +4,7 @@
 use crate::coded::{system_read, LOINC};
 use crate::entry::{along, said, NoteOf, Statements};
 use crate::naming::{attribute, identifiers};
-use crate::narrative::{is_visible, lines, on_one_line, referenced};
+use crate::narrative::{is_visible, lines_by_row, on_one_line, referenced_by_row};
 use crate::time::{earliest, read_time, write_time};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, text_from_base64};
@@ -212,11 +212,11 @@ fn is_plain(media_type: &str) -> bool {
 
 /// **note-text.** The note's words.
 ///
-/// A section's are its kept text. A Note Activity's and an unstructured document's body's are
-/// read from its first `text`: the passage of the narrative it references, as lines; else the
-/// text written in it, as lines, where it is not base64; else what its base64 holds, where it
-/// states no media type or plain text. HTML or RTF decoded would be markup, not the note's
-/// words, and is left out, as a PDF is.
+/// A section's are its kept text, each row of a table on one line. A Note Activity's and an
+/// unstructured document's body's are read from its first `text`: the passage of the narrative
+/// it references, as lines; else the text written in it, as lines, where it is not base64; else
+/// what its base64 holds, where it states no media type or plain text. HTML or RTF decoded would
+/// be markup, not the note's words, and is left out, as a PDF is.
 ///
 /// A text in base64 is also the note's attachment, with its media type, plain text where it
 /// states none; so is a file a body's text only references, with the file's address. Data not
@@ -247,7 +247,7 @@ impl Rule for NoteText {
                 .kept::<Statements>()
                 .and_then(|statements| statements.kept.get(&ctx.record.step));
             if let Some(kept) = kept {
-                out.write(&self.predicate, term::text(kept.as_str()));
+                out.write(&self.predicate, term::text(kept.text.as_str()));
             }
             return;
         }
@@ -265,9 +265,9 @@ impl Rule for NoteText {
             text_from_base64(&xml::runs(text).concat())
                 .filter(|_| is_base64 && media_type.is_none_or(is_plain))
         };
-        let words = referenced(text, ctx)
+        let words = referenced_by_row(text, ctx)
             .map(str::to_owned)
-            .or_else(|| Some(lines(text)).filter(|lines| !is_base64 && is_visible(lines)))
+            .or_else(|| Some(lines_by_row(text)).filter(|lines| !is_base64 && is_visible(lines)))
             .or_else(decoded);
         let is_read = words.is_some();
         if let Some(words) = words {
