@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, audit, change, convert, namesNothing } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./condition.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
@@ -214,18 +214,26 @@ test("IVL_TS/high/@value is abatementDate", () => {
   assert.deepEqual(version["cascade:abatementDate"], ["2024-06-01^^xsd:date"]);
 });
 
-test("ProblemObservation/@negationInd true is verificationStatus refuted, and the condition keeps its code", () => {
-  assert.deepEqual(carried(NEGATION, "true", "cascade:verificationStatus"), ["refuted"]);
-  const refuted = converted(NEGATION, "true").version;
-  assert.deepEqual(refuted["cascade:conditionCode"], version["cascade:conditionCode"]);
-  assert.equal(refuted["cascade:noneKnownCode"], undefined);
+// A negation says the condition is absent, and nothing about how anyone ruled it out: it is no verificationStatus.
+const statedAbsent = (read, message) => {
+  assert.deepEqual(read["cascade:statedAbsent"], ["true^^xsd:boolean"], message);
+  assert.equal(read["cascade:verificationStatus"], undefined, message);
+};
+
+test("ProblemObservation/@negationInd true is statedAbsent, never refuted, and the condition keeps its code", () => {
+  const denied = converted(NEGATION, "true").version;
+  statedAbsent(denied);
+  assert.deepEqual(denied["cascade:conditionCode"], version["cascade:conditionCode"]);
+  assert.equal(denied["cascade:noneKnownCode"], undefined);
+  assert.equal(version["cascade:statedAbsent"], undefined);
 });
 
-test("ProblemObservation/@negationInd true with value 64572001 or 55607006 is noneKnownCode, and neither refuted nor a condition code", () => {
+test("ProblemObservation/@negationInd true with value 64572001 or 55607006 is noneKnownCode, and neither statedAbsent nor a condition code", () => {
   for (const code of ["64572001", "55607006"]) {
     const { version: none, notes: lost } = convert(change(change(source, NEGATION, "true"), CODE, code), { at });
     assert.deepEqual(none["cascade:noneKnownCode"], [`http://snomed.info/id/${code}`], code);
     assert.equal(none["cascade:verificationStatus"], undefined, code);
+    assert.equal(none["cascade:statedAbsent"], undefined, code);
     assert.equal(none["cascade:conditionCode"], undefined, code);
     assert.equal(none["cascade:conditionCodeInOtherSystem"], undefined, code);
     assert.equal(none["cascade:conditionName"], undefined, code);
@@ -234,43 +242,70 @@ test("ProblemObservation/@negationInd true with value 64572001 or 55607006 is no
   }
 });
 
-test("ProblemObservation/@negationInd true with a value of no code and no text, or none, is refuted and reports that no condition is named", () => {
-  const empty = change(change(change(change(source, NEGATION, "true"), CODE, undefined), ORIGINAL_TEXT, undefined), DISPLAY, undefined);
-  for (const document of [change(empty, CODE_FLAVOR, "UNK"), change(empty, VALUE, undefined)]) {
-    const { version: read, notes: lost } = convert(document, { at });
-    assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
-    assert.equal(read["cascade:noneKnownCode"], undefined);
-    assert.ok("ccda:negatedProblemNamesNoCondition" in lost[""]);
+const negatedProblem = change(source, NEGATION, "true");
+const unworded = change(change(change(negatedProblem, ORIGINAL_TEXT, undefined), DISPLAY, undefined), TRANSLATION, undefined);
+const valueless = change(negatedProblem, VALUE, undefined);
+const valued = (inside) => add(valueless, at, inside);
+
+test("ProblemObservation/@negationInd true that names nothing makes no record and is reported at the entry", () => {
+  for (const document of [
+    change(change(unworded, CODE, undefined), CODE_FLAVOR, "UNK"),
+    change(unworded, CODE, ""),
+    change(unworded, CODE, "  "),
+    change(change(unworded, CODE, undefined), DISPLAY, "  "),
+    valueless,
+    valued('<value xsi:type="CD" nullFlavor="UNK" displayName="Unknown"/>'),
+    valued('<value xsi:type="CD" nullFlavor="UNK"><originalText>no information</originalText></value>'),
+    valued('<value xsi:type="CD" code="UNK" codeSystem="2.16.840.1.113883.5.1008" displayName="UNKNOWN"/>'),
+    valued('<value xsi:type="CD" nullFlavor="UNK"><originalText><reference value="#nowhere"/></originalText></value>'),
+  ]) {
+    namesNothing(document, at);
   }
-  assert.equal(convert(change(source, NEGATION, "true"), { at }).notes[""]?.["ccda:negatedProblemNamesNoCondition"], undefined);
 });
 
-test("ProblemObservation/@negationInd true with a blank code and a displayName names the condition by it; a blank displayName names none", () => {
-  const named = change(change(change(change(source, NEGATION, "true"), CODE, ""), ORIGINAL_TEXT, undefined), DISPLAY, "Asthma");
-  const { version: read, notes: lost } = convert(named, { at });
-  assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
-  assert.deepEqual(read["cascade:conditionName"], ["Asthma"]);
-  assert.equal("ccda:negatedProblemNamesNoCondition" in (lost[""] ?? {}), false);
-  const blank = convert(change(named, DISPLAY, "  "), { at });
-  assert.ok("ccda:negatedProblemNamesNoCondition" in blank.notes[""]);
+test("ProblemObservation/@negationInd true named only by what the record does not write makes no record", () => {
+  for (const inside of [
+    '<value xsi:type="CD" code="X"/>',
+    '<value xsi:type="CD" nullFlavor="OTH"><translation code="X"/></value>',
+  ]) {
+    namesNothing(valued(inside), at);
+  }
 });
 
-test("ProblemObservation/@negationInd true with a value whose code is blank and that holds no text names no condition", () => {
-  const noText = change(change(change(source, NEGATION, "true"), ORIGINAL_TEXT, undefined), DISPLAY, undefined);
-  for (const blank of ["", "  "]) {
-    const { version: read, notes: lost } = convert(change(noText, CODE, blank), { at });
-    assert.deepEqual(read["cascade:verificationStatus"], ["refuted"], JSON.stringify(blank));
-    assert.ok("ccda:negatedProblemNamesNoCondition" in lost[""], JSON.stringify(blank));
+test("ProblemObservation/@negationInd true with words or a translation's code, also under a nullFlavor, is statedAbsent", () => {
+  const asthma = convert(valued('<value xsi:type="CD" nullFlavor="OTH" displayName="Asthma"/>'), { at }).version;
+  statedAbsent(asthma);
+  assert.deepEqual(asthma["cascade:conditionName"], ["Asthma"]);
+  const translated = convert(valued(`<value xsi:type="CD" nullFlavor="OTH"><translation code="I10" codeSystem="2.16.840.1.113883.6.90"/></value>`), { at });
+  statedAbsent(translated.version);
+  assert.ok(translated.version["cascade:conditionCode"]);
+  assert.equal(translated.version["cascade:noneKnownCode"], undefined);
+});
+
+test("ProblemObservation with a name only in a translation, under a nullFlavor, keeps it", () => {
+  for (const inside of [
+    '<translation displayName="Asthma"/>',
+    '<translation><originalText>Asthma</originalText></translation>',
+  ]) {
+    const document = valued(`<value xsi:type="CD" nullFlavor="OTH">${inside}</value>`);
+    const read = convert(document, { at }).version;
+    statedAbsent(read);
+    assert.deepEqual(read["cascade:conditionName"], ["Asthma"], inside);
+    assert.ok(!audit(document).notCarried.some((place) => /value.*translation/.test(place)), inside);
   }
+});
+
+test("ProblemObservation/@negationInd true with 64572001 only in a translation is noneKnownCode", () => {
+  const read = convert(valued(`<value xsi:type="CD" nullFlavor="OTH"><translation code="64572001" codeSystem="${SNOMED}"/></value>`), { at }).version;
+  assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}64572001`]);
+  assert.equal(read["cascade:statedAbsent"], undefined);
+  assert.equal(read["cascade:conditionCode"], undefined);
 });
 
 test("ProblemObservation/@negationInd true with an originalText that is only a reference: it names a condition where the reference resolves", () => {
-  const referenced = change(change(change(source, NEGATION, "true"), CODE, undefined), DISPLAY, undefined);
-  const { version: read, notes: lost } = convert(referenced, { at });
-  assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
-  assert.equal("ccda:negatedProblemNamesNoCondition" in (lost[""] ?? {}), false);
-  const nowhere = change(referenced, `${ORIGINAL_TEXT}/reference/@value`, "#nowhere");
-  assert.ok("ccda:negatedProblemNamesNoCondition" in convert(nowhere, { at }).notes[""]);
+  const referenced = change(change(change(change(source, NEGATION, "true"), CODE, undefined), DISPLAY, undefined), TRANSLATION, undefined);
+  statedAbsent(convert(referenced, { at }).version);
+  namesNothing(change(referenced, `${ORIGINAL_TEXT}/reference/@value`, "#nowhere"), at);
 });
 
 test("ProblemObservation/@negationInd true with value 55607006: its translation is reported, not carried as a none-known code", () => {
@@ -298,11 +333,59 @@ test("ProblemObservation/@negationInd not true, or value 64572001 of another sys
   const other = change(change(change(source, CODE, "64572001"), CODE_SYSTEM, "2.16.840.1.113883.6.90"), NEGATION, "true");
   const read = convert(other, { at }).version;
   assert.equal(read["cascade:noneKnownCode"], undefined);
-  assert.deepEqual(read["cascade:verificationStatus"], ["refuted"]);
+  statedAbsent(read);
 });
 
-test("ProblemObservation/@negationInd false is no verificationStatus", () => {
-  assert.equal(carried(NEGATION, "false", "cascade:verificationStatus"), undefined);
+test("ProblemObservation/@negationInd false is no statedAbsent", () => {
+  assert.equal(carried(NEGATION, "false", "cascade:statedAbsent"), undefined);
+});
+
+// CF-problems: "/author/time -> .recordedDate Earliest, if more than one", and the concern act's where only it states one.
+const author = (time) => `<author><time value="${time}"/><assignedAuthor><id root="1.2.3"/></assignedAuthor></author>`;
+const authored = (...times) => times.reduce((document, time) => add(document, at, author(time)), source);
+const recorded = (document) => convert(document, { at }).version["cascade:recordedDate"];
+
+test("ProblemObservation/author/time/@value is recordedDate, the earliest, whatever the document order", () => {
+  assert.deepEqual(recorded(authored("20200301", "20190405")), ["2019-04-05^^xsd:date"]);
+  assert.deepEqual(recorded(authored("20190405", "20200301")), ["2019-04-05^^xsd:date"]);
+  assert.equal(recorded(source), undefined);
+});
+
+test("ProblemObservation/author/time of two zones is the earlier instant, and a time with no zone is compared by its day", () => {
+  assert.deepEqual(recorded(authored("202001011000+0000", "202001011100+0500")), ["2020-01-01T11:00:00+05:00^^xsd:dateTime"]);
+  assert.deepEqual(recorded(authored("202001022300+0000", "20200101")), ["2020-01-01^^xsd:date"]);
+  assert.deepEqual(recorded(authored("20200102", "202001012300+0000")), ["2020-01-01T23:00:00Z^^xsd:dateTime"]);
+});
+
+test("ProblemObservation/author/time that is no time is reported, and the earliest of the others is written", () => {
+  const read = convert(authored("20241345", "20200301"), { at });
+  assert.deepEqual(read.version["cascade:recordedDate"], ["2020-03-01^^xsd:date"]);
+  assert.deepEqual(Object.values(read.notes).flatMap((here) => here["ccda:timeNotRead"] ?? []), ["20241345"]);
+});
+
+test("ProblemObservation/author/time/@nullFlavor is why there is no recordedDate", () => {
+  const read = convert(add(source, at, '<author><time nullFlavor="UNK"/></author>'), { at });
+  assert.deepEqual(read.absent, { "cascade:recordedDate": `${CODES}/nullflavor/UNK` });
+});
+
+test("ProblemConcernAct/author/time is recordedDate only where the observation states no author", () => {
+  const concern = add(source, ACT, author("20180505"));
+  assert.deepEqual(recorded(concern), ["2018-05-05^^xsd:date"]);
+  assert.deepEqual(recorded(add(concern, at, author("20200301"))), ["2020-03-01^^xsd:date"]);
+  assert.equal(recorded(add(concern, at, "<author/>")), undefined);
+});
+
+// CF-problems: the Date of Diagnosis act (77975-1) effectiveTime is Condition's assertedDate.
+const diagnosed = (time, code = "77975-1") => `<entryRelationship typeCode="COMP"><act classCode="ACT" moodCode="EVN">
+  <templateId root="2.16.840.1.113883.10.20.22.4.502" extension="2022-06-01"/>
+  <code code="${code}" codeSystem="2.16.840.1.113883.6.1"/><statusCode code="completed"/>
+  <effectiveTime value="${time}"/></act></entryRelationship>`;
+
+test("DateOfDiagnosisAct/effectiveTime is assertedDate, the earliest of several; another act's time is none", () => {
+  const two = add(add(source, at, diagnosed("20200301")), at, diagnosed("20190320"));
+  assert.deepEqual(convert(two, { at }).version["cascade:assertedDate"], ["2019-03-20^^xsd:date"]);
+  assert.equal(convert(add(source, at, diagnosed("20190320", "48765-2")), { at }).version["cascade:assertedDate"], undefined);
+  assert.equal(version["cascade:assertedDate"], undefined);
 });
 
 test("ProblemObservation/entryRelationship holds the Problem Status Observation", () => {

@@ -23,4 +23,4 @@ rows:
   - { path: "effectiveTime[]", predicate: cascade:reportEffectiveTime, rule: first-time, with: { of: value low } }
   # CF-results, as for a result: a high that repeats the low is no end.
   - { path: "effectiveTime[]", predicate: cascade:reportEffectiveEndTime, rule: first-time, with: { of: high, differing-from: low } }
-  - { path: "component/observation[]", predicate: "obo:RO_0002351", rule: members }
+  - { path: "component[]", predicate: "obo:RO_0002351", rule: members, gap: ccda:resultsMemberNotResult }

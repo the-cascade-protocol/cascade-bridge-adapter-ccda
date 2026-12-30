@@ -568,7 +568,8 @@ fn period_part(element: &Value) -> Option<(String, &'static str)> {
 
 /// **dose-timing.** A Medication Activity's `effectiveTime` elements as the dosage's timing.
 ///
-/// - The first one's single `value`, with no `low` and no `high`, is an event.
+/// - The first one's single `value`, with no `low` and no `high`, is an event, where the
+///   activity is intended.
 /// - The first `PIVL_TS` is a period, in its unit, with a frequency of 1: its `period`'s value,
 ///   or its `low` and, as the period's upper end, its `high`; a `low` or a `high` alone is none.
 /// - The first `EIVL_TS` is when: its `event`'s code, and its `offset` in minutes.
@@ -732,6 +733,9 @@ impl Rule for Timing {
     }
 
     fn apply<'t>(&'t self, medication: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        // A moment of an intended activity is one the plan names; one of an event's is use,
+        // which the row of `medicationUseTime` writes.
+        let intended = attribute(medication, "@moodCode") == Some("INT");
         let (mut periodic, mut event) = (false, false);
         for (number, (at, time)) in each(medication, "effectiveTime").enumerate() {
             for (step, width) in each(time, "width") {
@@ -761,7 +765,8 @@ impl Rule for Timing {
                     Timing::write_event(time, &at, out);
                 }
                 _ => {
-                    let single = number == 0
+                    let single = intended
+                        && number == 0
                         && items(member(time, "low")).is_empty()
                         && items(member(time, "high")).is_empty();
                     let Some(written) = attribute(time, "@value").filter(|_| single) else {
@@ -773,12 +778,10 @@ impl Rule for Timing {
                             let padded = padded.then_some(written);
                             write_time(STRUCTURED_DOSAGE, EVENT, value, padded, out);
                         }
-                        // An event's row of the start date reports it.
-                        None if attribute(medication, "@moodCode") == Some("INT") => {
+                        None => {
                             let at = format!("{at}/@value");
                             out.refuse(out.gap("time-not-read"), &at, Some(term::text(written)));
                         }
-                        None => {}
                     }
                 }
             }

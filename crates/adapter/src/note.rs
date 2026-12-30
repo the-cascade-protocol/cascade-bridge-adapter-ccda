@@ -5,7 +5,7 @@ use crate::coded::{system_read, LOINC};
 use crate::entry::{along, said, NoteOf, Statements};
 use crate::naming::{attribute, identifiers};
 use crate::narrative::{is_visible, lines, on_one_line, referenced};
-use crate::time::{read_time, write_time};
+use crate::time::{earliest, read_time, write_time};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, text_from_base64};
 use cascade_convert::term;
@@ -168,10 +168,9 @@ impl Rule for NoteTitle {
     }
 }
 
-/// **note-date.** When the note was written: the first time an author of a Note Activity
-/// states that is a time, and each an author states that is none is reported at the value,
-/// holding it; for a section and for an unstructured document's body, the document's
-/// `effectiveTime`.
+/// **note-date.** When the note was written: for a Note Activity, the earliest time an author
+/// states, as `earliest` takes it, each that is none reported at the value, holding it; for a
+/// section and for an unstructured document's body, the document's `effectiveTime`.
 struct NoteDate {
     predicate: String,
 }
@@ -188,23 +187,17 @@ impl Rule for NoteDate {
     reads!("author/time/@value");
 
     fn apply<'t>(&'t self, note: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let of_activity = matches!(told(ctx), Some(NoteOf::Activity));
-        let times = match told(ctx) {
-            Some(NoteOf::Activity) => along(note, &["author", "time"]),
-            Some(_) => along(ctx.record.envelope, &["effectiveTime"]),
-            None => Vec::new(),
-        };
-        let mut read = false;
-        for (step, time) in &times {
-            let Some(written) = attribute(time, "@value") else {
-                continue;
-            };
-            let is_time = read_time(written).is_some();
+        let written = match told(ctx) {
+            Some(NoteOf::Activity) => earliest(&along(note, &["author", "time"]), false, out),
             // What of the document's own time is no time is reported for the document, once.
-            if (is_time && !read) || (!is_time && of_activity) {
-                write_time(&self.predicate, written, &format!("{step}/@value"), out);
-            }
-            read = read || is_time;
+            Some(_) => along(ctx.record.envelope, &["effectiveTime"])
+                .into_iter()
+                .filter_map(|(_, time)| attribute(time, "@value"))
+                .find(|written| read_time(written).is_some()),
+            None => None,
+        };
+        if let Some(written) = written {
+            write_time(&self.predicate, written, "", out);
         }
     }
 }

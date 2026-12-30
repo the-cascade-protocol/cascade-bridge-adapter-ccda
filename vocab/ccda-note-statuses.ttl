@@ -1,0 +1,10 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ccda: <https://ns.cascadeprotocol.org/adapter/ccda/v1-draft#> .
+
+ccda:noteStatuses a skos:ConceptScheme ;
+  skos:prefLabel "C-CDA Note Activity status to FHIR CompositionStatus"@en .
+
+ccda:noteStatusCompleted a skos:Concept ;
+  skos:inScheme ccda:noteStatuses ;
+  skos:notation "completed" ;
+  skos:exactMatch [ skos:notation "final" ; skos:inScheme <http://hl7.org/fhir/composition-status> ] .

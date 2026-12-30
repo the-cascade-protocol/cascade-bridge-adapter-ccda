@@ -136,9 +136,30 @@ test("MedicationActivity/effectiveTime/low/@value of an event is medicationUseSt
   assert.deepEqual(convert(taken, { at }).version["cascade:medicationUseStartDate"], ["2024-01-15^^xsd:date"]);
 });
 
-test("MedicationActivity/effectiveTime/@value of an event is medicationUseStartDate where the time has no low", () => {
+// One time of an event is when it was used, not when a course of use began.
+test("MedicationActivity/effectiveTime/@value of an event is medicationUseTime, no start of a course and no dosageEvent", () => {
   const written = change(change(change(taken, `${TIME}/low`, undefined), `${TIME}/high`, undefined), ONSET, "2020");
-  assert.deepEqual(convert(written, { at }).version["cascade:medicationUseStartDate"], ["2020^^xsd:gYear"]);
+  const read = convert(written, { at });
+  assert.deepEqual(read.version["cascade:medicationUseTime"], ["2020^^xsd:gYear"]);
+  assert.equal(read.version["cascade:medicationUseStartDate"], undefined);
+  assert.equal(read.node(read.version["cascade:structuredDosage"])?.["cascade:dosageEvent"], undefined);
+  const odd = convert(change(written, ONSET, "20241345"), { at });
+  assert.deepEqual(odd.notes["effectiveTime/@value"], { "ccda:timeNotRead": "20241345" });
+  assert.equal(version["cascade:medicationUseTime"], undefined);
+});
+
+test("MedicationActivity/effectiveTime/@nullFlavor of an event that states a low or a high is no reason for a use time", () => {
+  for (const written of [change(taken, `${PERIODIC}/period`, undefined), taken]) {
+    assert.deepEqual(convert(change(written, `${PERIODIC}/@nullFlavor`, "UNK"), { at }).absent, {});
+    assert.deepEqual(convert(change(change(written, `${TIME}/high`, undefined), `${TIME}/@nullFlavor`, "UNK"), { at }).absent, {});
+  }
+});
+
+test("MedicationActivity/effectiveTime/@value: of several single times of an event, the first is medicationUseTime and each other is reported", () => {
+  const first = change(change(change(taken, `${TIME}/low`, undefined), `${TIME}/high`, undefined), ONSET, "20240101");
+  const read = convert(add(first, at, '<effectiveTime value="20240201"/>'), { at });
+  assert.deepEqual(read.version["cascade:medicationUseTime"], ["2024-01-01^^xsd:date"]);
+  assert.deepEqual(read.notes["effectiveTime[3]/@value"], { "ccda:onlyFirstCarried": "20240201" });
 });
 
 test("MedicationActivity/effectiveTime/high/@value of an event is medicationUseEndDate, and no bounds", () => {
@@ -194,14 +215,22 @@ test(
   () => {
     const listed = converted(MOOD, "EVN");
     assert.equal(listed.version["cascade:prescriptionWrittenDate"], undefined);
-    assert.equal(listed.notes["author/time/@value"]["ccda:listedMedicationAuthorTime"], "20240110");
+    assert.deepEqual(listed.version["cascade:recordedDate"], ["2024-01-10^^xsd:date"]);
+    assert.equal(listed.notes["author/time/@value"], undefined);
+    assert.equal(version["cascade:recordedDate"], undefined);
   },
 );
 
-test("MedicationActivity/author/time/@nullFlavor of a listed medication is no reason and no report", () => {
+test("the earliest author/time is the date, a prescription's written date and a listed medication's recorded date", () => {
+  const two = add(source, at, '<author><time value="20231224"/></author>');
+  assert.deepEqual(convert(two, { at }).version["cascade:prescriptionWrittenDate"], ["2023-12-24^^xsd:date"]);
+  assert.deepEqual(convert(change(two, MOOD, "EVN"), { at }).version["cascade:recordedDate"], ["2023-12-24^^xsd:date"]);
+});
+
+test("MedicationActivity/author/time/@nullFlavor of a listed medication is why there is no recordedDate", () => {
   const listed = convert(change(change(change(source, MOOD, "EVN"), AUTHOR_TIME, undefined), AUTHOR_FLAVOR, "UNK"),
     { at });
-  assert.deepEqual(listed.absent, {});
+  assert.deepEqual(listed.absent, { "cascade:recordedDate": NULL_FLAVOR });
 });
 
 // What the medication's one dosage node holds, and the node a member of it points at.

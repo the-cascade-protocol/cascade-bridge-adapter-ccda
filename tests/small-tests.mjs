@@ -2,6 +2,7 @@
 // `convert` runs the adapter over one document and gives back what it made as plain objects;
 // `audit` lists what it loses of a whole document; `change` copies a document with one place set or removed, and
 // `add` with a fragment put in.
+import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import xpath from "xpath";
@@ -82,6 +83,15 @@ function run(document) {
   return { conversion, get, arrivals, placeOf, detected: adapter.accepts(bytes) };
 }
 
+// That the XML text `document` makes no record at `at`, a negated entry that names nothing, and is told so there.
+export function namesNothing(document, at) {
+  assert.throws(() => convert(document, { at }), /made no record/);
+  const told = audit(document).findings.filter(({ gap }) => gap === "ccda:negatedEntryNamesNothing");
+  const places = told.map(({ record, at: within }) => (within ? `${record}/${within}` : record));
+  assert.equal(told.length, 1, JSON.stringify(told));
+  assert.ok(places[0].endsWith(at.slice(1).split("/").pop()), places[0]);
+}
+
 // What the adapter says the XML text `document` holds that nothing carries, as { place: { count, first } }:
 // how many values stand at the place, and where the first is, as `plain` writes it.
 export function notCarried(document) {
@@ -113,6 +123,12 @@ const isAt = (place, at) =>
 function plain(place) {
   const named = (_, name, uri) => (uri === "urn:hl7-org:sdtc" ? `sdtc:${name}` : name);
   return place.replace(STEP, named).replace(/\[1\]/g, "");
+}
+
+// The values the adapter reports under `gap` anywhere in the XML text `document`.
+export function reported(document, gap) {
+  const conversion = adapter.convert(new TextEncoder().encode(document), undefined, undefined, true);
+  return conversion.findings.filter((finding) => short(finding.gap) === gap).map(({ value }) => term(value));
 }
 
 // What the adapter makes of the XML text `document` for the record at `at`: the record's XPath as

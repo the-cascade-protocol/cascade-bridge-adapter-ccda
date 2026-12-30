@@ -157,3 +157,13 @@ test("a result organizer in a Results section of the template without entries re
   const older = change(source, "//structuredBody/component/section/templateId/@root", "2.16.840.1.113883.10.20.22.2.3");
   assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:DiagnosticReport"]);
 });
+
+test("ResultOrganizer/component that is no Result Observation is no member, and is reported at its place", () => {
+  const procedure = '<component><procedure classCode="PROC" moodCode="EVN"><templateId root="1.2.3.4"/></procedure></component>';
+  const other = '<component><observation classCode="OBS" moodCode="EVN"><templateId root="1.2.3.5"/></observation></component>';
+  const unread = convert(add(add(source, at, procedure), at, other), { at });
+  assert.equal(unread.version["obo:RO_0002351"].length, 1);
+  assert.deepEqual(unread.notes["component[2]/procedure"], { "ccda:resultsMemberNotResult": "1.2.3.4" });
+  assert.deepEqual(unread.notes["component[3]/observation"], { "ccda:resultsMemberNotResult": "1.2.3.5" });
+  assert.equal(notes["component/observation"], undefined);
+});

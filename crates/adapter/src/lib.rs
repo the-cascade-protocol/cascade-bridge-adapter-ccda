@@ -45,7 +45,7 @@ use cascade_convert::{
     Adapter, CodeSystems, Finding, Index, Record, Release, Scheme, Source, Table,
 };
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 use xsd::Xsd;
 
@@ -78,7 +78,7 @@ const PROBLEM_CATEGORIES: &str = "problem-categories";
 const CODE_SYSTEMS: &str = "vocab/ccda-code-systems.ttl";
 /// Each concept map the rules read a code through, by its name. A map's file is
 /// `vocab/ccda-<name>.ttl`, and its scheme the name in camel case, in the adapter's namespace.
-const MAPS: [&str; 17] = [
+const MAPS: [&str; 18] = [
     GENDERS,
     condition::PROBLEM_STATUSES,
     condition::CONCERN_STATUSES,
@@ -96,6 +96,7 @@ const MAPS: [&str; 17] = [
     "result-statuses",
     "report-statuses",
     "immunization-statuses",
+    "note-statuses",
 ];
 
 /// The file of a concept map.
@@ -575,7 +576,7 @@ impl Adapter for Ccda {
                 &format!("{SELECTOR}/{name}{first}"),
             );
         }
-        for beside in said.beside.iter().filter(|beside| beside.gap != "negated") {
+        for beside in &said.beside {
             let names: String = beside
                 .at
                 .split('/')
@@ -615,8 +616,36 @@ impl Adapter for Ccda {
             return (records, index);
         };
         let anchors = narrative::Anchors::of(root);
-        let mut negated = Vec::new();
-        let mut statements = entry::found(root, &self.tables, &mut negated);
+        let (nameless, mut statements): (Vec<_>, Vec<_>) = entry::found(root, &self.tables)
+            .into_iter()
+            .partition(|statement| entry::names_nothing(statement, &anchors, &self.codes));
+        // Nor is a negated allergy that denies one thing by name, or names one it cannot write.
+        let mut denied = Vec::new();
+        statements.retain(|statement| {
+            let why = (statement.kind == "allergy")
+                .then(|| allergy::unrecorded(statement.element, &anchors, &self.codes))
+                .flatten();
+            let record = why.is_none();
+            denied.extend(why.map(|why| {
+                let (gap, holding) = match why {
+                    allergy::Unrecorded::NarrowDenial(words) => {
+                        ("negated-no-known-phrase", Some(words.to_owned()))
+                    }
+                    allergy::Unrecorded::Unwritten => ("negated-names-nothing", None),
+                };
+                section::Beside {
+                    gap,
+                    at: statement.step.clone(),
+                    holding,
+                }
+            }));
+            record
+        });
+        // An entry's first record is the first of the statements that are one.
+        let mut entries = HashSet::new();
+        for statement in &mut statements {
+            statement.around.first_of_entry = entries.insert(statement.around.entry.clone());
+        }
         let beside_statements =
             section::read(root, &statements, &self.tables, &self.codes, &anchors);
         statements.extend(beside_statements.notes);
@@ -643,14 +672,15 @@ impl Adapter for Ccda {
             patients: patients.len(),
             in_scope: custodian.is_some() && patient_scope.is_some(),
             kept,
-            beside: beside_statements
-                .beside
+            beside: nameless
                 .into_iter()
-                .chain(negated.into_iter().map(|at| section::Beside {
-                    gap: "negated",
-                    at,
+                .map(|statement| section::Beside {
+                    gap: "negated-names-nothing",
+                    at: statement.step,
                     holding: None,
-                }))
+                })
+                .chain(denied)
+                .chain(beside_statements.beside)
                 .collect(),
             ..entry::Statements::default()
         };

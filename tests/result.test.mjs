@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, notCarried } from "./small-tests.mjs";
+import { add, change, convert, namesNothing, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./result.xml", import.meta.url), "utf8");
 const at = "//entry/organizer/component/observation";
@@ -658,11 +658,9 @@ test("ResultObservation/referenceRange/observationRange that states nothing carr
   assert.equal(convert(flavored, { at }).version["cascade:referenceRange"], undefined);
 });
 
-test("ResultObservation/referenceRange/observationRange/code and /precondition are listed by name as not carried", () => {
-  const withBoth = add(add(source, RANGE, '<code nullFlavor="NA"/>'), RANGE, '<sdtc:precondition1 typeCode="PRCN"><criterion><code code="X"/></criterion></sdtc:precondition1>');
-  const left = notCarried(withBoth);
+test("ResultObservation/referenceRange/observationRange/code is listed by name as not carried", () => {
+  const left = notCarried(add(source, RANGE, '<code nullFlavor="NA"/>'));
   assert.equal(left["result/referenceRange/observationRange/code"]?.count, 1);
-  assert.equal(left["result/referenceRange/observationRange/sdtc:precondition1"]?.count, 1);
 });
 
 // What the adapter does besides:
@@ -754,3 +752,142 @@ test("a result observation in a Results section of the template without entries 
   const older = change(source, "//structuredBody/component/section/templateId/@root", "2.16.840.1.113883.10.20.22.2.3");
   assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
 });
+
+test("ResultObservation with a name only in a translation, under a nullFlavor, keeps it", () => {
+  const named = change(source, CODE, undefined);
+  const test = add(named, at, '<code nullFlavor="OTH"><translation displayName="Potassium"/></code>');
+  assert.deepEqual(convert(test, { at }).version["cascade:testName"], ["Potassium"]);
+});
+
+test("ResultObservation/@negationInd true whose code names nothing the record writes makes no record, whatever its value", () => {
+  const negated = add(change(change(noValue, CODE, undefined), `${at}/@negationInd`, "true"), at, coded(""));
+  for (const code of [
+    "",
+    '<code nullFlavor="UNK"/>',
+    '<code code="2823-3"/>',
+    '<code code="UNK" codeSystem="2.16.840.1.113883.5.1008"/>',
+  ]) {
+    namesNothing(code ? add(negated, at, code) : negated, at);
+  }
+});
+
+// CDA: negationInd "is a positive assertion that the Observation as a whole is negated". The value stays: it is what was
+// not observed.
+test("ResultObservation/@negationInd true is statedAbsent, with its value; anything else states none", () => {
+  const denied = converted(`${at}/@negationInd`, "true").version;
+  assert.deepEqual(denied["cascade:statedAbsent"], ["true^^xsd:boolean"]);
+  assert.deepEqual(denied["cascade:resultValueKind"], version["cascade:resultValueKind"]);
+  assert.equal(version["cascade:statedAbsent"], undefined);
+  assert.equal(converted(`${at}/@negationInd`, "false").version["cascade:statedAbsent"], undefined);
+});
+
+test("a result that has no id is named by its negation, so a negated one and a positive one are two records", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = convert(withoutId, { at }).record.id;
+  assert.notEqual(convert(change(withoutId, `${at}/@negationInd`, "true"), { at }).record.id, named);
+  assert.equal(convert(change(withoutId, `${at}/@negationInd`, "false"), { at }).record.id, named);
+});
+
+// sdtc:precondition1 "allows the expression in a lab report that a reference range is conditional on some criterion such
+// as patient sex or age (or a combination of criterion)". The criterion is who the range applies to; a range whose
+// criterion cannot be carried is refused whole, never written as if it applied to everyone.
+const CRITERION_GAP = "ccda:referenceRangeCriterionNotCarried";
+const UCUM = "2.16.840.1.113883.6.8";
+const GENDER = "2.16.840.1.113883.5.1";
+const SEX = `<code code="46098-0" codeSystem="${LOINC}"/>`;
+const AGE = `<code code="30525-0" codeSystem="${LOINC}"/>`;
+const sexed = (code, system = SNOMED) => `<value xsi:type="CD" code="${code}" codeSystem="${system}"/>`;
+const FEMALE = sexed("248152002");
+const precondition = (inside, conjunction = "AND") => `<sdtc:precondition1><sdtc:conjunctionCode code="${conjunction}"/>` +
+  `<sdtc:criterion1>${inside}</sdtc:criterion1></sdtc:precondition1>`;
+const conditional = (...preconditions) => convert(preconditions.reduce((document, one) => add(document, RANGE, one), source), { at });
+const appliesTo = (made) => {
+  const range = rangeOf(made);
+  return [range["cascade:referenceRangeAppliesToCode"], range["cascade:referenceRangeAppliesToCodeInOtherSystem"],
+    range["cascade:referenceRangeAppliesToText"]];
+};
+const unconditional = (made, held) => {
+  assert.equal(made.version["cascade:referenceRange"], undefined, held);
+  assert.deepEqual(made.notes["referenceRange/observationRange"], { [CRITERION_GAP]: held });
+};
+
+test("ResultObservation/referenceRange/observationRange/sdtc:precondition1: a criterion's value code is who the range applies to", () => {
+  const female = conditional(precondition(`${SEX}${FEMALE}`));
+  assert.deepEqual(appliesTo(female), [["http://snomed.info/id/248152002"], undefined, undefined]);
+  assert.deepEqual(rangeOf(female)["cascade:referenceRangeText"], rangeOf(convert(source, { at }))["cascade:referenceRangeText"]);
+  const hl7 = conditional(precondition(`${SEX}${sexed("F", GENDER)}`));
+  assert.deepEqual(appliesTo(hl7), [undefined, [`F^^urn:oid:${GENDER}`], undefined]);
+});
+
+test("sdtc:criterion1/text is referenceRangeAppliesToText, beside a code or alone", () => {
+  const worded = conditional(precondition(`${SEX}<text>Females</text>${FEMALE}`));
+  assert.deepEqual(appliesTo(worded), [["http://snomed.info/id/248152002"], undefined, ["Females"]]);
+  assert.deepEqual(appliesTo(conditional(precondition("<text>Fasting</text>"))), [undefined, undefined, ["Fasting"]]);
+});
+
+test("two criteria joined by AND are both held, as FHIR's appliesTo joins them", () => {
+  const both = conditional(precondition(`${SEX}${FEMALE}`), precondition(sexed("77386006")));
+  assert.deepEqual(appliesTo(both)[0], ["http://snomed.info/id/248152002", "http://snomed.info/id/77386006"]);
+});
+
+test("a criterion joined by OR or XOR refuses the range: appliesTo is an AND", () => {
+  for (const conjunction of ["OR", "XOR"]) {
+    unconditional(conditional(precondition(`${SEX}${FEMALE}`), precondition(sexed("77386006"), conjunction)), conjunction);
+  }
+});
+
+test("a criterion that names no one the range applies to refuses it: a code alone, a yes or a no, a number, no criterion", () => {
+  unconditional(conditional(precondition(SEX)), "46098-0");
+  unconditional(conditional(precondition(`${SEX}${sexed("373067005")}`)), "373067005");
+  unconditional(conditional(precondition(`<text>Pregnant?</text>${sexed("LA32-8", LOINC)}`)), "LA32-8");
+  const creatinine = `<code code="2160-0" codeSystem="${LOINC}"/><value xsi:type="IVL_PQ"><high value="2" unit="mg/dL"/></value>`;
+  unconditional(conditional(precondition(creatinine)), "2160-0");
+  unconditional(conditional('<sdtc:precondition1><sdtc:conjunctionCode code="AND"/></sdtc:precondition1>'), undefined);
+});
+
+test("a criterion on age is the range's age, a quantity with no comparator for each end it states", () => {
+  const aged = conditional(precondition(`${AGE}<value xsi:type="IVL_PQ"><low value="18" unit="a"/><high value="65" unit="a"/></value>`));
+  const range = rangeOf(aged);
+  for (const [term, amount] of [["cascade:referenceRangeAgeLow", "18"], ["cascade:referenceRangeAgeHigh", "65"]]) {
+    const bound = boundOf(aged, range, term);
+    assert.deepEqual(bound["cascade:writtenValue"], [amount], term);
+    assert.deepEqual(bound["cascade:ucumUnit"], ["a"], term);
+    assert.equal(bound["cascade:comparator"], undefined, term);
+  }
+  assert.deepEqual(appliesTo(aged), [undefined, undefined, undefined]);
+});
+
+test("an age the age terms cannot hold refuses the range, with a text or without", () => {
+  const age = (bound) => `<value xsi:type="IVL_PQ">${bound}</value>`;
+  for (const bound of ['<low value="18" unit="a" inclusive="false"/>', '<low value="18" unit="mg"/>', '<low value="old" unit="a"/>', '<low value="18" unit="a"/><width value="5" unit="a"/>']) {
+    unconditional(conditional(precondition(`${AGE}${age(bound)}`)), "30525-0");
+    unconditional(conditional(precondition(`${AGE}<text>Age</text>${age(bound)}`)), "30525-0");
+  }
+});
+
+test("a criterion with an age and a text carries both", () => {
+  const made = conditional(precondition(`${AGE}<text>Adults, not pregnant</text><value xsi:type="IVL_PQ"><low value="18" unit="a"/></value>`));
+  assert.deepEqual(boundOf(made, rangeOf(made), "cascade:referenceRangeAgeLow")["cascade:writtenValue"], ["18"]);
+  assert.deepEqual(appliesTo(made)[2], ["Adults, not pregnant"]);
+});
+
+test("a criterion with a text and a value no term can hold refuses the range", () => {
+  const creatinine = `<code code="2160-0" codeSystem="${LOINC}"/><text>Creatinine</text><value xsi:type="IVL_PQ"><high value="2" unit="mg/dL"/></value>`;
+  unconditional(conditional(precondition(creatinine)), "2160-0");
+  unconditional(conditional(precondition(`${SEX}<text>Sex</text><value xsi:type="CD" nullFlavor="UNK"/>`)), "46098-0");
+});
+
+test("more than one criterion with no conjunctionCode, or a nullFlavor one, refuses the range", () => {
+  const joined = (conjunction, value) => `<sdtc:precondition1>${conjunction}<sdtc:criterion1>${SEX}${value}</sdtc:criterion1></sdtc:precondition1>`;
+  const both = (conjunction) => conditional(joined(conjunction, FEMALE), joined(conjunction, sexed("77386006")));
+  unconditional(both(""), undefined);
+  unconditional(both('<sdtc:conjunctionCode nullFlavor="OTH"/>'), "OTH");
+  assert.deepEqual(appliesTo(conditional(joined("", FEMALE)))[0], ["http://snomed.info/id/248152002"]);
+});
+
+test("ResultObservation/@negationInd true that names no test and no value makes no record and is reported at the entry", () => {
+  const flavored = add(add(change(change(change(source, `${at}/@negationInd`, "true"), CODE, undefined), VALUE, undefined),
+    at, '<code nullFlavor="UNK"/>'), at, '<value xsi:type="PQ" nullFlavor="UNK"/>');
+  namesNothing(flavored, at);
+});
+

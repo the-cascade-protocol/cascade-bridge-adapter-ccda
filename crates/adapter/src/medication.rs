@@ -1,13 +1,12 @@
 //! The rules of a medication alone: its drug's codes, the day a prescription was written and
 //! what it was given for.
 
-use crate::absent::write_absent;
-use crate::coded::{code_key, system_read};
+use crate::coded::system_read;
 use crate::entry::{along, each};
 use crate::naming::attribute;
 use crate::statement::Codes;
-use crate::time::write_time;
-use crate::{NULL_FLAVORS, SPACE};
+use crate::time::write_earliest;
+use crate::SPACE;
 use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
@@ -101,60 +100,39 @@ impl Rule for DrugCodes {
     }
 }
 
-/// **prescription-written.** The day a prescription was written: the first time an author of
-/// a statement in mood `INT` states, reported at the value where it is no time, and a
-/// `nullFlavor` there is why it is absent. The time an
-/// author of a listed medication states is when the entry was recorded, not when anything was
-/// prescribed: it is reported at the time's value, holding it.
+/// **prescription-written.** The day a prescription was written: the earliest time that an
+/// author of a statement in mood `INT` states, compared as `write_earliest` compares them, each
+/// that is no time reported at the value, and a `nullFlavor` where none is one is why it is
+/// absent. The time an author of a listed medication states is when the source recorded it,
+/// which `recorded-date` writes.
 struct PrescriptionWritten {
     predicate: String,
-    gap: String,
 }
 
 impl PrescriptionWritten {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(PrescriptionWritten {
-            gap: row.gap()?,
             predicate: row.predicate()?,
         }))
     }
 }
 
 impl Rule for PrescriptionWritten {
-    reads!("author/time/@value", "author/time/@nullFlavor", "@moodCode");
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&[])
+    }
 
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let times = along(medication, &["author", "time"]);
-        let stated = || {
-            times
-                .iter()
-                .filter_map(|(step, time)| Some((step, attribute(time, "@value")?)))
-        };
-        match attribute(medication, "@moodCode") {
-            Some("INT") => {
-                if let Some((step, written)) = stated().next() {
-                    write_time(&self.predicate, written, &format!("{step}/@value"), out);
-                    return;
-                }
-                let reason = times
-                    .iter()
-                    .filter_map(|(_, time)| attribute(time, "@nullFlavor"))
-                    .find_map(|flavor| ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)));
-                if let Some(reason) = reason {
-                    write_absent(&self.predicate, reason, out);
-                }
-            }
-            Some("EVN") => {
-                for (step, written) in stated() {
-                    out.refuse(
-                        &self.gap,
-                        &format!("{step}/@value"),
-                        Some(term::text(written)),
-                    );
-                }
-            }
-            _ => {}
+        if attribute(medication, "@moodCode") != Some("INT") {
+            return;
         }
+        let times = along(medication, &["author", "time"]);
+        out.carried("/@moodCode");
+        for (step, _) in &times {
+            out.carried(&format!("{step}/@value"));
+            out.carried(&format!("{step}/@nullFlavor"));
+        }
+        write_earliest(&self.predicate, &times, false, ctx, out);
     }
 }
 

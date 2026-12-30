@@ -1,6 +1,8 @@
 allergy/@classCode	out: the template fixes it
 allergy/@moodCode	out: the template fixes it
-allergy/author	6
+allergy/author/@typeCode	6
+allergy/author/assignedAuthor	6
+allergy/author/templateId	6
 allergy/code	out: the template fixes it
 allergy/entryRelationship/@inversionInd	out: the format's own structure, which says nothing of the person's record
 allergy/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record

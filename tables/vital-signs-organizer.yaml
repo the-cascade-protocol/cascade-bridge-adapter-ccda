@@ -21,4 +21,4 @@ rows:
       with: { map: result-statuses } }
   - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantTime, rule: first-time, with: { of: value low } }
   - { path: "effectiveTime[]", predicate: cascade:resultClinicallyRelevantEndTime, rule: first-time, with: { of: high, differing-from: low } }
-  - { path: "component/observation[]", predicate: "obo:RO_0002351", rule: members, gap: ccda:vitalSignsMemberNotVitalSign }
+  - { path: "component[]", predicate: "obo:RO_0002351", rule: members, gap: ccda:vitalSignsMemberNotVitalSign }

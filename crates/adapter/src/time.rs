@@ -1,10 +1,15 @@
 //! An HL7 time, as the rules that read one read it.
 
+use crate::absent::write_absent;
+use crate::coded::code_key;
+use crate::naming::attribute;
+use crate::NULL_FLAVORS;
 use cascade_convert::term::{self, Term};
 use cascade_convert::write::local;
-use cascade_convert::{Object, Out, Subject};
+use cascade_convert::{Ctx, Object, Out, Subject};
 use oxsdatatypes::{Date, DateTime, GYear, GYearMonth};
 use regex::Regex;
+use serde_json::Value;
 use std::str::FromStr;
 use std::sync::LazyLock;
 
@@ -31,6 +36,13 @@ static WRITTEN: LazyLock<Regex> = LazyLock::new(|| {
 /// Anything else is no time, and neither is a value of that form that XSD does not take as one
 /// of its type: a month 13, a day 45.
 pub(crate) fn read_time(written: &str) -> Option<(Term, bool)> {
+    let (read, datatype, padded) = lexical(written)?;
+    Some((term::typed(read, format!("{XSD}{datatype}")), padded))
+}
+
+/// A time as the lexical form and the datatype's name of the value it stands for, and whether it
+/// was padded.
+fn lexical(written: &str) -> Option<(String, &'static str, bool)> {
     let parts = WRITTEN.captures(written)?;
     let part = |at: usize| parts.get(at).map(|part| part.as_str());
     let zone = match part(7) {
@@ -63,7 +75,36 @@ pub(crate) fn read_time(written: &str) -> Option<(Term, bool)> {
             (read, "gYear", is_one, false)
         }
     };
-    is_one.then(|| (term::typed(read, format!("{XSD}{datatype}")), padded))
+    is_one.then_some((read, datatype, padded))
+}
+
+/// The instant a time names, where it states a time of day and an offset.
+fn instant(written: &str) -> Option<DateTime> {
+    let zoned = WRITTEN.captures(written)?.get(7).is_some();
+    let (read, datatype, _) = lexical(written)?;
+    DateTime::from_str(&read)
+        .ok()
+        .filter(|_| zoned && datatype == "dateTime")
+}
+
+/// The digits of a time's day, as far as it is written.
+fn day(written: &str) -> &str {
+    let digits = written.split(['+', '-']).next().unwrap_or_default();
+    &digits[..digits.len().min(8)]
+}
+
+/// Whether a time is earlier than another. Two that each state a time of day and an offset are
+/// compared as instants; any other two by their days, as far as both are written, so that a day
+/// is not earlier than the year it is in.
+fn is_earlier(written: &str, than: &str) -> bool {
+    match (instant(written), instant(than)) {
+        (Some(one), Some(other)) => one < other,
+        _ => {
+            let (one, other) = (day(written), day(than));
+            let shared = one.len().min(other.len());
+            one[..shared] < other[..shared]
+        }
+    }
 }
 
 /// A time as the XSD value it stands for. One padded to the second is also kept as written, on
@@ -96,9 +137,64 @@ pub(crate) fn write_node_padded_time<'t>(
     out.write_on(on(&kept), TIME_AS_WRITTEN, term::text(as_written));
 }
 
+/// The earliest of the times that the `@value` of `times` states, each element with its step,
+/// the first of those that tie. Each value that is no time is reported at the value. Steps are
+/// from the record's resource, or, `beside` it, from the record's selector.
+pub(crate) fn earliest<'v>(
+    times: &[(String, &'v Value)],
+    beside: bool,
+    out: &mut Out,
+) -> Option<&'v str> {
+    let mut earliest: Option<&str> = None;
+    for (step, time) in times {
+        let Some(written) = attribute(time, "@value") else {
+            continue;
+        };
+        if read_time(written).is_none() {
+            let gap = out.gap("time-not-read");
+            let at = format!("{step}/@value");
+            let held = Some(term::text(written));
+            if beside {
+                out.refuse_beside(gap, &at, held);
+            } else {
+                out.refuse(gap, &at, held);
+            }
+        } else if earliest.is_none_or(|held| is_earlier(written, held)) {
+            earliest = Some(written);
+        }
+    }
+    earliest
+}
+
+/// Writes the earliest of `times`, as `earliest` takes it. Where none is a time, a `nullFlavor`
+/// that is a NullFlavor code is why there is none. One that is no such code is reported.
+pub(crate) fn write_earliest<'t>(
+    predicate: &'t str,
+    times: &[(String, &Value)],
+    beside: bool,
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) {
+    let mut reason = None;
+    for (_, time) in times {
+        let Some(flavor) = attribute(time, "@nullFlavor") else {
+            continue;
+        };
+        match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
+            Some(listed) => reason = reason.or(Some(listed)),
+            None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),
+        }
+    }
+    if let Some(written) = earliest(times, beside, out) {
+        write_time(predicate, written, "", out);
+    } else if let Some(reason) = reason {
+        write_absent(predicate, reason, out);
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::read_time;
+    use super::{is_earlier, read_time};
     use cascade_convert::term::{self, Term};
 
     fn read(written: &str) -> Option<(Term, bool)> {
@@ -157,6 +253,22 @@ mod tests {
         assert_eq!(read("202313"), None);
         assert_eq!(read("2023011425"), None);
         assert_eq!(read("202301141261"), None);
+    }
+
+    #[test]
+    fn two_times_with_a_time_of_day_and_an_offset_are_compared_as_instants() {
+        assert!(is_earlier("202001011100+0500", "202001011000+0000"));
+        assert!(!is_earlier("202001011000+0000", "202001011100+0500"));
+    }
+
+    #[test]
+    fn any_other_two_times_are_compared_by_their_days_as_far_as_both_are_written() {
+        assert!(is_earlier("20200101", "202001022300+0000"));
+        assert!(is_earlier("202001012300+0000", "20200102"));
+        assert!(is_earlier("2019", "20200101"));
+        assert!(!is_earlier("20200101", "2020"));
+        assert!(!is_earlier("2020", "20200101"));
+        assert!(!is_earlier("202001010800", "202001012300+0000"));
     }
 
     #[test]
