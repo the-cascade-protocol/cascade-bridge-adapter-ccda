@@ -309,8 +309,8 @@ fn compare_product(
             let written = attribute(coding, "@code")
                 .unwrap_or_default()
                 .trim_matches(SPACE);
-            let code = Some(written)
-                .filter(|_| system.as_deref() == Some(NDC))
+            let code = (system.as_deref() == Some(NDC))
+                .then_some(written)
                 .and_then(ndc_digits)
                 .unwrap_or_else(|| written.to_owned());
             (system, code)
