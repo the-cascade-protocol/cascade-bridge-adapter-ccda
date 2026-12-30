@@ -301,8 +301,16 @@ fn collections<'d>(
             }
             if none {
                 match only {
+                    // As for a `specimenRole` that states nothing: the time is of every
+                    // mention with no id of the organizer's type.
                     Some(only) if identifier(mentions[only].role).is_none() => {
-                        unnamed.extend(time.map(|time| (only, step.clone(), time)));
+                        let told = type_of(mentions[only].role, anchors);
+                        for &at in own.iter().chain(&of_results) {
+                            let role = mentions[at].role;
+                            if identifier(role).is_none() && type_of(role, anchors) == told {
+                                unnamed.extend(time.clone().map(|time| (at, step.clone(), time)));
+                            }
+                        }
                     }
                     Some(only) => mentions[only].collected.extend(time),
                     None => beside.extend(time_not_held(&time)),

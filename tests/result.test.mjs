@@ -1576,3 +1576,27 @@ test("ResultObservation/value of a PQ under OTH that states every part: each is 
   assert.deepEqual(stated("ccda:resultValueNotCarried"), ["1.2.3", "Cells", "Other unit", "about a hundred cells",
     "greater than 100 cells", "other-unit", "own-unit", "shown", "two hundred"]);
 });
+
+test("a result or laboratory result that has no id is also told apart by its value's displayName", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  for (const document of [withoutId, add(withoutId, at, category("laboratory"))]) {
+    const named = (display) =>
+      convert(add(change(document, VALUE, undefined), at, `<value xsi:type="CD" displayName="${display}"/>`), { at }).record.id;
+    assert.notEqual(named("Negative"), named("Positive"));
+  }
+});
+
+test("Specimen Collection Procedure with no specimen times every mention of the organizer's no-id specimen", () => {
+  const sample = specimen(URINE, "");
+  const document = onOrganizer(collection('<effectiveTime value="20250630"/>', "", ""), onOrganizer(sample, onResult(sample)));
+  const report = convert(document, { at: ORGANIZER }).version["cascade:specimen"];
+  assert.equal(report.length, 1);
+  assert.deepEqual(convert(document, { at }).version["cascade:specimen"], report);
+});
+
+test("a result that has no id and a coded value is told by its code, not its displayName", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = (display) =>
+    convert(add(change(withoutId, VALUE, undefined), at, `<value xsi:type="CD" code="10828004" codeSystem="2.16.840.1.113883.6.96" displayName="${display}"/>`), { at }).record.id;
+  assert.equal(named("Positive"), named("positive"));
+});

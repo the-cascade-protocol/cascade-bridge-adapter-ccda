@@ -380,3 +380,139 @@ test("ProcedureActivityProcedure/specimen of a cancelled or aborted procedure is
     assert.ok(audit(notDone).findings.some(({ gap }) => gap === "ccda:plannedSpecimenNotCarried"), status);
   }
 });
+
+test("ProcedureActivityProcedure/id/@extension is a dct:identifier", () => {
+  assert.deepEqual(version["dct:identifier"], ["proc-1^^urn:oid:2.16.840.1.113883.19.5.99999.5"]);
+});
+
+const SNOMED_IRI = "http://snomed.info/id/";
+const related = (type, inside) => `<entryRelationship typeCode="${type}">${inside}</entryRelationship>`;
+const site = (code, display, element = "targetSiteCode") => `<${element} code="${code}" codeSystem="${SNOMED}" displayName="${display}"/>`;
+const method = (code, display) => site(code, display, "methodCode");
+const HYPERTENSION = `<value xsi:type="CD" code="59621000" codeSystem="${SNOMED}" displayName="Essential hypertension"/>`;
+const indication = ({ value = HYPERTENSION, id = "problem-1", status = "completed", negated = "" } = {}) =>
+  related("RSON", `<observation classCode="OBS" moodCode="EVN"${negated}><templateId root="2.16.840.1.113883.10.20.22.4.19"/><id root="2.16.840.1.113883.19.5.99999.5" extension="${id}"/><code code="404684003" codeSystem="${SNOMED}"/><statusCode code="${status}"/>${value}</observation>`);
+const comment = (words) =>
+  related("SUBJ", `<act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.64"/><code code="48767-8" codeSystem="2.16.840.1.113883.6.1"/><text>${words}</text><statusCode code="completed"/></act>`);
+const having = (fragment, document = source) => convert(add(document, at, fragment), { at });
+const ENTRY_XML = source.slice(source.indexOf('<entry typeCode="DRIV">'), source.indexOf("</entry>") + "</entry>".length);
+// A second procedure beside the first, with nothing the first was given.
+const other = (fragment) =>
+  convert(add(add(source, at, fragment), "//structuredBody/component/section", ENTRY_XML.replace('extension="proc-1"', 'extension="proc-2"')),
+    { at: "//entry[2]/procedure" });
+const PROBLEM = (negated = "") => `<component><section><code code="11450-4" codeSystem="2.16.840.1.113883.6.1"/><title>Problems</title><entry><act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.3"/><statusCode code="active"/><entryRelationship typeCode="SUBJ"><observation classCode="OBS" moodCode="EVN"${negated}><templateId root="2.16.840.1.113883.10.20.22.4.4"/><id root="2.16.840.1.113883.19.5.99999.5" extension="problem-1"/><code code="55607006" codeSystem="${SNOMED}"/><statusCode code="completed"/>${HYPERTENSION}</observation></entryRelationship></act></entry></section></component>`;
+const withProblem = (fragment, negated) => add(add(source, at, fragment), "//structuredBody", PROBLEM(negated));
+const problemIn = (document) => convert(document, { at: "//component[2]/section/entry/act/entryRelationship/observation" }).record.id;
+
+test("ProcedureActivityProcedure/methodCode is procedureMethodText and procedureMethodCode, one for each", () => {
+  const read = having(method("103699006", "Laparoscopic approach") + method("129304002", "Excision"));
+  assert.deepEqual(read.version["cascade:procedureMethodText"], ["Excision", "Laparoscopic approach"]);
+  assert.deepEqual(read.version["cascade:procedureMethodCode"], [`${SNOMED_IRI}103699006`, `${SNOMED_IRI}129304002`]);
+  assert.equal(other(method("129304002", "Excision")).version["cascade:procedureMethodText"], undefined);
+  assert.equal(having("<methodCode/>").version["cascade:procedureMethodText"], undefined);
+});
+
+test("ProcedureActivityProcedure/targetSiteCode is bodySiteText and bodySiteCode, one for each", () => {
+  const read = having(site("28273000", "Bile duct") + site("71854001", "Colon"));
+  assert.deepEqual(read.version["cascade:bodySiteText"], ["Bile duct", "Colon"]);
+  assert.deepEqual(read.version["cascade:bodySiteCode"], [`${SNOMED_IRI}28273000`, `${SNOMED_IRI}71854001`]);
+  assert.equal(other(site("71854001", "Colon")).version["cascade:bodySiteText"], undefined);
+  assert.equal(having("<targetSiteCode/>").version["cascade:bodySiteText"], undefined);
+});
+
+test("ProcedureActivityProcedure/approachSiteCode is reported, and is no body site", () => {
+  const read = having(site("368208006", "Left upper arm", "approachSiteCode"));
+  assert.equal(read.version["cascade:bodySiteText"], undefined);
+  assert.equal(read.notes["approachSiteCode/@code"]["ccda:procedureApproachSiteNotCarried"], "368208006");
+});
+
+test("Indication/value of a procedure is reasonCode and reasonText", () => {
+  const read = having(indication());
+  assert.deepEqual(read.version["cascade:reasonCode"], [`${SNOMED_IRI}59621000`]);
+  assert.deepEqual(read.version["cascade:reasonText"], ["Essential hypertension"]);
+  assert.equal(other(indication()).version["cascade:reasonCode"], undefined);
+  const empty = having(indication({ value: "<value/>", id: "nothing" })).version;
+  assert.equal(empty["cascade:reasonText"], undefined);
+  assert.equal(empty["cascade:reasonCode"], undefined);
+});
+
+test("Indication/id naming a problem of the document is reasonCondition: that problem's record", () => {
+  for (const one of [indication(), indication({ value: "" })]) {
+    const document = withProblem(one);
+    assert.deepEqual(convert(document, { at }).version["cascade:reasonCondition"], [problemIn(document)], one);
+  }
+});
+
+test("Indication/id naming no problem that is present is no reasonCondition, and alone is reported", () => {
+  for (const document of [having(indication({ value: "" })), convert(withProblem(indication({ value: "" }), ' negationInd="true"'), { at })]) {
+    assert.equal(document.version["cascade:reasonCondition"], undefined);
+    assert.equal(document.notes["entryRelationship/observation"]["ccda:indicationReferenceNotCarried"], "problem-1");
+  }
+});
+
+test("Indication of a procedure that is negated or not done gives no reason, and is reported", () => {
+  for (const one of [indication({ status: "cancelled" }), indication({ negated: ' negationInd="true"' })]) {
+    const read = convert(withProblem(one), { at });
+    for (const term of ["cascade:reasonCode", "cascade:reasonText", "cascade:reasonCondition"]) {
+      assert.equal(read.version[term], undefined, `${term} ${one}`);
+    }
+    assert.equal(read.notes["entryRelationship/observation"]["ccda:reasonNotCarried"], "59621000", one);
+  }
+});
+
+test("ProcedureActivityObservation = 2.16.840.1.113883.10.20.22.4.13 is a procedure with the same fields", () => {
+  const entry = `<entry><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.13"/><id root="2.16.840.1.113883.19.5.99999.5" extension="proc-obs-1"/><code code="5880005" codeSystem="${SNOMED}" displayName="Physical examination"/><statusCode code="completed"/><effectiveTime value="20240214"/><value xsi:type="CD" nullFlavor="NA"/>${site("71854001", "Colon")}</observation></entry>`;
+  const read = convert(add(source, "//structuredBody/component/section", entry), { at: "//entry[2]/observation" });
+  assert.deepEqual(read.record["rdf:type"], ["cascade:MedicalProcedure"]);
+  assert.deepEqual(read.version["cascade:procedureName"], ["Physical examination"]);
+  assert.deepEqual(read.version["cascade:procedureDate"], ["2024-02-14^^xsd:date"]);
+  assert.deepEqual(read.version["cascade:bodySiteText"], ["Colon"]);
+});
+
+test("CommentActivity of a procedure is its addedNoteText", () => {
+  assert.deepEqual(having(comment("Well tolerated")).version["cascade:addedNoteText"], ["Well tolerated"]);
+});
+
+test("ProcedureActivityProcedure with no id: what tells it from another is also its method, site, reason and comment", () => {
+  const unidentified = change(source, ID, undefined);
+  const named = (fragment) => convert(add(unidentified, at, fragment), { at }).record.id;
+  const pairs = {
+    method: ["", method("129304002", "Excision")],
+    "method name": [method("129304002", "Excision"), method("129304002", "Resection")],
+    site: ["", site("71854001", "Colon")],
+    reason: [indication(), indication({ value: HYPERTENSION.replace("Essential hypertension", "Hypertension") })],
+    "reason id": [indication({ value: "" }), indication({ value: "", id: "problem-2" })],
+    comment: ["", comment("Card")],
+  };
+  for (const [field, [one, two]] of Object.entries(pairs)) assert.notEqual(named(one), named(two), field);
+});
+
+test("Indication/value under a nullFlavor: its words are the reason; nothing is reported, and so is a nullFlavor but OTH", () => {
+  const value = (inside) => indication({ value: `<value xsi:type="CD" ${inside}/>`, id: "nothing" });
+  const other = having(value('nullFlavor="OTH" displayName="Fall"')).version;
+  assert.deepEqual(other["cascade:reasonText"], ["Fall"]);
+  assert.equal(other["cascade:valueAbsentForReason"], undefined);
+  const unknown = having(value('nullFlavor="NI" displayName="Fall"'));
+  assert.deepEqual(unknown.version["cascade:reasonText"], ["Fall"]);
+  assert.equal(unknown.notes["entryRelationship/observation/value/@nullFlavor"]["ccda:nullFlavorBesideWordsNotCarried"], "NI");
+  for (const [inside, held] of [['nullFlavor="OTH"', "OTH"]]) {
+    const read = having(value(inside));
+    assert.equal(read.version["cascade:reasonText"], undefined, inside);
+    assert.equal(read.version["cascade:valueAbsentForReason"], undefined, inside);
+    assert.equal(read.notes["entryRelationship/observation/value"]["ccda:reasonNotCarried"], held, inside);
+  }
+});
+
+test("ProcedureActivityProcedure/targetSiteCode beside one that is absent states no absent reason", () => {
+  const read = having(site("71854001", "Colon") + '<targetSiteCode nullFlavor="UNK"/>').version;
+  assert.deepEqual(read["cascade:bodySiteText"], ["Colon"]);
+  assert.equal(read["cascade:valueAbsentForReason"], undefined);
+});
+
+test("reasonCondition is a condition's record only: an id of a supporting Problem Observation is reported", () => {
+  const supporting = `<entryRelationship typeCode="SPRT"><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.4"/><id root="2.16.840.1.113883.19.5.99999.5" extension="sup-9"/><code code="55607006" codeSystem="${SNOMED}"/><statusCode code="completed"/><value xsi:type="CD" code="271737000" codeSystem="${SNOMED}" displayName="Anemia"/></observation></entryRelationship>`;
+  const document = add(withProblem(indication({ id: "sup-9" })), "//act/entryRelationship/observation", supporting);
+  const read = convert(document, { at });
+  assert.equal(read.version["cascade:reasonCondition"], undefined);
+  assert.equal(read.notes["entryRelationship/observation"]["ccda:indicationReferenceNotCarried"], "sup-9");
+});

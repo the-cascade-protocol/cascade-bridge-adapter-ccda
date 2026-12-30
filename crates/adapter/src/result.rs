@@ -82,7 +82,7 @@ const YES_NO: [(&str, &str); 6] = [
     ("2.16.840.1.113883.12.136", "n"),
 ];
 /// The UCUM units of time an age is stated in.
-const AGE_UNITS: [&str; 7] = ["a", "mo", "wk", "d", "h", "min", "s"];
+pub(crate) const AGE_UNITS: [&str; 7] = ["a", "mo", "wk", "d", "h", "min", "s"];
 /// The code systems a coded value's code is carried in: SNOMED CT and LOINC.
 const ANSWER_SYSTEMS: [&str; 2] = [SNOMED_CT, LOINC];
 const NUMBER_TYPES: [&str; 3] = ["PQ", "INT", "REAL"];

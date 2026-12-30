@@ -77,7 +77,8 @@ fn anchor(reference: &Value) -> Option<&str> {
 
 /// The elements of a statement whose references its rules read: what the rows of its kind's
 /// table, and of the rows its kind shares, read of it, each row by its path and by what its rule
-/// says it reads. A statement nested in one, a reaction or a comment, is read by no rule.
+/// says it reads. A rule that walks to a nested element itself is not counted, as a reaction's is
+/// with its comment.
 fn read_by_rules<'d>(statement: &Statement<'d>, tables: &[Table]) -> Vec<&'d Value> {
     let read = tables
         .iter()

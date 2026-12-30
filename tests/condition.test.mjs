@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, audit, change, convert, namesNothing } from "./small-tests.mjs";
+import { add, audit, change, convert, namesNothing, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./condition.xml", import.meta.url), "utf8");
 const at = "//entry/act/entryRelationship/observation";
@@ -511,4 +511,258 @@ test("a problem that has no id is named by its value's code, code system and tex
   assert.notEqual(nameWith(ORIGINAL_TEXT, "High blood pressure"), named, "text");
   assert.notEqual(nameWith(NEGATION, "true"), named, "negation");
   assert.notEqual(nameWith(STATUS_VALUE, "73425007"), named, "status");
+});
+
+// A second problem entry beside the first, without what the first was given.
+const SECOND = () => {
+  const entry = source.slice(source.indexOf('<entry typeCode="DRIV">'), source.indexOf("</entry>") + "</entry>".length);
+  return entry.replace('extension="concern-1"', 'extension="concern-2"').replace('extension="problem-1"', 'extension="problem-2"');
+};
+const beside = (document) => add(document, "//structuredBody/component/section", SECOND());
+const first = (document) => convert(beside(document), { at: "//entry/act/entryRelationship/observation" });
+const second = (document) => convert(beside(document), { at: "//entry[2]/act/entryRelationship/observation" });
+
+const related = (inside, type = 'typeCode="SUBJ" inversionInd="true"') => `<entryRelationship ${type}>${inside}</entryRelationship>`;
+const comment = ({ text = "<text>Seen at home</text>", status = "completed", negated = "" } = {}) =>
+  related(`<act classCode="ACT" moodCode="EVN"${negated}><templateId root="2.16.840.1.113883.10.20.22.4.64"/><code code="48767-8" codeSystem="2.16.840.1.113883.6.1"/>${text}<statusCode code="${status}"/></act>`);
+const aged = ({ value = '<value xsi:type="PQ" value="57" unit="a"/>', status = "completed", negated = "" } = {}) =>
+  related(`<observation classCode="OBS" moodCode="EVN"${negated}><templateId root="2.16.840.1.113883.10.20.22.4.31"/><code code="445518008" codeSystem="${SNOMED}"/><statusCode code="${status}"/>${value}</observation>`);
+const support = (status = "completed") =>
+  related(`<observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.2"/><id root="2.16.840.1.113883.19.5.99999.8" extension="sup-1"/><code code="8480-6" codeSystem="2.16.840.1.113883.6.1" displayName="Systolic blood pressure"/><statusCode code="${status}"/><value xsi:type="PQ" value="150" unit="mm[Hg]"/></observation>`, 'typeCode="SPRT"');
+const qualifier = (name, code, display) =>
+  `<qualifier><name code="${name}" codeSystem="${SNOMED}"/><value code="${code}" codeSystem="${SNOMED}" displayName="${display}"/></qualifier>`;
+const ARM = qualifier("363698007", "368208006", "Left upper arm");
+const LEFT = qualifier("272741003", "7771000", "Left");
+const qualified = (qualifiers) => convert(add(source, VALUE, qualifiers), { at });
+
+test("ProblemObservation/id/@extension is a dct:identifier typed by its root", () => {
+  assert.deepEqual(version["dct:identifier"], ["problem-1^^urn:oid:2.16.840.1.113883.19.5.99999.5"]);
+});
+
+test("ProblemObservation/id that is a bare UUID is the sourceRecordId and not repeated as an identifier; a second one is", () => {
+  const bare = change(change(source, `${at}/id/@extension`, undefined), `${at}/id/@root`, "F9E8D7C6-1111-4222-8333-444455556666");
+  assert.equal(convert(bare, { at }).version["dct:identifier"], undefined);
+  const two = convert(add(bare, at, '<id root="0A0B0C0D-1111-4222-8333-444455556666"/>'), { at }).version;
+  assert.deepEqual(two["dct:identifier"], ["urn:uuid:0a0b0c0d-1111-4222-8333-444455556666^^urn:ietf:rfc:3986"]);
+});
+
+test("ProblemObservation/id whose root is neither an OID nor a UUID is reported: it has no system", () => {
+  const odd = convert(add(source, at, '<id root="not-an-oid" extension="X-1"/>'), { at });
+  assert.deepEqual(odd.version["dct:identifier"], version["dct:identifier"]);
+  assert.equal(odd.notes[""]["ccda:identifierNoSystem"], "X-1");
+});
+
+test("ProblemObservation/code is the conditionTypeText and conditionTypeCode, never a problem-list item", () => {
+  assert.deepEqual(version["cascade:conditionTypeText"], ["Problem"]);
+  assert.deepEqual(version["cascade:conditionTypeCode"], [`${SNOMED_IRI}55607006`]);
+  assert.deepEqual(version["cascade:conditionCategory"], ["problem-list-item"]);
+  const empty = convert(add(change(source, `${at}/code`, undefined), at, "<code/>"), { at }).version;
+  assert.equal(empty["cascade:conditionTypeText"], undefined);
+  assert.equal(empty["cascade:conditionTypeCode"], undefined);
+});
+
+test("coded-part: words beside a nullFlavor other than OTH or UNC are carried, and the nullFlavor reported", () => {
+  const coded = (flavor) =>
+    convert(add(change(source, `${at}/code`, undefined), at, `<code nullFlavor="${flavor}" displayName="Complaint"/>`), { at });
+  assert.deepEqual(coded("NI").version["cascade:conditionTypeText"], ["Complaint"]);
+  assert.equal(coded("NI").version["cascade:valueAbsentForReason"], undefined);
+  assert.equal(coded("NI").notes["code/@nullFlavor"]["ccda:nullFlavorBesideWordsNotCarried"], "NI");
+  assert.deepEqual(coded("OTH").version["cascade:conditionTypeText"], ["Complaint"]);
+  assert.equal(coded("OTH").version["cascade:valueAbsentForReason"], undefined);
+  const beside = convert(add(change(source, `${at}/code`, undefined), at, `<code nullFlavor="UNK" code="55607006" codeSystem="${SNOMED}" displayName="Problem"/>`), { at });
+  assert.deepEqual(beside.version["cascade:conditionTypeText"], ["Problem"]);
+});
+
+test("ProblemObservation/value/qualifier naming a finding site is the bodySite; another qualifier is reported", () => {
+  const read = first(add(source, VALUE, ARM + LEFT));
+  assert.deepEqual(read.version["cascade:bodySiteText"], ["Left upper arm"]);
+  assert.deepEqual(read.version["cascade:bodySiteCode"], [`${SNOMED_IRI}368208006`]);
+  assert.equal(read.notes.value["ccda:valueQualifierNotCarried"], "Left");
+  assert.equal(second(add(source, VALUE, ARM)).version["cascade:bodySiteText"], undefined);
+});
+
+test("ProblemObservation/value/qualifier: a finding site's name with no codeSystem, as HL7's CCD writes it", () => {
+  const bare = '<qualifier><name code="363698007"/><value code="41224006" displayName="Left lower lobe of lung"/></qualifier>';
+  assert.deepEqual(qualified(bare).version["cascade:bodySiteText"], ["Left lower lobe of lung"]);
+});
+
+test("ProblemObservation/value/qualifier: two finding sites are two texts, and an empty one nothing", () => {
+  const two = qualified(ARM + qualifier("363698007", "64033007", "Kidney")).version;
+  assert.deepEqual(two["cascade:bodySiteText"], ["Kidney", "Left upper arm"]);
+  const none = qualified("<qualifier/>").version;
+  assert.equal(none["cascade:bodySiteText"], undefined);
+  assert.equal(none["cascade:bodySiteCode"], undefined);
+});
+
+test("AgeObservation/value is ageAtOnset, beside the onsetDate the problem also states", () => {
+  const read = first(add(source, at, aged()));
+  const age = read.node(read.version["cascade:ageAtOnset"]);
+  assert.deepEqual(age["cascade:decimalValue"], ["57^^xsd:decimal"]);
+  assert.deepEqual(age["cascade:ucumUnit"], ["a"]);
+  assert.deepEqual(read.version["cascade:onsetDate"], version["cascade:onsetDate"]);
+  assert.equal(second(add(source, at, aged())).version["cascade:ageAtOnset"], undefined);
+});
+
+test("AgeObservation alone, with no onset time, is ageAtOnset and no onsetDate", () => {
+  const read = convert(add(change(source, TIME, undefined), at, aged()), { at }).version;
+  assert.ok(read["cascade:ageAtOnset"]);
+  assert.equal(read["cascade:onsetDate"], undefined);
+});
+
+test("AgeObservation that is negated or not done is reported, and an empty one writes nothing", () => {
+  for (const age of [aged({ status: "cancelled" }), aged({ negated: ' negationInd="true"' })]) {
+    const read = convert(add(source, at, age), { at });
+    assert.equal(read.version["cascade:ageAtOnset"], undefined, age);
+    assert.equal(read.notes["entryRelationship[2]/observation"]["ccda:ageAtOnsetNotCarried"], "57", age);
+  }
+  const empty = convert(add(source, at, aged({ value: '<value xsi:type="PQ"/>' })), { at }).version;
+  assert.equal(empty["cascade:ageAtOnset"], undefined);
+});
+
+test("AgeObservation/value/@nullFlavor writes no age and is reported: no age is absent for a reason", () => {
+  const read = convert(add(source, at, aged({ value: '<value xsi:type="PQ" nullFlavor="UNK"/>' })), { at });
+  assert.equal(read.version["cascade:ageAtOnset"], undefined);
+  assert.equal(read.version["cascade:valueAbsentForReason"], undefined);
+  assert.equal(read.notes["entryRelationship[2]/observation"]["ccda:ageAtOnsetNotCarried"], "UNK");
+});
+
+test("CommentActivity/text is the addedNoteText of the record it comments on, and of no other", () => {
+  const two = comment() + comment({ text: '<text><reference value="#problem1"/></text>' });
+  const read = first(add(source, at, two));
+  assert.deepEqual(read.version["cascade:addedNoteText"], ["Primary hypertension\nActive", "Seen at home"]);
+  assert.equal(second(add(source, at, two)).version["cascade:addedNoteText"], undefined);
+});
+
+test("CommentActivity that is negated or not done is reported, and an empty one writes nothing", () => {
+  for (const one of [comment({ status: "cancelled" }), comment({ negated: ' negationInd="true"' })]) {
+    const read = convert(add(source, at, one), { at });
+    assert.equal(read.version["cascade:addedNoteText"], undefined, one);
+    assert.equal(read.notes["entryRelationship[2]/act"]["ccda:commentNotCarried"], "Seen at home", one);
+  }
+  const empty = convert(add(source, at, comment({ text: "<text/>" })), { at }).version;
+  assert.equal(empty["cascade:addedNoteText"], undefined);
+});
+
+const SUPPORTED = "//entry/act/entryRelationship/observation/entryRelationship[2]/observation";
+
+test("ProblemObservation/entryRelationship[@typeCode=SPRT] is a record of its own, the detail of an evidence", () => {
+  const document = add(source, at, support());
+  const problem = first(document);
+  const supporting = convert(beside(document), { at: SUPPORTED });
+  assert.deepEqual(supporting.record["rdf:type"], ["cascade:Observation"]);
+  assert.deepEqual(supporting.version["cascade:testCode"], ["http://loinc.org/rdf/8480-6"]);
+  assert.equal(supporting.version["cascade:observationCategory"], undefined);
+  assert.deepEqual(problem.node(problem.version["cascade:evidence"])["cascade:evidenceDetail"], [supporting.record.id]);
+  assert.equal(second(document).version["cascade:evidence"], undefined);
+});
+
+test("ProblemObservation/entryRelationship[@typeCode=SPRT] that is not done is evidence of nothing, and is reported", () => {
+  const read = convert(add(source, at, support("cancelled")), { at });
+  assert.equal(read.version["cascade:evidence"], undefined);
+  assert.ok("ccda:evidenceNotLinked" in read.notes["entryRelationship[2]/observation"]);
+  const empty = convert(add(source, at, related("<observation/>", 'typeCode="SPRT"')), { at });
+  assert.equal(empty.version["cascade:evidence"], undefined);
+});
+
+test("ProblemObservation with no id: what tells it from another is also its type, site, age, evidence and comment", () => {
+  const unidentified = change(source, `${at}/id`, undefined);
+  const named = (document) => convert(document, { at }).record.id;
+  const pairs = {
+    "type name": [unidentified, change(unidentified, `${at}/code/@displayName`, "Complaint")],
+    site: [add(unidentified, VALUE, ARM), add(unidentified, VALUE, ARM.replace("Left upper arm", "Arm"))],
+    age: [add(unidentified, at, aged()), add(unidentified, at, aged({ value: '<value xsi:type="PQ" value="58" unit="a"/>' }))],
+    evidence: [unidentified, add(unidentified, at, support())],
+    comment: [unidentified, add(unidentified, at, comment())],
+  };
+  for (const [field, [one, other]] of Object.entries(pairs)) assert.notEqual(named(one), named(other), field);
+});
+
+test("AgeObservation: the first of two ages is ageAtOnset, and a differing second is reported", () => {
+  const older = aged({ value: '<value xsi:type="PQ" value="58" unit="a"/>' });
+  const read = convert(add(source, at, aged() + older), { at });
+  assert.equal(read.version["cascade:ageAtOnset"].length, 1);
+  assert.deepEqual(read.node(read.version["cascade:ageAtOnset"])["cascade:decimalValue"], ["57^^xsd:decimal"]);
+  assert.equal(read.notes["entryRelationship[3]/observation"]["ccda:onlyFirstCarried"], "58");
+});
+
+// Supporting observations: what each is beside the other statements of the document.
+const SPRT = 'typeCode="SPRT"';
+const SUPPORT_ID = '<id root="2.16.840.1.113883.19.5.99999.8" extension="sup-1"/>';
+const RESULT = `<observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.2"/>${SUPPORT_ID}<code code="8480-6" codeSystem="2.16.840.1.113883.6.1" displayName="Systolic blood pressure"/><statusCode code="completed"/><value xsi:type="PQ" value="150" unit="mm[Hg]"/></observation>`;
+const RESULTS = `<component><section><templateId root="2.16.840.1.113883.10.20.22.2.3.1"/><code code="30954-2" codeSystem="2.16.840.1.113883.6.1"/><title>Results</title><text/><entry><organizer classCode="BATTERY" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.1"/><id root="2.16.840.1.113883.19.5.99999.8" extension="org"/><code code="1" codeSystem="${SNOMED}"/><statusCode code="completed"/><component>${RESULT}</component></organizer></entry></section></component>`;
+const withResult = (document) => add(document, "//structuredBody", RESULTS);
+const RESULT_AT = "//organizer/component/observation";
+const detail = (made) => [].concat(made.version["cascade:evidence"] ?? []).flatMap((node) => made.node(node)["cascade:evidenceDetail"]);
+const pointer = related(`<observation classCode="OBS" moodCode="EVN">${SUPPORT_ID}<code code="8480-6" codeSystem="2.16.840.1.113883.6.1"/><statusCode code="completed"/></observation>`, SPRT);
+const mood = (code) => support().replace('moodCode="EVN"', `moodCode="${code}"`);
+
+test("a supporting observation with the id of a result is that record: none is made, and the result keeps its name", () => {
+  const alone = convert(withResult(source), { at: RESULT_AT }).record.id;
+  for (const one of [support(), pointer]) {
+    const document = withResult(add(source, at, one));
+    const read = convert(document, { at });
+    const result = convert(document, { at: RESULT_AT });
+    assert.equal(result.record.id, alone);
+    assert.deepEqual(detail(read), [alone]);
+    assert.deepEqual(reported(document, "ccda:entryIdRepeated"), []);
+    assert.deepEqual(reported(document, "ccda:evidenceMentionNotCarried"), []);
+  }
+  const differing = withResult(add(source, at, support().replace('value="150"', 'value="90"')));
+  assert.equal(convert(differing, { at: RESULT_AT }).record.id, alone);
+  assert.equal(reported(differing, "ccda:evidenceMentionNotCarried").length, 1);
+});
+
+test("a supporting observation with the id of a listed problem is that problem, which keeps its name", () => {
+  const listed = convert(beside(source), { at: "//entry[2]/act/entryRelationship/observation" }).record.id;
+  const same = related(`<observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.4"/><id root="2.16.840.1.113883.19.5.99999.5" extension="problem-2"/><code code="55607006" codeSystem="${SNOMED}"/><statusCode code="completed"/><value xsi:type="CD" code="59621000" codeSystem="${SNOMED}"/></observation>`, SPRT);
+  const document = beside(add(source, at, same));
+  assert.equal(second(add(source, at, same)).record.id, listed);
+  assert.deepEqual(detail(convert(document, { at: "//entry/act/entryRelationship/observation" })), [listed]);
+});
+
+test("a supporting observation holding only an id and a code nothing else states is named by its id, with no record", () => {
+  const read = convert(add(source, at, pointer), { at });
+  assert.equal(detail(read).length, 1);
+  assert.match(detail(read)[0], /^urn:uuid:/);
+  assert.deepEqual(detail(read), detail(convert(add(source, at, support()), { at })));
+  assert.throws(() => convert(add(source, at, pointer), { at: SUPPORTED }), /no record/);
+});
+
+test("a supporting observation in a mood other than EVN is no record and no evidence, and is reported", () => {
+  for (const code of ["INT", "GOL"]) {
+    const document = add(source, at, mood(code));
+    assert.equal(convert(document, { at }).version["cascade:evidence"], undefined, code);
+    assert.throws(() => convert(document, { at: SUPPORTED }), /no record/, code);
+    assert.deepEqual(reported(document, "ccda:evidenceNotLinked"), [code]);
+  }
+});
+
+test("what a key does not write leaves a problem's name, and what this adds makes no id repeated", () => {
+  const unidentified = change(source, `${at}/id`, undefined);
+  const named = (document) => convert(document, { at }).record.id;
+  const supported = add(unidentified, at, support());
+  const commented = add(unidentified, at, comment());
+  const typed = add(source, at, support());
+  const same = {
+    "status displayName": [unidentified, change(unidentified, STATUS_DISPLAY, "active")],
+    "type codeSystemName": [unidentified, change(unidentified, `${at}/code/@codeSystemName`, "SNOMED")],
+    "another observation": [unidentified, add(unidentified, at, related('<observation classCode="OBS" moodCode="EVN"><code code="75328-5" codeSystem="2.16.840.1.113883.6.1"/><value xsi:type="CD" code="67334001" codeSystem="2.16.840.1.113883.6.96"/></observation>', 'typeCode="REFR"'))],
+    "comment white space": [commented, add(unidentified, at, comment({ text: "<text>\n  Seen at home\n </text>" }))],
+    "support codeSystemName": [supported, add(unidentified, at, support().replace('displayName="Systolic', 'codeSystemName="LOINC" displayName="Systolic'))],
+  };
+  for (const [field, [one, other]] of Object.entries(same)) assert.equal(named(other), named(one), field);
+  for (const detailed of [comment(), aged(), support()]) {
+    const twice = add(add(source, at, detailed), "//structuredBody/component/section", SECOND().replace('extension="problem-2"', 'extension="problem-1"'));
+    assert.deepEqual(reported(twice, "ccda:entryIdRepeated"), [], detailed);
+  }
+  assert.equal(named(typed), record.id);
+});
+
+test("ProblemConcernAct/effectiveTime/high: a nullFlavor other than UNK says nothing resolved, and is reported", () => {
+  const high = (flavor) => change(change(source, `${TIME}/high/@value`, undefined), `${TIME}/high/@nullFlavor`, flavor);
+  assert.equal(convert(high("UNK"), { at }).absent["cascade:abatementDate"], `${CODES}/nullflavor/UNK`);
+  for (const flavor of ["NA", "NI", "PINF"]) {
+    assert.equal(convert(high(flavor), { at }).absent["cascade:abatementDate"], undefined, flavor);
+    assert.deepEqual(reported(high(flavor), "ccda:endNullFlavorNotCarried"), [flavor]);
+  }
 });

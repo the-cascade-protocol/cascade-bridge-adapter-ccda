@@ -2,8 +2,9 @@
 kind: all
 
 # What tells a statement with no id from another of its kind, whatever its kind: a name, and the
-# path to an attribute or to an element's own text, `text()`. A step may name in brackets the
-# template its element states. Values in another order, or stated twice, give one key.
+# path to an attribute, to an element's own text, `text()`, or to what a record writes of an element, `coded()`, `words()`
+# or `severity()`. A step may name in brackets the template its element states, or a value of an attribute. A name with
+# `+` before it is a detail, which does not make an id "repeated". Values in another order, or stated twice, give one key.
 key:
   - effectiveTime=effectiveTime/@value
   - effectiveTimelow=effectiveTime/low/@value
@@ -18,6 +19,11 @@ gaps:
   code: ccda:codeNotCarried
   code-system: ccda:codeSystemNotMapped
   only-first: ccda:onlyFirstCarried
+  comment: ccda:commentNotCarried
+  qualified-code: ccda:qualifiedCodeNotCarried
+  beside-null-flavor: ccda:nullFlavorBesideWordsNotCarried
+  end-null-flavor: ccda:endNullFlavorNotCarried
+  reason: ccda:reasonNotCarried
   negated-names-nothing: ccda:negatedEntryNamesNothing
   negated-no-known-phrase: ccda:negatedNoKnownPhraseNotGeneral
   display-name: ccda:observationValueDisplayNameNotCarried

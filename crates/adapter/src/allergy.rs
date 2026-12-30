@@ -5,6 +5,7 @@ use crate::absent::write_node_absent;
 use crate::coded::{
     code_key, codings, is_name, is_stated_code, key_in, read, words_of, Read, SNOMED_CT,
 };
+use crate::detail::stands;
 use crate::entry::{along, each, has_template, is_concern, said, status_values, Statements};
 use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, own_text, referenced, Anchors};
@@ -164,6 +165,11 @@ const REACTION_SEVERITY_CODE: &str = cascade!("reactionSeverityCode");
 const REACTION_DESCRIPTION: &str = cascade!("reactionDescription");
 const ONSET_DATE: &str = cascade!("onsetDate");
 /// The key of a reaction's node, local to the record: the place of its observation follows it.
+const ABATEMENT_DATE: &str = cascade!("abatementDate");
+const ADDED_NOTE: &str = cascade!("addedNoteText");
+/// The words cascade:reactionSeverity and cascade:severityStatedForAllergy hold.
+pub(crate) const SEVERITY_WORDS: [&str; 3] = ["mild", "moderate", "severe"];
+const COMMENT: &str = "2.16.840.1.113883.10.20.22.4.64";
 const REACTION_KEY: &str = "reaction";
 
 /// The severity a statement's Severity Observations state, written on `on` as `word` and `code`.
@@ -199,6 +205,11 @@ fn state_severity<'t>(
             out.refuse(out.gap("negated"), &format!("{at}{observation_step}"), None);
             continue;
         }
+        let words = member(observation, "text")
+            .and_then(|texts| own_text(texts, ctx))
+            .map(|words| words.trim_matches(SPACE).to_owned())
+            .filter(|words| !words.is_empty());
+        let mut said_by_value = false;
         for (value_step, value) in each(observation, "value") {
             let Some(written) = attribute(value, "@code") else {
                 continue;
@@ -225,6 +236,9 @@ fn state_severity<'t>(
                 continue;
             };
             if let Some(read) = ctx.codes.mapped(SEVERITIES, &key) {
+                said_by_value |= words
+                    .as_deref()
+                    .is_some_and(|words| words.eq_ignore_ascii_case(read));
                 out.write_on(on.clone(), word, term::text(read));
                 wrote = true;
             }
@@ -236,8 +250,101 @@ fn state_severity<'t>(
                 }
             }
         }
+        // The text of a Severity Observation is its severity only where its value has a
+        // nullFlavor, and then only a word the vocabulary holds.
+        let Some(words) = words else {
+            continue;
+        };
+        let place = format!("{at}{observation_step}/text");
+        out.carried(&place);
+        if said_by_value {
+            continue;
+        }
+        let unvalued = each(observation, "value").any(|(_, value)| {
+            attribute(value, "@nullFlavor").is_some() && attribute(value, "@code").is_none()
+        });
+        let known = SEVERITY_WORDS
+            .into_iter()
+            .find(|known| words.eq_ignore_ascii_case(known));
+        match known.filter(|_| unvalued && !stated) {
+            Some(known) => {
+                stated = true;
+                wrote = true;
+                out.write_on(on.clone(), word, term::text(known));
+            }
+            None => out.refuse(out.gap("severity-text"), &place, Some(term::text(words))),
+        }
     }
     wrote
+}
+
+/// A reaction's manifestation, on its node: the text of each `value`, read as `coded-name`
+/// reads a name, and its codes and its translations', as `systems` lists them. Whether anything
+/// was written.
+pub(crate) fn manifest<'t>(
+    reaction: &Value,
+    pointer: &str,
+    on: &Subject,
+    systems: &[String],
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let mut wrote = false;
+    for (step, value) in each(reaction, "value") {
+        let place = format!("{pointer}{step}");
+        if let Some(text) = manifestation_text(value, ctx) {
+            out.write_on(on.clone(), MANIFESTATION_TEXT, term::text(text));
+            wrote = true;
+        }
+        let translations = each(value, "translation")
+            .map(|(within, translation)| (format!("{place}{within}"), translation));
+        for (at, coding) in std::iter::once((place.clone(), value)).chain(translations) {
+            match sort_among(coding, systems, true, ctx.codes) {
+                Some(Among::Listed(code)) => {
+                    out.write_on(on.clone(), MANIFESTATION_CODE, code);
+                    wrote = true;
+                }
+                Some(Among::Other(code)) => {
+                    out.write_on(on.clone(), MANIFESTATION_CODE_OTHER, code);
+                    wrote = true;
+                }
+                Some(Among::Not(gap, system)) => {
+                    out.refuse(out.gap(gap), &at, Some(term::text(system)));
+                }
+                None => {}
+            }
+        }
+    }
+    wrote
+}
+
+/// Writes on a node a time read of it, or why it has none. Whether anything was written.
+pub(crate) fn node_time<'t>(
+    node: &str,
+    predicate: &'t str,
+    timed: Timed,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    match timed {
+        Timed {
+            time: Some((time, padded)),
+            ..
+        } => {
+            out.write_on(Subject::Node(node.to_owned()), predicate, time);
+            if let Some(written) = padded {
+                write_node_padded_time(node, predicate, &written, out);
+            }
+            true
+        }
+        Timed {
+            reason: Some(reason),
+            ..
+        } => {
+            write_node_absent(node, predicate, &reason, out);
+            true
+        }
+        _ => false,
+    }
 }
 
 /// **severity-stated.** The severity an allergy states itself: a Severity Observation directly
@@ -252,7 +359,13 @@ struct SeverityStated {
 
 impl SeverityStated {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["only-first", "display-name", "none-known", "negated"])?;
+        row.reports(&[
+            "only-first",
+            "display-name",
+            "none-known",
+            "negated",
+            "severity-text",
+        ])?;
         Ok(Box::new(SeverityStated {
             word: row
                 .optional_iri("word")
@@ -328,6 +441,7 @@ struct Reactions {
     systems: Vec<String>,
     gap: String,
     onset: FirstTime,
+    end: FirstTime,
 }
 
 impl Reactions {
@@ -342,6 +456,8 @@ impl Reactions {
             "display-name",
             "negated",
             "nothing-carried",
+            "comment",
+            "severity-text",
         ])?;
         Ok(Box::new(Reactions {
             systems: row
@@ -352,9 +468,16 @@ impl Reactions {
             onset: FirstTime::new(
                 ONSET_DATE.to_owned(),
                 vec!["value".to_owned(), "low".to_owned()],
-                vec!["high".to_owned()],
+                Vec::new(),
                 None,
             )?,
+            end: FirstTime::new(
+                ABATEMENT_DATE.to_owned(),
+                vec!["high".to_owned()],
+                Vec::new(),
+                None,
+            )?
+            .unknown_only(),
             gap: row.gap()?,
         }))
     }
@@ -375,6 +498,7 @@ impl Rule for Reactions {
         "effectiveTime/@nullFlavor",
         "effectiveTime/low/@value",
         "effectiveTime/low/@nullFlavor",
+        "effectiveTime/high/@value",
         "effectiveTime/high/@nullFlavor",
         "entryRelationship/observation/@negationInd",
         "entryRelationship/observation/value/@code",
@@ -393,68 +517,48 @@ impl Rule for Reactions {
         }
         let key = format!("{REACTION_KEY}{}{pointer}", ctx.record.step);
         let on = Subject::Node(key.clone());
-        let mut wrote = false;
-        let mut flavored = Vec::new();
-        for (step, value) in each(reaction, "value") {
-            let place = format!("{pointer}{step}");
-            if attribute(value, "@nullFlavor").is_some() {
-                flavored.push(format!("{place}/@nullFlavor"));
-            }
-            if let Some(text) = manifestation_text(value, ctx) {
-                out.write_on(on.clone(), MANIFESTATION_TEXT, term::text(text));
-                wrote = true;
-            }
-            let translations = each(value, "translation")
-                .map(|(within, translation)| (format!("{place}{within}"), translation));
-            for (at, coding) in std::iter::once((place.clone(), value)).chain(translations) {
-                match sort_among(coding, &self.systems, true, ctx.codes) {
-                    Some(Among::Listed(code)) => {
-                        out.write_on(on.clone(), MANIFESTATION_CODE, code);
-                        wrote = true;
-                    }
-                    Some(Among::Other(code)) => {
-                        out.write_on(on.clone(), MANIFESTATION_CODE_OTHER, code);
-                        wrote = true;
-                    }
-                    Some(Among::Not(gap, system)) => {
-                        out.refuse(out.gap(gap), &at, Some(term::text(system)));
-                    }
-                    None => {}
-                }
-            }
-        }
+        let mut wrote = manifest(reaction, pointer, &on, &self.systems, ctx, out);
         if let Some(description) = member(reaction, "text").and_then(|texts| own_text(texts, ctx)) {
             out.write_on(on.clone(), REACTION_DESCRIPTION, term::text(description));
             wrote = true;
         }
         if let Some(times) = member(reaction, "effectiveTime") {
             let at = format!("{pointer}/effectiveTime");
-            match self.onset.read(times, &at, ctx, out) {
-                Timed {
-                    time: Some((time, padded)),
-                    ..
-                } => {
-                    out.write_on(on.clone(), ONSET_DATE, time);
-                    if let Some(written) = padded {
-                        write_node_padded_time(&key, ONSET_DATE, &written, out);
-                    }
-                    wrote = true;
-                }
-                Timed {
-                    reason: Some(reason),
-                    ..
-                } => {
-                    write_node_absent(&key, ONSET_DATE, &reason, out);
-                    wrote = true;
-                }
-                _ => {}
+            for (rule, predicate) in [(&self.onset, ONSET_DATE), (&self.end, ABATEMENT_DATE)] {
+                let timed = rule.read(times, &at, ctx, out);
+                wrote |= node_time(&key, predicate, timed, out);
             }
         }
         let severity = (REACTION_SEVERITY, REACTION_SEVERITY_CODE);
         wrote |= state_severity(reaction, pointer, &on, severity, true, &self.gap, ctx, out);
+        for (step, relationship) in each(reaction, "entryRelationship") {
+            for (within, act) in each(relationship, "act") {
+                if !has_template(act, COMMENT) {
+                    continue;
+                }
+                let at = format!("{pointer}{step}{within}");
+                out.carried(&format!("{at}/text"));
+                for (status, _) in each(act, "statusCode") {
+                    out.carried(&format!("{at}{status}/@code"));
+                }
+                out.carried(&format!("{at}/@negationInd"));
+                let Some(words) = member(act, "text").and_then(|texts| own_text(texts, ctx)) else {
+                    continue;
+                };
+                if stands(act) {
+                    out.write_on(on.clone(), ADDED_NOTE, term::text(words));
+                    wrote = true;
+                } else {
+                    out.refuse(out.gap("comment"), &at, Some(term::text(words)));
+                }
+            }
+        }
         if !wrote {
-            for place in flavored {
-                out.refuse(out.gap("nothing-carried"), &place, None);
+            for (step, value) in each(reaction, "value") {
+                if attribute(value, "@nullFlavor").is_some() {
+                    let place = format!("{pointer}{step}/@nullFlavor");
+                    out.refuse(out.gap("nothing-carried"), &place, None);
+                }
             }
         }
         if wrote {

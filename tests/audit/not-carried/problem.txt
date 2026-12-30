@@ -3,7 +3,8 @@ problem/@moodCode	out: the template fixes it
 problem/author/@typeCode	6
 problem/author/assignedAuthor	6
 problem/author/templateId	6
-problem/code	9
+problem/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+problem/code/translation/@nullFlavor	out: a translation that states only a nullFlavor holds no code
 problem/statusCode	out: the template fixes it
 problem/value/@xsi:type	out: the schema type of a value, which the value itself shows
-problem/value/qualifier	9
+problem/value/qualifier/name/@displayName	out: a display or a code system's name repeats what its code names

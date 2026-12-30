@@ -13,6 +13,7 @@ becomes: cascade:ClinicalNoteOrDocument
 
 rows:
   - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:noteOrDocumentTypeCode, rule: note-type,
       with: { other: cascade:noteOrDocumentTypeCodeInOtherSystem } }

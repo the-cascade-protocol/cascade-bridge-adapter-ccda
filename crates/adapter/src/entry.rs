@@ -1,11 +1,12 @@
 //! The clinical statements of a document's sections that are records, and what tells one with
 //! no id from the others.
 
+use crate::allergy::SEVERITY_WORDS;
 use crate::category::{class_of, Class};
-use crate::coded::{system_key, writes_name};
+use crate::coded::{is_name, system_key, writes_name};
 use crate::condition::says_none_known;
 use crate::naming::attribute;
-use crate::narrative::Anchors;
+use crate::narrative::{lines as text_lines, on_one_line, Anchors};
 use crate::specimen::Specimens;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -66,6 +67,8 @@ pub(crate) struct Statements {
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
     pub(crate) specimens: Specimens,
+    /// What the evidence of each supporting observation that is no record names, by its step.
+    pub(crate) linked: HashMap<String, crate::detail::Linked>,
     /// How each note is told, by its step.
     pub(crate) notes: HashMap<String, NoteOf>,
     /// The kept text of each section that is a note, by its step.
@@ -339,32 +342,151 @@ pub(crate) fn status_values<'d>(
 }
 
 /// A field of a key as a table writes it, `name=path`: its name, the names of the elements
-/// down to the one that holds it, and what it is there, an attribute or `text()`. None where
-/// the line is not written so. An attribute may carry a condition, `@negationInd=true` (the field
+/// down to the one that holds it, and what it is there, an attribute, `text()`, `passage()`, or
+/// what a record writes of the element: `coded()` of a coded one, `words()` of a text,
+/// `severity()` of a Severity Observation. None where the line is not written so.
+///
+/// A name with `+` before it is a detail: it tells apart statements with no id, and does not
+/// make an id that two statements state "repeated". A step may carry conditions in brackets: a
+/// template its element states, or `[@attribute=value]`, `[child@attribute=value]`, with `!=`
+/// for is not and `|` between values, or `[!@attribute]` where it states none.
+///
+/// An attribute may carry a condition, `@negationInd=true` (the field
 /// is held only where it is `true`) or `@moodCode!=EVN` (only where it is not `EVN`).
 fn field(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let (name, path) = line.split_once('=')?;
     let mut steps: Vec<&str> = path.split('/').collect();
     let last = steps.pop()?;
-    let read = last == "text()" || last == "passage()" || last.starts_with('@');
+    let read = ["text()", "passage()", "coded()", "words()", "severity()"].contains(&last)
+        || last.starts_with('@');
     (!name.is_empty() && read).then_some((name, steps, last))
 }
 
-/// Adds the fields a table's `key` names that an element holds, each as `name=value`.
-fn keyed(element: &Value, lines: &[String], anchors: &Anchors, fields: &mut Vec<String>) {
+/// Whether an element meets a condition a step of a key carries in brackets.
+fn meets(element: &Value, condition: &str) -> bool {
+    if let Some(name) = condition.strip_prefix("!@") {
+        return attribute(element, &format!("@{name}")).is_none();
+    }
+    let Some((child, test)) = condition.split_once('@') else {
+        return has_template(element, condition);
+    };
+    let (name, is, listed) = match test.split_once("!=") {
+        Some((name, listed)) => (name, false, listed),
+        None => match test.split_once('=') {
+            Some((name, listed)) => (name, true, listed),
+            None => return false,
+        },
+    };
+    let name = format!("@{name}");
+    let held = if child.is_empty() {
+        std::slice::from_ref(element)
+    } else {
+        items(member(element, child))
+    };
+    let found = held.iter().any(|held| {
+        attribute(held, &name).is_some_and(|value| listed.split('|').any(|one| one == value))
+    });
+    found == is
+}
+
+/// The words of a text element on one line: the passage its `reference` names, else what is
+/// written in it.
+fn words_of_text(text: &Value, anchors: &Anchors) -> Option<String> {
+    let passage = items(member(text, "reference"))
+        .iter()
+        .filter_map(|reference| attribute(reference, "@value"))
+        .find_map(|written| anchors.passage(written))
+        .map(str::to_owned);
+    let words = passage.unwrap_or_else(|| text_lines(text));
+    let words = on_one_line(&words).trim_matches(SPACE).to_owned();
+    (!words.is_empty()).then_some(words)
+}
+
+/// The words a record writes of one coding: its `originalText`, else its `displayName`.
+fn words_of_coding(coding: &Value, anchors: &Anchors) -> Option<String> {
+    items(member(coding, "originalText"))
+        .iter()
+        .find_map(|original| words_of_text(original, anchors))
+        .filter(|words| is_name(words))
+        .or_else(|| {
+            attribute(coding, "@displayName")
+                .map(|display| display.trim_matches(SPACE).to_owned())
+                .filter(|display| is_name(display))
+        })
+}
+
+/// What a record writes of a coded element: each code and code system of it and of its
+/// translations, its words, of a translation where it has a `nullFlavor` and none, and the
+/// `nullFlavor`. No code system's name or version, and no `displayName` beside an
+/// `originalText`. The words are told apart without case or spacing.
+fn written_of_code(element: &Value, anchors: &Anchors) -> Vec<String> {
+    let translations = items(member(element, "translation"));
+    let mut written = Vec::new();
+    for coding in std::iter::once(element).chain(translations) {
+        if let Some(code) = attribute(coding, "@code") {
+            let system = attribute(coding, "@codeSystem").map(system_key);
+            written.push(format!(
+                "{} {}",
+                code.trim_matches(SPACE),
+                system.unwrap_or_default()
+            ));
+        }
+    }
+    let flavor = attribute(element, "@nullFlavor");
+    let words = words_of_coding(element, anchors).or_else(|| {
+        flavor?;
+        translations
+            .iter()
+            .find_map(|one| words_of_coding(one, anchors))
+    });
+    written.extend(words.map(|words| {
+        let words: Vec<&str> = words.split_whitespace().collect();
+        words.join(" ").to_lowercase()
+    }));
+    written.extend(flavor.map(str::to_lowercase));
+    written
+}
+
+/// The severity a Severity Observation's text states where its value states none: a word the
+/// vocabulary holds, under a value that has a `nullFlavor` and no code.
+fn severity_of_text(observation: &Value, anchors: &Anchors) -> Option<&'static str> {
+    let unvalued = items(member(observation, "value")).iter().any(|value| {
+        attribute(value, "@nullFlavor").is_some() && attribute(value, "@code").is_none()
+    });
+    let words = items(member(observation, "text"))
+        .iter()
+        .find_map(|text| words_of_text(text, anchors))?;
+    SEVERITY_WORDS
+        .into_iter()
+        .find(|known| unvalued && words.eq_ignore_ascii_case(known))
+}
+
+/// Adds the fields a table's `key` names that an element holds, each as `name=value`: those
+/// that are details to `details`, the others to `fields`.
+fn keyed(
+    element: &Value,
+    lines: &[String],
+    anchors: &Anchors,
+    fields: &mut Vec<String>,
+    details: &mut Vec<String>,
+) {
     for (name, steps, last) in lines.iter().filter_map(|line| field(line)) {
         let mut reached = vec![element];
         for step in steps {
-            let (child, template) = match step.split_once('[') {
-                Some((child, template)) => (child, Some(template.trim_end_matches(']'))),
-                None => (step, None),
-            };
+            let mut parts = step.split('[');
+            let child = parts.next().unwrap_or_default();
+            let conditions: Vec<&str> = parts.map(|part| part.trim_end_matches(']')).collect();
             reached = reached
                 .into_iter()
                 .flat_map(|parent| items(member(parent, child)))
-                .filter(|held| template.is_none_or(|root| has_template(held, root)))
+                .filter(|held| conditions.iter().all(|condition| meets(held, condition)))
                 .collect();
         }
+        let (name, detail) = match name.strip_prefix('+') {
+            Some(name) => (name, true),
+            None => (name, false),
+        };
+        let into = if detail { &mut *details } else { &mut *fields };
         // An attribute may be followed by `=value` or `!=value`: the field is then held only
         // where the attribute is, or is not, that value.
         let (attribute_name, only) = match last.split_once("!=") {
@@ -375,21 +497,49 @@ fn keyed(element: &Value, lines: &[String], anchors: &Anchors, fields: &mut Vec<
             },
         };
         for held in reached {
-            if last == "text()" {
-                fields.extend(said(held).map(|text| format!("{name}={text}")));
-            } else if last == "passage()" {
-                let passages = items(member(held, "reference"))
+            let values: Vec<String> = match last {
+                "coded()" => written_of_code(held, anchors),
+                "words()" => words_of_text(held, anchors).into_iter().collect(),
+                "severity()" => severity_of_text(held, anchors)
+                    .map(str::to_owned)
+                    .into_iter()
+                    .collect(),
+                "text()" => said(held).map(str::to_owned).collect(),
+                "passage()" => items(member(held, "reference"))
                     .iter()
                     .filter_map(|reference| attribute(reference, "@value"))
-                    .filter_map(|written| anchors.passage(written));
-                fields.extend(passages.map(|text| format!("{name}={text}")));
-            } else if let Some(value) = attribute(held, attribute_name) {
-                if only.is_none_or(|(is, listed)| (value == listed) == is) {
-                    fields.push(format!("{name}={value}"));
-                }
-            }
+                    .filter_map(|written| anchors.passage(written))
+                    .map(str::to_owned)
+                    .collect(),
+                _ => attribute(held, attribute_name)
+                    .filter(|value| only.is_none_or(|(is, listed)| (*value == listed) == is))
+                    .map(|value| {
+                        let value = if detail {
+                            value.trim_matches(SPACE)
+                        } else {
+                            value
+                        };
+                        value.to_owned()
+                    })
+                    .into_iter()
+                    .collect(),
+            };
+            into.extend(values.into_iter().map(|value| format!("{name}={value}")));
         }
     }
+}
+
+/// The fields a table's `key` names that an element holds, details among them.
+pub(crate) fn fields_of(
+    element: &Value,
+    lines: [&[String]; 2],
+    anchors: &Anchors,
+) -> BTreeSet<String> {
+    let (mut fields, mut details) = (Vec::new(), Vec::new());
+    for lines in lines {
+        keyed(element, lines, anchors, &mut fields, &mut details);
+    }
+    fields.into_iter().chain(details).collect()
 }
 
 /// What tells a statement with no id from the others of its kind: the fields its table's `key`
@@ -400,6 +550,9 @@ fn keyed(element: &Value, lines: &[String], anchors: &Anchors, fields: &mut Vec<
 /// section sent again in a later document is the same note, and one whose kept text has
 /// changed is another. An unstructured document's body is told by its document's code, code
 /// system and time.
+///
+/// Gives two numbers: the key, and what of it makes an id repeated, which leaves the details
+/// out. A statement that holds nothing but details has neither.
 pub(crate) fn key(
     statement: &Statement,
     document: &Value,
@@ -407,34 +560,46 @@ pub(crate) fn key(
     of_every_kind: &[String],
     of_its_kind: &[String],
     anchors: &Anchors,
-) -> Option<String> {
+) -> (Option<String>, Option<String>) {
     if let Some(told) = &statement.told {
-        return fingerprint(told.iter().cloned());
+        let told = fingerprint(told.iter().cloned());
+        return (told.clone(), told);
     }
     let mut fields = Vec::new();
+    let mut details = Vec::new();
     let code = [
         "code=code/@code".to_owned(),
         "codeSystem=code/@codeSystem".to_owned(),
     ];
     match statement.note {
-        Some(NoteOf::Section) => keyed(statement.element, &code, anchors, &mut fields),
+        Some(NoteOf::Section) => {
+            keyed(statement.element, &code, anchors, &mut fields, &mut details)
+        }
         Some(NoteOf::Body) => {
-            keyed(document, &code, anchors, &mut fields);
+            keyed(document, &code, anchors, &mut fields, &mut details);
             keyed(
                 document,
                 &["effectiveTime=effectiveTime/@value".to_owned()],
                 anchors,
                 &mut fields,
+                &mut details,
             );
         }
         _ => {
-            keyed(statement.element, of_every_kind, anchors, &mut fields);
-            keyed(statement.element, of_its_kind, anchors, &mut fields);
-            return fingerprint(fields);
+            for lines in [of_every_kind, of_its_kind] {
+                keyed(statement.element, lines, anchors, &mut fields, &mut details);
+            }
+            let told = fingerprint(fields.iter().cloned());
+            let key = told
+                .is_some()
+                .then(|| fingerprint(fields.into_iter().chain(details)))
+                .flatten();
+            return (key, told);
         }
     }
     fields.extend(kept.map(|kept| format!("text={kept}")));
-    fingerprint(fields)
+    let told = fingerprint(fields);
+    (told.clone(), told)
 }
 
 /// Everything a statement holds, for one with no id whose key holds nothing: each attribute of

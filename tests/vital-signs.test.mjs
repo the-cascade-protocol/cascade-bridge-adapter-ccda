@@ -313,3 +313,16 @@ test("VitalSignObservation with no id is told apart by its value's translation",
   const document = add(source, PANEL_AT, pressure(1) + pressure(2));
   assert.equal(membersOf(convert(document, { at: PANEL })).length, membersOf(panel).length + 2);
 });
+
+test("a vital sign that has no id is also told apart by its value's displayName", () => {
+  const measured = (display) => `<entry><organizer classCode="CLUSTER" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.26"/><component><observation classCode="OBS" moodCode="EVN"><templateId root="${VITAL_SIGN}"/><code code="8480-6" codeSystem="2.16.840.1.113883.6.1"/><statusCode code="completed"/><effectiveTime value="2020"/><value xsi:type="CD" displayName="${display}"/></observation></component></organizer></entry>`;
+  const document = add(source, "(//section)[last()]", measured("Low") + measured("High"));
+  const named = (place) => convert(document, { at: `//component[2]/section/entry[${place}]/organizer/component/observation` }).record.id;
+  assert.notEqual(named(4), named(5));
+});
+
+test("a vital sign that has no id and a coded value is told by its code, not its displayName", () => {
+  const coded = (display) => change(add(change(source, `${SYSTOLIC_AT}/value`, undefined), SYSTOLIC_AT, `<value xsi:type="CD" code="271649006" codeSystem="2.16.840.1.113883.6.96" displayName="${display}"/>`), `${SYSTOLIC_AT}/id`, undefined);
+  const named = (display) => convert(coded(display), { at: SYSTOLIC }).record.id;
+  assert.equal(named("High"), named("high"));
+});

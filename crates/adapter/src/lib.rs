@@ -23,6 +23,7 @@ mod allergy;
 mod category;
 mod coded;
 mod condition;
+mod detail;
 mod dosage;
 mod entry;
 mod header;
@@ -142,6 +143,8 @@ fn vocabulary_files() -> Vec<String> {
     files
 }
 const DOCUMENT: &str = "ClinicalDocument";
+/// The kind of a problem's supporting observation.
+const SUPPORTING: &str = "supporting-observation";
 /// The template a C-CDA's header claims, whatever its extension: the US Realm Header.
 const US_REALM_HEADER: &str = "2.16.840.1.113883.10.20.22.1.1";
 /// The folder of HL7's XML Schema for CDA with the SDTC extensions, and the file of it the
@@ -211,7 +214,7 @@ fn stated<'a, 'd>(
             .get(statement.kind.as_str())
             .copied()
             .unwrap_or_default();
-        let key = entry::key(statement, root, kept, of_every_kind, of_its_kind, anchors);
+        let (key, told) = entry::key(statement, root, kept, of_every_kind, of_its_kind, anchors);
         let members = key
             .is_none()
             .then(|| entry::members(statement.element))
@@ -222,7 +225,7 @@ fn stated<'a, 'd>(
             element: statement.element,
             of: Some(statement),
             id: entry::id_of(statement, root),
-            told_by: format!("{key:?} {members:?}"),
+            told_by: format!("{told:?} {members:?}"),
             key,
             members,
         });
@@ -231,12 +234,15 @@ fn stated<'a, 'd>(
 }
 
 /// Whether an id is repeated: another patient or statement of the document states it and is
-/// of another kind or is told from this one by another key.
+/// of another kind or is told from this one by another key, the key's details aside. A
+/// supporting observation never renames what is not one.
 fn is_repeated(stated: &[Stated], at: usize) -> bool {
     let one = &stated[at];
     one.id.is_some()
         && stated.iter().any(|other| {
-            other.id == one.id && (other.kind != one.kind || other.told_by != one.told_by)
+            other.id == one.id
+                && (other.kind != SUPPORTING || one.kind == SUPPORTING)
+                && (other.kind != one.kind || other.told_by != one.told_by)
         })
 }
 
@@ -394,6 +400,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
         .or_else(|| statement::named(name))
         .or_else(|| narrative::named(name))
         .or_else(|| condition::named(name))
+        .or_else(|| detail::named(name))
         .or_else(|| allergy::named(name))
         .or_else(|| medication::named(name))
         .or_else(|| supply::named(name))
@@ -662,6 +669,7 @@ impl Adapter for Ccda {
         }
         let (specimens, specimens_told, of_specimens) = specimen::found(&statements, &anchors);
         statements.extend(specimens);
+        statements.extend(detail::observed(&statements, &anchors, &self.codes));
         let overridden: Vec<section::Beside> = statements
             .iter()
             .filter_map(|statement| {
@@ -772,6 +780,18 @@ impl Adapter for Ccda {
                 address: named.address,
             });
         }
+        said.linked = detail::linked(&detail::Among {
+            document: root,
+            statements: &statements,
+            records: &said.records,
+            custodian: custodian.as_ref(),
+            patient: patient_scope,
+            lines: [
+                of_every_kind,
+                keys.get(SUPPORTING).copied().unwrap_or_default(),
+            ],
+            anchors: &anchors,
+        });
         index.keep(anchors);
         let performers: Vec<(String, &Value)> = statements
             .iter()

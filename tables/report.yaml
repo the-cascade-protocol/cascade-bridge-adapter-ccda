@@ -13,6 +13,7 @@ becomes: cascade:DiagnosticReport
 
 rows:
   - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
   - { path: "sdtc:text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { path: code/@displayName, predicate: cascade:reportName, rule: first-said, together: true }

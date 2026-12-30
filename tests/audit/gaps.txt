@@ -1,10 +1,13 @@
 /ClinicalDocument/code ccda:documentType	9
 /ClinicalDocument/component/structuredBody/component[10]/section/entry/procedure/statusCode/@code ccda:plannedActStateNotCarried	out: the vocabulary states no status of a plan: a planned act states none, and where a plan stands is no status of an act done
+/ClinicalDocument/component/structuredBody/component[11]/section/entry[3]/act/entryRelationship/observation ccda:codeNotCarried	out: the example's finding site names no code system, so its code cannot be read
 /ClinicalDocument/component/structuredBody/component[12]/section ccda:narrative	9
+/ClinicalDocument/component/structuredBody/component[12]/section/entry[2]/observation ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
 /ClinicalDocument/component/structuredBody/component[13]/section ccda:narrative	9
 /ClinicalDocument/component/structuredBody/component[13]/section/entry/organizer/component/observation/referenceRange[2]/observationRange/value ccda:referenceRangeValueNotCarried	none
 /ClinicalDocument/component/structuredBody/component[13]/section/entry[2]/organizer/component/observation/statusCode/@code ccda:resultStatusNotMapped	out: the status is outside the standard's own concept map
 /ClinicalDocument/component/structuredBody/component[13]/section/entry[2]/organizer/statusCode/@code ccda:reportStatusNotMapped	out: the status is outside the standard's own concept map
+/ClinicalDocument/component/structuredBody/component[14]/section/entry/observation ccda:entryIdRepeated	out: the source repeats an id, so each record is named by its place
 /ClinicalDocument/component/structuredBody/component[15]/section/entry/organizer/component[5]/observation ccda:vitalSignsMemberNotVitalSign	none
 /ClinicalDocument/component/structuredBody/component[2]/section ccda:narrative	9
 /ClinicalDocument/component/structuredBody/component[2]/section/entry ccda:referenceReadsNothing	out: the document's reference names no text, so nothing is read through it

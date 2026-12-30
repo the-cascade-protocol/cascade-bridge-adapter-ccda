@@ -11,10 +11,13 @@ key:
   - drugCodeSystem=consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystem
   - drugName=consumable/manufacturedProduct/manufacturedMaterial/name/text()
   - negationInd=@negationInd=true
+  - +comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
 becomes: cascade:PrescribedOrReportedMedication
 
 rows:
   - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
+  - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]", predicate: cascade:addedNoteText, rule: comment }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   # A medication intended was prescribed; one that happened is on a list of what the person takes.
