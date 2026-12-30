@@ -21,7 +21,7 @@ static UUID: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// An instance identifier: its root, and its extension, empty where it has none.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Id {
     pub(crate) root: String,
     pub(crate) extension: String,

@@ -135,19 +135,28 @@ struct Targets<'d, 'a> {
 }
 
 impl<'d, 'a> Targets<'d, 'a> {
-    fn of(statements: &[Statement<'d>], tables: &[Table], anchors: &'a Anchors) -> Self {
+    /// What `statements` reference and their rules read; `theirs` are statements about another person, which
+    /// reference what they reference and no rule reads.
+    fn of(
+        statements: &[Statement<'d>],
+        theirs: &[Statement<'d>],
+        tables: &[Table],
+        anchors: &'a Anchors,
+    ) -> Self {
         let mut targets = Targets {
             anchors,
             referenced: HashSet::new(),
             read: HashSet::new(),
         };
-        for statement in statements {
+        for statement in statements.iter().chain(theirs) {
             let references = descendants("", statement.element)
                 .into_iter()
                 .filter(|(name, _)| *name == "reference");
             targets
                 .referenced
                 .extend(references.filter_map(|(_, reference)| anchor(reference)));
+        }
+        for statement in statements {
             for read in read_by_rules(statement, tables) {
                 let references = items(member(read, "reference"));
                 targets.read.extend(references.iter().filter_map(anchor));
@@ -388,10 +397,11 @@ fn note<'d>(told: NoteOf, step: String, element: &'d Value, section: &str) -> St
 pub(crate) fn read<'d>(
     document: &'d Value,
     statements: &[Statement<'d>],
+    theirs: &[Statement<'d>],
     tables: &[Table],
     anchors: &Anchors,
 ) -> Read<'d> {
-    let targets = Targets::of(statements, tables, anchors);
+    let targets = Targets::of(statements, theirs, tables, anchors);
     let mut read = Read {
         notes: Vec::new(),
         kept: HashMap::new(),
@@ -404,7 +414,8 @@ pub(crate) fn read<'d>(
         }
         for (step, section) in along(outer, &["structuredBody", "component", "section"]) {
             let step = format!("{outer_step}{step}");
-            read.beside.extend(family::unrelated(section, &step));
+            read.beside
+                .extend(family::unrelated(section, &step, anchors));
             read_section(step, section, statements, &targets, &mut read);
         }
     }

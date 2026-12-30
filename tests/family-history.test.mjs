@@ -224,3 +224,60 @@ test("two relatives with no id that differ only in a condition are two records",
   const [first, second] = [at, "//entry[2]/organizer"].map((place) => convert(two, { at: place }));
   assert.notEqual(first.record.id, second.record.id);
 });
+
+const QUALIFIED = (value) => `<qualifier><name code="408729009" codeSystem="2.16.840.1.113883.6.96" displayName="Finding context"/>${value}</qualifier>`;
+const KNOWN_ABSENT = QUALIFIED('<value code="410516002" codeSystem="2.16.840.1.113883.6.96" displayName="Known absent"/>');
+
+test("a relative's condition whose value a qualifier says is absent is no condition", () => {
+  const absent = add(source, VALUE, KNOWN_ABSENT);
+  assert.equal(nodes(read(absent)).length, 1);
+  assert.ok("ccda:relativeConditionNotCarried" in read(absent).notes["component/observation"]);
+  const worded = add(add(source, VALUE, "<originalText>Myocardial infarction</originalText>"), VALUE, KNOWN_ABSENT);
+  assert.equal(nodes(read(worded)).length, 1);
+});
+
+test("a relative's condition narrowed by a qualifier is its originalText alone, and the qualifier is reported", () => {
+  const laterality = QUALIFIED('<value code="7771000" codeSystem="2.16.840.1.113883.6.96" displayName="Left"/>');
+  const worded = read(add(add(source, VALUE, "<originalText>left side infarction</originalText>"), VALUE, laterality));
+  const node = nodes(worded).find((one) => one["cascade:contributedToDeath"]);
+  assert.deepEqual(node["cascade:familyConditionText"], ["left side infarction"]);
+  assert.equal(node["cascade:familyConditionCode"], undefined);
+  assert.equal(worded.notes["component/observation/value"]["ccda:qualifiedCodeNotCarried"], "Myocardial infarction");
+});
+
+test("a value that says no condition is known is none of the relative's, and is reported", () => {
+  // condition.rs's codes of no known problems, and SNOMED CT 160266009, No family history of (International 20260701).
+  for (const code of ["160266009", "64572001", "55607006"]) {
+    const said = change(source, `${SECOND}/value/@code`, code);
+    assert.equal(nodes(read(said)).length, 1, code);
+    assert.equal(read(said).notes["component[2]/observation"]["ccda:relativeConditionNotCarried"], code);
+    const translated = add(change(change(change(source, `${SECOND}/value/@code`, undefined), `${SECOND}/value/@codeSystem`, undefined),
+      `${SECOND}/value/@nullFlavor`, "OTH"), `${SECOND}/value`, `<translation code="${code}" codeSystem="2.16.840.1.113883.6.96"/>`);
+    assert.equal(nodes(read(translated)).length, 1, `translation ${code}`);
+  }
+});
+
+test("an observation of another template in a Family History Organizer is reported with its value", () => {
+  const smoker = `<component><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.78"/>
+    <code code="72166-2" codeSystem="2.16.840.1.113883.6.1"/><statusCode code="completed"/>
+    <value xsi:type="CD" code="449868002" codeSystem="2.16.840.1.113883.6.96" displayName="Current every day smoker"/></observation></component>`;
+  assert.deepEqual(reported(add(source, at, smoker), "ccda:nestedStatementNotRead"), ["Current every day smoker"]);
+  const nested = add(source, SECOND, `<entryRelationship typeCode="SUBJ"><observation classCode="OBS" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.5"/><code code="11323-3" codeSystem="2.16.840.1.113883.6.1"/>
+    <value xsi:type="CD" code="81323004" codeSystem="2.16.840.1.113883.6.96" displayName="Alive and well"/></observation></entryRelationship>`);
+  assert.deepEqual(reported(nested, "ccda:nestedStatementNotRead"), ["Alive and well"]);
+});
+
+test("an organizer whose relatedSubject says nothing is no record, and its observations are reported", () => {
+  const subject = `${at}/subject`;
+  for (const empty of ['<subject><relatedSubject classCode="PRS"/></subject>',
+    '<subject><relatedSubject classCode="PRS"><code/><subject><name/></subject></relatedSubject></subject>']) {
+    const said = add(change(source, subject, undefined), at, empty);
+    assert.throws(() => read(said), /no record/, empty);
+    assert.deepEqual(reported(said, "ccda:familyObservationWithoutRelative").sort(), ["22298006", "44054006"]);
+  }
+  for (const named of [`<subject><relatedSubject><code nullFlavor="UNK"/></relatedSubject></subject>`,
+    "<subject><relatedSubject><subject><name>Aunt Susan</name></subject></relatedSubject></subject>"]) {
+    assert.equal(nodes(read(add(change(source, subject, undefined), at, named))).length, 2, named);
+  }
+});

@@ -8,7 +8,6 @@ medication/entryRelationship/@typeCode	out: the format's own structure, which sa
 medication/entryRelationship/observation/@classCode	out: the template fixes it
 medication/entryRelationship/observation/code	out: it describes the problem, which is the reason's own record to state
 medication/entryRelationship/observation/effectiveTime	out: it describes the problem, which is the reason's own record to state
-medication/entryRelationship/observation/statusCode	out: the template fixes it
 medication/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
 medication/entryRelationship/supply/@classCode	out: the template fixes it

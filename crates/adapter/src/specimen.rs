@@ -3,7 +3,7 @@
 
 use crate::absent::write_absent;
 use crate::coded::{codings, is_name, is_stated_code, key_in, system_key, words_of, SNOMED_CT};
-use crate::entry::{each, said, Around, Statement, Statements};
+use crate::entry::{each, is_another, reported_words, said, Around, Statement, Statements};
 use crate::naming::{attribute, identifier, identifiers, Id};
 use crate::narrative::{on_one_line, referenced, Anchors};
 use crate::section::Beside;
@@ -210,6 +210,15 @@ fn collections<'d>(
                 continue;
             }
             let step = format!("{}{component_step}{procedure_step}", organizer.step);
+            // One about another person takes no specimen of the patient's.
+            if is_another(procedure.get("subject")) {
+                beside.push(Beside {
+                    gap: "another-subject",
+                    holding: reported_words("procedure", procedure, anchors),
+                    at: step,
+                });
+                continue;
+            }
             if !is_done(procedure) {
                 beside.extend(not_taken(procedure, &step));
                 beside.extend(written(time_of(procedure)).map(|time| Beside {

@@ -2,24 +2,27 @@
 //! what it was given for.
 
 use crate::absent::write_node_absent;
-use crate::coded::system_read;
-use crate::detail::problem_named;
-use crate::entry::{along, each, said};
-use crate::naming::attribute;
-use crate::narrative::on_one_line;
-use crate::part::{coded_element, outside_the_list, written};
+use crate::coded::{system_read, writes_name};
+use crate::detail::{names_condition, problem_named, stands};
+use crate::entry::{along, each, has_template, said, value_of, Statements};
+use crate::naming::{attribute, identifier_of, Id};
+use crate::narrative::{on_one_line, Anchors};
+use crate::part::{coded_element, outside_the_list, says_absent, written};
 use crate::time::write_earliest;
 use crate::SPACE;
 use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
-use cascade_convert::{Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
+use cascade_convert::{CodeSystems, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
+use std::borrow::Cow;
+use std::collections::HashSet;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "drug-codes" => DrugCodes::make,
         "prescription-written" => PrescriptionWritten::make,
         "indication" => Indication::make,
+        "nested-not-read" => NestedNotRead::make,
         "vehicle" => Vehicle::make,
         _ => return None,
     })
@@ -140,12 +143,115 @@ impl Rule for PrescriptionWritten {
     }
 }
 
+const INDICATION: &str = "2.16.840.1.113883.10.20.22.4.19";
+const SUPPLY_ORDER: &str = "2.16.840.1.113883.10.20.22.4.17";
+
+/// Whether an Indication gives a reason: not negated, an event, and completed or active where it states a status.
+fn gives_reason(indication: &Value) -> bool {
+    attribute(indication, "@moodCode").is_none_or(|mood| mood == "EVN") && stands(indication)
+}
+
+/// A medication as its key reads it: of its Indications only what the record writes, so those that give a
+/// reason, their ids that name a condition of the document, and their values that say something.
+pub(crate) fn as_keyed<'d>(
+    medication: &'d Value,
+    conditions: &HashSet<Id>,
+    anchors: &Anchors,
+    systems: &CodeSystems,
+) -> Cow<'d, Value> {
+    let indicated = along(medication, &["entryRelationship", "observation"])
+        .iter()
+        .any(|(_, observation)| has_template(observation, INDICATION));
+    if !indicated {
+        return Cow::Borrowed(medication);
+    }
+    let written = |value: &Value| {
+        let mut value = value.clone();
+        // A qualified value is its originalText alone, and nothing where the qualifier says it is absent.
+        if member(&value, "qualifier").is_some() {
+            if says_absent(&value) {
+                return None;
+            }
+            if let Some(members) = value.as_object_mut() {
+                members.retain(|name, _| name == "originalText");
+            }
+        }
+        writes_name(&value, anchors, systems).then_some(value)
+    };
+    let mut medication = medication.clone();
+    let relationships = medication
+        .get_mut("entryRelationship")
+        .and_then(Value::as_array_mut);
+    for relationship in relationships.into_iter().flatten() {
+        let Some(observations) = relationship
+            .get_mut("observation")
+            .and_then(Value::as_array_mut)
+        else {
+            continue;
+        };
+        observations.retain(|one| !has_template(one, INDICATION) || gives_reason(one));
+        for observation in observations.iter_mut() {
+            if !has_template(observation, INDICATION) {
+                continue;
+            }
+            if let Some(ids) = observation.get_mut("id").and_then(Value::as_array_mut) {
+                ids.retain(|id| identifier_of(id).is_some_and(|id| conditions.contains(&id)));
+            }
+            if let Some(values) = observation.get_mut("value").and_then(Value::as_array_mut) {
+                *values = values.iter().filter_map(written).collect();
+            }
+        }
+    }
+    Cow::Owned(medication)
+}
+
+/// **nested-not-read.** An observation or a supply of a Medication Activity that no rule reads is reported with its
+/// value: any observation but an Indication, and any supply but a Supply Order and a dispense that is a record.
+struct NestedNotRead;
+
+impl NestedNotRead {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["nested-not-read"])?;
+        Ok(Box::new(NestedNotRead))
+    }
+}
+
+impl Rule for NestedNotRead {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let (Some(anchors), Some(statements)) =
+            (ctx.index.kept::<Anchors>(), ctx.index.kept::<Statements>())
+        else {
+            return;
+        };
+        let observations = along(medication, &["entryRelationship", "observation"])
+            .into_iter()
+            .filter(|(_, observation)| !has_template(observation, INDICATION));
+        let supplies = along(medication, &["entryRelationship", "supply"])
+            .into_iter()
+            .filter(|(at, supply)| {
+                !has_template(supply, SUPPLY_ORDER)
+                    && !statements
+                        .records
+                        .contains_key(&format!("{}{at}", ctx.record.step))
+            });
+        for (at, element) in observations.chain(supplies) {
+            let held = value_of(element, anchors).map(term::text);
+            out.refuse(out.gap("nested-not-read"), &at, held);
+        }
+    }
+}
+
 /// **indication.** What a medication was given for, as an Indication says it: each `value`'s
 /// words, as `coded-part` reads them, and codes; and, where its `id` is that of a condition of
-/// the document, that condition, the row's `condition`. An id of no such condition is reported,
-/// holding it, as is a `value` under a nullFlavor that says nothing. An Indication its entry
-/// negates, or that is no event, gives no reason, for a negative never joins a positive: it is
-/// reported, holding the first code, else the display, of its value.
+/// the document, that condition, the row's `condition`. Each id of no such condition is
+/// reported, holding it, as is a `value` under a nullFlavor that says nothing. An Indication its
+/// entry negates, that is no event, or that is not completed or active, gives no reason, for a
+/// negative never joins a positive: it is reported, holding the first code, else the display, of
+/// its value.
 struct Indication {
     predicate: String,
     other: String,
@@ -177,6 +283,7 @@ impl Rule for Indication {
     reads!(
         "@negationInd",
         "@moodCode",
+        "statusCode/@code",
         "value/@code",
         "value/@codeSystem",
         "value/@displayName",
@@ -187,26 +294,28 @@ impl Rule for Indication {
     );
 
     fn apply<'t>(&'t self, indication: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let ids: Vec<(String, &str)> = each(indication, "id")
+        // Each id, its step, and what a report of it holds.
+        let ids: Vec<(String, &Value, &str)> = each(indication, "id")
             .filter_map(|(step, id)| {
-                let held = attribute(id, "@extension").or_else(|| attribute(id, "@root"))?;
-                Some((step, held))
+                let held = ["@extension", "@root", "@nullFlavor"]
+                    .iter()
+                    .find_map(|name| attribute(id, name))?;
+                Some((step, id, held))
             })
             .collect();
-        for (step, _) in &ids {
+        for (step, ..) in &ids {
             out.carried(&format!("{at}{step}/@root"));
             out.carried(&format!("{at}{step}/@extension"));
+            out.carried(&format!("{at}{step}/@nullFlavor"));
         }
-        let negated = attribute(indication, "@negationInd") == Some("true");
-        let happened = attribute(indication, "@moodCode").is_none_or(|mood| mood == "EVN");
-        if negated || !happened {
+        if !gives_reason(indication) {
             let held = items(member(indication, "value"))
                 .iter()
                 .find_map(|value| {
                     attribute(value, "@code").or_else(|| attribute(value, "@displayName"))
                 })
-                .or_else(|| ids.first().map(|(_, id)| *id));
-            let gap = if negated {
+                .or_else(|| ids.first().map(|(.., id)| *id));
+            let gap = if attribute(indication, "@negationInd") == Some("true") {
                 self.gap.as_str()
             } else {
                 out.gap("reason")
@@ -214,12 +323,14 @@ impl Rule for Indication {
             out.refuse(gap, at, held.map(term::text));
             return;
         }
-        match problem_named(indication, ctx).0 {
-            Some(problem) => out.write(&self.condition, term::iri(problem)),
-            None => {
-                for (_, id) in &ids {
-                    out.refuse(out.gap("reference"), at, Some(term::text(*id)));
-                }
+        let problem = problem_named(indication, ctx).0;
+        if let Some(problem) = problem {
+            out.write(&self.condition, term::iri(problem));
+        }
+        // Of ids that name two conditions, none says which: each is reported.
+        for (_, id, written) in &ids {
+            if problem.is_none() || !names_condition(id, ctx) {
+                out.refuse(out.gap("reference"), at, Some(term::text(*written)));
             }
         }
         for (step, value) in each(indication, "value") {

@@ -10,7 +10,7 @@ use crate::coded::{read, system_key, system_read, type_of, Read, SNOMED_CT};
 use crate::entry::{along, each, has_template, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::part::coded_element;
+use crate::part::{coded_element, says_absent};
 use crate::time::{read_time, write_node_padded_time};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, read_decimal};
@@ -263,8 +263,9 @@ fn write_amounts(
 /// **medication-dose.** A Medication Activity's `doseQuantity`, the dose: a number, else a range;
 /// and its `administrationUnitCode`, the medication's form. A bare number, one with no `unit` or
 /// the unit `1`, is counted in the unit the form names, whose words, its `originalText` or else
-/// its `displayName`, are the unit's text; where no number takes them they are the row's
-/// predicate. The form's codes are the row's `code` where they are IRIs and `other` where not.
+/// its `displayName`, are the unit's text. The words are the row's predicate too, so that the form
+/// is never a code alone. The form's codes are the row's `code` where they are IRIs and `other`
+/// where not.
 /// A number that is no decimal, and a bound that is not inclusive, are reported.
 struct Dose {
     text: String,
@@ -296,16 +297,20 @@ impl Rule for Dose {
         let form = each(medication, "administrationUnitCode").next();
         let text = form.as_ref().and_then(|(_, form)| {
             let original = passage_of(form, "originalText", ctx);
-            original.or_else(|| attribute(form, "@displayName").map(str::to_owned))
+            // A qualified form is its originalText alone, as `coded_element` reads it.
+            let display =
+                attribute(form, "@displayName").filter(|_| form.get("qualifier").is_none());
+            original
+                .filter(|_| !says_absent(form))
+                .or_else(|| display.map(str::to_owned))
         });
         let names = Amounts {
             one: (DOSE, "dose"),
             low: (DOSE_LOW, "dose-low"),
             high: (DOSE_HIGH, "dose-high"),
         };
-        let mut used = false;
         if let Some((step, dose)) = each(medication, "doseQuantity").next() {
-            used = write_amounts(dose, &step, text.as_deref(), &names, out);
+            write_amounts(dose, &step, text.as_deref(), &names, out);
         }
         let Some((step, form)) = form else {
             return;
@@ -334,7 +339,7 @@ impl Rule for Dose {
         for (code, is_iri) in said.codes {
             out.write(if is_iri { &self.code } else { &self.other }, code);
         }
-        if let Some(words) = said.words.filter(|_| !used) {
+        if let Some(words) = said.words {
             out.write(&self.text, term::text(words));
         }
         if let Some(reason) = said.absent {
@@ -823,7 +828,8 @@ impl Rule for Timing {
     }
 }
 
-/// **as-needed.** A Medication Activity that states a `precondition` is taken as needed, as
+/// **as-needed.** A Medication Activity that states a `precondition` with a criterion that says
+/// something, and is not `NA`, not applicable, is taken as needed, as
 /// CF-medications says: "The presence of a precondition element indicates asNeededBoolean should
 /// be true." A criterion's `value` is the reason: its codes and its translations', and its
 /// words, the `originalText` of the value, else the criterion's `text`, else, where no code is
@@ -898,8 +904,15 @@ impl Rule for AsNeeded {
             if attribute(precondition, "@nullFlavor").is_some() {
                 continue;
             }
-            stated = true;
             for (step, criterion) in each(precondition, "criterion") {
+                // One that does not apply, or that says nothing, is no reason to take it as needed.
+                let says = ["code", "value", "text"]
+                    .iter()
+                    .any(|name| member(criterion, name).is_some());
+                if attribute(criterion, "@nullFlavor") == Some("NA") || !says {
+                    continue;
+                }
+                stated = true;
                 criteria.push(AsNeeded::criterion(format!("{at}{step}"), criterion, ctx));
             }
         }

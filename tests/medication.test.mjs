@@ -298,7 +298,7 @@ const tablet = (inside = "", attributes = `code="C48542" codeSystem="${NCI}" dis
 test("MedicationActivity/administrationUnitCode/@code is medicationForm's code, its words the bare dose's unit", () => {
   const bare = added(tablet(), at, change(source, `${DOSE}/@unit`, undefined));
   assert.deepEqual(bare.version[FORM_CODE], [`C48542^^urn:oid:${NCI}`]);
-  assert.equal(bare.version["cascade:medicationFormText"], undefined);
+  assert.deepEqual(bare.version["cascade:medicationFormText"], ["Tablet"]);
   assert.equal(bare.notes["administrationUnitCode"], undefined);
   const snomed = added(tablet("", 'code="385049006" codeSystem="2.16.840.1.113883.6.96"'));
   assert.deepEqual(snomed.version["cascade:medicationFormCode"], ["http://snomed.info/id/385049006"]);
@@ -888,4 +888,97 @@ test("CommentActivity of a medication is its addedNoteText", () => {
   assert.deepEqual(convert(add(source, at, comment), { at }).version["cascade:addedNoteText"], ["Taken with food"]);
   const named = (document) => convert(change(document, `${at}/id`, undefined), { at }).record.id;
   assert.notEqual(named(add(source, at, comment)), named(source));
+});
+
+const INDICATED = "entryRelationship[2]/observation";
+const PROBLEM_ID = `${INDICATION}/id`;
+const NO_PROBLEM_ID = '<id root="2.16.840.1.113883.19.5.99999.6" extension="other-9"/>';
+const unnamed = change(source, `${at}/id`, undefined);
+const nameOfRecord = (document) => convert(document, { at }).record.id;
+
+test("Indication/id: each that names no condition is reported, beside one that does", () => {
+  const two = add(change(source, PROBLEM_ID, undefined), INDICATION,
+    `${NO_PROBLEM_ID}<id root="2.16.840.1.113883.19.5.99999.6" extension="problem-1"/>`);
+  const read = convert(add(two, "//structuredBody", PROBLEM()), { at });
+  assert.equal(read.version["cascade:reasonCondition"].length, 1);
+  assert.deepEqual(read.notes[INDICATED]["ccda:indicationReferenceNotCarried"], "other-9");
+});
+
+test("the key of a medication with no id holds an Indication's id only where it names a condition", () => {
+  const renumbered = (extension) => change(unnamed, `${PROBLEM_ID}/@extension`, extension);
+  assert.equal(nameOfRecord(renumbered("problem-1")), nameOfRecord(renumbered("problem-9")));
+  const named = add(unnamed, "//structuredBody", PROBLEM());
+  const other = add(renumbered("problem-9"), "//structuredBody", PROBLEM());
+  assert.notEqual(nameOfRecord(named), nameOfRecord(other));
+});
+
+test("the key of a medication with no id holds nothing of an Indication the record does not write", () => {
+  const none = change(unnamed, `${at}/entryRelationship[2]`, undefined);
+  for (const [place, value] of [[`${INDICATION}/@negationInd`, "true"], [`${INDICATION}/@moodCode`, "INT"],
+    [`${INDICATION}/statusCode/@code`, "nullified"]]) {
+    assert.equal(nameOfRecord(change(unnamed, place, value)), nameOfRecord(none), place);
+  }
+});
+
+test("an Indication that is nullified, or in another mood, writes no reason and is reported", () => {
+  for (const [place, value] of [[`${INDICATION}/statusCode/@code`, "nullified"], [`${INDICATION}/@moodCode`, "INT"]]) {
+    const read = converted(place, value);
+    assert.equal(read.version["cascade:reasonCode"], undefined, place);
+    assert.equal(read.version["cascade:reasonCondition"], undefined, place);
+    assert.equal(read.notes[INDICATED]["ccda:reasonNotCarried"], "43878008", place);
+  }
+});
+
+test("an Indication's value a qualifier says is absent gives no reason", () => {
+  const read = added('<qualifier><name code="408729009" codeSystem="2.16.840.1.113883.6.96"/>' +
+    '<value code="410516002" codeSystem="2.16.840.1.113883.6.96"/></qualifier>', `${INDICATION}/value`);
+  assert.equal(read.version["cascade:reasonCode"], undefined);
+  assert.equal(read.version["cascade:reasonText"], undefined);
+  assert.ok("ccda:reasonNotCarried" in read.notes[`${INDICATED}/value`]);
+});
+
+const ofAmoxicillin = (code) => differs(added(ORDERED(code)));
+
+test("SupplyOrder/product named by reference is followed, on both sides", () => {
+  const pointed = (id) => `<code nullFlavor="OTH"><originalText><reference value="#${id}"/></originalText></code>`;
+  assert.deepEqual(ofAmoxicillin(pointed("sig1")), ["Take one capsule twice a day"]);
+  assert.deepEqual(ofAmoxicillin(pointed("drug1")), []);
+  assert.deepEqual(ofAmoxicillin("<name>Amoxicillin 500 mg capsule</name>"), []);
+  assert.deepEqual(ofAmoxicillin(pointed("nothing")), ["#nothing"]);
+});
+
+test("SupplyOrder/product: an NDC is the same without its hyphens only where its segments are known to be the same", () => {
+  const ndcOf = (code) => ofAmoxicillin(`<code code="${code}" codeSystem="${NDC}"/>`);
+  assert.deepEqual(ndcOf("00093310901"), []);
+  assert.deepEqual(ndcOf("00093-3109-01"), []);
+  assert.deepEqual(ndcOf("0093310901"), ["0093310901"]);
+  assert.deepEqual(ndcOf("0093-3109-02"), ["0093-3109-02"]);
+});
+
+test("an observation or a supply that no rule reads is reported with its value, beside one that is read", () => {
+  const reaction = `<entryRelationship typeCode="CAUS"><observation classCode="OBS" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.9"/><code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4"/>
+    <value xsi:type="CD" code="422587007" codeSystem="${SNOMED}" displayName="Nausea"/></observation></entryRelationship>`;
+  const supply = `<entryRelationship typeCode="REFR"><supply classCode="SPLY" moodCode="INT"><quantity value="9"/>
+    <product><manufacturedProduct><manufacturedMaterial><code code="197361" codeSystem="2.16.840.1.113883.6.88" displayName="Amlodipine 5 MG"/>
+    </manufacturedMaterial></manufacturedProduct></product></supply></entryRelationship>`;
+  const read = added(`${reaction}${supply}${ORDERED('<code code="308191" codeSystem="2.16.840.1.113883.6.88"/>')}`);
+  const values = Object.values(read.notes).flatMap((note) => note["ccda:nestedStatementNotRead"] ?? []);
+  assert.deepEqual(values.sort(), ["Amlodipine 5 MG", "Nausea"]);
+});
+
+test("a precondition that says nothing, or a criterion that does not apply, does not make a dose as needed", () => {
+  for (const inside of ["<precondition typeCode=\"PRCN\"/>", '<precondition typeCode="PRCN"><criterion/></precondition>',
+    precondition('<value xsi:type="CD" code="25064002" codeSystem="' + SNOMED + '"/>').replace("<criterion>", '<criterion nullFlavor="NA">')]) {
+    const dosage = dosageOf(added(inside));
+    assert.equal(dosage["cascade:dosageAsNeeded"], undefined, inside);
+    assert.equal(dosage["cascade:dosageAsNeededReasonCode"], undefined, inside);
+  }
+});
+
+test("where the dose takes the form's words, medicationFormText keeps them too", () => {
+  const form = '<administrationUnitCode code="C48542" codeSystem="2.16.840.1.113883.3.26.1.1" displayName="Tablet"/>';
+  const read = convert(add(change(source, DOSE, undefined), at, `<doseQuantity value="1"/>${form}`), { at });
+  assert.deepEqual(read.version["cascade:medicationFormText"], ["Tablet"]);
+  assert.deepEqual(amount(read, "cascade:dosageDoseQuantity"), ["1", undefined, "Tablet"]);
 });

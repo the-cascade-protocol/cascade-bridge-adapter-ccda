@@ -4,9 +4,7 @@
 use crate::absent::{write_absent, write_node_absent};
 use crate::coded::{code_key, codings, says_why_absent, system_key, system_read};
 use crate::encounter::HEADER_STEP;
-use crate::entry::{
-    along, each, has_template, is_concern, said, subject_of, Statement, Statements,
-};
+use crate::entry::{along, each, has_template, is_concern, said, Statement, Statements};
 use crate::family;
 use crate::naming::{as_identifier, attribute, identifier_of, identifiers, naming, Id};
 use crate::narrative::on_one_line;
@@ -1374,17 +1372,6 @@ impl Rule for DocumentParticipants {
             }
         }
     }
-}
-
-/// Whether a statement's subject, `entry::subject_of`, is another person than the patient.
-pub(crate) fn of_another(document: &Value, step: &str) -> bool {
-    subject_of(document, step).is_some_and(|subject| {
-        items(Some(subject)).iter().any(|subject| {
-            !along(subject, &["relatedSubject", "code"])
-                .iter()
-                .any(|(_, code)| attribute(code, "@code") == Some("SELF"))
-        })
-    })
 }
 
 /// Whether an element is an Encounter Activity or a Planned Encounter.

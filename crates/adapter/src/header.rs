@@ -4,7 +4,7 @@
 use crate::entry::{along, said, Statements};
 use crate::naming::{as_identifier, attribute, identifier_of};
 use crate::narrative::{is_visible, on_one_line};
-use crate::part::coded_element;
+use crate::part::{coded_element, written};
 use crate::person::LANGUAGE_TAG;
 use crate::time::read_time;
 use cascade_convert::rules::{items, member};
@@ -154,8 +154,9 @@ const TYPE_CODE_OTHER: &str = cascade!("noteOrDocumentTypeCodeInOtherSystem");
 /// `setId` `cascade:documentSetIdentifier`, `versionNumber/@value` `pav:version` as written, and
 /// `code` the document's type, as a note's is. A `relatedDocument` says which other document
 /// this one replaces (`RPLC`) or appends to (`APND`), by that document's identifiers: no
-/// record of it is named. Each `documentationOf/serviceEvent/code` is an act documented, its
-/// words and codes. What gives nothing to write is reported, holding what it states.
+/// record of it is named. An id of the document's own is neither. Each
+/// `documentationOf/serviceEvent/code` is an act documented, its words and codes. What gives
+/// nothing to write is reported, holding what it states.
 struct DocumentHeader;
 
 impl DocumentHeader {
@@ -225,6 +226,11 @@ impl Rule for DocumentHeader {
                 None => out.refuse_beside(out.gap("value"), &step, id_held(id).map(term::text)),
             }
         }
+        // A document neither replaces nor appends to itself.
+        let own: Vec<(String, String)> = each("id")
+            .into_iter()
+            .filter_map(|(_, id)| identifier_of(id).and_then(|id| as_identifier(&id)))
+            .collect();
         for (step, related) in each("relatedDocument") {
             let kind = attribute(related, "@typeCode");
             let predicate = match kind {
@@ -232,23 +238,32 @@ impl Rule for DocumentHeader {
                 Some("APND") => Some(APPENDS_TO),
                 _ => None,
             };
-            let identifiers: Vec<_> = along(related, &["parentDocument", "id"])
+            let parents: Vec<_> = along(related, &["parentDocument", "id"])
                 .into_iter()
-                .filter_map(|(_, id)| identifier_term(id))
+                .map(|(within, id)| (format!("{step}{within}"), id))
                 .collect();
-            match predicate.filter(|_| !identifiers.is_empty()) {
-                Some(predicate) => {
-                    for identifier in identifiers {
-                        out.write_on(Subject::Document, predicate, identifier);
+            let named = parents.iter().any(|(_, id)| identifier_term(id).is_some());
+            let Some(predicate) = predicate.filter(|_| named) else {
+                out.refuse_beside(out.gap("related"), &step, kind.map(term::text));
+                continue;
+            };
+            for (at, id) in parents {
+                let itself = identifier_of(id)
+                    .and_then(|id| as_identifier(&id))
+                    .is_some_and(|id| own.contains(&id));
+                match identifier_term(id).filter(|_| !itself) {
+                    Some(identifier) => out.write_on(Subject::Document, predicate, identifier),
+                    None => {
+                        out.refuse_beside(out.gap("related"), &at, id_held(id).map(term::text));
                     }
                 }
-                None => out.refuse_beside(out.gap("related"), &step, kind.map(term::text)),
             }
         }
         for (step, code) in each("code") {
             let said = coded_element(code, ctx);
+            let mut held = None;
             if said.codes.is_empty() {
-                let held = attribute(code, "@code")
+                held = attribute(code, "@code")
                     .or(attribute(code, "@nullFlavor"))
                     .or(attribute(code, "@displayName"))
                     .map(str::to_owned)
@@ -266,7 +281,20 @@ impl Rule for DocumentHeader {
                             .find_map(|reference| attribute(reference, "@value"))
                             .map(str::to_owned)
                     });
-                out.refuse_beside(out.gap("type"), &step, held.map(term::text));
+                out.refuse_beside(out.gap("type"), &step, held.clone().map(term::text));
+            }
+            // Where no code is carried, the report above holds what the element itself states.
+            for (gap, within, value) in &said.unread {
+                if said.codes.is_empty() && within.is_empty() {
+                    continue;
+                }
+                let value = Some(term::text(value.as_str()));
+                out.refuse_beside(out.gap(gap), &format!("{step}{within}"), value);
+            }
+            // A document's type has no term for words.
+            if let Some(words) = written(code, ctx).filter(|words| held.as_ref() != Some(words)) {
+                let at = format!("{step}/originalText");
+                out.refuse_beside(out.gap("value"), &at, Some(term::text(words)));
             }
             for (code, typed) in said.codes.into_iter().zip(said.typed) {
                 // A LOINC type is its IRI; one of any other system is typed by the system.
@@ -282,7 +310,10 @@ impl Rule for DocumentHeader {
         for (step, code) in along(header, &["documentationOf", "serviceEvent", "code"]) {
             let said = coded_element(code, ctx);
             if said.words.is_none() && said.codes.is_empty() {
-                let held = attribute(code, "@nullFlavor").map(term::text);
+                let held = attribute(code, "@code")
+                    .or(attribute(code, "@displayName"))
+                    .or(attribute(code, "@nullFlavor"))
+                    .map(term::text);
                 out.refuse_beside(out.gap("value"), &step, held);
             }
             for (gap, within, held) in &said.unread {

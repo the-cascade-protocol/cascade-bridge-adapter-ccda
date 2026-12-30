@@ -206,12 +206,17 @@ pub(crate) fn system_read(codes: &CodeSystems, system: &str) -> Option<(String, 
 /// A code is read where, trimmed of white space, it is not empty and its system, trimmed, less
 /// a `urn:oid:` before it and in lower case, is one the adapter lists or an OID: in the listed
 /// system's URI, else in `urn:oid:` and the OID. A code of HL7's NullFlavor or FHIR's
-/// data-absent-reason says why a value is absent, and is no code of what the value would be.
+/// data-absent-reason says why a value is absent, and is no code of what the value would be; so
+/// is a code of NullFlavor written under another system (`null_flavor_elsewhere`).
 pub(crate) fn read(codes: &CodeSystems, system: &str, code: &str) -> Option<Read> {
+    let elsewhere = null_flavor_elsewhere(codes, system, code);
     let (key, system) = system_read(codes, system)?;
     let code = code.trim_matches(SPACE);
     if code.is_empty() {
         return None;
+    }
+    if let Some(reason) = elsewhere {
+        return Some(Read::AbsentReason(reason.to_owned()));
     }
     let iri = codes.code_iri(&system, code);
     if SAYING_WHY_ABSENT.contains(&key.as_str()) {

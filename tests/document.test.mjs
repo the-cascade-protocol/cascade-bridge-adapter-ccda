@@ -337,3 +337,28 @@ test("patientRole/providerOrganization is the patient's managingOrganization", (
   const patient = convert(provided, { at: "/ClinicalDocument/recordTarget/patientRole" });
   assert.deepEqual(patient.version["cascade:managingOrganization"], [organization]);
 });
+
+test("relatedDocument: a parent's id with no root is reported beside a good one", () => {
+  const document = related("RPLC", `<id root="${DOCUMENT_ROOT}" extension="doc-0"/><id extension="old-7"/>`);
+  assert.deepEqual(facts(document, "cascade:replacesDocumentIdentifier"), [`doc-0^^${ID_SYSTEM}`]);
+  assert.equal(noted(document, "relatedDocument/parentDocument/id[2]")["ccda:relatedDocumentNotCarried"], "old-7");
+});
+
+test("relatedDocument: the document's own id is neither one it replaces nor one it appends to, and is reported", () => {
+  for (const [kind, term] of [["RPLC", "cascade:replacesDocumentIdentifier"], ["APND", "cascade:appendsToDocumentIdentifier"]]) {
+    const own = related(kind, `<id root="${DOCUMENT_ROOT}" extension="doc-1"/>`);
+    assert.equal(facts(own, term), undefined);
+    assert.equal(noted(own, "relatedDocument/parentDocument/id")["ccda:relatedDocumentNotCarried"], `${DOCUMENT_ROOT}|doc-1`);
+  }
+});
+
+test("ClinicalDocument/code: a translation with no system, and an originalText, are reported", () => {
+  const written = add(source, CODE, '<originalText>Visit summary</originalText><translation code="XX-1"/>');
+  assert.equal(noted(written, "code/translation")["ccda:codeNotCarried"], "XX-1");
+  assert.equal(noted(written, "code/originalText")["ccda:documentValueNotCarried"], "Visit summary");
+});
+
+test("serviceEvent/code with no system is reported holding its code", () => {
+  const event = add(source, `${DOCUMENT}/documentationOf/serviceEvent`, '<code code="xyz"/>');
+  assert.deepEqual(noted(event, "documentationOf/serviceEvent/code"), { "ccda:documentValueNotCarried": "xyz" });
+});

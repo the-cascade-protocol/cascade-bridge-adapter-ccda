@@ -58,7 +58,7 @@ rows:
   # C-CDA R2.1 Medication Free Text Sig (2.16.840.1.113883.10.20.22.4.147), its `text`: "free text instructions".
   - { path: "entryRelationship/substanceAdministration[templateId/@root=2.16.840.1.113883.10.20.22.4.147]/text[]",
       predicate: cascade:dosageText, rule: first-passage, together: true, with: { node: cascade:structuredDosage } }
-  # doseQuantity, and administrationUnitCode, the form, whose words are a bare number's unit.
+  # doseQuantity, and administrationUnitCode, the form, whose words are a bare number's unit and the form's text.
   - { rule: medication-dose, predicate: cascade:medicationFormText,
       with: { code: cascade:medicationFormCode, other: cascade:medicationFormCodeInOtherSystem },
       gaps: { quantity: ccda:dosageQuantityNotCarried } }
@@ -116,3 +116,5 @@ rows:
   - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
   - { path: "consumable/manufacturedProduct/manufacturerOrganization[]", predicate: cascade:manufacturer,
       rule: participation, with: { organization: "true", one: "true" } }
+  # An observation or a supply no row above reads.
+  - { rule: nested-not-read }

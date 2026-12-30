@@ -7,7 +7,7 @@ use crate::entry::{along, each, has_template, said, Statement, Statements};
 use crate::naming::{attribute, identifier_of, identifiers, naming};
 use crate::narrative::on_one_line;
 use crate::part::{coded_element, display, written, Coded};
-use crate::participant::{emit, is_encounter, of_another, read, Options, Place, TypeCode, Under};
+use crate::participant::{emit, is_encounter, read, Options, Place, TypeCode, Under};
 use crate::statement::listed;
 use crate::time::read_time;
 use cascade_convert::organization::named_by_identifier;
@@ -506,8 +506,7 @@ impl Rule for HeaderVisit {
 /// It is the one its `entryRelationship/encounter` names, by its id, whether or not the visit is
 /// in the document. Where the row says `inherit` and it names none, it is the Encounter Activity
 /// that holds it, else the header's visit. An `entryRelationship` negated over an encounter id of
-/// nullFlavor `NA` says it has none. Where the row says `one`, a statement is of one visit. A
-/// statement about another person has none here.
+/// nullFlavor `NA` says it has none. Where the row says `one`, a statement is of one visit.
 struct VisitLink {
     predicate: String,
     inherit: bool,
@@ -534,7 +533,6 @@ impl Rule for VisitLink {
         let Some(statements) = ctx.index.kept::<Statements>() else {
             return;
         };
-        let another = of_another(ctx.record.envelope, &ctx.record.step);
         let mut linked = BTreeSet::new();
         let mut states = false;
         for (step, relationship) in each(statement, "entryRelationship") {
@@ -560,7 +558,7 @@ impl Rule for VisitLink {
                 let event = attribute(encounter, "@moodCode").is_none_or(|mood| mood == "EVN");
                 let name = first
                     .as_ref()
-                    .filter(|_| event && !another)
+                    .filter(|_| event)
                     .and_then(|id| statements.visit_named(id));
                 match name {
                     Some(name) => {
@@ -582,7 +580,7 @@ impl Rule for VisitLink {
                 }
             }
         }
-        if !states && self.inherit && !another {
+        if !states && self.inherit {
             let holder = holding(ctx.record.envelope, &ctx.record.step);
             let name = match holder {
                 Some(step) => statements.records.get(&step),
@@ -615,19 +613,9 @@ fn holding(document: &Value, step: &str) -> Option<String> {
     }
 }
 
-/// The statements that are visits, without those the source negates and those about another
-/// person, each of which is given back with why.
-pub(crate) fn unrecorded(statement: &Statement, document: &Value) -> Option<&'static str> {
-    let new = statement.kind == "encounter"
-        || document
-            .pointer(&statement.around.entry)
-            .is_some_and(|entry| !items(member(entry, "encounter")).is_empty());
-    if !new {
-        return None;
-    }
-    if of_another(document, &statement.step) {
-        return Some("visit-of-another");
-    }
+/// A visit the source negates is no visit, and nothing it holds is the patient's: the reason a
+/// statement is not written for that. One about another person is left out before this.
+pub(crate) fn unrecorded(statement: &Statement, _: &Value) -> Option<&'static str> {
     (statement.kind == "encounter" && attribute(statement.element, "@negationInd") == Some("true"))
         .then_some("negated-visit")
 }
