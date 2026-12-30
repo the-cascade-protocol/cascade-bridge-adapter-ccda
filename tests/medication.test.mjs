@@ -982,3 +982,11 @@ test("where the dose takes the form's words, medicationFormText keeps them too",
   assert.deepEqual(read.version["cascade:medicationFormText"], ["Tablet"]);
   assert.deepEqual(amount(read, "cascade:dosageDoseQuantity"), ["1", undefined, "Tablet"]);
 });
+
+test("a criterion whose value is not applicable, or that holds null flavors alone, does not make a dose as needed", () => {
+  const coded = precondition('<value xsi:type="CD" nullFlavor="NA"/>');
+  for (const inside of [coded, coded.replace(/<code [^>]*>/, '<code nullFlavor="NA"/>'),
+    '<precondition typeCode="PRCN"><criterion><value xsi:type="CD" nullFlavor="NI"/></criterion></precondition>']) {
+    assert.equal(dosageOf(added(inside))["cascade:dosageAsNeeded"], undefined, inside);
+  }
+});
