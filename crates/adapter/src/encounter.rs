@@ -37,10 +37,8 @@ const END: &str = cascade!("encounterPeriodEnd");
 const DISCHARGE_TEXT: &str = cascade!("encounterDischargeDispositionText");
 const DISCHARGE_CODE: &str = cascade!("encounterDischargeDispositionCode");
 const DISCHARGE_CODE_OTHER: &str = cascade!("encounterDischargeDispositionCodeInOtherSystem");
-const DIAGNOSIS_LINK: &str = cascade!("encounterDiagnosis");
 const PARTICIPANT: &str = cascade!("encounterParticipant");
 const LOCATION: &str = cascade!("locationName");
-const VISIT: &str = cascade!("encounter");
 const IDENTIFIER: &str = "http://purl.org/dc/terms/identifier";
 const ATTRIBUTED: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
 
@@ -259,12 +257,16 @@ impl Rule for VisitCode {
 /// condition the visit links, `encounterDiagnosis`. One that is negated, or in a mood that is no
 /// event, is not linked: it is reported.
 struct Diagnoses {
+    predicate: String,
     gap: String,
 }
 
 impl Diagnoses {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(Diagnoses { gap: row.gap()? }))
+        Ok(Box::new(Diagnoses {
+            gap: row.gap()?,
+            predicate: row.predicate()?,
+        }))
     }
 }
 
@@ -306,7 +308,7 @@ impl Rule for Diagnoses {
                             .get(&format!("{}{place}", ctx.record.step))
                     });
                     match record.filter(|_| linked) {
-                        Some(record) => out.write(DIAGNOSIS_LINK, term::iri(record.as_str())),
+                        Some(record) => out.write(&self.predicate, term::iri(record.as_str())),
                         None => {
                             let held =
                                 items(member(observation, "value"))
@@ -507,6 +509,7 @@ impl Rule for HeaderVisit {
 /// nullFlavor `NA` says it has none. Where the row says `one`, a statement is of one visit. A
 /// statement about another person has none here.
 struct VisitLink {
+    predicate: String,
     inherit: bool,
     one: bool,
 }
@@ -517,6 +520,7 @@ impl VisitLink {
         Ok(Box::new(VisitLink {
             inherit: row.optional("inherit").is_some(),
             one: row.optional("one").is_some(),
+            predicate: row.predicate()?,
         }))
     }
 }
@@ -590,7 +594,7 @@ impl Rule for VisitLink {
             linked.extend(name.cloned());
         }
         for name in linked {
-            out.write(VISIT, term::iri(name));
+            out.write(&self.predicate, term::iri(name));
         }
     }
 }
