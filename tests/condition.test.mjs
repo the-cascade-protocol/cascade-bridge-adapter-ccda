@@ -673,3 +673,11 @@ test("ProblemObservation with no id: what tells it from another is also its type
   };
   for (const [field, [one, other]] of Object.entries(pairs)) assert.notEqual(named(one), named(other), field);
 });
+
+test("AgeObservation: the first of two ages is ageAtOnset, and a differing second is reported", () => {
+  const older = aged({ value: '<value xsi:type="PQ" value="58" unit="a"/>' });
+  const read = convert(add(source, at, aged() + older), { at });
+  assert.equal(read.version["cascade:ageAtOnset"].length, 1);
+  assert.deepEqual(read.node(read.version["cascade:ageAtOnset"])["cascade:decimalValue"], ["57^^xsd:decimal"]);
+  assert.equal(read.notes["entryRelationship[3]/observation"]["ccda:onlyFirstCarried"], "58");
+});

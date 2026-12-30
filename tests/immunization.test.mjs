@@ -451,3 +451,11 @@ test("ImmunizationActivity with no id: what tells it from another is also its ro
 test("ImmunizationActivity/id/@extension is a dct:identifier", () => {
   assert.deepEqual(version["dct:identifier"], ["imm-1^^urn:oid:2.16.840.1.113883.19.5.99999.5"]);
 });
+
+test("ImmunizationRefusalReason/value beside a code of the value set is reported, and the code is the reason", () => {
+  const both = `${refusalCode}<value xsi:type="CD" code="105480006" codeSystem="${SNOMED}"/>`;
+  const read = having(refusal(both));
+  assert.deepEqual(read.version["cascade:statusReasonText"], ["Patient objection"]);
+  assert.equal(read.version["cascade:statusReasonCode"], undefined);
+  assert.equal(read.notes["entryRelationship/observation/value"]["ccda:reasonNotCarried"], "105480006");
+});

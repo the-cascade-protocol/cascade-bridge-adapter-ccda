@@ -38,6 +38,8 @@ const READING_SECOND_ROW = '<originalText><reference value="#row2"/></originalTe
 const commenting = (id) => `<entryRelationship typeCode="SUBJ"><act classCode="ACT" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.64"/><code code="48767-8" codeSystem="2.16.840.1.113883.6.1"/>
   <text><reference value="#${id}"/></text></act></entryRelationship>`;
+// An Instruction, an act no rule of a procedure reads.
+const instructing = (id) => commenting(id).replace("10.20.22.4.64", "10.20.22.4.20");
 const READING_SECOND_ITEM = '<originalText><reference value="#item2"/></originalText>';
 const NO_RECORD = `<entry><observation classCode="OBS" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.200"/><text><reference value="#row2"/></text></observation></entry>`;
@@ -132,19 +134,25 @@ test(`${TEXT} that a comment under an entry references is not in the note`, () =
   assert.ok(!kept(add(referencing("paragraph1"), at, commenting("row2"))).includes("Second row"));
 });
 
-test(`${TEXT} that a comment under an entry references is reported`, () => {
+test(`${TEXT} that a comment under an entry references is the entry's note, and not reported`, () => {
   const commented = add(referencing("paragraph1"), at, commenting("row2"));
-  assert.deepEqual(reported(commented), { "ccda:narrative": "Second row" });
+  assert.equal(reported(commented), undefined);
+  assert.ok(convert(commented, { at }).version["cascade:addedNoteText"][0].includes("Second row"));
 });
 
-test(`${TEXT} that a comment under an entry references as a paragraph is reported`, () => {
-  const commented = add(referencing("row1"), at, commenting("paragraph1"));
-  assert.deepEqual(reported(commented), { "ccda:narrative": "Closing words." });
+test(`${TEXT} that a nested act no rule reads references is reported`, () => {
+  const nested = add(referencing("paragraph1"), at, instructing("row2"));
+  assert.deepEqual(reported(nested), { "ccda:narrative": "Second row" });
 });
 
-test(`${TEXT} that a comment under an entry references in a header row is reported`, () => {
-  const commented = add(referencing("row1"), at, commenting("head1"));
-  assert.deepEqual(reported(commented), { "ccda:narrative": "Table head" });
+test(`${TEXT} that a nested act no rule reads references as a paragraph is reported`, () => {
+  const nested = add(referencing("row1"), at, instructing("paragraph1"));
+  assert.deepEqual(reported(nested), { "ccda:narrative": "Closing words." });
+});
+
+test(`${TEXT} that a nested act no rule reads references in a header row is reported`, () => {
+  const nested = add(referencing("row1"), at, instructing("head1"));
+  assert.deepEqual(reported(nested), { "ccda:narrative": "Table head" });
 });
 
 test(`${TEXT} with every item referenced loses the list's caption, reported`, () => {
