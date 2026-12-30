@@ -236,6 +236,14 @@ test("a relative's condition whose value a qualifier says is absent is no condit
   assert.equal(nodes(read(worded)).length, 1);
 });
 
+test("a relative's condition that a qualifier says is definitely or probably not present is no condition", () => {
+  for (const code of ["410594000", "410593006"]) {
+    const worded = add(add(source, VALUE, "<originalText>Myocardial infarction</originalText>"), VALUE,
+      KNOWN_ABSENT.replace("410516002", code));
+    assert.equal(nodes(read(worded)).length, 1, code);
+  }
+});
+
 test("a relative's condition narrowed by a qualifier is its originalText alone, and the qualifier is reported", () => {
   const laterality = QUALIFIED('<value code="7771000" codeSystem="2.16.840.1.113883.6.96" displayName="Left"/>');
   const worded = read(add(add(source, VALUE, "<originalText>left side infarction</originalText>"), VALUE, laterality));

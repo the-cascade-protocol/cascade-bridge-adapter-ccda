@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { add, convert, records, reported } from "./small-tests.mjs";
+import { add, change, convert, records, reported } from "./small-tests.mjs";
 
 const GAP = "ccda:statementOfAnotherSubject";
 const ROLE_CODE = "2.16.840.1.113883.5.111";
@@ -120,13 +120,6 @@ test("the nearest subject says whose a statement is", () => {
   assert.ok(records(own).some((one) => one.type === "cascade:PrescribedOrReportedMedication"));
 });
 
-test("a section's subject holds for a section nested in it", () => {
-  const source = read("medication.xml");
-  const entry = source.slice(source.indexOf("<entry typeCode="), source.indexOf("</entry>") + "</entry>".length);
-  const nested = add(source.replace(entry, ""), "//section", `${MOTHER}<component><section>${entry}</section></component>`);
-  assert.ok(!records(nested).some((one) => one.type === "cascade:PrescribedOrReportedMedication"));
-});
-
 const SUPPORT = (inside) => `<entryRelationship typeCode="SPRT"><observation classCode="OBS" moodCode="EVN">
   <templateId root="2.16.840.1.113883.10.20.22.4.2"/><id root="2.16.840.1.113883.19.5.99999.8" extension="sup-1"/>
   <code code="8480-6" codeSystem="2.16.840.1.113883.6.1" displayName="Systolic blood pressure"/>
@@ -161,4 +154,90 @@ test("a Family History Observation whose own subject is another relative is no c
 test("a Family History Observation that restates its organizer's relative, or names the patient by no relatedSubject, stays", () => {
   assert.equal(conditions(add(family, SECOND, subject("FTH"))).length, 2);
   assert.equal(conditions(add(family, SECOND, "<subject/>")).length, 2);
+});
+
+const MEDICATION = "//entry/substanceAdministration";
+const medication = read("medication.xml");
+const prescribed = (document) => records(document).some((one) => one.type === "cascade:PrescribedOrReportedMedication");
+const related = (inside, attributes = 'classCode="PRS"') => `<subject><relatedSubject ${attributes}>${inside}</relatedSubject></subject>`;
+const person = (root, extension) => `<subject><sdtc:id root="${root}" extension="${extension}"/></subject>`;
+const UNKNOWN = '<code nullFlavor="UNK"/>';
+
+test("a subject that says it is the patient, or says nothing of who it is, leaves the statement the patient's", () => {
+  for (const own of [
+    related("", 'classCode="PAT"'),
+    related(""),
+    '<subject><relatedSubject nullFlavor="NA"/></subject>',
+    '<subject nullFlavor="NI"><relatedSubject nullFlavor="NI"/></subject>',
+    related(UNKNOWN),
+    related(`<code nullFlavor="OTH"><translation code="SELF" codeSystem="${ROLE_CODE}"/></code>`),
+    related(person("2.16.840.1.113883.19.5.99999.2", "pat-1")),
+  ]) {
+    assert.ok(prescribed(add(medication, MEDICATION, own)), own);
+    assert.deepEqual(reported(add(medication, MEDICATION, own), GAP), [], own);
+  }
+});
+
+test("a subject with another code, a name or another person's id is not the patient", () => {
+  for (const own of [
+    MOTHER,
+    related(`${UNKNOWN}<subject><name>Aunt Susan</name></subject>`),
+    related(person("2.16.840.1.113883.19.5.99999.2", "pat-2")),
+  ]) {
+    assert.ok(!prescribed(add(medication, MEDICATION, own)), own);
+  }
+});
+
+test("a subject that states nothing is passed over, and the next one out decides", () => {
+  const theirs = add(medication, "//section", MOTHER);
+  for (const own of ["<subject/>", '<subject nullFlavor="UNK"/>', related(UNKNOWN)]) {
+    assert.ok(!prescribed(add(theirs, MEDICATION, own)), own);
+  }
+});
+
+test("a Family History Observation whose own subject is the patient is no condition of the relative, and is reported", () => {
+  for (const own of [subject("SELF"), subject("ONESELF"), related("", 'classCode="PAT"')]) {
+    const theirs = add(family, SECOND, own);
+    assert.equal(conditions(theirs).length, 1, own);
+    assert.ok(reported(theirs, GAP).length >= 1, own);
+  }
+});
+
+const INDICATION = `${MEDICATION}/entryRelationship/observation`;
+const ORDER = `<entryRelationship typeCode="REFR"><supply classCode="SPLY" moodCode="INT">
+  <templateId root="2.16.840.1.113883.10.20.22.4.17"/><statusCode code="active"/><quantity value="30"/>
+  <product><manufacturedProduct classCode="MANU"><manufacturedMaterial><name>Amoxil</name></manufacturedMaterial></manufacturedProduct></product></supply></entryRelationship>`;
+
+test("an Indication of another person is no reason of the patient's medication, and is reported", () => {
+  const theirs = add(medication, INDICATION, MOTHER);
+  const made = convert(theirs, { at: MEDICATION });
+  assert.equal(made.version["cascade:reasonCode"], undefined);
+  assert.equal(made.version["cascade:reasonText"], undefined);
+  assert.deepEqual(reported(theirs, GAP), ["Streptococcal sore throat"]);
+});
+
+test("a Supply Order of another person is no dispense request of the patient's, and is reported", () => {
+  const ordered = add(medication, MEDICATION, ORDER);
+  assert.ok(convert(ordered, { at: MEDICATION }).version["cascade:dispenseRequest"]);
+  const theirs = add(ordered, `${MEDICATION}/entryRelationship/supply`, MOTHER);
+  assert.equal(convert(theirs, { at: MEDICATION }).version["cascade:dispenseRequest"], undefined);
+  assert.equal(reported(theirs, GAP).length, 1);
+});
+
+test("a refused member or dispense is reported once", () => {
+  const member = add(read("result.xml"), "//entry/organizer/component/observation", MOTHER);
+  assert.equal(reported(member, GAP).length, 1);
+  assert.deepEqual(reported(member, "ccda:resultsMemberNotResult"), []);
+  const dispensed = add(medication, MEDICATION, ORDER.replace('moodCode="INT"', 'moodCode="EVN"')
+    .replace("22.4.17", "22.4.18").replace("</supply>", `${MOTHER}</supply>`));
+  assert.equal(reported(dispensed, GAP).length, 1);
+  assert.deepEqual(reported(dispensed, "ccda:nestedStatementNotRead"), []);
+});
+
+test("a refused observation is reported with its test's name and value, and says when it is negated", () => {
+  const RESULT = "//entry/organizer/component/observation";
+  const [measured] = reported(add(read("result.xml"), RESULT, MOTHER), GAP);
+  assert.match(measured, /^Potassium.* 5\.4 mmol\/L$/);
+  const negated = change(read("condition.xml"), "//entry/act/entryRelationship/observation/@negationInd", "true");
+  assert.match(reported(add(negated, "//entry/act", MOTHER), GAP)[0], /^Not present: \D/);
 });

@@ -196,9 +196,9 @@ impl Coded {
     }
 }
 
-/// SNOMED CT's Known absent and Absent (International 20260701): as a qualifier's value, each says that what it
-/// narrows is not so.
-const ABSENT_QUALIFIERS: [&str; 2] = ["410516002", "2667000"];
+/// SNOMED CT's Known absent, the two it subsumes, Definitely not present and Probably not present, and Absent
+/// (International 20260701): as a qualifier's value, each says that what it narrows is not so.
+const ABSENT_QUALIFIERS: [&str; 4] = ["410516002", "410594000", "410593006", "2667000"];
 
 /// Whether a qualifier of a coded element says what it codes is absent.
 pub(crate) fn says_absent(element: &Value) -> bool {

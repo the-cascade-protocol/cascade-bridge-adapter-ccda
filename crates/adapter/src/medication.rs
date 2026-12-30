@@ -4,7 +4,9 @@
 use crate::absent::write_node_absent;
 use crate::coded::{system_read, writes_name};
 use crate::detail::{names_condition, problem_named, stands};
-use crate::entry::{along, each, has_template, said, value_of, Statements};
+use crate::entry::{
+    along, each, has_template, is_another, reported_words, said, subject_of, value_of, Statements,
+};
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{on_one_line, Anchors};
 use crate::part::{coded_element, outside_the_list, says_absent, written};
@@ -156,6 +158,7 @@ fn gives_reason(indication: &Value) -> bool {
 pub(crate) fn as_keyed<'d>(
     medication: &'d Value,
     conditions: &HashSet<Id>,
+    document: &Value,
     anchors: &Anchors,
     systems: &CodeSystems,
 ) -> Cow<'d, Value> {
@@ -189,7 +192,10 @@ pub(crate) fn as_keyed<'d>(
         else {
             continue;
         };
-        observations.retain(|one| !has_template(one, INDICATION) || gives_reason(one));
+        observations.retain(|one| {
+            !has_template(one, INDICATION)
+                || gives_reason(one) && !is_another(one.get("subject"), document)
+        });
         for observation in observations.iter_mut() {
             if !has_template(observation, INDICATION) {
                 continue;
@@ -230,6 +236,10 @@ impl Rule for NestedNotRead {
         let observations = along(medication, &["entryRelationship", "observation"])
             .into_iter()
             .filter(|(_, observation)| !has_template(observation, INDICATION));
+        let reported = |at: &str| {
+            let place = format!("{}{at}", ctx.record.step);
+            statements.others.contains(&place)
+        };
         let supplies = along(medication, &["entryRelationship", "supply"])
             .into_iter()
             .filter(|(at, supply)| {
@@ -238,7 +248,7 @@ impl Rule for NestedNotRead {
                         .records
                         .contains_key(&format!("{}{at}", ctx.record.step))
             });
-        for (at, element) in observations.chain(supplies) {
+        for (at, element) in observations.chain(supplies).filter(|(at, _)| !reported(at)) {
             let held = value_of(element, anchors).map(term::text);
             out.refuse(out.gap("nested-not-read"), &at, held);
         }
@@ -262,7 +272,7 @@ struct Indication {
 
 impl Indication {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["reference", "reason"])?;
+        row.reports(&["reference", "reason", "another-subject"])?;
         Ok(Box::new(Indication {
             gap: row.gap()?,
             other: row
@@ -294,6 +304,14 @@ impl Rule for Indication {
     );
 
     fn apply<'t>(&'t self, indication: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if subject_of(ctx.record.envelope, &format!("{}{at}", ctx.record.step)).is_some() {
+            let words = ctx
+                .index
+                .kept::<Anchors>()
+                .and_then(|anchors| reported_words("indication", indication, anchors));
+            out.refuse(out.gap("another-subject"), at, words.map(term::text));
+            return;
+        }
         // Each id, its step, and what a report of it holds.
         let ids: Vec<(String, &Value, &str)> = each(indication, "id")
             .filter_map(|(step, id)| {

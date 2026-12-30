@@ -281,7 +281,7 @@ fn stated<'a, 'd>(
             .copied()
             .unwrap_or_default();
         let element = if statement.kind == "medication" {
-            medication::as_keyed(statement.element, &conditions, anchors, codes)
+            medication::as_keyed(statement.element, &conditions, root, anchors, codes)
         } else {
             Cow::Borrowed(statement.element)
         };
@@ -810,7 +810,8 @@ impl Adapter for Ccda {
         for statement in &mut statements {
             statement.around.first_of_entry = entries.insert(statement.around.entry.clone());
         }
-        let (specimens, specimens_told, of_specimens) = specimen::found(&statements, &anchors);
+        let (specimens, specimens_told, of_specimens) =
+            specimen::found(root, &statements, &anchors);
         statements.extend(specimens);
         let (supporting, others): (Vec<_>, Vec<_>) =
             detail::observed(&statements, &anchors, &self.codes)
@@ -1006,6 +1007,12 @@ impl Adapter for Ccda {
             read_around,
             ..entry::Statements::default()
         };
+        said.others = said
+            .beside
+            .iter()
+            .filter(|beside| beside.gap == "another-subject")
+            .map(|beside| beside.at.clone())
+            .collect();
         for (at, one) in stated.iter().enumerate() {
             let laboratory = one.of.is_some_and(|statement| statement.class.laboratory);
             let found = self.laboratory.filter(|_| laboratory);

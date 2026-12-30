@@ -828,8 +828,16 @@ impl Rule for Timing {
     }
 }
 
+/// Whether an element holds more than a null flavor.
+fn says_something(element: &Value) -> bool {
+    attribute(element, "@nullFlavor").is_none()
+        || ["@code", "@displayName", "originalText", "translation"]
+            .iter()
+            .any(|name| element.get(name).is_some())
+}
+
 /// **as-needed.** A Medication Activity that states a `precondition` with a criterion that says
-/// something, and is not `NA`, not applicable, is taken as needed, as
+/// something, and neither it nor its value is `NA`, not applicable, is taken as needed, as
 /// CF-medications says: "The presence of a precondition element indicates asNeededBoolean should
 /// be true." A criterion's `value` is the reason: its codes and its translations', and its
 /// words, the `originalText` of the value, else the criterion's `text`, else, where no code is
@@ -908,8 +916,12 @@ impl Rule for AsNeeded {
                 // One that does not apply, or that says nothing, is no reason to take it as needed.
                 let says = ["code", "value", "text"]
                     .iter()
-                    .any(|name| member(criterion, name).is_some());
-                if attribute(criterion, "@nullFlavor") == Some("NA") || !says {
+                    .flat_map(|name| items(member(criterion, name)))
+                    .any(says_something);
+                let inapplicable = std::iter::once(criterion)
+                    .chain(items(member(criterion, "value")))
+                    .any(|element| attribute(element, "@nullFlavor") == Some("NA"));
+                if inapplicable || !says {
                     continue;
                 }
                 stated = true;

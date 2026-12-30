@@ -918,6 +918,9 @@ test("the key of a medication with no id holds nothing of an Indication the reco
     [`${INDICATION}/statusCode/@code`, "nullified"]]) {
     assert.equal(nameOfRecord(change(unnamed, place, value)), nameOfRecord(none), place);
   }
+  const theirs = add(unnamed, INDICATION,
+    '<subject><relatedSubject><code code="MTH" codeSystem="2.16.840.1.113883.5.111"/></relatedSubject></subject>');
+  assert.equal(nameOfRecord(theirs), nameOfRecord(none), "another person's");
 });
 
 test("an Indication that is nullified, or in another mood, writes no reason and is reported", () => {
@@ -981,4 +984,12 @@ test("where the dose takes the form's words, medicationFormText keeps them too",
   const read = convert(add(change(source, DOSE, undefined), at, `<doseQuantity value="1"/>${form}`), { at });
   assert.deepEqual(read.version["cascade:medicationFormText"], ["Tablet"]);
   assert.deepEqual(amount(read, "cascade:dosageDoseQuantity"), ["1", undefined, "Tablet"]);
+});
+
+test("a criterion whose value is not applicable, or that holds null flavors alone, does not make a dose as needed", () => {
+  const coded = precondition('<value xsi:type="CD" nullFlavor="NA"/>');
+  for (const inside of [coded, coded.replace(/<code [^>]*>/, '<code nullFlavor="NA"/>'),
+    '<precondition typeCode="PRCN"><criterion><value xsi:type="CD" nullFlavor="NI"/></criterion></precondition>']) {
+    assert.equal(dosageOf(added(inside))["cascade:dosageAsNeeded"], undefined, inside);
+  }
 });
