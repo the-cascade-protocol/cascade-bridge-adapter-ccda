@@ -3,10 +3,10 @@
 
 use crate::allergy::SEVERITY_WORDS;
 use crate::category::{class_of, Class};
-use crate::coded::{is_name, system_key, writes_name};
+use crate::coded::{codings, is_name, system_key, writes_name};
 use crate::condition::says_none_known;
-use crate::naming::attribute;
-use crate::naming::Id;
+use crate::family;
+use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{lines as text_lines, on_one_line, Anchors};
 use crate::specimen::Specimens;
 use crate::SPACE;
@@ -14,7 +14,7 @@ use cascade_convert::rules::{items, member};
 use cascade_convert::{xml, CodeSystems, Table};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 pub(crate) const PROBLEM_STATUS: &str = "2.16.840.1.113883.10.20.22.4.6";
 
@@ -59,6 +59,8 @@ pub(crate) struct Statements {
     pub(crate) around: HashMap<String, Around>,
     /// The record of the document's patient, where it has one patient and no more.
     pub(crate) patient: Option<String>,
+    /// The steps reported as another person's.
+    pub(crate) others: HashSet<String>,
     /// How many patients the document is about.
     pub(crate) patients: usize,
     /// Whether the document states the custodian's scope and the patient's.
@@ -155,32 +157,83 @@ pub(crate) fn names_nothing(
 
 const ROLE_CODE: &str = "2.16.840.1.113883.5.111";
 
-/// Whether a `subject` is the patient: it states no `relatedSubject`, or one whose code is SELF or ONESELF, of
-/// RoleCode or of no system.
-fn is_the_patient(subject: &Value) -> bool {
-    items(member(subject, "relatedSubject"))
+/// The ids of the document's patient: its `patientRole`'s, and its `sdtc:id`.
+fn patient_ids(document: &Value) -> Vec<Id> {
+    let roles = along(document, &["recordTarget", "patientRole"]);
+    roles
         .iter()
-        .all(|related| {
-            items(member(related, "code")).iter().any(|code| {
-                matches!(attribute(code, "@code"), Some("SELF" | "ONESELF"))
-                    && attribute(code, "@codeSystem")
-                        .is_none_or(|system| system_key(system) == ROLE_CODE)
-            })
+        .flat_map(|(_, role)| {
+            let persons = items(member(role, "patient"));
+            items(member(role, "id"))
+                .iter()
+                .chain(persons.iter().flat_map(|one| items(member(one, "sdtc:id"))))
         })
+        .filter_map(identifier_of)
+        .collect()
 }
 
-/// Whether some `subject`s, an element's member, say it is about someone else than the patient.
-pub(crate) fn is_another(subjects: Option<&Value>) -> bool {
-    !items(subjects).iter().all(is_the_patient)
+/// Whom a `relatedSubject` says it is: the patient (true), by its classCode PAT, by SELF or ONESELF, of RoleCode or
+/// of no system, in its code or a translation, or by the patient's own id; another person (false), by any other
+/// code or words of one, a name or another id; or nobody, where it states none of these.
+fn says_patient(related: &Value, document: &Value) -> Option<bool> {
+    let codings: Vec<&Value> = items(member(related, "code"))
+        .iter()
+        .flat_map(codings)
+        .collect();
+    let persons = items(member(related, "subject"));
+    let ids: Vec<&Value> = persons
+        .iter()
+        .flat_map(|person| items(member(person, "sdtc:id")))
+        .collect();
+    let patient = patient_ids(document);
+    if attribute(related, "@classCode") == Some("PAT")
+        || codings.iter().any(|code| {
+            matches!(attribute(code, "@code"), Some("SELF" | "ONESELF"))
+                && attribute(code, "@codeSystem")
+                    .is_none_or(|system| system_key(system) == ROLE_CODE)
+        })
+        || ids
+            .iter()
+            .filter_map(|id| identifier_of(id))
+            .any(|id| patient.contains(&id))
+    {
+        return Some(true);
+    }
+    let another = codings.iter().any(|code| {
+        attribute(code, "@code").is_some()
+            || attribute(code, "@displayName").is_some()
+            || member(code, "originalText").is_some()
+    }) || ids.iter().any(|id| identifier_of(id).is_some())
+        || family::names_someone(related);
+    another.then_some(false)
 }
 
-/// Whose a statement is, where it is not the patient's: the `subject` nearest to it, its own or else that of the
-/// closest element around it that states one, as a section's holds for its entries, where that one is another
+/// Whom some `subject`s, an element's member, say a statement is about: the patient (true), another person
+/// (false), or nobody.
+pub(crate) fn whose(subjects: Option<&Value>, document: &Value) -> Option<bool> {
+    items(subjects)
+        .iter()
+        .flat_map(|subject| items(member(subject, "relatedSubject")))
+        .filter_map(|related| says_patient(related, document))
+        .reduce(|one, other| one && other)
+}
+
+/// Whether some `subject`s say a statement is about someone else than the patient.
+pub(crate) fn is_another(subjects: Option<&Value>, document: &Value) -> bool {
+    whose(subjects, document) == Some(false)
+}
+
+/// Whose a statement is, where it is not the patient's: the `subject` nearest to it that says whose it is, its own
+/// or else that of the closest element around it, as a section's holds for its entries, where that one is another
 /// person. None where the statement is the patient's. `step` is the path from the document element to the
 /// statement.
 pub(crate) fn subject_of<'d>(document: &'d Value, step: &str) -> Option<&'d Value> {
+    let said = |element: &'d Value| {
+        let subjects = member(element, "subject")?;
+        Some((subjects, whose(Some(subjects), document)?))
+    };
     let mut element = document;
-    let mut nearest = member(document, "subject");
+    let mut nearest = said(document);
     let mut steps = step.split('/').skip(1);
     while let (Some(name), Some(at)) = (steps.next(), steps.next()) {
         let child = at
@@ -191,9 +244,11 @@ pub(crate) fn subject_of<'d>(document: &'d Value, step: &str) -> Option<&'d Valu
             break;
         };
         element = child;
-        nearest = member(element, "subject").or(nearest);
+        nearest = said(element).or(nearest);
     }
-    nearest.filter(|subjects| is_another(Some(subjects)))
+    nearest
+        .filter(|(_, patient)| !patient)
+        .map(|(subjects, _)| subjects)
 }
 
 /// The words of what a statement names at a path: a coded element's and its translations', else a name's text.
@@ -217,9 +272,52 @@ fn words_at(element: &Value, path: &[&str], anchors: &Anchors) -> Option<String>
     })
 }
 
-/// The words a statement that is not written is reported with: those of its drug, product or substance, else of its
-/// value, else of its code; a note's are its text. One that names nothing in words gives its text, else its code.
+/// The words a statement that is not written is reported with: an observation of a test's are the test's name and
+/// its value with the unit, any other's those `named_words` gives. A negated one begins "Not present: ".
 pub(crate) fn reported_words(kind: &str, element: &Value, anchors: &Anchors) -> Option<String> {
+    let test = matches!(
+        kind,
+        "result" | "vital-sign" | "social-history" | "supporting-observation"
+    );
+    let words = test
+        .then(|| measured(element, anchors))
+        .flatten()
+        .or_else(|| named_words(kind, element, anchors))?;
+    Some(if attribute(element, "@negationInd") == Some("true") {
+        format!("Not present: {words}")
+    } else {
+        words
+    })
+}
+
+/// An observation's test name and its value: the value's words, else its `@value` and unit, else its text.
+fn measured(element: &Value, anchors: &Anchors) -> Option<String> {
+    let name = words_at(element, &["code"], anchors);
+    let value = words_at(element, &["value"], anchors).or_else(|| {
+        items(member(element, "value")).iter().find_map(|value| {
+            let text = || {
+                said(value)
+                    .next()
+                    .map(|text| on_one_line(text.trim_matches(SPACE)))
+            };
+            quantity(value).or_else(text)
+        })
+    });
+    match (name, value) {
+        (Some(name), Some(value)) => Some(format!("{name} {value}")),
+        (name, value) => name.or(value),
+    }
+}
+
+fn quantity(value: &Value) -> Option<String> {
+    let written = attribute(value, "@value")?;
+    let unit = attribute(value, "@unit");
+    Some(unit.map_or_else(|| written.to_owned(), |unit| format!("{written} {unit}")))
+}
+
+/// The words of what a statement names: those of its drug, product or substance, else of its value, else of its
+/// code; a note's are its text. One that names nothing in words gives its text, else its code.
+fn named_words(kind: &str, element: &Value, anchors: &Anchors) -> Option<String> {
     let text = || {
         items(member(element, "text"))
             .iter()
@@ -249,17 +347,11 @@ pub(crate) fn reported_words(kind: &str, element: &Value, anchors: &Anchors) -> 
 }
 
 /// What an observation or a supply that is not read is reported with: the words of its value, else its value and
-/// unit, else the words `reported_words` gives.
+/// unit, else the words `named_words` gives.
 pub(crate) fn value_of(element: &Value, anchors: &Anchors) -> Option<String> {
     words_at(element, &["value"], anchors)
-        .or_else(|| {
-            items(member(element, "value")).iter().find_map(|value| {
-                let written = attribute(value, "@value")?;
-                let unit = attribute(value, "@unit");
-                Some(unit.map_or_else(|| written.to_owned(), |unit| format!("{written} {unit}")))
-            })
-        })
-        .or_else(|| reported_words("", element, anchors))
+        .or_else(|| items(member(element, "value")).iter().find_map(quantity))
+        .or_else(|| named_words("", element, anchors))
 }
 
 pub(crate) fn each<'d>(

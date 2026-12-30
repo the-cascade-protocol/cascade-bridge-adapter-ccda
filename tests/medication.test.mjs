@@ -918,6 +918,9 @@ test("the key of a medication with no id holds nothing of an Indication the reco
     [`${INDICATION}/statusCode/@code`, "nullified"]]) {
     assert.equal(nameOfRecord(change(unnamed, place, value)), nameOfRecord(none), place);
   }
+  const theirs = add(unnamed, INDICATION,
+    '<subject><relatedSubject><code code="MTH" codeSystem="2.16.840.1.113883.5.111"/></relatedSubject></subject>');
+  assert.equal(nameOfRecord(theirs), nameOfRecord(none), "another person's");
 });
 
 test("an Indication that is nullified, or in another mood, writes no reason and is reported", () => {

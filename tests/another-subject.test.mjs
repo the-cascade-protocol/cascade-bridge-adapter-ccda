@@ -197,7 +197,8 @@ test("a Family History Observation whose own subject is the patient is no condit
 
 const INDICATION = `${MEDICATION}/entryRelationship/observation`;
 const ORDER = `<entryRelationship typeCode="REFR"><supply classCode="SPLY" moodCode="INT">
-  <templateId root="2.16.840.1.113883.10.20.22.4.17"/><statusCode code="active"/><quantity value="30"/></supply></entryRelationship>`;
+  <templateId root="2.16.840.1.113883.10.20.22.4.17"/><statusCode code="active"/><quantity value="30"/>
+  <product><manufacturedProduct classCode="MANU"><manufacturedMaterial><name>Amoxil</name></manufacturedMaterial></manufacturedProduct></product></supply></entryRelationship>`;
 
 test("an Indication of another person is no reason of the patient's medication, and is reported", () => {
   const theirs = add(medication, INDICATION, MOTHER);

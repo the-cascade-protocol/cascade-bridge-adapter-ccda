@@ -697,7 +697,7 @@ ccda:patientObservationNotStated a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:statementOfAnotherSubject a skos:Concept ;
-  skos:prefLabel "A statement's nearest subject, its own, its act's or organizer's, or its section's, is another person than the patient, or a Family History Observation's own subject is another person than its organizer's relative: no record and no condition is written of it."@en ;
+  skos:prefLabel "A statement's nearest subject, its own, its act's or organizer's, or its section's, is another person than the patient, or a Family History Observation's own subject is not its organizer's relative, the patient among them: no record and no condition is written of it."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

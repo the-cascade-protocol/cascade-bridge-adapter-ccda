@@ -5,7 +5,7 @@ use crate::absent::{write_absent, write_node_absent};
 use crate::coded::{codings, key_in, system_key, SNOMED_CT};
 use crate::condition::{stating, NO_KNOWN_PROBLEMS};
 use crate::detail::{stands, write_ages};
-use crate::entry::{along, each, has_template, is_another, reported_words, said, value_of};
+use crate::entry::{along, each, has_template, reported_words, said, value_of, whose};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, own_text, Anchors};
 use crate::part::{coded_element, Coded};
@@ -83,11 +83,15 @@ pub(crate) fn has_relative(organizer: &Value) -> bool {
                         .iter()
                         .any(|name| member(code, name).is_some())
             });
-            stated
-                || along(related, &["subject", "name"])
-                    .into_iter()
-                    .any(|(_, name)| !RelativeName::written(name).is_empty())
+            stated || names_someone(related)
         })
+}
+
+/// Whether a `relatedSubject` names the person.
+pub(crate) fn names_someone(related: &Value) -> bool {
+    along(related, &["subject", "name"])
+        .into_iter()
+        .any(|(_, name)| !RelativeName::written(name).is_empty())
 }
 
 /// The relationship codes a `relatedSubject` states, each with its system.
@@ -102,12 +106,14 @@ fn relationships(related: &Value) -> Vec<(String, &str)> {
         .collect()
 }
 
-/// Whether a Family History Observation's own `subject` names another person than its organizer's relative. One
-/// that is the patient changes nothing, and one that restates the organizer's relative, by its relationship codes
-/// and no other person, is of that relative.
-fn of_another(observation: &Value, organizer: &Value) -> bool {
-    if !is_another(observation.get("subject")) {
-        return false;
+/// Whether a Family History Observation's own `subject` names another person than its organizer's relative: the
+/// patient, or one that does not restate the relative, by its relationship codes and no other person. One that
+/// says nothing changes nothing.
+fn of_another(observation: &Value, organizer: &Value, document: &Value) -> bool {
+    match whose(observation.get("subject"), document) {
+        None => return false,
+        Some(true) => return true,
+        Some(false) => {}
     }
     let theirs = along(organizer, &["subject", "relatedSubject"]);
     along(observation, &["subject", "relatedSubject"])
@@ -370,13 +376,14 @@ impl Rule for FamilyNarrative {
         let organizer = ctx.record.resource;
         let theirs: Vec<&Value> = along(organizer, &["component", "observation"])
             .into_iter()
-            .filter(|(_, observation)| of_another(observation, organizer))
+            .filter(|(_, observation)| of_another(observation, organizer, ctx.record.envelope))
             .flat_map(|(_, observation)| items(member(observation, "text")))
             .collect();
         let mine: Vec<&Value> = along(organizer, &["component", "observation"])
             .into_iter()
             .filter(|(_, observation)| {
-                has_template(observation, OBSERVATION) && !of_another(observation, organizer)
+                has_template(observation, OBSERVATION)
+                    && !of_another(observation, organizer, ctx.record.envelope)
             })
             .flat_map(|(_, observation)| items(member(observation, "text")))
             .collect();
@@ -511,7 +518,7 @@ impl Rule for FamilyCondition {
     }
 
     fn apply<'t>(&'t self, observation: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        if of_another(observation, ctx.record.resource) {
+        if of_another(observation, ctx.record.resource, ctx.record.envelope) {
             let Some(anchors) = ctx.index.kept::<Anchors>() else {
                 return;
             };

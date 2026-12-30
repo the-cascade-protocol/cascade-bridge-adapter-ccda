@@ -3,7 +3,7 @@
 
 use crate::absent::write_node_absent;
 use crate::coded::{code_key, codings, is_stated_code, system_key, words_of};
-use crate::entry::{along, each, has_template, said, Statements};
+use crate::entry::{along, each, has_template, reported_words, said, subject_of, Statements};
 use crate::naming::{attribute, identifiers, naming};
 use crate::narrative::{on_one_line, referenced, Anchors};
 use crate::time::{read_time, write_node_padded_time};
@@ -112,6 +112,7 @@ impl SupplyOrder {
             "null-flavor",
             "only-first",
             "product",
+            "another-subject",
         ])?;
         Ok(Box::new(SupplyOrder))
     }
@@ -409,6 +410,14 @@ impl Rule for SupplyOrder {
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mut orders = Vec::new();
         for (at, order) in supplies(medication, SUPPLY_ORDER) {
+            if subject_of(ctx.record.envelope, &format!("{}{at}", ctx.record.step)).is_some() {
+                let words = ctx
+                    .index
+                    .kept::<Anchors>()
+                    .and_then(|anchors| reported_words("supply-order", order, anchors));
+                out.refuse(out.gap("another-subject"), &at, words.map(term::text));
+                continue;
+            }
             for (step, act) in along(order, &["entryRelationship", "act"]) {
                 if !has_template(act, INSTRUCTION) {
                     continue;
