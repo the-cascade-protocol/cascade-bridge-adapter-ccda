@@ -109,6 +109,9 @@ test("sdtc:deceasedInd that is no boolean is reported, and says nothing", () => 
   const odd = read(change(bare, `${RELATIVE}/sdtc:deceasedInd/@value`, "maybe"));
   assert.equal(odd.version["cascade:deceased"], undefined);
   assert.equal(odd.notes["subject/relatedSubject/subject/sdtc:deceasedInd"]["ccda:relativeDeathNotCarried"], "maybe");
+  const denied = read(change(source, `${RELATIVE}/sdtc:deceasedInd/@value`, "false"));
+  assert.deepEqual(denied.version["cascade:deceased"], ["true^^xsd:boolean"]);
+  assert.equal(denied.notes["subject/relatedSubject/subject/sdtc:deceasedInd"]["ccda:relativeDeathNotCarried"], "false");
 });
 
 test("Family History Observation is a condition node of the version, with its words and code, and no term of the person's", () => {
