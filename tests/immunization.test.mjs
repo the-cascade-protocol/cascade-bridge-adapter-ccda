@@ -154,8 +154,9 @@ test("ImmunizationActivity/routeCode/@displayName is vaccinationRouteText", () =
   assert.deepEqual(version["cascade:vaccinationRouteText"], ["Intramuscular injection"]);
 });
 
-test("ImmunizationActivity/approachSiteCode/@displayName is vaccinationBodySiteText", () => {
-  assert.deepEqual(version["cascade:vaccinationBodySiteText"], ["Left upper arm"]);
+test("ImmunizationActivity/approachSiteCode is the bodySiteText and bodySiteCode", () => {
+  assert.deepEqual(version["cascade:bodySiteText"], ["Left upper arm"]);
+  assert.deepEqual(version["cascade:bodySiteCode"], [`http://snomed.info/id/368208006`]);
 });
 
 test("ImmunizationActivity/doseQuantity/@value and /@unit are the vaccineDoseQuantity's value and UCUM unit and unit text", () => {
@@ -318,4 +319,135 @@ test("an immunization that has no id is named by its mood only where it is not E
   const withoutId = change(source, `${at}/id`, undefined);
   const without = convert(change(withoutId, MOOD, undefined), { at }).record.id;
   assert.equal(convert(change(withoutId, MOOD, "EVN"), { at }).record.id, without);
+});
+const SNOMED = "2.16.840.1.113883.6.96";
+const SNOMED_IRI = "http://snomed.info/id/";
+const NCI = "urn:oid:2.16.840.1.113883.3.26.1.1";
+const ACT_REASON = "urn:oid:2.16.840.1.113883.5.8";
+const related = (type, inside) => `<entryRelationship typeCode="${type}">${inside}</entryRelationship>`;
+const observation = (template, inside, status = "completed", negated = "") =>
+  `<observation classCode="OBS" moodCode="EVN"${negated}><templateId root="2.16.840.1.113883.10.20.22.4.${template}"/>${inside}<statusCode code="${status}"/></observation>`;
+const refusalCode = '<code code="PATOBJ" codeSystem="2.16.840.1.113883.5.8" displayName="Patient objection"/>';
+const refusal = (code = refusalCode, status, negated) => related("RSON", observation("53", code, status, negated));
+const reaction = ({ type = "MFST", status, negated, time = '<effectiveTime><low value="20231002"/></effectiveTime>', value = `<value xsi:type="CD" code="386661006" codeSystem="${SNOMED}" displayName="Fever"/>` } = {}) =>
+  related(type, `<observation classCode="OBS" moodCode="EVN"${negated ?? ""}><templateId root="2.16.840.1.113883.10.20.22.4.9"/><code code="ASSERTION" codeSystem="2.16.840.1.113883.5.4"/><statusCode code="${status ?? "completed"}"/>${time}${value}</observation>`);
+const series = (number, status = "completed") =>
+  `<entryRelationship typeCode="COMP" inversionInd="true"><sequenceNumber value="${number}"/><act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.118"/><code code="416118004" codeSystem="${SNOMED}"/><statusCode code="${status}"/></act></entryRelationship>`;
+const comment = (words) =>
+  related("SUBJ", `<act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.64"/><code code="48767-8" codeSystem="2.16.840.1.113883.6.1"/><text>${words}</text><statusCode code="completed"/></act>`);
+const having = (fragment, document = source) => convert(add(document, at, fragment), { at });
+const protocolOf = (made) => made.node(made.version["cascade:protocolApplied"]);
+const reactionOf = (made) => made.node(made.version["cascade:vaccinationReaction"]);
+// A second immunization beside the first, with nothing the first was given.
+const SECOND = source
+  .slice(source.indexOf('<entry typeCode="DRIV">'), source.indexOf("</entry>") + "</entry>".length)
+  .replace('extension="imm-1"', 'extension="imm-2"');
+const other = (fragment) =>
+  convert(add(add(source, at, fragment), "//structuredBody/component/section", SECOND), { at: "//entry[2]/substanceAdministration" });
+
+test("ImmunizationActivity/routeCode is vaccinationRouteCode, beside its text", () => {
+  assert.deepEqual(version["cascade:vaccinationRouteCodeInOtherSystem"], [`C28161^^${NCI}`]);
+  assert.deepEqual(version["cascade:vaccinationRouteText"], ["Intramuscular injection"]);
+});
+
+test("ImmunizationRefusalReason/code of the No Immunization Reason value set is the statusReason", () => {
+  const read = having(refusal());
+  assert.deepEqual(read.version["cascade:statusReasonText"], ["Patient objection"]);
+  assert.deepEqual(read.version["cascade:statusReasonCodeInOtherSystem"], [`PATOBJ^^${ACT_REASON}`]);
+  assert.equal(other(refusal()).version["cascade:statusReasonText"], undefined);
+});
+
+test("ImmunizationRefusalReason/value is the statusReason where its code is not of the value set", () => {
+  const coded = `<code code="71798-3" codeSystem="2.16.840.1.113883.6.1" displayName="Reason"/><value xsi:type="CD" code="105480006" codeSystem="${SNOMED}" displayName="Refusal of treatment by patient"/>`;
+  const read = having(refusal(coded)).version;
+  assert.deepEqual(read["cascade:statusReasonText"], ["Refusal of treatment by patient"]);
+  assert.deepEqual(read["cascade:statusReasonCode"], [`${SNOMED_IRI}105480006`]);
+});
+
+test("ImmunizationRefusalReason that is negated or not done is reported, and an empty one writes nothing", () => {
+  for (const one of [refusal(refusalCode, "cancelled"), refusal(refusalCode, "completed", ' negationInd="true"')]) {
+    const read = having(one);
+    assert.equal(read.version["cascade:statusReasonText"], undefined, one);
+    assert.equal(read.notes["entryRelationship/observation"]["ccda:reasonNotCarried"], "PATOBJ", one);
+  }
+  const empty = having(refusal("<code/><value/>")).version;
+  assert.equal(empty["cascade:statusReasonText"], undefined);
+  assert.equal(empty["cascade:statusReasonCode"], undefined);
+});
+
+test("ReactionObservation of an immunization, by MFST or CAUS, is its vaccinationReaction", () => {
+  for (const type of ["MFST", "CAUS"]) {
+    const read = having(reaction({ type }));
+    const node = reactionOf(read);
+    assert.deepEqual(node["cascade:reactionManifestationText"], ["Fever"], type);
+    assert.deepEqual(node["cascade:reactionManifestationCode"], [`${SNOMED_IRI}386661006`], type);
+    assert.deepEqual(node["cascade:vaccinationReactionDate"], ["2023-10-02^^xsd:date"], type);
+    assert.equal(other(reaction({ type })).version["cascade:vaccinationReaction"], undefined, type);
+  }
+});
+
+test("ReactionObservation of an immunization that is negated, not done or empty makes no reaction", () => {
+  for (const one of [reaction({ status: "cancelled" }), reaction({ negated: ' negationInd="true"' })]) {
+    const read = having(one);
+    assert.equal(read.version["cascade:vaccinationReaction"], undefined, one);
+    assert.ok("ccda:vaccinationReactionNotCarried" in read.notes["entryRelationship/observation"], one);
+  }
+  const empty = having(reaction({ time: "", value: "" })).version;
+  assert.equal(empty["cascade:vaccinationReaction"], undefined);
+});
+
+test("ImmunizationActivity/repeatNumber of an event is the doseNumber of its protocolApplied; of a plan it is none", () => {
+  const given = having('<repeatNumber value="2"/>');
+  assert.deepEqual(protocolOf(given)["cascade:doseNumber"], ["2^^xsd:integer"]);
+  const planned = having('<repeatNumber value="2"/>', change(source, MOOD, "INT")).version;
+  assert.equal(planned["cascade:protocolApplied"], undefined);
+  assert.equal(other('<repeatNumber value="2"/>').version["cascade:protocolApplied"], undefined);
+  assert.equal(having("<repeatNumber/>").version["cascade:protocolApplied"], undefined);
+});
+
+test("SubstanceAdministeredAct sequenceNumber is the doseNumber, and a differing one beside repeatNumber is reported", () => {
+  assert.deepEqual(protocolOf(having(series(3)))["cascade:doseNumber"], ["3^^xsd:integer"]);
+  const both = having('<repeatNumber value="2"/>' + series(3));
+  assert.deepEqual(protocolOf(both)["cascade:doseNumber"], ["2^^xsd:integer"]);
+  assert.equal(both.notes["entryRelationship"]?.["ccda:doseNumberNotCarried"], "3");
+  assert.equal(other(series(3)).version["cascade:protocolApplied"], undefined);
+  const cancelled = having(series(3, "cancelled"));
+  assert.equal(cancelled.version["cascade:protocolApplied"], undefined);
+  assert.equal(cancelled.notes["entryRelationship"]?.["ccda:doseNumberNotCarried"], "3");
+});
+
+test("ImmunizationActivity/repeatNumber/@nullFlavor is why doseNumber is absent", () => {
+  const read = having('<repeatNumber nullFlavor="UNK"/>');
+  const node = protocolOf(read);
+  assert.equal(node["cascade:doseNumber"], undefined);
+  const absent = read.node(node["cascade:valueAbsentForReason"]);
+  assert.deepEqual(absent["cascade:absentValueProperty"], ["cascade:doseNumber"]);
+});
+
+test("CommentActivity of an immunization is its addedNoteText", () => {
+  assert.deepEqual(having(comment("Given at the school clinic")).version["cascade:addedNoteText"], ["Given at the school clinic"]);
+});
+
+test("ImmunizationActivity with no id: what tells it from another is also its route, site, reasons, reaction, dose and comment", () => {
+  const unidentified = change(source, `${at}/id`, undefined);
+  const named = (document) => convert(document, { at }).record.id;
+  const added = (fragment) => add(unidentified, at, fragment);
+  const value = (display) => `<code/><value xsi:type="CD" displayName="${display}"/>`;
+  const pairs = {
+    route: [unidentified, change(unidentified, `${at}/routeCode/@displayName`, "By mouth")],
+    site: [unidentified, change(unidentified, `${at}/approachSiteCode/@displayName`, "Right arm")],
+    refusal: [added(refusal()), added(refusal(refusalCode.replace("PATOBJ", "RELIG")))],
+    "refusal value": [added(refusal(value("A"))), added(refusal(value("B")))],
+    reaction: [unidentified, added(reaction())],
+    "reaction time": [added(reaction()), added(reaction({ time: '<effectiveTime value="20231003"/>' }))],
+    repeat: [unidentified, added('<repeatNumber value="2"/>')],
+    "no repeat": [unidentified, added('<repeatNumber nullFlavor="UNK"/>')],
+    series: [unidentified, added(series(3))],
+    comment: [unidentified, added(comment("Card"))],
+  };
+  for (const [field, [one, two]] of Object.entries(pairs)) assert.notEqual(named(one), named(two), field);
+});
+
+test("ImmunizationActivity/id/@extension is a dct:identifier", () => {
+  assert.deepEqual(version["dct:identifier"], ["imm-1^^urn:oid:2.16.840.1.113883.19.5.99999.5"]);
 });

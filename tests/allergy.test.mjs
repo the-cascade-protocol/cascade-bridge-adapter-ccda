@@ -1457,3 +1457,78 @@ test("AllergyStatusObservation/value with no code states no status, the concern 
   const flavored = change(change(source, STATUS_VALUE, undefined), `${STATUS}/observation/value/@nullFlavor`, "UNK");
   assert.deepEqual(convert(change(flavored, ACT_STATUS, "completed"), { at }).version["cascade:clinicalStatus"], ["inactive"]);
 });
+
+const HIGH = (attribute) => add(source, TIME, `<high ${attribute}/>`);
+const REACTION_ELEMENT = `${REACTION}/observation`;
+const reactionOf = (made) => made.node(made.version["cascade:reaction"]);
+const SEVERITY_OBSERVATION = `${SEVERITY}/observation`;
+const REACTION_SEVERITY_OBSERVATION = `${REACTION_ELEMENT}/entryRelationship/observation`;
+// A severity whose value says only that it is outside the code list, with the words of the observation's text.
+const worded = (observation, words) =>
+  add(add(change(source, `${observation}/value`, undefined), observation, '<value xsi:type="CD" nullFlavor="OTH"/>'), observation, `<text>${words}</text>`);
+const comment = (words) =>
+  `<entryRelationship typeCode="SUBJ" inversionInd="true"><act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.64"/><code code="48767-8" codeSystem="${LOINC}"/><text>${words}</text><statusCode code="completed"/></act></entryRelationship>`;
+
+test("AllergyIntoleranceObservation/effectiveTime/high/@value is abatementDate, and no onsetDate", () => {
+  const read = convert(HIGH('value="20240601"'), { at }).version;
+  assert.deepEqual(read["cascade:abatementDate"], ["2024-06-01^^xsd:date"]);
+  assert.deepEqual(read["cascade:onsetDate"], version["cascade:onsetDate"]);
+  assert.equal(version["cascade:abatementDate"], undefined);
+});
+
+test("AllergyIntoleranceObservation/effectiveTime/high/@nullFlavor is why there is no abatementDate", () => {
+  assert.equal(convert(HIGH('nullFlavor="UNK"'), { at }).absent["cascade:abatementDate"], `${CODES}/nullflavor/UNK`);
+});
+
+test("ReactionObservation/effectiveTime/high/@value is the abatementDate of its own reaction", () => {
+  const read = convert(add(source, REACTION_ELEMENT, '<effectiveTime><high value="20190401"/></effectiveTime>'), { at });
+  assert.deepEqual(reactionOf(read)["cascade:abatementDate"], ["2019-04-01^^xsd:date"]);
+  assert.equal(read.version["cascade:abatementDate"], undefined);
+  assert.equal(reactionOf(base)["cascade:abatementDate"], undefined);
+});
+
+test("SeverityObservation/text is the severity word only where its value has a nullFlavor", () => {
+  assert.deepEqual(reactionOf(convert(worded(REACTION_SEVERITY_OBSERVATION, "Mild "), { at }))["cascade:reactionSeverity"], ["mild"]);
+  assert.deepEqual(convert(worded(SEVERITY_OBSERVATION, "Severe"), { at }).version["cascade:severityStatedForAllergy"], ["severe"]);
+  const free = worded(REACTION_SEVERITY_OBSERVATION, "rather bad");
+  assert.equal(reactionOf(convert(free, { at }))["cascade:reactionSeverity"], undefined);
+  assert.deepEqual(reported(free, "ccda:severityTextNotCarried"), ["rather bad"]);
+});
+
+test("SeverityObservation/text beside a coded value: the same word is read, another is reported", () => {
+  const same = add(source, REACTION_SEVERITY_OBSERVATION, "<text>Moderate</text>");
+  assert.deepEqual(reported(same, "ccda:severityTextNotCarried"), []);
+  assert.ok(!audit(same).notCarried.some((place) => /observation[^/]*\/text/.test(place)));
+  const other = add(source, REACTION_SEVERITY_OBSERVATION, "<text>Mild</text>");
+  assert.deepEqual(reported(other, "ccda:severityTextNotCarried"), ["Mild"]);
+  assert.deepEqual(reactionOf(convert(other, { at }))["cascade:reactionSeverity"], ["moderate"]);
+  assert.deepEqual(reported(add(source, REACTION_SEVERITY_OBSERVATION, "<text/>"), "ccda:severityTextNotCarried"), []);
+});
+
+test("CommentActivity of an allergy is its addedNoteText, and one of a reaction is the reaction's", () => {
+  const own = add(source, at, comment("Patient carries a card"));
+  assert.deepEqual(convert(own, { at }).version["cascade:addedNoteText"], ["Patient carries a card"]);
+  assert.equal(reactionOf(convert(own, { at }))["cascade:addedNoteText"], undefined);
+  const inReaction = convert(add(source, REACTION_ELEMENT, comment("After one dose")), { at });
+  assert.deepEqual(reactionOf(inReaction)["cascade:addedNoteText"], ["After one dose"]);
+  assert.equal(inReaction.version["cascade:addedNoteText"], undefined);
+});
+
+test("AllergyIntoleranceObservation with no id: what tells it from another is also the ends, the severity words and the comments", () => {
+  const unidentified = (document) => change(document, `${at}/id`, undefined);
+  const named = (document) => convert(unidentified(document), { at }).record.id;
+  const ends = (value) => add(source, REACTION_ELEMENT, `<effectiveTime><high value="${value}"/></effectiveTime>`);
+  const pairs = {
+    abatement: [source, HIGH('nullFlavor="UNK"')],
+    "reaction end": [ends("20190401"), ends("20190402")],
+    severity: [worded(SEVERITY_OBSERVATION, "Mild"), worded(SEVERITY_OBSERVATION, "Severe")],
+    "reaction severity": [worded(REACTION_SEVERITY_OBSERVATION, "Mild"), worded(REACTION_SEVERITY_OBSERVATION, "Severe")],
+    comment: [source, add(source, at, comment("Card"))],
+    "reaction comment": [source, add(source, REACTION_ELEMENT, comment("Card"))],
+  };
+  for (const [field, [one, other]] of Object.entries(pairs)) assert.notEqual(named(one), named(other), field);
+});
+
+test("AllergyIntoleranceObservation/id/@extension is a dct:identifier", () => {
+  assert.deepEqual(version["dct:identifier"], ["allergy-1^^urn:oid:2.16.840.1.113883.19.5.99999.5"]);
+});

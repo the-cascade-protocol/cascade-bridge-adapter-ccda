@@ -234,3 +234,7 @@ test("MedicationDispense/performer with a person, or an organization with no ide
     assert.ok(made.notes["performer"]["ccda:dispensePerformerNotCarried"] !== undefined);
   }
 });
+
+test("MedicationDispense/id/@extension is a dct:identifier", () => {
+  assert.ok(convert(source, { at: "//supply" }).version["dct:identifier"].includes("fill-1^^urn:oid:1.2.3.4.56789.1"));
+});

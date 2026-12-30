@@ -740,3 +740,14 @@ test("the CCD example's medication: 2 Puff by inhalation, as needed for wheezing
   assert.equal(held["cascade:dosagePatientInstructionText"], undefined);
   assert.deepEqual(read.version["cascade:reasonCode"], ["http://snomed.info/id/195967001"]);
 });
+
+test("MedicationActivity/id/@extension is a dct:identifier", () => {
+  assert.deepEqual(version["dct:identifier"], ["med-1^^urn:oid:2.16.840.1.113883.19.5.99999.5"]);
+});
+
+test("CommentActivity of a medication is its addedNoteText", () => {
+  const comment = `<entryRelationship typeCode="SUBJ"><act classCode="ACT" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.64"/><code code="48767-8" codeSystem="2.16.840.1.113883.6.1"/><text>Taken with food</text><statusCode code="completed"/></act></entryRelationship>`;
+  assert.deepEqual(convert(add(source, at, comment), { at }).version["cascade:addedNoteText"], ["Taken with food"]);
+  const named = (document) => convert(change(document, `${at}/id`, undefined), { at }).record.id;
+  assert.notEqual(named(add(source, at, comment)), named(source));
+});

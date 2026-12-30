@@ -167,3 +167,7 @@ test("ResultOrganizer/component that is no Result Observation is no member, and 
   assert.deepEqual(unread.notes["component[3]/observation"], { "ccda:resultsMemberNotResult": "1.2.3.5" });
   assert.equal(notes["component/observation"], undefined);
 });
+
+test("ResultOrganizer/id/@extension is a dct:identifier", () => {
+  assert.deepEqual(version["dct:identifier"], ["panel-1^^urn:oid:2.16.840.1.113883.19.5.99999.6"]);
+});

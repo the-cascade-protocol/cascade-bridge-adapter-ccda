@@ -340,3 +340,7 @@ test("an unstructured document that has no id, code or time is named by what els
   const html = change(bare, `${LETTER_TEXT}/@mediaType`, "text/html");
   assert.notEqual(convert(html, { at: body }).record.id, convert(bare, { at: body }).record.id);
 });
+
+test("NoteActivity/id/@extension is a dct:identifier", () => {
+  assert.deepEqual(version["dct:identifier"], ["note-1^^urn:oid:2.16.840.1.113883.19.5.99999.9"]);
+});
