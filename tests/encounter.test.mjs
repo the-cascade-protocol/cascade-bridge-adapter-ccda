@@ -172,3 +172,11 @@ test("one identifier given to two people names no clinician", () => {
     assert.equal(named(converted(two), name)["cascade:participantPractitioner"], undefined);
   }
 });
+
+test("section/subject of another person: its Encounter Activity is no visit of the patient, and is reported", () => {
+  const subject = (code) => `<subject><relatedSubject classCode="PRS"><code code="${code}" codeSystem="2.16.840.1.113883.5.111"/></relatedSubject></subject>`;
+  const theirs = add(source, "//section", subject("FTH"));
+  assert.throws(() => converted(theirs), /no record/);
+  assert.equal(reported(theirs, "ccda:visitOfAnotherSubject").length, 1);
+  assert.deepEqual(converted(add(source, "//section", subject("SELF"))).record["rdf:type"], ["cascade:HealthcareEncounter"]);
+});

@@ -4,7 +4,9 @@
 use crate::absent::{write_absent, write_node_absent};
 use crate::coded::{code_key, codings, says_why_absent, system_key, system_read};
 use crate::encounter::HEADER_STEP;
-use crate::entry::{along, each, has_template, is_concern, said, Statement, Statements};
+use crate::entry::{
+    along, each, has_template, is_concern, said, subject_of, Statement, Statements,
+};
 use crate::family;
 use crate::naming::{as_identifier, attribute, identifier_of, identifiers, naming, Id};
 use crate::narrative::on_one_line;
@@ -1374,27 +1376,15 @@ impl Rule for DocumentParticipants {
     }
 }
 
-/// Whether a statement stands under a `subject` that is not the patient: its own, or that of an
-/// element that holds it, a section among them.
+/// Whether a statement's subject, `entry::subject_of`, is another person than the patient.
 pub(crate) fn of_another(document: &Value, step: &str) -> bool {
-    let mut at = step;
-    while !at.is_empty() {
-        let other = document.pointer(at).is_some_and(|element| {
-            items(member(element, "subject")).iter().any(|subject| {
-                !along(subject, &["relatedSubject", "code"])
-                    .iter()
-                    .any(|(_, code)| attribute(code, "@code") == Some("SELF"))
-            })
-        });
-        if other {
-            return true;
-        }
-        // A step ends `/<name>/<index>`.
-        for _ in 0..2 {
-            at = &at[..at.rfind('/').unwrap_or_default()];
-        }
-    }
-    false
+    subject_of(document, step).is_some_and(|subject| {
+        items(subject).iter().any(|subject| {
+            !along(subject, &["relatedSubject", "code"])
+                .iter()
+                .any(|(_, code)| attribute(code, "@code") == Some("SELF"))
+        })
+    })
 }
 
 /// Whether an element is an Encounter Activity or a Planned Encounter.
