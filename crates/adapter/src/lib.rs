@@ -641,13 +641,7 @@ impl Adapter for Ccda {
         } else {
             Vec::new()
         };
-        for person::Observed {
-            step,
-            observation,
-            template,
-            ..
-        } in observed
-        {
+        for (step, observation, template) in observed {
             let called = format!("{DOCUMENT}/{}/observation", sections.join("/"));
             let called = told_by_template(&called, observation);
             let reads = person::observation_reads(observation, template, &self.codes);

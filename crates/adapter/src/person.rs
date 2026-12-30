@@ -1185,17 +1185,9 @@ const SEX: &str = "2.16.840.1.113883.10.20.22.4.507";
 const GENDER_IDENTITY: &str = "2.16.840.1.113883.10.20.34.3.45";
 const TRIBAL_AFFILIATION: &str = "2.16.840.1.113883.10.20.22.4.506";
 
-/// An observation of the Social History section that states something of a person.
-pub(crate) struct Observed<'d> {
-    pub(crate) step: String,
-    pub(crate) observation: &'d Value,
-    pub(crate) template: &'static str,
-    /// Whether its section is of a subject of its own, which holds for the section's entries.
-    of_another: bool,
-}
-
-/// Each observation of the Social History section that states something of a person.
-pub(crate) fn observed(document: &Value) -> Vec<Observed<'_>> {
+/// Each observation of the Social History section that states something of a person, with where it stands and
+/// its template.
+pub(crate) fn observed(document: &Value) -> Vec<(String, &Value, &'static str)> {
     let sections = ["component", "structuredBody", "component", "section"];
     let mut found = Vec::new();
     for (section_step, section) in entry::along(document, &sections) {
@@ -1207,12 +1199,7 @@ pub(crate) fn observed(document: &Value) -> Vec<Observed<'_>> {
                 .into_iter()
                 .find(|template| has_template(observation, template));
             if let Some(template) = template {
-                found.push(Observed {
-                    step: format!("{section_step}{step}"),
-                    observation,
-                    template,
-                    of_another: member(section, "subject").is_some(),
-                });
+                found.push((format!("{section_step}{step}"), observation, template));
             }
         }
     }
@@ -1250,17 +1237,14 @@ pub(crate) fn observation_reads(
 }
 
 /// Why an observation is no statement of the patient, where it is none.
-fn not_stated<'d>(observed: &Observed<'d>) -> Option<&'d str> {
-    let observation = observed.observation;
+fn not_stated<'d>(document: &Value, step: &str, observation: &'d Value) -> Option<&'d str> {
     let negated = attribute(observation, "@negationInd").filter(|value| *value == "true");
     let mood = attribute(observation, "@moodCode").filter(|mood| *mood != "EVN");
     let status = items(member(observation, "statusCode"))
         .iter()
         .filter_map(|status| attribute(status, "@code"))
         .find(|status| ["nullified", "cancelled", "aborted"].contains(status));
-    let other = member(observation, "subject")
-        .map(|_| "subject")
-        .or(observed.of_another.then_some("subject"));
+    let other = entry::subject_of(document, step).map(|_| "subject");
     negated.map(|_| "negationInd").or(mood).or(status).or(other)
 }
 
@@ -1271,11 +1255,10 @@ fn observations<'t>(_: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
     let mut sex = Concept::default();
     let mut birth_sex = Concept::default();
     let mut identity = Concept::default();
-    for one in observed(ctx.record.envelope) {
-        let why = not_stated(&one);
-        let (observation, template) = (one.observation, one.template);
+    for (step, observation, template) in observed(ctx.record.envelope) {
+        let why = not_stated(ctx.record.envelope, &step, observation);
         let at = At {
-            pointer: one.step,
+            pointer: step,
             beside: true,
         };
         if let Some(why) = why {
