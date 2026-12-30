@@ -304,3 +304,12 @@ test("VitalSignObservation/targetSiteCode is the bodySiteText and bodySiteCode",
   assert.deepEqual(sited.version["cascade:bodySiteText"], ["Left upper arm"]);
   assert.deepEqual(sited.version["cascade:bodySiteCode"], ["http://snomed.info/id/368208006"]);
 });
+
+test("VitalSignObservation with no id is told apart by its value's translation", () => {
+  const pressure = (amount) => `<component><observation classCode="OBS" moodCode="EVN">
+    <templateId root="${VITAL_SIGN}"/><code code="8480-6" codeSystem="2.16.840.1.113883.6.1"/>
+    <statusCode code="completed"/><effectiveTime value="20250701"/>
+    <value xsi:type="PQ" nullFlavor="OTH"><translation value="${amount}" code="mm[Hg]"/></value></observation></component>`;
+  const document = add(source, PANEL_AT, pressure(1) + pressure(2));
+  assert.equal(membersOf(convert(document, { at: PANEL })).length, membersOf(panel).length + 2);
+});

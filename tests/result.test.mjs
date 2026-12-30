@@ -1490,3 +1490,25 @@ test("Specimen Collection Procedure's nested observation is reported holding wha
   const document = onOrganizer(collection(TIMED, "", specimen("", ID("spec-1")) + nested), onOrganizer(specimen(URINE)));
   assert.deepEqual(reported(document, COLLECTION_GAP), ["Frozen"]);
 });
+
+// Under OTH a value is what its translation states, so that tells apart two with no id.
+const otherwise = (type, ...attributes) => attributes.map((one) => `<value xsi:type="${type}" nullFlavor="OTH"><translation ${one}/></value>`);
+const otherwiseSaid = (...words) =>
+  words.map((one) => `<value xsi:type="CD" nullFlavor="OTH"><translation><originalText>${one}</originalText></translation></value>`);
+const TRANSLATED = [
+  otherwise("PQ", 'value="5" code="a"', 'value="6" code="a"'),
+  otherwise("PQ", 'value="5" code="a"', 'value="5" code="b"'),
+  otherwise("PQ", `value="5" code="a" codeSystem="${UCUM}"`, `value="5" code="a" codeSystem="${LOINC}"`),
+  otherwise("CD", 'displayName="Red"', 'displayName="Blue"'),
+  otherwiseSaid("Red", "Blue"),
+  otherwiseSaid('<reference value="#comment1"/>', '<reference value="#panelName1"/>'),
+];
+
+test("ResultObservation with no id is told apart by its value's translation", () => {
+  for (const pair of TRANSLATED) assert.equal(members(...pair).length, 3, pair[0]);
+});
+
+test("a laboratory result with no id is told apart by its value's translation", () => {
+  const laboratory = (value) => value + category("laboratory");
+  for (const pair of TRANSLATED) assert.equal(members(...pair.map(laboratory)).length, 3, pair[0]);
+});

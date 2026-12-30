@@ -47,3 +47,12 @@ test("SocialHistoryObservation with no id is told apart by its value's originalT
   const document = add(source, "(//section)[last()]", drinks("Beer") + drinks("Wine"));
   assert.notEqual(convert(document, { at: entry(4) }).record.id, convert(document, { at: entry(5) }).record.id);
 });
+
+test("SocialHistoryObservation with no id is told apart by its value's translation", () => {
+  const drinks = (amount) => `<entry><observation classCode="OBS" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.38"/><code code="11343-1" codeSystem="2.16.840.1.113883.6.1"/>
+    <statusCode code="completed"/><effectiveTime value="2020"/>
+    <value xsi:type="PQ" nullFlavor="OTH"><translation value="${amount}" code="drinks"/></value></observation></entry>`;
+  const document = add(source, "(//section)[last()]", drinks(1) + drinks(2));
+  assert.notEqual(convert(document, { at: entry(4) }).record.id, convert(document, { at: entry(5) }).record.id);
+});
