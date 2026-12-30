@@ -302,6 +302,42 @@ test("a participant of another class is no contact party, and is reported", () =
   assert.deepEqual(parties(convert(add(source, DOCUMENT, participant("CAREGIVER")), patient)), []);
 });
 
+// The header's people and organizations, each a participant of the document.
+const entity = (name, id) => `<assignedEntity><id root="2.16.840.1.113883.19.5.99999.7" extension="${id}"/><assignedPerson><name>${name}</name></assignedPerson></assignedEntity>`;
+const participants = (document, term) => {
+  const made = converted(document).document;
+  return (made.facts[term] ?? []).map((id) => made.node(id));
+};
+const participantNames = (document, term) => participants(document, term).map((node) => node["foaf:name"]?.[0]).sort();
+
+for (const [element, term, fragment] of [
+  ["dataEnterer", "cascade:dataEnterer", `<dataEnterer>${entity("Dee Enter", "de")}</dataEnterer>`],
+  ["legalAuthenticator", "cascade:legalAuthenticator", `<legalAuthenticator>${entity("Dee Enter", "de")}</legalAuthenticator>`],
+  ["authenticator", "cascade:authenticator", `<authenticator>${entity("Dee Enter", "de")}</authenticator>`],
+  ["informant", "cascade:informationSource", `<informant>${entity("Dee Enter", "de")}</informant>`],
+  ["informationRecipient", "cascade:intendedRecipient", '<informationRecipient><intendedRecipient><informationRecipient><name>Dee Enter</name></informationRecipient></intendedRecipient></informationRecipient>'],
+  ["documentationOf/serviceEvent/performer", "cascade:documentedServicePerformer", `<documentationOf><serviceEvent classCode="PCPR"><performer typeCode="PRF">${entity("Dee Enter", "de")}</performer></serviceEvent></documentationOf>`],
+]) {
+  test(`ClinicalDocument/${element} is the document's ${term.slice(8)}`, () => {
+    assert.deepEqual(participantNames(add(source, DOCUMENT, fragment), term), ["Dee Enter"]);
+  });
+}
+
+test("ClinicalDocument/custodian is the document's custodian, an organization and no person", () => {
+  const [node] = participants(source, "cascade:custodian");
+  assert.deepEqual(node["cascade:participantOrganizationName"], ["Meridian Health"]);
+  assert.match(node["cascade:participantOrganization"][0], /^urn:uuid:/);
+  assert.equal(node["foaf:name"], undefined);
+});
+
+test("patientRole/providerOrganization is the patient's managingOrganization", () => {
+  const provided = add(source, "//recordTarget/patientRole",
+    '<providerOrganization><id root="2.16.840.1.113883.19.5.99999.3" extension="org-9"/><name>Lind Clinic</name></providerOrganization>');
+  const organization = convert(provided, { at: "//recordTarget/patientRole/providerOrganization" }).record.id;
+  const patient = convert(provided, { at: "/ClinicalDocument/recordTarget/patientRole" });
+  assert.deepEqual(patient.version["cascade:managingOrganization"], [organization]);
+});
+
 test("relatedDocument: a parent's id with no root is reported beside a good one", () => {
   const document = related("RPLC", `<id root="${DOCUMENT_ROOT}" extension="doc-0"/><id extension="old-7"/>`);
   assert.deepEqual(facts(document, "cascade:replacesDocumentIdentifier"), [`doc-0^^${ID_SYSTEM}`]);

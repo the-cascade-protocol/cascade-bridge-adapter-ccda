@@ -4,11 +4,11 @@
 use crate::absent::write_node_absent;
 use crate::coded::{code_key, codings, is_stated_code, system_key, words_of};
 use crate::entry::{along, each, has_template, reported_words, said, subject_of, Statements};
-use crate::naming::{attribute, identifiers, naming};
+use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced, Anchors};
+use crate::participant::{self, emit, Options, Place, Under};
 use crate::time::{read_time, write_node_padded_time};
 use crate::{statement, NULL_FLAVORS, SPACE};
-use cascade_convert::organization::named_by_identifier;
 use cascade_convert::rules::{items, member, ndc_digits, read_decimal};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -19,7 +19,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "supply-order" => SupplyOrder::make,
         "dispensed" => Dispensed::make,
         "dispense-status" => DispenseStatus::make,
-        "dispense-performer" => DispensePerformer::make,
         "authorizing-prescription" => AuthorizingPrescription::make,
         _ => return None,
     })
@@ -49,7 +48,8 @@ const VALIDITY_START: &str = cascade!("dispenseRequestValidityPeriodStart");
 const VALIDITY_END: &str = cascade!("dispenseRequestValidityPeriodEnd");
 const WORKFLOW_STATUS: &str = cascade!("workflowStatus");
 const XSD_INTEGER: &str = "http://www.w3.org/2001/XMLSchema#integer";
-const WAS_ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
+const REQUESTER: &str = cascade!("requester");
+const INTENDED_DISPENSER: &str = cascade!("intendedDispenser");
 /// The key of a medication's dispense request node, and of its quantity node.
 const REQUEST: &str = "dispense-request";
 const REQUEST_QUANTITY_NODE: &str = "dispense-request/quantity";
@@ -97,7 +97,9 @@ impl Order {
 /// period. A `nullFlavor` states nothing, but `PINF`, a repeat with no end, is reported. A supply
 /// order that states none of these writes no node; of several, one is written where they state the
 /// same, else none and each is reported. One in a mood other than `INT` is reported. Its
-/// Instruction Activity is a fill instruction, which no term holds, and is reported.
+/// Instruction Activity is a fill instruction, which no term holds, and is reported. Each
+/// `author` of an order in mood `INT` is a `requester` of the dispense request, and each
+/// `performer` an `intendedDispenser`.
 struct SupplyOrder;
 
 impl SupplyOrder {
@@ -114,6 +116,7 @@ impl SupplyOrder {
             "product",
             "another-subject",
         ])?;
+        row.reports(&participant::GAPS)?;
         Ok(Box::new(SupplyOrder))
     }
 
@@ -253,13 +256,16 @@ impl SupplyOrder {
         read
     }
 
-    fn write(order: &Order, out: &mut Out) {
-        let node = || Subject::Node(REQUEST.to_owned());
+    fn link(out: &mut Out) {
         out.write_on(
             Subject::Version,
             DISPENSE_REQUEST,
             Object::Node(REQUEST.to_owned()),
         );
+    }
+
+    fn write(order: &Order, out: &mut Out) {
+        let node = || Subject::Node(REQUEST.to_owned());
         if let Some((written, canonical, unit)) = &order.quantity {
             out.write_on(
                 node(),
@@ -409,6 +415,8 @@ impl Rule for SupplyOrder {
 
     fn apply<'t>(&'t self, medication: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let mut orders = Vec::new();
+        // Whether the dispense request node has been linked from the version.
+        let mut linked = false;
         for (at, order) in supplies(medication, SUPPLY_ORDER) {
             if subject_of(ctx.record.envelope, &format!("{}{at}", ctx.record.step)).is_some() {
                 let words = ctx
@@ -442,6 +450,19 @@ impl Rule for SupplyOrder {
                 out.refuse(out.gap("mood"), &at, mood.map(term::text));
                 continue;
             }
+            for (name, link) in [("author", REQUESTER), ("performer", INTENDED_DISPENSER)] {
+                for (step, element) in each(order, name) {
+                    let place = Place::Resource(format!("{at}{step}"));
+                    let options = Options::default();
+                    if let Some(node) = participant::read(element, &place, options, ctx, out) {
+                        if !linked {
+                            SupplyOrder::link(out);
+                            linked = true;
+                        }
+                        emit(node, link, Under::Node(REQUEST), &place, ctx, out);
+                    }
+                }
+            }
             let read = SupplyOrder::read(order, &at, ctx, out);
             if read.states_something() {
                 orders.push((at, read));
@@ -460,6 +481,9 @@ impl Rule for SupplyOrder {
                 out.refuse(out.gap("several"), at, held.map(term::text));
             }
             return;
+        }
+        if !linked {
+            SupplyOrder::link(out);
         }
         SupplyOrder::write(first, out);
     }
@@ -564,77 +588,6 @@ pub(crate) fn performing_organizations(performer: &Value) -> Vec<(String, &Value
                 .map(move |(within, held)| (format!("{step}{within}"), held))
         })
         .collect()
-}
-
-/// **dispense-performer.** A dispense is attributed to the organization that performed it, by the
-/// name of its record, where its performer is only an organization with an identifier and no
-/// more than one is named. A performer that is a person, or an organization with no identifier,
-/// is reported, holding the organization's name, else the performer's id.
-struct DispensePerformer {
-    gap: String,
-}
-
-impl DispensePerformer {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(DispensePerformer { gap: row.gap()? }))
-    }
-
-    fn held(performer: &Value) -> Option<&str> {
-        let entities = items(member(performer, "assignedEntity"));
-        let name = entities
-            .iter()
-            .flat_map(|entity| items(member(entity, "representedOrganization")))
-            .flat_map(|organization| items(member(organization, "name")))
-            .find_map(|name| said(name).next());
-        name.or_else(|| {
-            entities
-                .iter()
-                .flat_map(|entity| items(member(entity, "id")))
-                .find_map(|id| attribute(id, "@extension").or_else(|| attribute(id, "@root")))
-        })
-    }
-}
-
-impl Rule for DispensePerformer {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Members(&[])
-    }
-
-    fn apply<'t>(&'t self, performers: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let mut attributed: Vec<String> = Vec::new();
-        let mut places: Vec<(String, &Value)> = Vec::new();
-        for (place, performer) in items(Some(performers)).iter().enumerate() {
-            let at = format!("{at}/{place}");
-            let named: Vec<(String, String)> = performing_organizations(performer)
-                .into_iter()
-                .filter_map(|(step, organization)| {
-                    let (system, value) = naming(identifiers(organization))?;
-                    Some((format!("{at}{step}"), named_by_identifier(&system, &value)))
-                })
-                .collect();
-            if named.is_empty() {
-                let held = DispensePerformer::held(performer);
-                out.refuse(&self.gap, &at, held.map(term::text));
-                continue;
-            }
-            for (step, organization) in named {
-                out.carried(&step);
-                if !attributed.contains(&organization) {
-                    attributed.push(organization);
-                }
-            }
-            places.push((at, performer));
-        }
-        match attributed.as_slice() {
-            [only] => out.write(WAS_ATTRIBUTED_TO, term::iri(only.as_str())),
-            _ => {
-                for (at, performer) in places {
-                    let held = DispensePerformer::held(performer);
-                    out.refuse(&self.gap, &at, held.map(term::text));
-                }
-            }
-        }
-    }
 }
 
 /// **authorizing-prescription.** FHIR R4's MedicationDispense.authorizingPrescription "Indicates

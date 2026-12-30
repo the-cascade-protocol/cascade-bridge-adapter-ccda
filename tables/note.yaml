@@ -1,7 +1,9 @@
 # A note: a Note Activity, a section's text that no statement references, or the body of an
 # unstructured document.
 kind: DocumentReference
-from: { type: note, at: act, when: 2.16.840.1.113883.10.20.22.4.202 }
+from:
+  - { type: note, at: act, when: 2.16.840.1.113883.10.20.22.4.202 }
+  - { type: note, at: encounter/entryRelationship/act, when: 2.16.840.1.113883.10.20.22.4.202 }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
 key:
   - code=code/@code
@@ -9,6 +11,8 @@ key:
   - translationCode=code/translation/@code
   - translationCodeSystem=code/translation/@codeSystem
   - authorTime=author/time/@value
+  - +visitIdRoot=entryRelationship[@negationInd!=true]/encounter[@negationInd!=true][@moodCode!=INT|RQO|PRP|ARQ|PRMS|APT]/id[!@nullFlavor]/@root
+  - +visitId=entryRelationship[@negationInd!=true]/encounter[@negationInd!=true][@moodCode!=INT|RQO|PRP|ARQ|PRMS|APT]/id[!@nullFlavor]/@extension
 becomes: cascade:ClinicalNoteOrDocument
 
 rows:
@@ -28,3 +32,7 @@ rows:
   - { path: "effectiveTime[]", predicate: cascade:documentServicePeriodEnd, rule: first-time, with: { of: high } }
   - { predicate: cascade:noteOrDocumentContentStatus, rule: workflow-status, gap: ccda:noteStatusNotMapped,
       with: { map: note-statuses } }
+  - { predicate: cascade:author, rule: authorship }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
+  # The visit a note is of: the one it names, else the one that holds it, else the header's.
+  - { predicate: cascade:encounter, rule: visit-link, with: { inherit: "true" } }

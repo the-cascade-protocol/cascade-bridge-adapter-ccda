@@ -175,7 +175,7 @@ fn is_text_alone(element: &Value) -> bool {
 }
 
 /// An organization's name: its first `name` that is text alone.
-fn name_of(element: &Value) -> Option<&str> {
+pub(crate) fn name_of(element: &Value) -> Option<&str> {
     items(member(element, "name"))
         .iter()
         .filter(|name| is_text_alone(name))

@@ -9,6 +9,7 @@ key:
   - translationCode=code/translation/@code
   - translationCodeSystem=code/translation/@codeSystem
   - authorTime=author/time/@value
+  - +performer=performer/who()
 becomes: cascade:DiagnosticReport
 
 rows:
@@ -30,3 +31,6 @@ rows:
   # CF-results, as for a result: a high that repeats the low is no end.
   - { path: "effectiveTime[]", predicate: cascade:reportEffectiveEndTime, rule: first-time, with: { of: high, differing-from: low } }
   - { path: "component[]", predicate: "obo:RO_0002351", rule: members, gap: ccda:resultsMemberNotResult }
+  - { predicate: cascade:author, rule: authorship }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
+  - { path: "performer[]", predicate: cascade:reportIssuer, rule: participation }

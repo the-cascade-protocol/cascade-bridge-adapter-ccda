@@ -30,6 +30,8 @@ gaps:
   absent-reason: ccda:absentReasonNotCarried
   narrative: ccda:narrative
   section-title: ccda:sectionTitleNotCarried
+  section-participant: ccda:sectionAuthorNotCarried
+  nested-section: ccda:nestedSectionNotRead
   family-observation: ccda:familyObservationWithoutRelative
   organizer-category: ccda:organizerCategoryNotApplied
   specimen-time-not-held: ccda:specimenTimeNotHeld
@@ -49,6 +51,18 @@ gaps:
   another-subject: ccda:statementOfAnotherSubject
   nested-not-read: ccda:nestedStatementNotRead
   patient-observation: ccda:patientObservationNotStated
+  participant-device: ccda:participantDeviceNotCarried
+  participant-contact: ccda:participantContactNotCarried
+  participant-code: ccda:participantCodeNotCarried
+  participant-id: ccda:participantIdNotCarried
+  clinician-id: ccda:clinicianIdentifierOfTwoPeople
+  other-author: ccda:otherAuthorNotCarried
+  not-who-acted: ccda:performerNotWhoActed
+  planned-performer: ccda:plannedPerformerNotCarried
+  location: ccda:locationNotNamed
+  managing: ccda:managingOrganizationNotCarried
+  visit: ccda:visitNotLinked
+  negated-visit: ccda:negatedVisit
 
 rows:
   - { rule: source-record-id, predicate: cascade:sourceRecordId, on: record }
@@ -59,3 +73,5 @@ rows:
   - { rule: document-header,
       gaps: { id: ccda:documentId, type: ccda:documentType, value: ccda:documentValueNotCarried,
               related: ccda:relatedDocumentNotCarried } }
+  # The header's people and organizations, each a participant of the document.
+  - { rule: document-participants }

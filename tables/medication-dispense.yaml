@@ -14,6 +14,9 @@ key:
   - unit=quantity/@unit
   - repeatNumber=repeatNumber/@value
   - +comment=entryRelationship/act[2.16.840.1.113883.10.20.22.4.64][@negationInd!=true]/text/words()
+  - +performer=performer/actor()
+  - +location=participant[@typeCode=LOC]/participantRole/playingEntity/name/text()
+  - +manufacturer=product/manufacturedProduct/manufacturerOrganization/name/text()
 becomes: cascade:MedicationDispense
 
 rows:
@@ -40,4 +43,11 @@ rows:
       gap: ccda:dispenseQuantityNotCarried }
   # In EVN mood a repeatNumber says which fill this is, never how many are allowed, and no term holds it.
   - { path: repeatNumber/@value, rule: not-carried, gap: ccda:dispenseFillNumberNotCarried }
-  - { path: "performer[]", rule: dispense-performer, gap: ccda:dispensePerformerNotCarried }
+  # An organization that alone performed it is also what the dispense is attributed to.
+  - { path: "performer[]", predicate: cascade:performer, rule: participation,
+      with: { attributed: "true", acted: INT RQO PRP ARQ PRMS APT } }
+  - { predicate: cascade:author, rule: authorship }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
+  - { path: "participant[]", predicate: cascade:locationName, rule: location }
+  - { path: "product/manufacturedProduct/manufacturerOrganization[]", predicate: cascade:manufacturer,
+      rule: participation, with: { organization: "true", one: "true" } }

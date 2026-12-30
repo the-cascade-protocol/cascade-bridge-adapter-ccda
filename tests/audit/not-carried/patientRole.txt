@@ -9,4 +9,3 @@ patientRole/patient/name/family/@qualifier	out: a name part's qualifier is no fi
 patientRole/patient/raceCode/@codeSystemName	out: a display or a code system's name repeats what its code names
 patientRole/patient/religiousAffiliationCode	out: it is left out of the first pass
 patientRole/patient/sdtc:raceCode/@codeSystemName	out: a display or a code system's name repeats what its code names
-patientRole/providerOrganization	6

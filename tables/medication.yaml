@@ -18,6 +18,8 @@ key:
   - +reason=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/value/coded()
   - +reasonIdRoot=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@root
   - +reasonId=entryRelationship/observation[2.16.840.1.113883.10.20.22.4.19][@negationInd!=true]/id/@extension
+  - +performer=performer/supplier()
+  - +manufacturer=consumable/manufacturedProduct/manufacturerOrganization/name/text()
 becomes: cascade:PrescribedOrReportedMedication
 
 rows:
@@ -102,5 +104,13 @@ rows:
               fill-instruction: ccda:fillInstructionNotCarried, product: ccda:supplyProductDiffers } }
   # Each Medication Dispense is its own record (medication-dispense.yaml).
   - { rule: dispensed }
+  # Who asked for a prescription; who wrote and gave what the person takes.
+  - { predicate: cascade:requester, rule: authorship, with: { moods: INT } }
+  - { path: "performer[]", predicate: cascade:intendedPerformer, rule: participation, with: { moods: INT } }
+  - { predicate: cascade:author, rule: authorship, with: { moods: EVN } }
+  - { path: "performer[]", predicate: cascade:performer, rule: participation, with: { moods: EVN, acted: INT } }
+  - { path: "informant[]", predicate: cascade:informationSource, rule: participation }
+  - { path: "consumable/manufacturedProduct/manufacturerOrganization[]", predicate: cascade:manufacturer,
+      rule: participation, with: { organization: "true", one: "true" } }
   # An observation or a supply no row above reads.
   - { rule: nested-not-read }

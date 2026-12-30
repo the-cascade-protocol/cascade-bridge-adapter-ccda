@@ -141,6 +141,7 @@ dependencies = [
  "roxmltree",
  "serde_json",
  "sha2",
+ "unicode-normalization",
  "urlencoding",
  "xsd-schema",
 ]
@@ -168,7 +169,7 @@ dependencies = [
 [[package]]
 name = "cascade-convert"
 version = "0.1.0"
-source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=02bdbdae81cfe0a4fb4b3ae75fb979c673cdcf4e#02bdbdae81cfe0a4fb4b3ae75fb979c673cdcf4e"
+source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=8ddf535bbabc86e06815f372ccedf922ffd9ffb8#8ddf535bbabc86e06815f372ccedf922ffd9ffb8"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",

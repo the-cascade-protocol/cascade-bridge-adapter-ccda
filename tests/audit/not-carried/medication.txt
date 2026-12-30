@@ -2,7 +2,6 @@ medication/@classCode	out: the template fixes it
 medication/consumable/manufacturedProduct/@classCode	out: the template fixes it
 medication/consumable/manufacturedProduct/id	out: a product has no identifier on a version
 medication/consumable/manufacturedProduct/manufacturedMaterial/code/@codeSystemName	out: a display or a code system's name repeats what its code names
-medication/consumable/manufacturedProduct/manufacturerOrganization	9
 medication/consumable/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/effectiveTime/@xsi:type	out: the schema type of a value, which the value itself shows
 medication/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
@@ -12,7 +11,9 @@ medication/entryRelationship/observation/effectiveTime	out: it describes the pro
 medication/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
 medication/entryRelationship/supply/@classCode	out: the template fixes it
-medication/entryRelationship/supply/author	6
+medication/entryRelationship/supply/author/assignedAuthor/assignedPerson/name/given/@qualifier	out: a participant's name and a clinician's are one string each, which holds no part's qualifier
+medication/entryRelationship/supply/author/assignedAuthor/assignedPerson/name/suffix/@qualifier	out: a participant's name and a clinician's are one string each, which holds no part's qualifier
+medication/entryRelationship/supply/author/time	out: no date of this record is read from this author's time
 medication/entryRelationship/supply/effectiveTime/@xsi:type	out: the schema type of a value, which the value itself shows
 medication/entryRelationship/supply/entryRelationship/@inversionInd	out: the format's own structure, which says nothing of the person's record
 medication/entryRelationship/supply/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
@@ -25,7 +26,7 @@ medication/entryRelationship/supply/entryRelationship/act/templateId	out: a temp
 medication/entryRelationship/supply/id/@nullFlavor	out: FHIR R4 gives a dispense request no identifier
 medication/entryRelationship/supply/product/manufacturedProduct/@classCode	out: the template fixes it
 medication/entryRelationship/supply/product/manufacturedProduct/id	out: a product has no identifier on a version
-medication/entryRelationship/supply/product/manufacturedProduct/manufacturerOrganization	9
+medication/entryRelationship/supply/product/manufacturedProduct/manufacturerOrganization	out: a supply order's product says what to dispense, and no term gives a dispense request a manufacturer
 medication/entryRelationship/supply/product/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication/entryRelationship/supply/statusCode	out: the status of the order is not the status of the medication
 medication/entryRelationship/supply/templateId	out: a template id names the template, which the adapter reads to choose a rule
@@ -35,7 +36,6 @@ medication/participant/participantRole/code	out: the template fixes it
 medication/participant/participantRole/playingEntity/@classCode	out: the template fixes it
 medication/participant/participantRole/playingEntity/code/@codeSystemName	out: a display or a code system's name repeats what its code names
 medication/participant/participantRole/templateId	out: a template id names the template, which the adapter reads to choose a rule
-medication/performer	6
 medication/precondition/@typeCode	out: the format's own structure, which says nothing of the person's record
 medication/precondition/criterion/code	out: the template fixes it
 medication/precondition/criterion/templateId	out: a template id names the template, which the adapter reads to choose a rule

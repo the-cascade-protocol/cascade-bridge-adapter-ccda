@@ -1213,7 +1213,7 @@ impl Rule for PlannedEnd {
 }
 
 /// The templates of the concern acts of an allergy and of a problem.
-const CONCERN_ACTS: [&str; 2] = [
+pub(crate) const CONCERN_ACTS: [&str; 2] = [
     "2.16.840.1.113883.10.20.22.4.30",
     "2.16.840.1.113883.10.20.22.4.3",
 ];

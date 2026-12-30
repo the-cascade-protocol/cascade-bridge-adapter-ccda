@@ -1,0 +1,12 @@
+# A clinician the document names: a person, the assignedPerson of an assignedEntity or assignedAuthor,
+# with an identifier that names them (PractitionerNamingRule). No patient, address or telecom: what
+# those say of them where they took part is the participant's.
+kind: Practitioner
+from: { type: practitioner }
+becomes: cascade:HealthcarePractitioner
+alone: true
+
+rows:
+  - { predicate: foaf:name, rule: practitioner-name }
+  - { predicate: dct:identifier, rule: practitioner-identifiers }
+  - { rule: duplicate-practitioners, gap: ccda:duplicatePractitionerNotCarried }

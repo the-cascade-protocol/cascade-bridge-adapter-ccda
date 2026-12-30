@@ -8,6 +8,7 @@ use crate::condition::says_none_known;
 use crate::family;
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{lines as text_lines, on_one_line, Anchors};
+use crate::participant;
 use crate::specimen::Specimens;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -69,6 +70,18 @@ pub(crate) struct Statements {
     pub(crate) named: HashMap<String, HowNamed>,
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
+    /// The names in `records`.
+    pub(crate) recorded: HashSet<String>,
+    /// The step of the record that reads the header's visit, where the document has one.
+    pub(crate) header_visit: Option<String>,
+    /// The records of the visits, by each id their elements state.
+    pub(crate) visits: HashMap<String, BTreeSet<String>>,
+    /// The records of the visits that are planned.
+    pub(crate) planned_visits: BTreeSet<String>,
+    /// The custodian's scope and the patient's, where the document states both.
+    pub(crate) scopes: Option<(crate::naming::Id, crate::naming::Id)>,
+    /// The steps of the elements around a record that are read.
+    pub(crate) read_around: Vec<String>,
     /// The records of the Problem Observations that are not negated, by each of their ids, and whether each is a
     /// condition.
     pub(crate) problems: HashMap<Id, Vec<(bool, String)>>,
@@ -85,6 +98,35 @@ pub(crate) struct Statements {
     /// document's first.
     pub(crate) beside: Vec<crate::section::Beside>,
     pub(crate) first: Option<String>,
+}
+
+impl Statements {
+    /// The record of the visit an id names: the document's visit that states it, where one
+    /// does, or, of a planned visit and another, the one that is `planned` as what names it is;
+    /// else the record a visit with that id is named, unless the document gives the id's
+    /// name to another record.
+    pub(crate) fn visit_named(&self, id: &crate::naming::Id, planned: bool) -> Option<String> {
+        if let Some(names) = self.visits.get(&id.written()) {
+            if names.len() == 1 {
+                return names.first().cloned();
+            }
+            let mut alike = names
+                .iter()
+                .filter(|name| self.planned_visits.contains(*name) == planned);
+            return alike.next().filter(|_| alike.next().is_none()).cloned();
+        }
+        let (custodian, patient) = self.scopes.as_ref()?;
+        let named = crate::naming::named(&crate::naming::Naming {
+            document: "",
+            selector: "",
+            custodian: Some(custodian),
+            patient: Some(patient),
+            id: Some(id),
+            repeated: false,
+            told: None,
+        });
+        (!self.recorded.contains(&named.name)).then_some(named.name)
+    }
 }
 
 /// How a note is told.
@@ -551,7 +593,8 @@ pub(crate) fn status_values<'d>(
 /// A field of a key as a table writes it, `name=path`: its name, the names of the elements
 /// down to the one that holds it, and what it is there, an attribute, `text()`, `passage()`, or
 /// what a record writes of the element: `coded()` of a coded one, `words()` of a text,
-/// `severity()` of a Severity Observation. None where the line is not written so.
+/// `severity()` of a Severity Observation, `who()`, `actor()` and `supplier()` of a
+/// participation, as `participant::told_by` says, `organization()` of an organization. None where the line is not written so.
 ///
 /// A name with `+` before it is a detail: it tells apart statements with no id, and does not
 /// make an id that two statements state "repeated". A step may carry conditions in brackets: a
@@ -564,7 +607,18 @@ fn field(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let (name, path) = line.split_once('=')?;
     let mut steps: Vec<&str> = path.split('/').collect();
     let last = steps.pop()?;
-    let read = ["text()", "passage()", "coded()", "words()", "severity()"].contains(&last)
+    let read = [
+        "text()",
+        "passage()",
+        "coded()",
+        "words()",
+        "severity()",
+        "who()",
+        "actor()",
+        "supplier()",
+        "organization()",
+    ]
+    .contains(&last)
         || last.starts_with('@');
     (!name.is_empty() && read).then_some((name, steps, last))
 }
@@ -668,15 +722,22 @@ fn severity_of_text(observation: &Value, anchors: &Anchors) -> Option<&'static s
         .find(|known| unvalued && words.eq_ignore_ascii_case(known))
 }
 
+/// What a key is read with: the narrative's anchors.
+#[derive(Clone, Copy)]
+pub(crate) struct Keying<'a> {
+    pub(crate) anchors: &'a Anchors,
+}
+
 /// Adds the fields a table's `key` names that an element holds, each as `name=value`: those
 /// that are details to `details`, the others to `fields`.
 fn keyed(
     element: &Value,
     lines: &[String],
-    anchors: &Anchors,
+    with: Keying,
     fields: &mut Vec<String>,
     details: &mut Vec<String>,
 ) {
+    let anchors = with.anchors;
     for (name, steps, last) in lines.iter().filter_map(|line| field(line)) {
         let mut reached = vec![element];
         for step in steps {
@@ -705,13 +766,22 @@ fn keyed(
         };
         for held in reached {
             let values: Vec<String> = match last {
+                "who()" | "actor()" | "supplier()" => participant::told_by(last, held, element)
+                    .into_iter()
+                    .collect(),
+                "organization()" => participant::organization_told_by(held)
+                    .into_iter()
+                    .collect(),
                 "coded()" => written_of_code(held, anchors),
                 "words()" => words_of_text(held, anchors).into_iter().collect(),
                 "severity()" => severity_of_text(held, anchors)
                     .map(str::to_owned)
                     .into_iter()
                     .collect(),
-                "text()" => said(held).map(str::to_owned).collect(),
+                "text()" => Some(on_one_line(&said(held).collect::<Vec<_>>().join(" ")))
+                    .filter(|words| !words.is_empty())
+                    .into_iter()
+                    .collect(),
                 "passage()" => items(member(held, "reference"))
                     .iter()
                     .filter_map(|reference| attribute(reference, "@value"))
@@ -737,14 +807,10 @@ fn keyed(
 }
 
 /// The fields a table's `key` names that an element holds, details among them.
-pub(crate) fn fields_of(
-    element: &Value,
-    lines: [&[String]; 2],
-    anchors: &Anchors,
-) -> BTreeSet<String> {
+pub(crate) fn fields_of(element: &Value, lines: [&[String]; 2], with: Keying) -> BTreeSet<String> {
     let (mut fields, mut details) = (Vec::new(), Vec::new());
     for lines in lines {
-        keyed(element, lines, anchors, &mut fields, &mut details);
+        keyed(element, lines, with, &mut fields, &mut details);
     }
     fields.into_iter().chain(details).collect()
 }
@@ -767,7 +833,7 @@ pub(crate) fn key(
     kept: Option<&str>,
     of_every_kind: &[String],
     of_its_kind: &[String],
-    anchors: &Anchors,
+    with: Keying,
 ) -> (Option<String>, Option<String>) {
     if let Some(told) = &statement.told {
         let told = fingerprint(told.iter().cloned());
@@ -780,20 +846,20 @@ pub(crate) fn key(
         "codeSystem=code/@codeSystem".to_owned(),
     ];
     match statement.note {
-        Some(NoteOf::Section) => keyed(element, &code, anchors, &mut fields, &mut details),
+        Some(NoteOf::Section) => keyed(element, &code, with, &mut fields, &mut details),
         Some(NoteOf::Body) => {
-            keyed(document, &code, anchors, &mut fields, &mut details);
+            keyed(document, &code, with, &mut fields, &mut details);
             keyed(
                 document,
                 &["effectiveTime=effectiveTime/@value".to_owned()],
-                anchors,
+                with,
                 &mut fields,
                 &mut details,
             );
         }
         _ => {
             for lines in [of_every_kind, of_its_kind] {
-                keyed(element, lines, anchors, &mut fields, &mut details);
+                keyed(element, lines, with, &mut fields, &mut details);
             }
             let told = fingerprint(fields.iter().cloned());
             let key = told

@@ -1,8 +1,7 @@
 medication-dispense/@classCode	out: the template fixes it
 medication-dispense/@moodCode	out: the template fixes it
-medication-dispense/performer	6
+medication-dispense/performer/assignedEntity/assignedPerson/name/suffix/@qualifier	out: a participant's name and a clinician's are one string each, which holds no part's qualifier
 medication-dispense/product/manufacturedProduct/@classCode	out: the template fixes it
 medication-dispense/product/manufacturedProduct/id	out: a product has no identifier on a version
-medication-dispense/product/manufacturedProduct/manufacturerOrganization	9
 medication-dispense/product/manufacturedProduct/templateId	out: a template id names the template, which the adapter reads to choose a rule
 medication-dispense/repeatNumber	out: which fill it is has no term, and is never repeats allowed

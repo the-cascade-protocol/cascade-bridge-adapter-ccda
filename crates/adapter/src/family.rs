@@ -91,7 +91,7 @@ pub(crate) fn has_relative(organizer: &Value) -> bool {
 pub(crate) fn names_someone(related: &Value) -> bool {
     along(related, &["subject", "name"])
         .into_iter()
-        .any(|(_, name)| !RelativeName::written(name).is_empty())
+        .any(|(_, name)| !written_name(name).is_empty())
 }
 
 /// The relationship codes a `relatedSubject` states, each with its system.
@@ -257,7 +257,7 @@ struct RelativeName {
     gap: String,
 }
 
-const NAME_PARTS: [&str; 4] = ["prefix", "given", "family", "suffix"];
+pub(crate) const NAME_PARTS: [&str; 4] = ["prefix", "given", "family", "suffix"];
 
 impl RelativeName {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
@@ -266,18 +266,19 @@ impl RelativeName {
             predicate: row.predicate()?,
         }))
     }
+}
 
-    fn written(name: &Value) -> String {
-        let mut words: Vec<&str> = NAME_PARTS
-            .iter()
-            .flat_map(|part| items(member(name, part)))
-            .flat_map(said)
-            .collect();
-        if words.is_empty() {
-            words = said(name).collect();
-        }
-        on_one_line(&words.join(" "))
+/// A name as one string: its parts, or its text.
+pub(crate) fn written_name(name: &Value) -> String {
+    let mut words: Vec<&str> = NAME_PARTS
+        .iter()
+        .flat_map(|part| items(member(name, part)))
+        .flat_map(said)
+        .collect();
+    if words.is_empty() {
+        words = said(name).collect();
     }
+    on_one_line(&words.join(" "))
 }
 
 impl Rule for RelativeName {
@@ -288,7 +289,7 @@ impl Rule for RelativeName {
     fn apply<'t>(&'t self, subject: &Value, at: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         for (index, (step, name)) in each(subject, "name").enumerate() {
             let place = format!("{at}{step}");
-            let words = Self::written(name);
+            let words = written_name(name);
             if index == 0 && !words.is_empty() {
                 // The words alone are read: what else the name states is listed as not carried.
                 let mut parts = NAME_PARTS

@@ -1,0 +1,10 @@
+encounter/@classCode	out: the template fixes it
+encounter/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
+encounter/entryRelationship/observation/@classCode	out: the template fixes it
+encounter/entryRelationship/observation/code	out: it describes the problem, which is the reason's own record to state
+encounter/entryRelationship/observation/effectiveTime	out: it describes the problem, which is the reason's own record to state
+encounter/entryRelationship/observation/templateId	out: a template id names the template, which the adapter reads to choose a rule
+encounter/entryRelationship/observation/value/@xsi:type	out: the schema type of a value, which the value itself shows
+encounter/participant/participantRole/addr	out: locationName is a place's name; no term holds its address, its telecom or its kind
+encounter/participant/participantRole/code	out: locationName is a place's name; no term holds its address, its telecom or its kind
+encounter/participant/participantRole/telecom	out: locationName is a place's name; no term holds its address, its telecom or its kind

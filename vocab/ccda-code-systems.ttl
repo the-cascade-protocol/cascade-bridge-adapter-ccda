@@ -205,3 +205,33 @@ ccda:codeSystemTribalEntityUS a skos:Concept ;
   skos:notation "2.16.840.1.113883.5.140" ;
   cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/v3-TribalEntityUS"^^xsd:anyURI ;
   dct:source <https://terminology.hl7.org/CodeSystem-v3-TribalEntityUS.html> .
+
+ccda:codeSystemNucc a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.6.101" ;
+  cascade:codingSystemUri "http://nucc.org/provider-taxonomy"^^xsd:anyURI ;
+  dct:source <https://terminology.hl7.org/NUCC.html> .
+
+ccda:codeSystemActCode a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.5.4" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/v3-ActCode"^^xsd:anyURI ;
+  dct:source <https://terminology.hl7.org/CodeSystem-v3-ActCode.html> .
+
+ccda:codeSystemParticipationType a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.5.90" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/v3-ParticipationType"^^xsd:anyURI ;
+  dct:source <https://terminology.hl7.org/CodeSystem-v3-ParticipationType.html> .
+
+ccda:codeSystemParticipationFunction a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.5.88" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/v3-ParticipationFunction"^^xsd:anyURI ;
+  dct:source <https://terminology.hl7.org/CodeSystem-v3-ParticipationFunction.html> .
+
+ccda:codeSystemProviderRole a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.12.443" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/v2-0443"^^xsd:anyURI ;
+  dct:source <https://terminology.hl7.org/CodeSystem-v2-0443.html> .

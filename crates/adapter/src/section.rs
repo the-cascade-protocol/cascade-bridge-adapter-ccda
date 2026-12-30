@@ -6,6 +6,7 @@ use crate::entry::{along, descendants, each, has_template, said, Around, NoteOf,
 use crate::family;
 use crate::naming::attribute;
 use crate::narrative::{is_visible, lines, on_one_line, Anchors};
+use crate::participant;
 use crate::table::{lines_with_rows, Columns};
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
@@ -416,11 +417,38 @@ pub(crate) fn read<'d>(
             let step = format!("{outer_step}{step}");
             read.beside
                 .extend(family::unrelated(section, &step, anchors));
-            read_section(step, section, statements, &targets, &mut read);
+            read_section(step.clone(), section, statements, &targets, &mut read);
+            nested(section, &step, &mut read.beside);
+            // CDA hands a section's author down to its entries. A section's note carries its
+            // own; of any other section it is reported.
+            if !read.kept.contains_key(&step) {
+                for name in ["author", "informant"] {
+                    for (within, element) in each(section, name) {
+                        read.beside.push(Beside {
+                            gap: "section-participant",
+                            at: format!("{step}{within}"),
+                            holding: participant::called(element),
+                        });
+                    }
+                }
+            }
         }
     }
     read.notes.extend(bodies);
     read
+}
+
+/// Reports each section inside a section, at any depth, with its title: no rule reads one.
+fn nested(section: &Value, step: &str, beside: &mut Vec<Beside>) {
+    for (within, inner) in along(section, &["component", "section"]) {
+        let at = format!("{step}{within}");
+        beside.push(Beside {
+            gap: "nested-section",
+            at: at.clone(),
+            holding: title_of(inner),
+        });
+        nested(inner, &at, beside);
+    }
 }
 
 /// Reads one section of the structured body.
