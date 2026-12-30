@@ -37,6 +37,16 @@ gaps:
   planned-specimen: ccda:plannedSpecimenNotCarried
   specimen-names-nothing: ccda:specimenNamesNothing
   specimen-mention: ccda:specimenMentionNotCarried
+  null-flavor-not-held: ccda:nullFlavorNotHeld
+  element-states-nothing: ccda:elementStatesNothing
+  use-not-mapped: ccda:useNotMapped
+  telecom-scheme: ccda:telecomSchemeNotMapped
+  identifier-no-system: ccda:identifierNoSystem
+  language: ccda:languageNotCarried
+  proficiency: ccda:languageProficiencyNotCarried
+  contact-organization: ccda:contactOrganizationNotCarried
+  participant: ccda:participantNotCarried
+  patient-observation: ccda:patientObservationNotStated
 
 rows:
   - { rule: source-record-id, predicate: cascade:sourceRecordId, on: record }

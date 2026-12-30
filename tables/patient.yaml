@@ -4,10 +4,22 @@ from: { type: patientRole }
 becomes: cascade:PatientProfile
 
 rows:
-  - { path: patient/name/given, predicate: foaf:givenName, rule: first-said, together: true }
-  - { path: patient/name/family, predicate: foaf:familyName, rule: first-said, together: true }
+  # Each name, address and telecom is a node; what a node holds is the rule's to say.
+  - { path: patient, rule: person-name }
+  - { rule: patient-identifiers }
+  - { path: addr, rule: address }
+  - { path: telecom, rule: contact-point }
   - { path: patient/administrativeGenderCode, predicate: cascade:administrativeGender, rule: administrative-gender,
       gap: ccda:administrativeGenderNotMapped }
   - { path: "patient/birthTime[]", predicate: cascade:dateOfBirth, rule: first-time, with: { of: value } }
   - { path: "patient/sdtc:deceasedTime[]", predicate: cascade:dateOfDeath, rule: first-time, with: { of: value } }
   - { path: patient, predicate: cascade:deceased, rule: deceased }
+  - { path: patient, rule: race }
+  - { path: patient, rule: ethnicity }
+  - { path: patient/languageCommunication, rule: communication }
+  - { path: patient/maritalStatusCode, rule: marital-status }
+  - { path: patient/guardian, rule: guardian }
+  # What stands outside the patientRole and is of the patient: the header's next of kin and emergency contacts, and
+  # what the Social History section observes of the person, which is no record of its own.
+  - { rule: contact-participants }
+  - { rule: patient-observations }

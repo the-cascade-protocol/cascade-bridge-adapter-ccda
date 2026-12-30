@@ -14,7 +14,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "organization-name" => Name::make,
         "organization-identifiers" | "identifiers" => Identifiers::make,
-        "address" => Address::make,
         "document-roles" => DocumentRoles::make,
         "duplicate-organizations" => Duplicates::make,
         _ => return None,
@@ -37,7 +36,7 @@ struct Said {
     /// The identifier the record is named by.
     named_by: (String, String),
     /// From the document element, each other element naming the organization that holds a name,
-    /// an identifier or an address the record's element does not.
+    /// an identifier, an address or a telecom the record's element does not.
     holding_more: Vec<String>,
 }
 
@@ -148,16 +147,22 @@ pub(crate) fn found<'d>(
     (records, organizations)
 }
 
-/// What a version would carry of an organization element: its name, each identifier and each
-/// address, each told from the others by its kind.
+/// What a version would carry of an organization element: its name, each identifier, each
+/// address and each telecom, each told from the others by its kind.
 fn content(element: &Value) -> BTreeSet<String> {
     let name = name_of(element).map(|name| format!("name {name}"));
     let ids = identifiers(element).map(|(system, value)| format!("identifier {system} {value}"));
-    let addresses = items(member(element, "addr"))
-        .iter()
-        .filter_map(address_of)
-        .map(|address| format!("address {address}"));
-    name.into_iter().chain(ids).chain(addresses).collect()
+    let reached = ["addr", "telecom"].into_iter().flat_map(|kind| {
+        items(member(element, kind))
+            .iter()
+            // An element that states only why it states nothing says nothing a version holds.
+            .filter(|held| {
+                held.as_object()
+                    .is_some_and(|members| members.keys().any(|name| name != "@nullFlavor"))
+            })
+            .map(move |held| format!("{kind} {}", said_by(held)))
+    });
+    name.into_iter().chain(ids).chain(reached).collect()
 }
 
 /// Whether an element holds text and no element.
@@ -177,26 +182,16 @@ fn name_of(element: &Value) -> Option<&str> {
         .find_map(|name| attribute(name, "#text"))
 }
 
-/// An address as lines: its first four street address lines, then its city, state, postal code
-/// and country, each where it has one. An address with a nullFlavor, or with none of these, is
-/// none.
-fn address_of(addr: &Value) -> Option<String> {
-    if member(addr, "@nullFlavor").is_some() {
-        return None;
-    }
-    let texts = |name: &'static str| {
-        items(member(addr, name))
+/// What an address or a telecom says: each attribute and each text in it, in the order of its names.
+fn said_by(element: &Value) -> String {
+    match element {
+        Value::Array(items) => items.iter().map(said_by).collect(),
+        Value::Object(members) => members
             .iter()
-            .filter_map(|part| attribute(part, "#text"))
-    };
-    let lines: Vec<&str> = texts("streetAddressLine")
-        .take(4)
-        .chain(texts("city").take(1))
-        .chain(texts("state").take(1))
-        .chain(texts("postalCode").take(1))
-        .chain(texts("country").take(1))
-        .collect();
-    (!lines.is_empty()).then(|| lines.join("\n"))
+            .map(|(name, held)| format!("{name} {} ", said_by(held)))
+            .collect(),
+        other => other.as_str().unwrap_or_default().trim().to_owned(),
+    }
 }
 
 /// **organization-name.** An organization's first `name` that is text alone. A second name is
@@ -266,28 +261,6 @@ impl Rule for Identifiers {
     }
 }
 
-/// **address.** An address as one text, a line to each part: its first four street address
-/// lines, then its city, state, postal code and country.
-struct Address {
-    predicate: String,
-}
-
-impl Address {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(Address {
-            predicate: row.predicate()?,
-        }))
-    }
-}
-
-impl Rule for Address {
-    fn apply<'t>(&'t self, addr: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if let Some(address) = address_of(addr) {
-            out.write(&self.predicate, term::text(address));
-        }
-    }
-}
-
 /// **document-roles.** The document is attributed to the organization, and for each role the
 /// organization's elements play, a custodian's or an author's, an activity that generated the
 /// document is associated with the organization in that role.
@@ -309,7 +282,7 @@ impl Rule for DocumentRoles {
 }
 
 /// **duplicate-organizations.** Another element of the document that names the record's
-/// organization and holds a name, an identifier or an address the record's own element does not
+/// organization and holds a name, an identifier, an address or a telecom the record's own element does not
 /// is reported at that element, holding the identifier the record is named by.
 struct Duplicates {
     gap: String,

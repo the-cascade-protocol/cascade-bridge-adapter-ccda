@@ -27,3 +27,5 @@
 /ClinicalDocument/component/structuredBody/component[8]/section/entry/substanceAdministration/entryRelationship[3]/supply/repeatNumber/@value ccda:dispenseFillNumberNotCarried	none
 /ClinicalDocument/component/structuredBody/component[8]/section/entry[2]/substanceAdministration/effectiveTime[2] ccda:timingInstitutionSpecified	none
 /ClinicalDocument/id ccda:documentId	9
+/ClinicalDocument/recordTarget/patientRole/patient/languageCommunication/modeCode ccda:languageProficiencyNotCarried	out: the vocabulary states no mode or proficiency of a language (principle 8)
+/ClinicalDocument/recordTarget/patientRole/patient/languageCommunication/proficiencyLevelCode ccda:languageProficiencyNotCarried	out: the vocabulary states no mode or proficiency of a language (principle 8)

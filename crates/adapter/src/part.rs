@@ -84,7 +84,7 @@ impl CodedPart {
 }
 
 /// The `originalText` of a coding that names something.
-fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
+pub(crate) fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
     let originals = items(member(coding, "originalText"));
     originals
         .iter()
@@ -97,7 +97,7 @@ fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
         .filter(|words| is_name(words))
 }
 
-fn display(coding: &Value) -> Option<String> {
+pub(crate) fn display(coding: &Value) -> Option<String> {
     attribute(coding, "@displayName")
         .filter(|words| is_name(words))
         .map(str::to_owned)
