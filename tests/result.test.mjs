@@ -1042,6 +1042,12 @@ test("ResultObservation/value of type ED with its own text is a TextResultValue 
   assert.deepEqual(kindAndText(ofValue('<value xsi:type="ED" mediaType="text/plain">Clear</value>')), [AS_TEXT, ["Clear"]]);
 });
 
+test("ResultObservation/value of type ED with text of its own beside the passage it references reports that text", () => {
+  const both = ofValue('<value xsi:type="ED">Lysed<reference value="#comment1"/></value>');
+  assert.deepEqual(kindAndText(both), [AS_TEXT, ["Hemolyzed sample"]]);
+  assert.equal(both.notes[""]["ccda:onlyFirstCarried"], "Lysed");
+});
+
 test("ResultObservation/value of type ED that is base64 or no text is reported, not carried", () => {
   refusedValue('<value xsi:type="ED" representation="B64">Q2xlYXI=</value>', "B64");
   refusedValue('<value xsi:type="ED" mediaType="application/pdf">x</value>', "application/pdf");
@@ -1161,6 +1167,11 @@ test("ResultObservation/specimen/specimenRole/specimenPlayingEntity/name beside 
   const sample = specimenOf(onResult(specimen(`${URINE}<name>Cyst fluid</name>`)));
   assert.deepEqual(sample.version["cascade:specimenTypeText"], ["Urine specimen"]);
   assert.equal(sample.notes["specimenPlayingEntity/name"][SPECIMEN_GAP], "Cyst fluid");
+});
+
+test("ResultObservation/specimen/specimenRole with its words only in a translation, under a nullFlavor, keeps them", () => {
+  const sample = specimenOf(onResult(specimen('<code nullFlavor="OTH"><translation displayName="Drain fluid"/></code>')));
+  assert.deepEqual(sample.version["cascade:specimenTypeText"], ["Drain fluid"]);
 });
 
 test("ResultObservation/specimen/specimenRole with no id is named by its type and the act's time", () => {

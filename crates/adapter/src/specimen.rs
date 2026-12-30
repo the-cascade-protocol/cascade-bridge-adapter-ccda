@@ -404,27 +404,49 @@ impl TypeText {
     }
 }
 
+/// The words of a coding: its `originalText`, referenced or written, else its `displayName`.
+fn words(coding: &Value, ctx: &Ctx) -> Option<String> {
+    let originals = items(member(coding, "originalText"));
+    originals
+        .iter()
+        .find_map(|original| referenced(original, ctx).map(on_one_line))
+        .or_else(|| {
+            originals
+                .iter()
+                .find_map(|original| said(original).next().map(str::to_owned))
+        })
+        .filter(|words| is_name(words))
+        .or_else(|| {
+            attribute(coding, "@displayName")
+                .filter(|words| is_name(words))
+                .map(str::to_owned)
+        })
+}
+
 impl Rule for TypeText {
-    reads!("code/originalText", "code/@displayName", "name");
+    reads!(
+        "code/originalText",
+        "code/@displayName",
+        "code/@nullFlavor",
+        "code/translation/originalText",
+        "code/translation/@displayName",
+        "name"
+    );
 
     fn apply<'t>(&'t self, entities: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let Some(entity) = items(Some(entities)).first() else {
             return;
         };
         let code = items(member(entity, "code")).first();
-        let originals = || {
-            code.into_iter()
-                .flat_map(|code| items(member(code, "originalText")))
-        };
-        let words = originals()
-            .find_map(|original| referenced(original, ctx).map(on_one_line))
-            .or_else(|| originals().find_map(|original| said(original).next().map(str::to_owned)))
-            .filter(|words| is_name(words))
-            .or_else(|| {
-                code.and_then(|code| attribute(code, "@displayName"))
-                    .filter(|words| is_name(words))
-                    .map(str::to_owned)
-            });
+        // A translation's words are the code's where the code is a nullFlavor.
+        let translations = code
+            .filter(|code| attribute(code, "@nullFlavor").is_some())
+            .into_iter()
+            .flat_map(|code| items(member(code, "translation")));
+        let words = code
+            .into_iter()
+            .chain(translations)
+            .find_map(|coding| words(coding, ctx));
         let coded = code.is_some_and(|code| codings(code).into_iter().any(is_stated_code));
         let mut text = words;
         for (step, name) in each(entity, "name") {

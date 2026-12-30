@@ -264,11 +264,15 @@ fn write_words(value: &Value, ctx: &Ctx, out: &mut Out) {
         let runs: Vec<&str> = said(value).collect();
         Some(runs.join(" ")).filter(|text| !text.is_empty())
     };
-    let text = referenced(value, ctx)
+    let passage = referenced(value, ctx)
         .map(on_one_line)
-        .filter(|passage| !passage.is_empty())
-        .or_else(own);
-    let Some(text) = text else {
+        .filter(|passage| !passage.is_empty());
+    if let (Some(passage), Some(own)) = (&passage, own()) {
+        if *passage != own {
+            out.refuse(out.gap("only-first"), "", Some(term::text(own)));
+        }
+    }
+    let Some(text) = passage.or_else(own) else {
         let reference = items(member(value, "reference"))
             .iter()
             .find_map(|reference| attribute(reference, "@value"));
