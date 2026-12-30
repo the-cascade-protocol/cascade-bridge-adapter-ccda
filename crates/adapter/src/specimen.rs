@@ -180,8 +180,9 @@ fn type_of(role: &Value, anchors: &Anchors) -> Vec<String> {
     fields
 }
 
-/// What an organizer's Specimen Collection Procedures say of the specimens: a time for one the
-/// organizer or one of its results holds, else a specimen of the organizer's own.
+/// What an organizer's Specimen Collection Procedures say of the specimens: a time for every
+/// mention the organizer and its results make of one, else a specimen of the organizer's own. With
+/// no id, a type two procedures give different times takes neither, and each is reported.
 fn collections<'d>(
     organizer: &Statement<'d>,
     anchors: &Anchors,
@@ -200,6 +201,9 @@ fn collections<'d>(
     let of_results: Vec<usize> = (0..mentions.len())
         .filter(|&at| mentions[at].holder.starts_with(&below))
         .collect();
+    // The times for mentions with no id, held until every procedure has been read: each with
+    // its mention and its procedure's step.
+    let mut unnamed: Vec<(usize, String, Time)> = Vec::new();
     for (component_step, component) in each(organizer.element, "component") {
         for (procedure_step, procedure) in each(component, "procedure") {
             if !is_collection(procedure) {
@@ -233,24 +237,43 @@ fn collections<'d>(
                     id.is_none()
                         && (fields.is_empty() || fields == type_of(mentions[only].role, anchors))
                 });
-                // Else what a result holds: the one of its id, or its only match by type.
+                // By its id, what a result holds. With none, every mention of its type, or, where
+                // it states no type, of the type the organizer's only specimen has.
                 let held: Vec<usize> = match (same, &id) {
-                    (Some(same), _) => vec![same],
-                    (None, Some(id)) => of_results
+                    (Some(same), _) if identifier(mentions[same].role).is_some() => vec![same],
+                    (_, Some(id)) => of_results
                         .iter()
                         .copied()
                         .filter(|&at| identifier(mentions[at].role).as_ref() == Some(id))
                         .collect(),
-                    (None, None) if fields.is_empty() => Vec::new(),
-                    (None, None) => of_results
-                        .iter()
-                        .copied()
-                        .filter(|&at| type_of(mentions[at].role, anchors) == fields)
-                        .collect(),
+                    (same, None) => {
+                        let told = if fields.is_empty() {
+                            same.map(|same| type_of(mentions[same].role, anchors))
+                        } else {
+                            Some(fields)
+                        };
+                        let matched: Vec<usize> = own
+                            .iter()
+                            .chain(&of_results)
+                            .copied()
+                            .filter(|&at| Some(type_of(mentions[at].role, anchors)) == told)
+                            .collect();
+                        let without: Vec<usize> = matched
+                            .iter()
+                            .copied()
+                            .filter(|&at| identifier(mentions[at].role).is_none())
+                            .collect();
+                        if without.is_empty() {
+                            matched
+                        } else {
+                            without
+                        }
+                    }
                 };
                 let one_specimen = held.windows(2).all(|pair| {
                     let [a, b] = [&mentions[pair[0]], &mentions[pair[1]]];
-                    identifier(a.role) == identifier(b.role) && a.act == b.act
+                    let id = identifier(a.role);
+                    id == identifier(b.role) && (id.is_none() || a.act == b.act)
                 });
                 if held.is_empty() {
                     mentions.push(Mention {
@@ -265,7 +288,11 @@ fn collections<'d>(
                     });
                 } else if one_specimen {
                     for &at in &held {
-                        mentions[at].collected.extend(time.clone());
+                        if identifier(mentions[at].role).is_none() {
+                            unnamed.extend(time.clone().map(|time| (at, step.clone(), time)));
+                        } else {
+                            mentions[at].collected.extend(time.clone());
+                        }
                         mentions[at].named_by.push(role);
                     }
                 } else {
@@ -274,12 +301,43 @@ fn collections<'d>(
             }
             if none {
                 match only {
+                    Some(only) if identifier(mentions[only].role).is_none() => {
+                        unnamed.extend(time.map(|time| (only, step.clone(), time)));
+                    }
                     Some(only) => mentions[only].collected.extend(time),
                     None => beside.extend(time_not_held(&time)),
                 }
             }
         }
     }
+    let types: Vec<Vec<String>> = unnamed
+        .iter()
+        .map(|(at, ..)| type_of(mentions[*at].role, anchors))
+        .collect();
+    let mut not_taken: Vec<(&String, &str)> = Vec::new();
+    for ((at, step, time), told) in unnamed.iter().zip(&types) {
+        let mut others = unnamed
+            .iter()
+            .zip(&types)
+            .filter(|(_, other)| *other == told)
+            .filter_map(|((_, _, other), _)| match other {
+                Time::Written(written) => Some(written),
+                Time::Absent(_) => None,
+            });
+        let first = others.next();
+        if others.all(|other| Some(other) == first) {
+            mentions[*at].collected.push(time.clone());
+        } else if let Time::Written(written) = time {
+            if !not_taken.contains(&(step, written.as_str())) {
+                not_taken.push((step, written));
+            }
+        }
+    }
+    beside.extend(not_taken.into_iter().map(|(step, written)| Beside {
+        gap: "specimen-time-not-held",
+        at: step.clone(),
+        holding: Some(written.to_owned()),
+    }));
 }
 
 fn written(time: Option<Time>) -> Option<String> {
@@ -290,9 +348,9 @@ fn written(time: Option<Time>) -> Option<String> {
 }
 
 /// The specimens the statements hold, as statements of their own: one for each id, whose type the
-/// mentions of it agree on, and, with no id, one for each type and time of the act that holds it,
-/// which a collection procedure's collected time never changes. One with no id that nothing names,
-/// no type and no collected time, is none and is reported.
+/// mentions of it agree on, and, with no id, one for each type and collected time, else time of the
+/// act that holds it. One with no id that nothing names, no type and no collected time, is none and
+/// is reported.
 pub(crate) fn found<'d>(
     statements: &[Statement<'d>],
     anchors: &Anchors,
@@ -359,7 +417,11 @@ pub(crate) fn found<'d>(
         let mut told = type_of(mention.role, anchors);
         let mut place = None;
         if id.is_none() {
-            if told.is_empty() && written(mention.collected.first().cloned()).is_none() {
+            let collected = mention
+                .collected
+                .iter()
+                .find_map(|time| written(Some(time.clone())));
+            if told.is_empty() && collected.is_none() {
                 beside.push(Beside {
                     gap: "specimen-names-nothing",
                     at: mention.step.clone(),
@@ -367,7 +429,10 @@ pub(crate) fn found<'d>(
                 });
                 continue;
             }
-            let time = mention.act.as_ref().map(|time| format!("time={time}"));
+            let time = match collected {
+                Some(time) => Some(format!("collected={time}")),
+                None => mention.act.as_ref().map(|time| format!("time={time}")),
+            };
             if time.is_none() {
                 let organizer = reports.iter().find(|report| {
                     mention.holder == report.step
