@@ -486,3 +486,22 @@ test("ProcedureActivityProcedure with no id: what tells it from another is also 
   };
   for (const [field, [one, two]] of Object.entries(pairs)) assert.notEqual(named(one), named(two), field);
 });
+
+test("Indication/value under a nullFlavor: OTH's words are the reason; any other, or nothing, is reported", () => {
+  const value = (inside) => indication({ value: `<value xsi:type="CD" ${inside}/>`, id: "nothing" });
+  const other = having(value('nullFlavor="OTH" displayName="Fall"')).version;
+  assert.deepEqual(other["cascade:reasonText"], ["Fall"]);
+  assert.equal(other["cascade:valueAbsentForReason"], undefined);
+  for (const [inside, held] of [['nullFlavor="NI" displayName="Fall"', "Fall"], ['nullFlavor="OTH"', "OTH"]]) {
+    const read = having(value(inside));
+    assert.equal(read.version["cascade:reasonText"], undefined, inside);
+    assert.equal(read.version["cascade:valueAbsentForReason"], undefined, inside);
+    assert.equal(read.notes["entryRelationship/observation/value"]["ccda:reasonNotCarried"], held, inside);
+  }
+});
+
+test("ProcedureActivityProcedure/targetSiteCode beside one that is absent states no absent reason", () => {
+  const read = having(site("71854001", "Colon") + '<targetSiteCode nullFlavor="UNK"/>').version;
+  assert.deepEqual(read["cascade:bodySiteText"], ["Colon"]);
+  assert.equal(read["cascade:valueAbsentForReason"], undefined);
+});

@@ -567,6 +567,7 @@ test("coded-part: words beside a nullFlavor other than OTH or UNC are reported, 
   assert.equal(coded("NI").version["cascade:conditionTypeText"], undefined);
   assert.equal(coded("NI").notes.code["ccda:wordsBesideNullFlavorNotCarried"], "Complaint");
   assert.deepEqual(coded("OTH").version["cascade:conditionTypeText"], ["Complaint"]);
+  assert.equal(coded("OTH").version["cascade:valueAbsentForReason"], undefined);
 });
 
 test("ProblemObservation/value/qualifier naming a finding site is the bodySite; another qualifier is reported", () => {
@@ -615,10 +616,11 @@ test("AgeObservation that is negated or not done is reported, and an empty one w
   assert.equal(empty["cascade:ageAtOnset"], undefined);
 });
 
-test("AgeObservation/value/@nullFlavor is why ageAtOnset is absent", () => {
+test("AgeObservation/value/@nullFlavor writes no age and is reported: no age is absent for a reason", () => {
   const read = convert(add(source, at, aged({ value: '<value xsi:type="PQ" nullFlavor="UNK"/>' })), { at });
   assert.equal(read.version["cascade:ageAtOnset"], undefined);
-  assert.equal(read.absent["cascade:ageAtOnset"], `${CODES}/nullflavor/UNK`);
+  assert.equal(read.version["cascade:valueAbsentForReason"], undefined);
+  assert.equal(read.notes["entryRelationship[2]/observation"]["ccda:ageAtOnsetNotCarried"], "UNK");
 });
 
 test("CommentActivity/text is the addedNoteText of the record it comments on, and of no other", () => {
