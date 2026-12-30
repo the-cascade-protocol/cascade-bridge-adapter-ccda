@@ -109,6 +109,21 @@ test("a value under the NPI root that is no NPI names no clinician, and white sp
   assert.deepEqual(convert(spaced, { at: `${PROC}/performer/assignedEntity` }).version["dct:identifier"], ["1234567893^^http://hl7.org/fhir/sid/us-npi"]);
 });
 
+// The vocabulary's own vectors of PractitionerNamingRule (its tests/vectors/naming/manifest.ttl).
+test("assignedEntity/id names a record as the vocabulary's vectors do", () => {
+  const OWN = ["2.16.840.1.113883.19.5.99999.456", "4471"];
+  const vectors = [
+    [[[NPI_ROOT, "1234567893"]], "urn:uuid:a6d27bd7-5351-83ef-9730-c089a4b7d992"],
+    [[OWN], "urn:uuid:6111512f-d592-893a-a1f6-f3d48549d4d3"],
+    [[[OWN[0], "44%71|B"]], "urn:uuid:a8a6dbd2-8269-8b10-8129-1a51c36e88df"],
+    [[["2.16.840.1.113883.4.2", "12-3456789"], OWN], "urn:uuid:6111512f-d592-893a-a1f6-f3d48549d4d3"],
+    [[[NPI_ROOT, "1234567893"], [NPI_ROOT, "1111111112"], OWN], "urn:uuid:6111512f-d592-893a-a1f6-f3d48549d4d3"],
+  ];
+  for (const [ids, name] of vectors) assert.deepEqual(clinicians(performed(by("Ann Smith", ...ids))), [name], JSON.stringify(ids));
+  const roots = by("Ann Smith", OWN, ["7c2d9e41-5a8b-4c3d-9e1f-2a3b4c5d6e7f", ""]).replaceAll(/ extension="[^"]*"/g, "");
+  assert.deepEqual(clinicians(performed(roots)), ["urn:uuid:d17f5808-d5e0-8590-91ad-2b81e30c721d"]);
+});
+
 test("a clinician named beside an NPI that is none is named by the other identifier, and states both", () => {
   const document = performed(by("Ann Smith", [NPI_ROOT, "5555555555"], ["1.2.3", "a"]));
   assert.deepEqual(clinicians(document), clinicians(performed(by("Ann Smith", ["1.2.3", "a"]))));

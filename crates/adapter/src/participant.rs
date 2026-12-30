@@ -177,7 +177,7 @@ fn is_npi(value: &str) -> bool {
 
 /// The identifier that names a clinician, by PractitionerNamingRule: of an entity's ids, an OID
 /// root with no extension, a tax id and an NPI that is none aside, the NPI, else the least by
-/// system, then value. Two different NPIs name none.
+/// system, then value. Two different NPIs name none, so what is left does.
 fn clinician_id(entity: &Value) -> Option<(String, String)> {
     let named: Vec<(String, String)> = clinician_ids(entity)
         .filter(|id| {
@@ -191,10 +191,13 @@ fn clinician_id(entity: &Value) -> Option<(String, String)> {
         .filter(|(system, _)| system == NPI)
         .map(|(_, value)| value.as_str())
         .collect();
-    if npis.len() > 1 {
-        return None;
-    }
-    naming(named.into_iter())
+    let two = npis.len() > 1;
+    naming(
+        named
+            .iter()
+            .filter(|(system, _)| !two || system != NPI)
+            .cloned(),
+    )
 }
 
 /// Whether an entity is the patient's own, or a relative's: its id is one the header gives the
