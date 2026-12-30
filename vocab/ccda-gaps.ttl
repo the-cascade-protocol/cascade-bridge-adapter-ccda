@@ -684,8 +684,14 @@ ccda:participantNotCarried a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:noPredicate .
 
+ccda:useOrPeriodNotCarried a skos:Concept ;
+  skos:prefLabel "A name, an address or a telecom that nothing is written for, having no part, line or URL a term takes, states a use or a period, and neither is carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:patientObservationNotStated a skos:Concept ;
-  skos:prefLabel "A Birth Sex, Sex, Gender Identity or Tribal Affiliation Observation is negated, is not an event, was nullified, cancelled or aborted, or is of a subject other than the patient, so it states nothing of the patient and is not carried."@en ;
+  skos:prefLabel "A Birth Sex, Sex, Gender Identity or Tribal Affiliation Observation is negated, is not an event, was nullified, cancelled or aborted, or is of a subject other than the patient, its own or its section's, so it states nothing of the patient and is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

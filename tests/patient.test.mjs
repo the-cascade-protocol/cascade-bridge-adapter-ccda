@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, notCarried } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./patient.xml", import.meta.url), "utf8");
 const at = "//recordTarget/patientRole";
@@ -284,6 +284,95 @@ test("Tribal Affiliation Observation = 2.16.840.1.113883.10.20.22.4.506 is a tri
   assert.deepEqual(node["cascade:tribalAffiliationCodeInOtherSystem"], ["1^^http://terminology.hl7.org/CodeSystem/v3-TribalEntityUS"]);
   assert.deepEqual(node["cascade:tribalAffiliationText"], ["A Tribe"]);
   assert.equal(node["cascade:tribalEnrolled"], undefined);
+});
+
+const RELATIVE = '<subject><relatedSubject classCode="PRS"><code code="MTH" codeSystem="2.16.840.1.113883.5.111"/></relatedSubject></subject>';
+
+test("a Social History section of another subject states nothing of the patient, and each observation is reported", () => {
+  const theirs = observed(BIRTH_SEX(FEMALE), SEX(SNOMED("248152002")), IDENTITY(SNOMED("446141000124107")), TRIBE('code="1" codeSystem="2.16.840.1.113883.5.140"'));
+  const one = convert(add(source, HISTORY, theirs.replace("<text>", `${RELATIVE}<text>`)), { at });
+  for (const term of ["cascade:birthSex", "cascade:sex", "cascade:genderIdentity", "cascade:tribalAffiliation"]) {
+    assert.equal(one.version[term], undefined, term);
+  }
+  const told = Object.values(one.notes).filter((note) => note["ccda:patientObservationNotStated"] !== undefined);
+  assert.equal(told.length, 4);
+});
+
+const nullFlavored = (code, system) => `code="${code}" codeSystem="${system}"`;
+
+test("a code of NullFlavor under another root is why a sex, birth sex or gender identity is absent", () => {
+  const one = history(
+    BIRTH_SEX(`${nullFlavored("UNK", "2.16.840.1.113883.5.1")} displayName="Prefer not to say"`),
+    SEX(SNOMED("OTH")),
+    IDENTITY(`${SNOMED("ASKU")} displayName="Not saying"`),
+  );
+  for (const [term, flavor] of [["birthSex", "UNK"], ["sex", "OTH"], ["genderIdentity", "ASKU"]]) {
+    assert.equal(one.version[`cascade:${term}`], undefined, term);
+    assert.equal(one.absent[`cascade:${term}`], `${NULL_FLAVORS}/${flavor}`, term);
+  }
+  assert.deepEqual(one.version["cascade:genderIdentityText"], ["Not saying"]);
+  const left = notCarried(add(source, HISTORY, observed(BIRTH_SEX(`${nullFlavored("UNK", "2.16.840.1.113883.5.1")} displayName="Prefer not to say"`))));
+  assert.ok(Object.keys(left).some((place) => place.endsWith("/value/@displayName")), JSON.stringify(Object.keys(left)));
+});
+
+test(`${PATIENT_ROLE}/patient/raceCode, ethnicGroupCode, maritalStatusCode, language and guardian code: a NullFlavor code is no code`, () => {
+  const one = withPerson(`${race("raceCode", "UNK")}${race("ethnicGroupCode", "ASKU", 'displayName="Declined"')}
+    <maritalStatusCode code="UNK" displayName="Not known" codeSystem="2.16.840.1.113883.5.2"/>
+    <languageCommunication><languageCode code="UNK"/></languageCommunication>
+    <guardian><code code="UNK" displayName="Unclear" codeSystem="2.16.840.1.113883.5.111"/></guardian>`);
+  for (const [term, coded] of [["race", "raceCode"], ["ethnicity", "ethnicityCode"]]) {
+    const [node] = listed(one, `cascade:${term}`);
+    assert.equal(node[`cascade:${coded}`], undefined);
+    assert.deepEqual(one.node(node["cascade:valueAbsentForReason"])["cascade:absentValueProperty"], [`cascade:${coded}`]);
+  }
+  assert.deepEqual(listed(one, "cascade:ethnicity")[0]["cascade:ethnicityText"], ["Declined"]);
+  assert.equal(one.version["cascade:maritalStatusCodeInOtherSystem"], undefined);
+  assert.equal(one.absent["cascade:maritalStatusCode"], `${NULL_FLAVORS}/UNK`);
+  assert.deepEqual(one.version["cascade:maritalStatusText"], ["Not known"]);
+  const [spoken] = listed(one, "cascade:communication");
+  assert.equal(spoken["dct:language"], undefined);
+  assert.equal(one.node(spoken["cascade:valueAbsentForReason"])["cascade:absentReasonCode"][0], `${NULL_FLAVORS}/UNK`);
+  const [party] = listed(one, "cascade:contactParty");
+  assert.deepEqual(party["cascade:relationshipToSubject"], [`GUARD^^${ROLE_CODE}`]);
+  assert.deepEqual(party["cascade:relationshipToSubjectText"], ["Unclear"]);
+  assert.deepEqual(one.notes["patient/guardian/code"], { "ccda:nullFlavorNotHeld": "UNK" });
+});
+
+test(`${PATIENT_ROLE}/patient/guardian/code INV of RoleCode, and a lower-case language tag, stay codes`, () => {
+  const one = withPerson(`<guardian><code code="INV" codeSystem="2.16.840.1.113883.5.111"/></guardian>
+    <languageCommunication><languageCode code="nav"/></languageCommunication>`);
+  assert.deepEqual(listed(one, "cascade:contactParty")[0]["cascade:relationshipToSubject"], [`GUARD^^${ROLE_CODE}`, `INV^^${ROLE_CODE}`]);
+  assert.deepEqual(listed(one, "cascade:communication")[0]["dct:language"], ["nav"]);
+});
+
+test(`${PATIENT_ROLE}/addr/useablePeriod, the first is the period and each other is reported`, () => {
+  const one = withRole(`<addr><city>C</city><useablePeriod xsi:type="IVL_TS"><low value="2001"/><high value="2002"/></useablePeriod>
+    <useablePeriod xsi:type="IVL_TS"><low value="2005"/></useablePeriod></addr>`);
+  const [node] = listed(one, "cascade:address");
+  assert.deepEqual([node["cascade:addressPeriodStart"], node["cascade:addressPeriodEnd"]], [["2001^^xsd:gYear"], ["2002^^xsd:gYear"]]);
+  assert.deepEqual(one.notes["addr/useablePeriod[2]"], { "ccda:onlyFirstCarried": "2005" });
+});
+
+test(`${PATIENT_ROLE}/patient/name and addr, each part without the white space around it and one space within`, () => {
+  const one = withPerson("<name><given>\n  Mary\t Jo \n </given><family> Van   Dyke </family></name>");
+  const [spaced] = named(one).filter((node) => node["foaf:familyName"]?.[0].startsWith("Van"));
+  assert.deepEqual([spaced["foaf:givenName"], spaced["foaf:familyName"]], [["Mary Jo"], ["Van Dyke"]]);
+  const home = withRole("<addr><streetAddressLine>\n 1   Main St \n</streetAddressLine><city> Spring  field </city></addr>");
+  const [node] = listed(home, "cascade:address");
+  assert.deepEqual([node["vcard:street-address"], node["vcard:locality"]], [["1 Main St"], ["Spring field"]]);
+});
+
+test(`${PATIENT_ROLE}/addr, telecom and name that write no node report their use and period`, () => {
+  const period = '<useablePeriod xsi:type="IVL_TS"><low value="2001"/></useablePeriod>';
+  const address = withRole(`<addr use="HP" nullFlavor="UNK">${period}</addr>`);
+  assert.deepEqual(address.notes["addr"], { "ccda:nullFlavorNotHeld": "UNK", "ccda:useOrPeriodNotCarried": "HP" });
+  assert.deepEqual(address.notes["addr/useablePeriod"], { "ccda:useOrPeriodNotCarried": "2001" });
+  const telecom = withRole(`<telecom use="WP" nullFlavor="UNK">${period}</telecom>`);
+  assert.deepEqual(telecom.notes["telecom"], { "ccda:nullFlavorNotHeld": "UNK", "ccda:useOrPeriodNotCarried": "WP" });
+  assert.deepEqual(telecom.notes["telecom/useablePeriod"], { "ccda:useOrPeriodNotCarried": "2001" });
+  const name_ = withPerson('<name use="OLD" nullFlavor="ASKU"><validTime><high value="2001"/></validTime></name>');
+  assert.equal(name_.notes["patient/name[2]"]["ccda:useOrPeriodNotCarried"], "OLD");
+  assert.deepEqual(name_.notes["patient/name[2]/validTime"], { "ccda:useOrPeriodNotCarried": "2001" });
 });
 
 test(`${GENDER_LINE}/@code F is female, M male`, () => {
