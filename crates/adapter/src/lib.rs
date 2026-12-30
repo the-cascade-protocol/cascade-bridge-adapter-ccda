@@ -711,6 +711,11 @@ impl Adapter for Ccda {
                 .chain(overridden)
                 .collect(),
             specimens: specimens_told,
+            inherited: statements
+                .iter()
+                .filter(|statement| !statement.class.inherited.is_empty())
+                .map(|statement| (statement.step.clone(), statement.class.inherited.clone()))
+                .collect(),
             ..entry::Statements::default()
         };
         for (at, one) in stated.iter().enumerate() {

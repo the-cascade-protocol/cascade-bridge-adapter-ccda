@@ -439,7 +439,7 @@ ccda:dispenseNamedUnderSeveralActivities a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:observationCategoryNotCarried a skos:Concept ;
-  skos:prefLabel "A category an sdtc:category states is not carried: one of a laboratory result beyond that it is a laboratory's, since a category is stated only of an observation of no narrower class, or one with no code and code system to write."@en ;
+  skos:prefLabel "A category an sdtc:category states has no code and code system to write, and is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:noPredicate ;
   sh:resultSeverity sh:Warning .

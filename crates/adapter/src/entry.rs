@@ -66,6 +66,8 @@ pub(crate) struct Statements {
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
     pub(crate) specimens: Specimens,
+    /// The categories each result has from its organizer, by its step.
+    pub(crate) inherited: HashMap<String, Vec<Value>>,
     /// How each note is told, by its step.
     pub(crate) notes: HashMap<String, NoteOf>,
     /// The kept text of each section that is a note, by its step.
