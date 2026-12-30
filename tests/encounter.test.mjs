@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, reported } from "./small-tests.mjs";
+import { add, audit, change, convert, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./encounter.xml", import.meta.url), "utf8");
 const at = "//entry/encounter";
@@ -177,6 +177,9 @@ test("section/subject of another person: its Encounter Activity is no visit of t
   const subject = (code) => `<subject><relatedSubject classCode="PRS"><code code="${code}" codeSystem="2.16.840.1.113883.5.111"/></relatedSubject></subject>`;
   const theirs = add(source, "//section", subject("FTH"));
   assert.throws(() => converted(theirs), /no record/);
-  assert.equal(reported(theirs, "ccda:visitOfAnotherSubject").length, 1);
+  // The visit and the diagnosis it holds.
+  const told = audit(theirs).findings.filter(({ gap }) => gap === "ccda:visitOfAnotherSubject");
+  assert.equal(told.length, 2, JSON.stringify(told));
+  assert.ok(told.some(({ record }) => record.endsWith("/entry/encounter")), JSON.stringify(told));
   assert.deepEqual(converted(add(source, "//section", subject("SELF"))).record["rdf:type"], ["cascade:HealthcareEncounter"]);
 });
