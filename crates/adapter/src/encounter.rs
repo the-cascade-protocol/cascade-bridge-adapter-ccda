@@ -145,7 +145,10 @@ fn kinds(code: &Value, ctx: &Ctx) -> Kinds {
     let mut said = coded_element(code, ctx);
     let mut classes: Vec<String> = Vec::new();
     for coding in codings(code).into_iter().filter(of_act) {
-        let Some(class) = attribute(coding, "@code").map(str::trim).filter(|c| !c.is_empty()) else {
+        let Some(class) = attribute(coding, "@code")
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+        else {
             continue;
         };
         if let Some((_, uri)) = system_read(ctx.codes, ACT_CODE) {
@@ -305,12 +308,13 @@ impl Rule for Diagnoses {
                     match record.filter(|_| linked) {
                         Some(record) => out.write(DIAGNOSIS_LINK, term::iri(record.as_str())),
                         None => {
-                            let held = items(member(observation, "value"))
-                                .iter()
-                                .find_map(|value| {
-                                    attribute(value, "@code")
-                                        .or_else(|| attribute(value, "@displayName"))
-                                });
+                            let held =
+                                items(member(observation, "value"))
+                                    .iter()
+                                    .find_map(|value| {
+                                        attribute(value, "@code")
+                                            .or_else(|| attribute(value, "@displayName"))
+                                    });
                             out.refuse(&self.gap, &place, held.map(term::text));
                         }
                     }
@@ -469,10 +473,7 @@ impl Rule for HeaderVisit {
                     .find_map(|name| said(name).next());
                 match naming(identifiers(organization)) {
                     Some((system, value)) => {
-                        out.write(
-                            ATTRIBUTED,
-                            term::iri(named_by_identifier(&system, &value)),
-                        );
+                        out.write(ATTRIBUTED, term::iri(named_by_identifier(&system, &value)));
                         place.carried(&within, out);
                     }
                     None => place.refuse("provider", &within, name, out),
@@ -571,9 +572,9 @@ impl Rule for VisitLink {
                         linked.insert(name);
                     }
                     None => {
-                        let held = held.as_deref().or_else(|| {
-                            ids.iter().find_map(|id| attribute(id, "@nullFlavor"))
-                        });
+                        let held = held
+                            .as_deref()
+                            .or_else(|| ids.iter().find_map(|id| attribute(id, "@nullFlavor")));
                         place.refuse("visit", "", held, out);
                     }
                 }

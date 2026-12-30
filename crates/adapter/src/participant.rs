@@ -166,12 +166,15 @@ fn is_no_clinician(entity: &Value, of_the_patient: &[Id]) -> bool {
         .iter()
         .filter_map(identifier_of)
         .any(|id| of_the_patient.contains(&id))
-        || items(member(entity, "code")).iter().flat_map(codings).any(|coding| {
-            let system = attribute(coding, "@codeSystem").map(system_key);
-            system.as_deref() == Some(ROLE_CODE)
-                || (system.as_deref() == Some(SNOMED)
-                    && attribute(coding, "@code") == Some(PATIENT_CODE))
-        })
+        || items(member(entity, "code"))
+            .iter()
+            .flat_map(codings)
+            .any(|coding| {
+                let system = attribute(coding, "@codeSystem").map(system_key);
+                system.as_deref() == Some(ROLE_CODE)
+                    || (system.as_deref() == Some(SNOMED)
+                        && attribute(coding, "@code") == Some(PATIENT_CODE))
+            })
 }
 
 /// A person's family name and given names, or their whole name, each in lower case with no dots.
@@ -262,9 +265,7 @@ pub(crate) fn clinicians<'d>(
     for (id, members) in groups {
         let names: Vec<_> = members
             .iter()
-            .filter_map(|(_, entity)| {
-                name_words(items(member(entity, "assignedPerson")).first()?)
-            })
+            .filter_map(|(_, entity)| name_words(items(member(entity, "assignedPerson")).first()?))
             .collect();
         let two = names
             .iter()
@@ -473,14 +474,25 @@ fn reason(element: &Value, place: &Place, sub: &str, ctx: &Ctx, out: &mut Out) -
     let flavor = attribute(element, "@nullFlavor")?;
     let listed = ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor));
     if listed.is_none() {
-        place.refuse("null-flavor", &format!("{sub}/@nullFlavor"), Some(flavor), out);
+        place.refuse(
+            "null-flavor",
+            &format!("{sub}/@nullFlavor"),
+            Some(flavor),
+            out,
+        );
     }
     listed.map(str::to_owned)
 }
 
 /// Marks what an element's attributes that only say how it is structured state.
 fn structure(place: &Place, sub: &str, out: &mut Out) {
-    for part in ["templateId", "@classCode", "@determinerCode", "@typeCode", "@nullFlavor"] {
+    for part in [
+        "templateId",
+        "@classCode",
+        "@determinerCode",
+        "@typeCode",
+        "@nullFlavor",
+    ] {
         place.carried(&format!("{sub}/{part}"), out);
     }
 }
@@ -518,7 +530,11 @@ fn contact(holder: &Value, place: &Place, sub: &str, out: &mut Out) {
                     held.as_object()?
                         .keys()
                         .filter(|name| !name.starts_with(['@', '#']))
-                        .find_map(|name| items(member(held, name)).iter().find_map(|x| said(x).next()))
+                        .find_map(|name| {
+                            items(member(held, name))
+                                .iter()
+                                .find_map(|x| said(x).next())
+                        })
                         .map(on_one_line)
                 })
                 .or_else(|| said(held).next().map(on_one_line))
@@ -553,8 +569,8 @@ fn organization(
         node.absent.push((ORGANIZATION_NAME, reason));
         states = true;
     }
-    let record = naming(identifiers(element))
-        .map(|(system, value)| named_by_identifier(&system, &value));
+    let record =
+        naming(identifiers(element)).map(|(system, value)| named_by_identifier(&system, &value));
     if let Some(record) = &record {
         node.state(ORGANIZATION, term::iri(record.as_str()));
         place.carried(&format!("{sub}/id"), out);
@@ -603,8 +619,7 @@ fn functions(element: &Value, place: &Place, ctx: &Ctx, node: &mut Node, out: &m
                     .and_then(|system| system_read(ctx.codes, system))
                 {
                     Some((key, uri)) => {
-                        node.not_who_acted |=
-                            key == PROVIDER_ROLE && NOT_WHO_ACTED.contains(&code);
+                        node.not_who_acted |= key == PROVIDER_ROLE && NOT_WHO_ACTED.contains(&code);
                         node.state(TYPE_CODE, term::typed(code, uri));
                         coded = true;
                     }
@@ -632,7 +647,9 @@ fn specialty(entity: &Value, place: &Place, sub: &str, ctx: &Ctx, node: &mut Nod
         let mut nucc = Vec::new();
         for coding in codings(code) {
             let system = attribute(coding, "@codeSystem");
-            let value = attribute(coding, "@code").map(str::trim).filter(|c| !c.is_empty());
+            let value = attribute(coding, "@code")
+                .map(str::trim)
+                .filter(|c| !c.is_empty());
             if system.map(system_key).as_deref() == Some(NUCC) {
                 match value.zip(system.and_then(|system| system_read(ctx.codes, system))) {
                     Some((value, (_, uri))) => {
@@ -675,7 +692,8 @@ fn period(element: &Value, place: &Place, ctx: &Ctx, node: &mut Node, out: &mut 
     };
     let low = items(member(time, "low")).first();
     let high = items(member(time, "high")).first();
-    let stated = |held: Option<&Value>| held.is_some_and(|held| attribute(held, "@value").is_some());
+    let stated =
+        |held: Option<&Value>| held.is_some_and(|held| attribute(held, "@value").is_some());
     let start = match low {
         Some(low) if stated(Some(low)) => Some((low, "/low/0")),
         _ if stated(Some(time)) => Some((time, "")),
@@ -781,7 +799,11 @@ pub(crate) fn read(
             Some(record) => node.state(PRACTITIONER, term::iri(record.as_str())),
             None => {
                 let two = clinicians.is_some_and(|said| said.two_people.contains(&step));
-                let gap = if two { "clinician-id" } else { "participant-id" };
+                let gap = if two {
+                    "clinician-id"
+                } else {
+                    "participant-id"
+                };
                 for (step, id) in each(entity, "id") {
                     let held = attribute(id, "@extension").or_else(|| attribute(id, "@root"));
                     if held.is_some() {
@@ -1198,10 +1220,14 @@ impl Rule for PractitionerName {
         }
         for (step, id) in each(entity, "id") {
             let extension = attribute(id, "@extension");
-            if let Some(extension) = extension.filter(|_| {
-                identifier_of(id).is_some_and(|id| as_identifier(&id).is_none())
-            }) {
-                out.refuse(out.gap("identifier-no-system"), &step, Some(term::text(extension)));
+            if let Some(extension) = extension
+                .filter(|_| identifier_of(id).is_some_and(|id| as_identifier(&id).is_none()))
+            {
+                out.refuse(
+                    out.gap("identifier-no-system"),
+                    &step,
+                    Some(term::text(extension)),
+                );
             }
         }
         let Some(person) = items(member(entity, "assignedPerson")).first() else {
@@ -1215,7 +1241,8 @@ impl Rule for PractitionerName {
                 let flavored = items(member(person, "name"))
                     .iter()
                     .find(|held| attribute(held, "@nullFlavor").is_some());
-                if let Some(reason) = flavored.and_then(|held| reason(held, &place, "/name", ctx, out))
+                if let Some(reason) =
+                    flavored.and_then(|held| reason(held, &place, "/name", ctx, out))
                 {
                     place.carried("/name/@nullFlavor", out);
                     write_absent(&self.predicate, &reason, out);

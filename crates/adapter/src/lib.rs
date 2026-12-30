@@ -192,7 +192,10 @@ fn header_reads(name: &str, visit: bool) -> Option<Vec<String>> {
             let performers = participations("serviceEvent/performer/", true);
             Some(in_part.into_iter().flatten().chain(performers).collect())
         }
-        "dataEnterer" | "informant" | "informationRecipient" | "legalAuthenticator"
+        "dataEnterer"
+        | "informant"
+        | "informationRecipient"
+        | "legalAuthenticator"
         | "authenticator" => Some(participations("", false)),
         "componentOf" if visit => {
             let mut reads: Vec<String> = [
@@ -753,14 +756,16 @@ impl Adapter for Ccda {
         // Nor is a visit its entry negates, or one of another subject.
         statements.retain(|statement| {
             let why = encounter::unrecorded(statement, root);
-            denied.extend(why.map(|gap| section::Beside {
-                gap,
-                at: statement.step.clone(),
-                holding: statement
-                    .element
-                    .pointer("/id/0")
-                    .and_then(|id| naming::attribute(id, "@extension"))
-                    .map(str::to_owned),
+            denied.extend(why.map(|gap| {
+                section::Beside {
+                    gap,
+                    at: statement.step.clone(),
+                    holding: statement
+                        .element
+                        .pointer("/id/0")
+                        .and_then(|id| naming::attribute(id, "@extension"))
+                        .map(str::to_owned),
+                }
             }));
             why.is_none()
         });
@@ -998,7 +1003,9 @@ impl Adapter for Ccda {
                 .chain(manufacturers)
                 .chain(provided.iter().flat_map(|path| entry::along(root, path)))
                 // The custodian and the header's authors are found by their own role.
-                .filter(|(step, _)| !step.starts_with("/custodian/") && !step.starts_with("/author/"))
+                .filter(|(step, _)| {
+                    !step.starts_with("/custodian/") && !step.starts_with("/author/")
+                })
                 .filter(|(step, _)| listed.insert(step.clone())),
         );
         let (organizations, said_of_organizations) = organization::found(root, &performers);
@@ -1028,9 +1035,11 @@ impl Adapter for Ccda {
         let of_organizations: HashSet<(String, String)> = performers
             .iter()
             .map(|(_, element)| *element)
-            .chain(participant::organizations_of(&participant::of_header(root))
-                .into_iter()
-                .map(|(_, element)| element))
+            .chain(
+                participant::organizations_of(&participant::of_header(root))
+                    .into_iter()
+                    .map(|(_, element)| element),
+            )
             .flat_map(naming::identifiers)
             .collect();
         let (clinicians, said_of_clinicians) =
