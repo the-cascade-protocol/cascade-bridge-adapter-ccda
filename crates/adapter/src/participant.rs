@@ -1379,7 +1379,7 @@ impl Rule for DocumentParticipants {
 /// Whether a statement's subject, `entry::subject_of`, is another person than the patient.
 pub(crate) fn of_another(document: &Value, step: &str) -> bool {
     subject_of(document, step).is_some_and(|subject| {
-        items(subject).iter().any(|subject| {
+        items(Some(subject)).iter().any(|subject| {
             !along(subject, &["relatedSubject", "code"])
                 .iter()
                 .any(|(_, code)| attribute(code, "@code") == Some("SELF"))
