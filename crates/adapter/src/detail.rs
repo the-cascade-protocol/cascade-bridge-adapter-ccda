@@ -1,7 +1,7 @@
 //! What a statement says beside what it is: its comments, where a finding is, the age it began,
 //! what supports it, why it was done or not, what followed it and which dose it was.
 
-use crate::absent::{write_absent, write_node_absent};
+use crate::absent::write_node_absent;
 use crate::allergy::{manifest, node_time};
 use crate::coded::{code_key, key_in, writes_name, SNOMED_CT};
 use crate::condition::says_none_known;
@@ -187,8 +187,12 @@ impl Rule for FindingSite {
                     });
                 if site {
                     for (within, site) in each(qualifier, "value") {
-                        self.part
-                            .apply(site, &format!("{at}{step}{within}"), ctx, out);
+                        let at = format!("{at}{step}{within}");
+                        if CodedPart::states_nothing(site, ctx) {
+                            out.refuse(out.gap(&self.gap), &at, unstated(site));
+                        } else {
+                            self.part.apply(site, &at, ctx, out);
+                        }
                     }
                     continue;
                 }
@@ -215,7 +219,7 @@ struct OnsetAge {
 
 impl OnsetAge {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["null-flavor", "only-first"])?;
+        row.reports(&["only-first"])?;
         Ok(Box::new(OnsetAge {
             gap: row.gap()?,
             predicate: row.predicate()?,
@@ -228,9 +232,8 @@ impl Rule for OnsetAge {
         Reads::Members(&[])
     }
 
-    fn apply<'t>(&'t self, problem: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let mut first: Option<(&str, Option<&str>)> = None;
-        let mut reason = None;
         for (step, observation) in along(problem, &["entryRelationship", "observation"]) {
             if !has_template(observation, AGE) {
                 continue;
@@ -249,13 +252,11 @@ impl Rule for OnsetAge {
                     }
                     continue;
                 }
-                if let Some(flavor) = attribute(value, "@nullFlavor") {
-                    match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
-                        Some(listed) => reason = reason.or(Some(listed)),
-                        None => out.refuse(out.gap("null-flavor"), "", Some(term::text(flavor))),
-                    }
-                }
                 let Some(written) = written else {
+                    // No age is absent for a reason: the nullFlavor is reported.
+                    if let Some(flavor) = attribute(value, "@nullFlavor") {
+                        out.refuse(&self.gap, &step, Some(term::text(flavor)));
+                    }
                     continue;
                 };
                 if let Some(age) = first {
@@ -284,11 +285,6 @@ impl Rule for OnsetAge {
                     unit: unit.map(term::text),
                 };
                 cascade_convert::write::quantity(node, read, out);
-            }
-        }
-        if first.is_none() {
-            if let Some(reason) = reason {
-                write_absent(&self.predicate, reason, out);
             }
         }
     }
@@ -358,6 +354,13 @@ impl RefusalReason {
     }
 }
 
+/// What a report of an element under a nullFlavor holds: its words, else the nullFlavor.
+fn unstated(element: &Value) -> Option<term::Term> {
+    attribute(element, "@displayName")
+        .or_else(|| attribute(element, "@nullFlavor"))
+        .map(term::text)
+}
+
 /// The code of an element, else its words: what a report of it holds.
 fn held(element: &Value) -> Option<term::Term> {
     attribute(element, "@code")
@@ -405,7 +408,12 @@ impl Rule for RefusalReason {
                 out.refuse(out.gap("reason"), &format!("{at}{step}"), Some(held));
             }
         }
-        self.part.apply(reason, &format!("{at}{step}"), ctx, out);
+        let at = format!("{at}{step}");
+        if CodedPart::states_nothing(reason, ctx) {
+            out.refuse(out.gap("reason"), &at, unstated(reason));
+        } else {
+            self.part.apply(reason, &at, ctx, out);
+        }
     }
 }
 
@@ -483,7 +491,12 @@ impl Rule for ProcedureReason {
             return;
         }
         for (step, value) in each(indication, "value") {
-            self.part.apply(value, &format!("{at}{step}"), ctx, out);
+            let at = format!("{at}{step}");
+            if CodedPart::states_nothing(value, ctx) {
+                out.refuse(out.gap("reason"), &at, unstated(value));
+            } else {
+                self.part.apply(value, &at, ctx, out);
+            }
         }
         let problem = problem_named(indication, ctx);
         if let Some(record) = problem {

@@ -30,11 +30,11 @@ rows:
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   - { predicate: cascade:procedureName, rule: coded-name }
   - { path: "code[]", predicate: cascade:procedureCode, rule: codes, with: { other: cascade:procedureCodeInOtherSystem } }
-  # One element each, for a procedure holds any number of methods and sites.
-  - { path: methodCode, predicate: cascade:procedureMethodText, rule: coded-part,
-      with: { code: cascade:procedureMethodCode, other: cascade:procedureMethodCodeInOtherSystem } }
-  - { path: targetSiteCode, predicate: cascade:bodySiteText, rule: coded-part,
-      with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
+  # A text for every element, for a procedure holds any number of methods and sites.
+  - { path: "methodCode[]", predicate: cascade:procedureMethodText, rule: coded-part,
+      with: { code: cascade:procedureMethodCode, other: cascade:procedureMethodCodeInOtherSystem, every: "true" } }
+  - { path: "targetSiteCode[]", predicate: cascade:bodySiteText, rule: coded-part,
+      with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem, every: "true" } }
   - { path: approachSiteCode/@code, rule: not-carried, gap: ccda:procedureApproachSiteNotCarried }
   - { path: "entryRelationship[@typeCode=RSON]/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.19]",
       predicate: cascade:reasonText, rule: procedure-reason, gaps: { reference: ccda:indicationReferenceNotCarried },

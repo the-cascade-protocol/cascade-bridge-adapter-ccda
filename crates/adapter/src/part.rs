@@ -30,6 +30,21 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 pub(crate) struct CodedPart {
     predicate: String,
     codes: Codes,
+    /// Whether the record holds a text for each element, not one.
+    every: bool,
+}
+
+/// Whether a coded element's nullFlavor is HL7's `OTH` or its child `UNC`, which say the value
+/// is outside the code list; any other says there is none.
+fn outside_the_list(flavor: &str) -> bool {
+    ["oth", "unc"].contains(&flavor.to_ascii_lowercase().as_str())
+}
+
+/// Whether a coded element, or a translation of it, states a code.
+fn coded(element: &Value) -> bool {
+    std::iter::once(element)
+        .chain(items(member(element, "translation")))
+        .any(|coding| attribute(coding, "@code").is_some())
 }
 
 impl CodedPart {
@@ -37,7 +52,18 @@ impl CodedPart {
         CodedPart {
             predicate,
             codes: Codes::new(code, other),
+            every: false,
         }
+    }
+
+    /// Whether an element under a nullFlavor states nothing to write where no property is
+    /// absent for a reason: no code, and no words under `OTH` or `UNC`.
+    pub(crate) fn states_nothing(element: &Value, ctx: &Ctx) -> bool {
+        attribute(element, "@nullFlavor").is_some_and(|flavor| {
+            !coded(element)
+                && !(outside_the_list(flavor)
+                    && (written(element, ctx).is_some() || display(element).is_some()))
+        })
     }
 
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
@@ -49,6 +75,7 @@ impl CodedPart {
             .ok_or("coded-part: the row names no `other`")?;
         row.reports(&["qualified-code", "beside-null-flavor"])?;
         Ok(Box::new(CodedPart {
+            every: row.optional("every").is_some(),
             codes: Codes::new(code, other),
             predicate: row.predicate()?,
         }))
@@ -109,11 +136,8 @@ impl Rule for CodedPart {
                             .find_map(|one| written(one, ctx).or_else(|| display(one)))
                     })
             };
-            // HL7's `OTH` and its child `UNC` say the value is outside the code list; any other
-            // nullFlavor says there is none.
-            let absent = attribute(element, "@nullFlavor").is_some_and(|flavor| {
-                !["oth", "unc"].contains(&flavor.to_ascii_lowercase().as_str())
-            });
+            let flavor = attribute(element, "@nullFlavor");
+            let absent = flavor.is_some_and(|flavor| !outside_the_list(flavor));
             let words = match words {
                 Some(words) if absent => {
                     out.refuse(
@@ -125,7 +149,15 @@ impl Rule for CodedPart {
                 }
                 words => words,
             };
+            // Under `OTH` or `UNC` words with no code are the value, and no reason is why it is
+            // absent.
+            if words.is_some() && flavor.is_some_and(outside_the_list) && !coded(element) {
+                whole.pop_if(|last| *last == *element);
+            }
             match (&text, words) {
+                (_, Some(words)) if self.every => {
+                    out.write(&self.predicate, term::text(words));
+                }
                 (None, words) => text = words,
                 (Some(first), Some(words)) if *first != words => {
                     out.refuse(out.gap("only-first"), "", Some(term::text(words)));
