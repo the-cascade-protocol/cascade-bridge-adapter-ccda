@@ -685,7 +685,8 @@ fn contact_point(element: &Value, at: &At, parent: &Subject, ctx: &Ctx, out: &mu
         }
     };
     let value = value.trim_matches(SPACE);
-    if value.is_empty() {
+    // A scheme alone names nothing to reach.
+    if rest.trim_matches(SPACE).trim_start_matches('/').is_empty() {
         at.refuse(out, "element-states-nothing", Some(written));
         return;
     }
@@ -730,6 +731,12 @@ fn patient_identifiers<'t>(role: &Value, pointer: &str, ctx: &Ctx, out: &mut Out
         let held = extension.or_else(|| attribute(element, "@root"));
         if attribute(element, "@nullFlavor").is_some() {
             not_held(element, &at, ctx, out);
+            continue;
+        }
+        let blank = attribute(element, "@extension")
+            .is_some_and(|written| !written.is_empty() && !is_visible(written));
+        if blank {
+            at.refuse(out, "element-states-nothing", held);
             continue;
         }
         let identifier = identifier_of(element)
@@ -808,7 +815,13 @@ impl Concept {
             }
             (None, None) => {}
         }
-        if let Some(words) = part::written(coding, ctx).or_else(|| part::display(coding)) {
+        let original = part::written(coding, ctx);
+        if original.is_none() && member(coding, "originalText").is_some() {
+            states = true;
+            at.step("/originalText")
+                .refuse(out, "element-states-nothing", None);
+        }
+        if let Some(words) = original.or_else(|| part::display(coding)) {
             states = true;
             if !self.words.contains(&words) {
                 self.words.push(words);

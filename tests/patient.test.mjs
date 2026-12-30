@@ -110,6 +110,8 @@ test(`${PATIENT_ROLE}/id is a dct:identifier typed by its root, a social securit
   const odd = withRole('<id root="local" extension="x9"/>');
   assert.equal(odd.version["dct:identifier"].length, 1);
   assert.deepEqual(odd.notes["id[2]"], { "ccda:identifierNoSystem": "x9" });
+  const blank = withRole('<id root="2.16.840.1.113883.19.5" extension=" "/>');
+  assert.equal(blank.version["dct:identifier"].length, 1);
 });
 
 test(`${PATIENT_ROLE}/addr is an address node with its use, type and useablePeriod`, () => {
@@ -146,6 +148,7 @@ test(`${PATIENT_ROLE}/telecom with no scheme is reported, one with a nullFlavor 
   const bare = withRole('<telecom value="555-2003"/>');
   assert.equal(bare.version["cascade:contactPoint"], undefined);
   assert.deepEqual(bare.notes["telecom"], { "ccda:telecomSchemeNotMapped": "555-2003" });
+  assert.deepEqual(withRole('<telecom value="http://"/>').notes["telecom"], { "ccda:elementStatesNothing": "http://" });
   const flavored = withRole('<telecom nullFlavor="UNK"/>');
   assert.equal(flavored.version["cascade:contactPoint"], undefined);
   assert.deepEqual(flavored.notes["telecom"], { "ccda:nullFlavorNotHeld": "UNK" });
