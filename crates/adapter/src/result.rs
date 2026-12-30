@@ -3,12 +3,12 @@
 
 use crate::absent::write_absent;
 use crate::coded::{
-    code_key, codings, is_coded, key_in, read, system_key, type_of, Read, LOINC, SNOMED_CT,
+    code_key, codings, is_coded, is_name, key_in, read, system_key, type_of, Read, LOINC, SNOMED_CT,
 };
 use crate::entry::{each, said};
 use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, referenced};
-use crate::statement::{sort_among, Among};
+use crate::statement::{sort_among, translation_words, Among};
 use crate::time::{read_time, write_time};
 use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, read_decimal};
@@ -86,6 +86,11 @@ const AGE_UNITS: [&str; 7] = ["a", "mo", "wk", "d", "h", "min", "s"];
 /// The code systems a coded value's code is carried in: SNOMED CT and LOINC.
 const ANSWER_SYSTEMS: [&str; 2] = [SNOMED_CT, LOINC];
 const NUMBER_TYPES: [&str; 3] = ["PQ", "INT", "REAL"];
+/// The nullFlavors, in lower case, that say a value exists outside the set it was to be drawn
+/// from: HL7's `OTH`, "not a member of the set of permitted data elements", and its child `UNC`,
+/// not yet encoded.
+const UNLISTED: [&str; 2] = ["oth", "unc"];
+const UCUM: &str = "2.16.840.1.113883.6.8";
 
 /// A part of a value that states a number: the element, and the number as written.
 type Stated<'v> = Option<(&'v Value, &'v str)>;
@@ -180,9 +185,12 @@ fn bounds_text<'v>(
 /// coded value is reported: no term holds it. An `IVL_PQ` with a `width` or a `center` is not
 /// carried.
 ///
-/// A value with a `nullFlavor` has no kind, and the flavor is why; one that is no NullFlavor
-/// code is reported at the flavor. A value's words and codes are held only beside a kind, so what
-/// else such a value states is reported at the result, holding it.
+/// A value with `OTH` or `UNC` that states what it is, is that value, with no absent reason: a
+/// coded one its words and codes, or a translation's; a `PQ` its translation's number and unit;
+/// an `ST` or an `ED` its text. Any other value with a `nullFlavor`, and one of these that states
+/// none of that, has no kind, and the flavor is why; one that is no NullFlavor code is reported
+/// at the flavor. A value's words and codes are held only beside a kind, so what else such a
+/// value states is reported at the result, holding it.
 struct ResultValue;
 
 impl ResultValue {
@@ -211,6 +219,9 @@ impl Rule for ResultValue {
             return;
         };
         if let Some(flavor) = attribute(value, "@nullFlavor") {
+            if UNLISTED.contains(&code_key(flavor).as_str()) && write_unlisted(value, ctx, out) {
+                return;
+            }
             match ctx.codes.mapped(NULL_FLAVORS, &code_key(flavor)) {
                 Some(reason) => write_absent(KIND, reason, out),
                 None => out.refuse(
@@ -255,7 +266,7 @@ impl Rule for ResultValue {
             return;
         };
         if !refused && is_coded(parts.kind) {
-            return write_coded(value, parts.kind, ctx, out);
+            return write_coded(value, parts.kind, false, ctx, out);
         }
         out.write(KIND, term::iri(kind));
         if refused {
@@ -264,6 +275,82 @@ impl Rule for ResultValue {
             parts.write_numbers(out);
         }
     }
+}
+
+/// Writes a value whose nullFlavor is `OTH` or `UNC` from what it states. False, having written
+/// and reported nothing, where it states nothing of its type that can be read.
+fn write_unlisted(value: &Value, ctx: &Ctx, out: &mut Out) -> bool {
+    match type_of(value) {
+        "ED" | "ST" => {
+            let stated = words_in(value, ctx).is_ok();
+            if stated {
+                write_words(value, ctx, out);
+            }
+            stated
+        }
+        "PQ" => write_translated(value, out),
+        kind if is_coded(kind) => {
+            let stated = coded_text(value, true, ctx).is_some()
+                || answers(value).any(|coding| answer_code(coding, ctx).is_some());
+            if stated {
+                write_coded(value, kind, true, ctx, out);
+            }
+            stated
+        }
+        _ => false,
+    }
+}
+
+/// A `PQ`'s first translation with a number that is a decimal, as a quantity: its unit is the
+/// code the translation writes, a UCUM unit where its code system is UCUM, else the unit's text;
+/// else its `displayName`. Every other number the value states is reported. False, having
+/// written and reported nothing, where no translation holds a decimal.
+fn write_translated(value: &Value, out: &mut Out) -> bool {
+    let numbers: Vec<(&Value, &str)> = items(member(value, "translation"))
+        .iter()
+        .filter_map(|translation| Some((translation, attribute(translation, "@value")?)))
+        .collect();
+    let Some((at, translation, written, decimal)) =
+        numbers
+            .iter()
+            .enumerate()
+            .find_map(|(at, (translation, written))| {
+                Some((at, *translation, *written, read_decimal(written)?))
+            })
+    else {
+        return false;
+    };
+    for (other, (_, held)) in numbers.iter().enumerate() {
+        if read_decimal(held).is_none() {
+            out.refuse(out.gap("number"), "", Some(term::text(*held)));
+        } else if other != at {
+            out.refuse(out.gap("only-first"), "", Some(term::text(*held)));
+        }
+    }
+    if let Some(own) = attribute(value, "@value") {
+        out.refuse(out.gap("only-first"), "", Some(term::text(own)));
+    }
+    let stated = |name| attribute(translation, name).filter(|held: &&str| is_visible(held));
+    let code = stated("@code");
+    let ucum = code.filter(|_| {
+        attribute(translation, "@codeSystem").is_some_and(|system| system_key(system) == UCUM)
+    });
+    let unit = code.or_else(|| stated("@displayName"));
+    out.write(KIND, term::iri(QUANTITY_KIND));
+    out.write_on(
+        Subject::Version,
+        RESULT_QUANTITY,
+        Object::Node("value".to_owned()),
+    );
+    let read = cascade_convert::write::Quantity {
+        written,
+        canonical: &decimal,
+        comparator: None,
+        ucum: ucum.map(term::text),
+        unit: unit.filter(|_| ucum.is_none()).map(term::text),
+    };
+    cascade_convert::write::quantity("value", read, out);
+    true
 }
 
 /// Everything a value and its parts state, each as one text: a number with its unit, a code, a
@@ -296,8 +383,10 @@ fn refuse_value(held: &str, out: &mut Out) {
     out.refuse(out.gap("value"), "", Some(term::text(held)));
 }
 
-/// An `ED` or an `ST`: the passage it references, on one line, else the text written in it.
-fn write_words(value: &Value, ctx: &Ctx, out: &mut Out) {
+/// The text of an `ED` or an `ST`, the passage it references, on one line, else the text written
+/// in it, and the text written in it where the passage says otherwise; or, where it has none
+/// that can be read, what to report it as holding.
+fn words_in<'v>(value: &'v Value, ctx: &Ctx) -> Result<(String, Option<String>), &'v str> {
     let encoded = attribute(value, "@representation")
         .filter(|representation| representation.eq_ignore_ascii_case("B64"))
         .or_else(|| attribute(value, "@compression"))
@@ -306,7 +395,7 @@ fn write_words(value: &Value, ctx: &Ctx, out: &mut Out) {
                 .filter(|media| !media.to_ascii_lowercase().starts_with("text/"))
         });
     if let Some(encoded) = encoded {
-        return refuse_value(encoded, out);
+        return Err(encoded);
     }
     let own = || {
         let runs: Vec<&str> = said(value).collect();
@@ -315,17 +404,28 @@ fn write_words(value: &Value, ctx: &Ctx, out: &mut Out) {
     let passage = referenced(value, ctx)
         .map(on_one_line)
         .filter(|passage| !passage.is_empty());
-    if let (Some(passage), Some(own)) = (&passage, own()) {
-        if *passage != own {
-            out.refuse(out.gap("only-first"), "", Some(term::text(own)));
-        }
-    }
+    let other = match (&passage, own()) {
+        (Some(passage), Some(own)) if *passage != own => Some(own),
+        _ => None,
+    };
     let Some(text) = passage.or_else(own) else {
         let reference = items(member(value, "reference"))
             .iter()
             .find_map(|reference| attribute(reference, "@value"));
-        return refuse_value(reference.unwrap_or(type_of(value)), out);
+        return Err(reference.unwrap_or(type_of(value)));
     };
+    Ok((text, other))
+}
+
+/// An `ED` or an `ST`: its text, or a report of why it has none.
+fn write_words(value: &Value, ctx: &Ctx, out: &mut Out) {
+    let (text, other) = match words_in(value, ctx) {
+        Ok(words) => words,
+        Err(held) => return refuse_value(held, out),
+    };
+    if let Some(other) = other {
+        out.refuse(out.gap("only-first"), "", Some(term::text(other)));
+    }
     out.write(KIND, term::iri(TEXT_KIND));
     out.write(VALUE_TEXT, term::text(text));
 }
@@ -594,8 +694,10 @@ fn originals(value: &Value) -> &[Value] {
     items(member(value, "originalText"))
 }
 
-/// A coded value: its text, and its codes and its translations' in SNOMED CT and LOINC.
-fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
+/// A coded value's text: the passage its `originalText` references, else the text written there,
+/// else its `displayName`. Under `OTH` or `UNC` (`unlisted`), a `displayName` that only names a
+/// nullFlavor is no text, and a translation's words are, as a condition's name is read.
+fn coded_text(value: &Value, unlisted: bool, ctx: &Ctx) -> Option<String> {
     let originals = originals(value);
     let text = originals
         .iter()
@@ -606,11 +708,45 @@ fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
                 .iter()
                 .find_map(|original| said(original).next().map(str::to_owned))
         })
-        .or_else(|| attribute(value, "@displayName").map(str::to_owned))
+        .or_else(|| {
+            attribute(value, "@displayName")
+                .filter(|display| !unlisted || is_name(display))
+                .map(str::to_owned)
+        })
         .filter(|text| is_visible(text));
+    text.or_else(|| {
+        items(member(value, "translation"))
+            .iter()
+            .filter(|_| unlisted)
+            .find_map(|translation| translation_words(translation, ctx))
+            .map(|(_, words)| words)
+    })
+}
+
+/// A coded value and its translations.
+fn answers(value: &Value) -> impl Iterator<Item = &Value> {
+    std::iter::once(value).chain(items(member(value, "translation")))
+}
+
+/// A coding's code where it is one a coded value carries: of SNOMED CT or LOINC, as an IRI.
+fn answer_code(coding: &Value, ctx: &Ctx) -> Option<term::Term> {
+    let system = attribute(coding, "@codeSystem")?;
+    let code = attribute(coding, "@code")?;
+    match read(ctx.codes, system, code) {
+        Some(Read::Carried(term, true))
+            if ANSWER_SYSTEMS.contains(&system_key(system).as_str()) =>
+        {
+            Some(term)
+        }
+        _ => None,
+    }
+}
+
+/// A coded value: its text, and its codes and its translations' in SNOMED CT and LOINC.
+fn write_coded(value: &Value, kind: &str, unlisted: bool, ctx: &Ctx, out: &mut Out) {
+    let text = coded_text(value, unlisted, ctx);
     let mut codes = Vec::new();
-    let codings = std::iter::once(value).chain(items(member(value, "translation")));
-    for coding in codings {
+    for coding in answers(value) {
         for qualifier in items(member(coding, "qualifier")) {
             let mut stated = Vec::new();
             for part in ["value", "name"] {
@@ -622,16 +758,17 @@ fn write_coded(value: &Value, kind: &str, ctx: &Ctx, out: &mut Out) {
             let held = stated.into_iter().next().map(term::text);
             out.refuse(out.gap("qualifier"), "", held);
         }
-        let (Some(system), Some(code)) =
-            (attribute(coding, "@codeSystem"), attribute(coding, "@code"))
-        else {
+        let Some(code) = attribute(coding, "@code") else {
             continue;
         };
-        if !ANSWER_SYSTEMS.contains(&system_key(system).as_str()) {
+        let system = attribute(coding, "@codeSystem");
+        let answered =
+            system.is_some_and(|system| ANSWER_SYSTEMS.contains(&system_key(system).as_str()));
+        // Under `OTH` or `UNC`, a code with no code system is a part that cannot be read.
+        if !answered && (system.is_some() || unlisted) {
             out.refuse(out.gap("value-code"), "", Some(term::text(code)));
-        } else if let Some(Read::Carried(term, true)) = read(ctx.codes, system, code) {
-            codes.push(term);
         }
+        codes.extend(answer_code(coding, ctx));
     }
     if text.is_none() && codes.is_empty() {
         return refuse_value(kind, out);

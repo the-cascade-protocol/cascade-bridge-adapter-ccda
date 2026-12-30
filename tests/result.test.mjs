@@ -50,6 +50,7 @@ const UUID = "0F8FAD5B-D9CB-469F-A165-70867728950E";
 const DISPLAY_NAME = "Potassium [Moles/volume] in Serum or Plasma";
 const NEGATIVE = "http://snomed.info/id/260385009";
 const SNOMED = "2.16.840.1.113883.6.96";
+const SNOMED_IRI = "http://snomed.info/id/";
 const LOINC = "2.16.840.1.113883.6.1";
 const CPT = "2.16.840.1.113883.6.12";
 const ICD10_PCS = "2.16.840.1.113883.6.4";
@@ -1291,20 +1292,77 @@ test("ResultObservation/sdtc:category laboratory by FHIR R4's own OID for observ
 const ABSENT_GAP = "ccda:absentValueDetailNotCarried";
 const heldUnder = (made, gap) => [].concat(made.notes[""]?.[gap] ?? []).sort();
 
-test("ResultObservation/value/@nullFlavor: what else the value states is reported beside the reason", () => {
-  const cases = [
-    ['<value xsi:type="CD" nullFlavor="OTH"><originalText>Yellow-green</originalText></value>', ["Yellow-green"]],
-    [`<value xsi:type="CD" nullFlavor="OTH"><translation code="10828004" codeSystem="${SNOMED}" displayName="Positive"/></value>`, ["10828004", "Positive"]],
-    ['<value xsi:type="PQ" nullFlavor="OTH"><translation value="10" code="cells/hpf" codeSystem="1.2.3"/></value>', ["10", "cells/hpf"]],
-    ['<value xsi:type="ST" nullFlavor="OTH">see note</value>', ["see note"]],
-  ];
-  for (const [value, held] of cases) {
-    const made = withValue(value);
-    assert.equal(made.version["cascade:resultValueKind"], undefined, value);
-    assert.equal(made.version["cascade:resultValueText"], undefined, value);
-    assert.ok(made.absent["cascade:resultValueKind"], value);
-    assert.deepEqual(heldUnder(made, ABSENT_GAP), held, value);
+const flavoredValue = (type, flavor, inside, attributes = "") =>
+  `<value xsi:type="${type}" nullFlavor="${flavor}"${attributes}>${inside}</value>`;
+
+test("ResultObservation/value/@nullFlavor OTH or UNC: a coded value that states words or a translation is that value", () => {
+  for (const flavor of ["OTH", "UNC"]) {
+    const cases = [
+      [flavoredValue("CD", flavor, "<originalText>Yellow-green</originalText>"), "Yellow-green", undefined],
+      [flavoredValue("CD", flavor, "", ' displayName="Yellow-green"'), "Yellow-green", undefined],
+      [flavoredValue("CD", flavor, `<translation code="10828004" codeSystem="${SNOMED}" displayName="Positive"/>`), "Positive", [`${SNOMED_IRI}10828004`]],
+      [flavoredValue("CD", flavor, '<translation><originalText>Cloudy</originalText></translation>'), "Cloudy", undefined],
+      [flavoredValue("CD", flavor, `<translation code="Z" codeSystem="${CPT}" displayName="Trace amount"/>`), "Trace amount", undefined],
+    ];
+    for (const [value, text, codes] of cases) {
+      const made = withValue(value);
+      assert.deepEqual(made.version["cascade:resultValueKind"], ["cascade:CodedResultValue"], value);
+      assert.deepEqual(made.version["cascade:resultValueText"], [text], value);
+      assert.deepEqual(made.version["cascade:resultValueCode"], codes, value);
+      assert.equal(made.absent["cascade:resultValueKind"], undefined, value);
+      assert.equal(made.notes[""]?.[ABSENT_GAP], undefined, value);
+    }
   }
+});
+
+test("ResultObservation/value/@nullFlavor OTH or UNC: a PQ's translation with a number is that number and its unit", () => {
+  const cases = [
+    ['<translation value="10" code="cells/hpf" codeSystem="1.2.3"/>', "cascade:unitText", "cells/hpf"],
+    ['<translation value="10" code="mg/dL" codeSystem="2.16.840.1.113883.6.8"/>', "cascade:ucumUnit", "mg/dL"],
+  ];
+  for (const flavor of ["OTH", "UNC"]) {
+    for (const [inside, term, unit] of cases) {
+      const made = withValue(flavoredValue("PQ", flavor, inside));
+      assert.deepEqual(made.version["cascade:resultValueKind"], ["cascade:QuantityResultValue"], inside);
+      assert.equal(made.absent["cascade:resultValueKind"], undefined, inside);
+      assert.deepEqual(node(made)["cascade:writtenValue"], ["10"], inside);
+      assert.deepEqual(node(made)[term], [unit], inside);
+    }
+  }
+});
+
+test("ResultObservation/value/@nullFlavor OTH or UNC: an ST or ED with text is the text", () => {
+  for (const type of ["ST", "ED"]) {
+    for (const flavor of ["OTH", "UNC"]) {
+      const made = withValue(flavoredValue(type, flavor, "see note"));
+      assert.deepEqual(kindAndText(made), [AS_TEXT, ["see note"]], type);
+      assert.equal(made.absent["cascade:resultValueKind"], undefined, type);
+    }
+  }
+});
+
+const assertAbsent = (value, held) => {
+  const made = withValue(value);
+  assert.equal(made.version["cascade:resultValueKind"], undefined, value);
+  assert.equal(made.version["cascade:resultValueText"], undefined, value);
+  assert.equal(made.version["cascade:resultQuantity"], undefined, value);
+  assert.ok(made.absent["cascade:resultValueKind"], value);
+  assert.deepEqual(heldUnder(made, ABSENT_GAP), held, value);
+};
+
+test("ResultObservation/value/@nullFlavor OTH with nothing else, or a translation that cannot be read, is absent", () => {
+  assertAbsent(flavoredValue("CD", "OTH", ""), []);
+  assertAbsent(flavoredValue("CD", "OTH", "", ' displayName="Other"'), ["Other"]);
+  assertAbsent(flavoredValue("CD", "OTH", `<translation code="Z" codeSystem="${CPT}"/>`), ["Z"]);
+  assertAbsent(flavoredValue("PQ", "OTH", '<translation value="ten" code="cells/hpf" codeSystem="1.2.3"/>'), ["cells/hpf", "ten"]);
+  assertAbsent(flavoredValue("ED", "OTH", "c2Vl", ' representation="B64"'), ["c2Vl"]);
+});
+
+test("ResultObservation/value/@nullFlavor other than OTH and UNC: what else the value states is reported beside the reason", () => {
+  assertAbsent(flavoredValue("CD", "NI", "<originalText>Yellow-green</originalText>"), ["Yellow-green"]);
+  assertAbsent(flavoredValue("CD", "UNK", `<translation code="10828004" codeSystem="${SNOMED}" displayName="Positive"/>`), ["10828004", "Positive"]);
+  assertAbsent(flavoredValue("PQ", "NI", '<translation value="10" code="cells/hpf" codeSystem="1.2.3"/>'), ["10", "cells/hpf"]);
+  assertAbsent(flavoredValue("ST", "NI", "see note"), ["see note"]);
 });
 
 test("ResultObservation/value of a coded type that says nothing is no value, and is reported", () => {

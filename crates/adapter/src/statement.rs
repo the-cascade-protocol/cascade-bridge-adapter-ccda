@@ -410,7 +410,7 @@ impl CodedName {
 }
 
 /// The words of a translation that name something, and the member that holds them.
-fn translation_words(translation: &Value, ctx: &Ctx) -> Option<(&'static str, String)> {
+pub(crate) fn translation_words(translation: &Value, ctx: &Ctx) -> Option<(&'static str, String)> {
     let originals = items(member(translation, "originalText"));
     originals
         .iter()

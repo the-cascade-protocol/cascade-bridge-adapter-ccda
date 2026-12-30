@@ -286,6 +286,10 @@ test("VitalSignObservation = 2.16.840.1.113883.10.20.22.4.27: its template state
   assert.deepEqual(weight.version["cascade:observationCategory"], VITAL_CATEGORY);
 });
 
+test("VitalSignsOrganizer = 2.16.840.1.113883.10.20.22.4.26: its panel states the category vital-signs, as its members", () => {
+  assert.deepEqual(panel.version["cascade:observationCategory"], VITAL_CATEGORY);
+});
+
 test("VitalSignObservation/sdtc:category is written beside the template's, once where it says the same", () => {
   const stated = (code) => `<sdtc:category code="${code}" codeSystem="2.16.840.1.113883.4.642.1.1125"/>`;
   const exam = convert(add(source, SYSTOLIC_AT, stated("exam")), { at: SYSTOLIC });
