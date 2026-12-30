@@ -304,11 +304,11 @@ test("a participant of another class is no contact party, and is reported", () =
 
 // The header's people and organizations, each a participant of the document.
 const entity = (name, id) => `<assignedEntity><id root="2.16.840.1.113883.19.5.99999.7" extension="${id}"/><assignedPerson><name>${name}</name></assignedPerson></assignedEntity>`;
-const facts = (document, term) => {
+const participants = (document, term) => {
   const made = converted(document).document;
   return (made.facts[term] ?? []).map((id) => made.node(id));
 };
-const names = (document, term) => facts(document, term).map((node) => node["foaf:name"]?.[0]).sort();
+const participantNames = (document, term) => participants(document, term).map((node) => node["foaf:name"]?.[0]).sort();
 
 for (const [element, term, fragment] of [
   ["dataEnterer", "cascade:dataEnterer", `<dataEnterer>${entity("Dee Enter", "de")}</dataEnterer>`],
@@ -319,12 +319,12 @@ for (const [element, term, fragment] of [
   ["documentationOf/serviceEvent/performer", "cascade:documentedServicePerformer", `<documentationOf><serviceEvent classCode="PCPR"><performer typeCode="PRF">${entity("Dee Enter", "de")}</performer></serviceEvent></documentationOf>`],
 ]) {
   test(`ClinicalDocument/${element} is the document's ${term.slice(8)}`, () => {
-    assert.deepEqual(names(add(source, DOCUMENT, fragment), term), ["Dee Enter"]);
+    assert.deepEqual(participantNames(add(source, DOCUMENT, fragment), term), ["Dee Enter"]);
   });
 }
 
 test("ClinicalDocument/custodian is the document's custodian, an organization and no person", () => {
-  const [node] = facts(source, "cascade:custodian");
+  const [node] = participants(source, "cascade:custodian");
   assert.deepEqual(node["cascade:participantOrganizationName"], ["Meridian Health"]);
   assert.match(node["cascade:participantOrganization"][0], /^urn:uuid:/);
   assert.equal(node["foaf:name"], undefined);

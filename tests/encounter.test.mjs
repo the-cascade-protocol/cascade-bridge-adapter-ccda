@@ -15,8 +15,9 @@ const converted = (document) => convert(document, { at });
 const changed = (path, value) => converted(change(source, path, value));
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const NPI = "http://hl7.org/fhir/sid/us-npi";
-const SERVICE = `${HEADER}/location/healthCareFacility/serviceProviderOrganization`;
-const organization = (document = source) => convert(document, { at: SERVICE }).record.id;
+// The header's service provider and the performer's organization are one, by their id.
+const ORGANIZATION = `${at}/performer/assignedEntity/representedOrganization`;
+const organization = (document = source) => convert(document, { at: ORGANIZATION }).record.id;
 const nodes = (made, term) => (made.version[term] ?? []).map((id) => made.node(id));
 const named = (made, name) => nodes(made, "cascade:encounterParticipant").find((node) => node["foaf:name"]?.[0] === name);
 
@@ -107,7 +108,7 @@ test("PlannedEncounter is a planned visit at its plannedTime, with no status and
 
 test("EncounterActivity/entryRelationship/act[Encounter Diagnosis] observation is a condition the visit links", () => {
   const diagnosis = convert(source, { at: "//act/entryRelationship/observation" });
-  assert.deepEqual(diagnosis.record["rdf:type"], ["cascade:Condition"]);
+  assert.deepEqual(diagnosis.record["rdf:type"], ["cascade:ProblemOrDiagnosis"]);
   assert.deepEqual(version["cascade:encounterDiagnosis"], [diagnosis.record.id]);
 });
 

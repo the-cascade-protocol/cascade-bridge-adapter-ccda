@@ -80,7 +80,7 @@ const RESULT = "//entry/organizer/component/observation";
 test("ResultObservation/author is the author and performer the resultPerformer, the organizer's performer the report's", () => {
   const source = with_(sample("result"), `${RESULT}[1]`, performer("Lab Tech"), author("Doc"));
   const document = add(source, "//entry/organizer", performer("Pat Ologist"));
-  const made = convert(document, { at: "//component[1]/observation" });
+  const made = convert(document, { at: RESULT });
   assert.deepEqual(names(made, "cascade:author"), ["Doc"]);
   assert.deepEqual(names(made, "cascade:resultPerformer"), ["Lab Tech"]);
   assert.equal(made.version["cascade:performer"], undefined);

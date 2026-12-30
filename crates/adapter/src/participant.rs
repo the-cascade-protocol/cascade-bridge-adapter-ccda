@@ -1098,6 +1098,8 @@ pub(crate) fn location<'t>(
             .into_iter()
             .find_map(|(_, code)| display(code));
         place.refuse("participant-device", "", words.as_deref(), out);
+        // Reported whole, so nothing of it is listed beside.
+        place.carried("", out);
         return;
     }
     if attribute(participant, "@typeCode") != Some("LOC") {

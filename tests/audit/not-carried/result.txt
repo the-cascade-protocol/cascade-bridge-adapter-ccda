@@ -1,3 +1,4 @@
 result/@classCode	out: the template fixes it
 result/@moodCode	out: the template fixes it
+result/author/time	out: no date of this record is read from this author's time
 result/code/@codeSystemName	out: a display or a code system's name repeats what its code names

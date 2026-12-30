@@ -1,3 +1,4 @@
 vital-sign/@classCode	out: the template fixes it
 vital-sign/@moodCode	out: the template fixes it
+vital-sign/author/time	out: no date of this record is read from this author's time
 vital-sign/code/@codeSystemName	out: a display or a code system's name repeats what its code names

@@ -1,0 +1,2 @@
+practitioner/assignedPerson/name/given/@qualifier	out: a participant's name and a clinician's are one string each, which holds no part's qualifier
+practitioner/assignedPerson/name/suffix/@qualifier	out: a participant's name and a clinician's are one string each, which holds no part's qualifier

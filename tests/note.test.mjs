@@ -392,7 +392,7 @@ test("NoteActivity in an Encounter Activity is of that visit, ahead of the heade
     </act></entryRelationship></encounter></entry>`;
   const document = add(withHeader, "//structuredBody/component[1]/section", encounter);
   const held = convert(document, { at: "//encounter/entryRelationship/act" });
-  const visit = convert(document, { at: "//entry/encounter" }).record.id;
+  const visit = convert(document, { at: "//entry[2]/encounter" }).record.id;
   assert.deepEqual(held.version["cascade:encounter"], [visit]);
 });
 

@@ -1,14 +1,19 @@
 procedure/@classCode	out: the template fixes it
+procedure/author/time	out: no date of this record is read from this author's time
 procedure/code/@codeSystemName	out: a display or a code system's name repeats what its code names
 procedure/entryRelationship/@typeCode	out: the format's own structure, which says nothing of the person's record
 procedure/entryRelationship/act	out: a planned act's coverage, left out (https://github.com/the-cascade-protocol/cascade-vocabulary/issues/820#issuecomment-8172970155)
 procedure/entryRelationship/observation/@classCode	out: the template fixes it
 procedure/entryRelationship/observation/@moodCode	out: the template fixes it
+procedure/entryRelationship/observation/author	out: no term holds who stated a priority preference
 procedure/entryRelationship/observation/code	out: the template fixes it
-procedure/entryRelationship/observation/effectiveTime	none
-procedure/entryRelationship/observation/id	none
-procedure/entryRelationship/observation/priorityCode	none
-procedure/entryRelationship/observation/value	none
-procedure/priorityCode	none
+procedure/entryRelationship/observation/effectiveTime	out: it is of a priority preference, which only its priority is carried of
+procedure/entryRelationship/observation/id	out: it is of a priority preference, which is no record
+procedure/entryRelationship/observation/priorityCode	out: it ranks a priority preference, which no term holds
+procedure/entryRelationship/observation/value	out: no term holds this value of an observation under a procedure
+procedure/participant/participantRole/addr	out: locationName is a place's name; no term holds its address, its telecom or its kind
+procedure/participant/participantRole/code	out: locationName is a place's name; no term holds its address, its telecom or its kind
+procedure/participant/participantRole/telecom	out: locationName is a place's name; no term holds its address, its telecom or its kind
+procedure/priorityCode	out: no term holds how urgent a procedure is
 procedure/targetSiteCode/@codeSystemName	out: a display or a code system's name repeats what its code names
 procedure/value	out: the example's value states only its type
