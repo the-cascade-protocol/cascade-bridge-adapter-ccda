@@ -1513,19 +1513,55 @@ test("a laboratory result with no id is told apart by its value's translation", 
   for (const pair of TRANSLATED) assert.equal(members(...pair.map(laboratory)).length, 3, pair[0]);
 });
 
-test("a specimen with no id that a result and its organizer both hold stays one record under the name it had when a collection procedure times it", () => {
-  const bare = specimen(URINE, "");
-  const held = onOrganizer(bare, onResult(bare));
-  const untimed = specimenOf(held, ORGANIZER).record.id;
-  const timed = onOrganizer(collection(TIMED, "", specimen("", "")), held);
+const timedAt = (time) => `<effectiveTime value="${time}"/>`;
+const BARE = specimen(URINE, "");
+const heldByBoth = onOrganizer(BARE, onResult(BARE));
+const timedBy = (time, document) => onOrganizer(collection(timedAt(time), "", specimen("", "")), document);
+const collectedOf = (sample) => sample.version["cascade:specimenCollectedTime"];
+
+test("two organizers of one day, collected at two times, give two specimens with no id, each with its time", () => {
+  const panel = (extension, time) =>
+    `<entry><organizer classCode="BATTERY" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.1"/>
+    <id root="1.2.9" extension="${extension}"/><code code="24323-8" codeSystem="${LOINC}"/><statusCode code="completed"/>
+    <effectiveTime value="20250630"/>${BARE}${collection(timedAt(time), "", BARE)}</organizer></entry>`;
+  const document = add(add(source, "//section", panel("p2", "202506300800")), "//section", panel("p3", "202506302000"));
+  const [morning, evening] = ["//entry[2]/organizer", "//entry[3]/organizer"].map((holder) => specimenOf(document, holder));
+  assert.notEqual(morning.record.id, evening.record.id);
+  assert.deepEqual(collectedOf(morning), ["2025-06-30T08:00:00^^xsd:dateTime"]);
+  assert.deepEqual(collectedOf(evening), ["2025-06-30T20:00:00^^xsd:dateTime"]);
+});
+
+test("a specimen with no id that a result and its organizer both hold is one record, named with its collected time", () => {
+  const untimed = specimenOf(heldByBoth, ORGANIZER).record.id;
+  assert.deepEqual(convert(heldByBoth, { at }).version["cascade:specimen"], [untimed]);
+  assert.equal(collectedOf(specimenOf(heldByBoth, ORGANIZER)), undefined);
+  const timed = timedBy("20250630", heldByBoth);
   const sample = specimenOf(timed, ORGANIZER);
-  assert.equal(sample.record.id, untimed);
-  assert.deepEqual(sample.version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
-  assert.deepEqual(convert(timed, { at }).version["cascade:specimen"], [untimed]);
-  assert.deepEqual(convert(timed, { at: ORGANIZER }).version["cascade:specimen"], [untimed]);
-  const other = onOrganizer(specimen(BLOOD, ""), onResult(bare));
-  const two = onOrganizer(collection(TIMED, "", specimen("", "")), other);
+  assert.notEqual(sample.record.id, untimed);
+  assert.deepEqual(collectedOf(sample), ["2025-06-30^^xsd:date"]);
+  assert.deepEqual(convert(timed, { at }).version["cascade:specimen"], [sample.record.id]);
+  assert.deepEqual(convert(timed, { at: ORGANIZER }).version["cascade:specimen"], [sample.record.id]);
+  const other = onOrganizer(specimen(BLOOD, ""), onResult(BARE));
+  const two = timedBy("20250630", other);
   assert.notDeepEqual(convert(two, { at }).version["cascade:specimen"], convert(two, { at: ORGANIZER }).version["cascade:specimen"]);
+});
+
+test("two collection times for one type with no id in one organizer: no specimen takes one, and both are reported", () => {
+  const untimed = specimenOf(heldByBoth, ORGANIZER).record.id;
+  const twice = timedBy("202506302000", timedBy("202506300800", heldByBoth));
+  const sample = specimenOf(twice, ORGANIZER);
+  assert.equal(sample.record.id, untimed);
+  assert.equal(collectedOf(sample), undefined);
+  assert.deepEqual(convert(twice, { at }).version["cascade:specimen"], [untimed]);
+  assert.deepEqual(reported(twice, "ccda:specimenTimeNotHeld").sort(), ["202506300800", "202506302000"]);
+  const alone = onOrganizer(
+    collection(timedAt("202506300800"), "", BARE),
+    onOrganizer(collection(timedAt("202506302000"), "", BARE)),
+  );
+  // With no other mention, each collection says which time is its own specimen's.
+  assert.equal(convert(alone, { at: ORGANIZER }).version["cascade:specimen"].length, 2);
+  assert.deepEqual(collectedOf(specimenOf(alone, `${ORGANIZER}/component[2]/procedure`)), ["2025-06-30T20:00:00^^xsd:dateTime"]);
+  assert.deepEqual(reported(alone, "ccda:specimenTimeNotHeld"), []);
 });
 
 test("ResultObservation/value of a PQ under OTH that states every part: each is written or reported, words whole", () => {
