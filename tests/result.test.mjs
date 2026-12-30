@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, namesNothing, notCarried } from "./small-tests.mjs";
+import { add, audit, change, convert, namesNothing, notCarried, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./result.xml", import.meta.url), "utf8");
 const at = "//entry/organizer/component/observation";
@@ -50,6 +50,7 @@ const UUID = "0F8FAD5B-D9CB-469F-A165-70867728950E";
 const DISPLAY_NAME = "Potassium [Moles/volume] in Serum or Plasma";
 const NEGATIVE = "http://snomed.info/id/260385009";
 const SNOMED = "2.16.840.1.113883.6.96";
+const SNOMED_IRI = "http://snomed.info/id/";
 const LOINC = "2.16.840.1.113883.6.1";
 const CPT = "2.16.840.1.113883.6.12";
 const ICD10_PCS = "2.16.840.1.113883.6.4";
@@ -87,8 +88,9 @@ const RANGE_TYPE = `${RANGE}/interpretationCode`;
 const coded = (extra) =>
   `<value xsi:type="CD" code="260385009" codeSystem="${SNOMED}" displayName="Negative">${extra}</value>`;
 
-test("ResultObservation = 2.16.840.1.113883.10.20.22.4.2: this template makes a laboratory result", () => {
-  assert.deepEqual(record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+test("ResultObservation = 2.16.840.1.113883.10.20.22.4.2: with no sdtc:category it is an observation of no category", () => {
+  assert.deepEqual(record["rdf:type"], ["cascade:Observation"]);
+  assert.equal(version["cascade:observationCategory"], undefined);
   assert.throws(() => convert(change(source, `${at}/templateId/@root`, "1.2.3"), { at }), /no record/);
 });
 
@@ -255,9 +257,9 @@ test("ResultObservation/value of type ST is a TextResultValue with its text", ()
 });
 
 test("ResultObservation/value of a type no kind takes is reported, not carried", () => {
-  const stamp = withValue('<value xsi:type="TS" value="20250701"/>');
-  assert.equal(stamp.version["cascade:resultValueKind"], undefined);
-  assert.deepEqual(stamp.notes[""]["ccda:resultValueNotCarried"], "TS");
+  const money = withValue('<value xsi:type="MO" value="3" currency="USD"/>');
+  assert.equal(money.version["cascade:resultValueKind"], undefined);
+  assert.deepEqual(money.notes[""]["ccda:resultValueNotCarried"], "MO");
 });
 
 test("ResultObservation/value/@code in SNOMED CT is a resultValueCode IRI of a CodedResultValue", () => {
@@ -750,7 +752,7 @@ test("a result that has no id is named by its code, code system, and value, unit
 
 test("a result observation in a Results section of the template without entries required is a result", () => {
   const older = change(source, "//structuredBody/component/section/templateId/@root", "2.16.840.1.113883.10.20.22.2.3");
-  assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.deepEqual(convert(older, { at }).record["rdf:type"], ["cascade:Observation"]);
 });
 
 test("ResultObservation with a name only in a translation, under a nullFlavor, keeps it", () => {
@@ -891,3 +893,686 @@ test("ResultObservation/@negationInd true that names no test and no value makes 
   namesNothing(flavored, at);
 });
 
+
+// The class of a result: laboratory only where sdtc:category, its own or its Result Organizer's, says so.
+const ORGANIZER = "//entry/organizer";
+const OBSERVATION_CATEGORY = "2.16.840.1.113883.4.642.1.1125";
+const SERVICE_SECTION = "2.16.840.1.113883.18.29";
+const SERVICE_SECTION_V2 = "2.16.840.1.113883.12.74";
+const CATEGORY_SYSTEM = "http://terminology.hl7.org/CodeSystem/observation-category";
+const SECTION_SYSTEM = "http://terminology.hl7.org/CodeSystem/v2-0074";
+const CATEGORY_GAP = "ccda:observationCategoryNotCarried";
+const LAB_GAP = "ccda:laboratoryCategoryNotCarried";
+const category = (code, system = OBSERVATION_CATEGORY, inside = "") =>
+  `<sdtc:category code="${code}" codeSystem="${system}">${inside}</sdtc:category>`;
+const categorised = (...own) => convert(add(source, at, own.join("")), { at });
+const sectioned = (section, ...own) =>
+  add(add(source, ORGANIZER, category(section, SERVICE_SECTION)), at, own.join(""));
+const classOf = (made) => made.record["rdf:type"];
+const LAB = ["cascade:LaboratoryTestResult"];
+const PLAIN = ["cascade:Observation"];
+
+test("ResultObservation/sdtc:category laboratory makes a laboratory result, which states no observationCategory", () => {
+  const made = categorised(category("laboratory"));
+  assert.deepEqual(classOf(made), LAB);
+  assert.equal(made.version["cascade:observationCategory"], undefined);
+  assert.equal(made.notes[""]?.[LAB_GAP], undefined);
+});
+
+test("ResultObservation/sdtc:category/translation saying laboratory makes a laboratory result, and the code beside it is reported", () => {
+  const made = categorised(category("imaging", OBSERVATION_CATEGORY, `<translation code="laboratory" codeSystem="${OBSERVATION_CATEGORY}"/>`));
+  assert.deepEqual(classOf(made), LAB);
+  assert.equal(made.version["cascade:observationCategory"], undefined);
+  assert.equal(made.notes[""][LAB_GAP], "imaging");
+});
+
+test("ResultOrganizer/sdtc:category LAB makes its results laboratory results, by either OID of v2 table 0074", () => {
+  for (const system of [SERVICE_SECTION, SERVICE_SECTION_V2]) {
+    const document = add(source, ORGANIZER, category("LAB", system));
+    const made = convert(document, { at });
+    assert.deepEqual(classOf(made), LAB);
+    assert.equal(made.version["cascade:observationCategory"], undefined);
+    assert.deepEqual(convert(document, { at: ORGANIZER }).version["cascade:reportCategory"], [`LAB^^${SECTION_SYSTEM}`]);
+  }
+});
+
+test("ResultObservation/sdtc:category laboratory beside its organizer's LAB states no category and reports none", () => {
+  const made = convert(sectioned("LAB", category("laboratory")), { at });
+  assert.equal(made.version["cascade:observationCategory"], undefined);
+  assert.equal(made.notes[""]?.[LAB_GAP], undefined);
+});
+
+test("ResultOrganizer/sdtc:category that says no laboratory is the report's category and leaves its results observations", () => {
+  const document = add(source, ORGANIZER, category("RAD", SERVICE_SECTION));
+  assert.deepEqual(classOf(convert(document, { at })), PLAIN);
+  assert.equal(convert(document, { at }).version["cascade:observationCategory"], undefined);
+  assert.deepEqual(convert(document, { at: ORGANIZER }).version["cascade:reportCategory"], [`RAD^^${SECTION_SYSTEM}`]);
+});
+
+test("ResultObservation/sdtc:category of its own wins over its organizer's LAB, and the difference is reported", () => {
+  const made = convert(sectioned("LAB", category("imaging")), { at });
+  assert.deepEqual(classOf(made), PLAIN);
+  assert.deepEqual(made.version["cascade:observationCategory"], [`imaging^^${CATEGORY_SYSTEM}`]);
+  assert.equal(made.notes[""]["ccda:organizerCategoryNotApplied"], "LAB");
+});
+
+test("ResultObservation/sdtc:category other than laboratory is the observationCategory, one for each coding", () => {
+  const made = categorised(category("imaging", OBSERVATION_CATEGORY, `<translation code="X1" codeSystem="${CPT}"/>`));
+  assert.deepEqual(classOf(made), PLAIN);
+  assert.deepEqual(made.version["cascade:observationCategory"], [
+    "X1^^http://www.ama-assn.org/go/cpt",
+    `imaging^^${CATEGORY_SYSTEM}`,
+  ]);
+});
+
+test("ResultObservation/sdtc:category with no code that can be written is reported with its words, never read as laboratory", () => {
+  const made = categorised('<sdtc:category nullFlavor="OTH" displayName="Laboratory"/>');
+  assert.deepEqual(classOf(made), PLAIN);
+  assert.equal(made.version["cascade:observationCategory"], undefined);
+  assert.equal(made.notes[""][CATEGORY_GAP], "Laboratory");
+});
+
+test("ResultObservation/@negationInd true is statedAbsent on a laboratory result too", () => {
+  const made = convert(change(add(source, at, category("laboratory")), `${at}/@negationInd`, "true"), { at });
+  assert.deepEqual(classOf(made), LAB);
+  assert.deepEqual(made.version["cascade:statedAbsent"], ["true^^xsd:boolean"]);
+});
+
+// Method and site.
+const METHOD = (inside = "", attributes = `code="702873001" codeSystem="${SNOMED}" displayName="Automated count"`) =>
+  `<methodCode ${attributes}>${inside}</methodCode>`;
+const SITE = (inside = "", attributes = `code="368208006" codeSystem="${SNOMED}" displayName="Left upper arm"`) =>
+  `<targetSiteCode ${attributes}>${inside}</targetSiteCode>`;
+const made = (...fragments) => convert(add(source, at, fragments.join("")), { at });
+
+test("ResultObservation/methodCode is the observationMethodText and observationMethodCode", () => {
+  const one = made(METHOD());
+  assert.deepEqual(one.version["cascade:observationMethodText"], ["Automated count"]);
+  assert.deepEqual(one.version["cascade:observationMethodCode"], ["http://snomed.info/id/702873001"]);
+});
+
+test("ResultObservation/methodCode/originalText that references the narrative is the observationMethodText", () => {
+  const one = made(METHOD('<originalText><reference value="#testName1"/></originalText>'));
+  assert.deepEqual(one.version["cascade:observationMethodText"], ["Potassium"]);
+});
+
+test("ResultObservation/methodCode/@codeSystem with no IRI form is the observationMethodCodeInOtherSystem", () => {
+  const one = made(METHOD("", 'code="M1" codeSystem="2.16.840.1.113883.19.1"'));
+  assert.deepEqual(one.version["cascade:observationMethodCodeInOtherSystem"], ["M1^^urn:oid:2.16.840.1.113883.19.1"]);
+  assert.equal(one.version["cascade:observationMethodText"], undefined);
+});
+
+test("ResultObservation/methodCode repeated keeps each code; the later words are reported", () => {
+  const one = made(METHOD(), METHOD("", `code="702874007" codeSystem="${SNOMED}" displayName="Manual count"`));
+  assert.deepEqual(one.version["cascade:observationMethodText"], ["Automated count"]);
+  assert.equal(one.version["cascade:observationMethodCode"].length, 2);
+  assert.equal(one.notes[""]["ccda:onlyFirstCarried"], "Manual count");
+});
+
+test("ResultObservation/methodCode/@nullFlavor is why observationMethodCode is absent", () => {
+  const one = made(METHOD("", 'nullFlavor="UNK"'));
+  assert.equal(one.absent["cascade:observationMethodCode"], `${NULL_FLAVORS}/UNK`);
+  assert.equal(one.version["cascade:observationMethodText"], undefined);
+});
+
+test("ResultObservation/targetSiteCode is the bodySiteText and bodySiteCode", () => {
+  const one = made(SITE());
+  assert.deepEqual(one.version["cascade:bodySiteText"], ["Left upper arm"]);
+  assert.deepEqual(one.version["cascade:bodySiteCode"], ["http://snomed.info/id/368208006"]);
+});
+
+test("ResultObservation/targetSiteCode/qualifier narrows the code, so no code is carried and it is reported", () => {
+  const qualifier = `<qualifier><name code="272741003" codeSystem="${SNOMED}"/><value code="7771000" codeSystem="${SNOMED}"/></qualifier>`;
+  const kidney = `code="64033007" codeSystem="${SNOMED}" displayName="Kidney"`;
+  const bare = made(SITE(qualifier, kidney));
+  assert.equal(bare.version["cascade:bodySiteCode"], undefined);
+  assert.equal(bare.version["cascade:bodySiteText"], undefined);
+  assert.equal(bare.notes[""]["ccda:qualifiedCodeNotCarried"], "Kidney");
+  const worded = made(SITE(`<originalText>Left kidney</originalText>${qualifier}`, kidney));
+  assert.deepEqual(worded.version["cascade:bodySiteText"], ["Left kidney"]);
+  assert.equal(worded.version["cascade:bodySiteCode"], undefined);
+});
+
+// Each value type the Result Observation template allows is written or reported.
+const VALUE_GAP_OF_RESULT = "ccda:resultValueNotCarried";
+const kindOf = (result) => result.version["cascade:resultValueKind"];
+const ofValue = (fragment) => withValue(fragment);
+const refusedValue = (fragment, holding, gap = VALUE_GAP_OF_RESULT) => {
+  const result = ofValue(fragment);
+  assert.equal(kindOf(result), undefined, fragment);
+  assert.equal(result.notes[""][gap], holding, fragment);
+  return result;
+};
+
+test("ResultObservation/value of type ED that references the narrative is a TextResultValue with that passage", () => {
+  const passage = ofValue('<value xsi:type="ED"><reference value="#comment1"/></value>');
+  assert.deepEqual(kindAndText(passage), [AS_TEXT, ["Hemolyzed sample"]]);
+});
+
+test("ResultObservation/value of type ED with its own text is a TextResultValue with it", () => {
+  assert.deepEqual(kindAndText(ofValue('<value xsi:type="ED" mediaType="text/plain">Clear</value>')), [AS_TEXT, ["Clear"]]);
+});
+
+test("ResultObservation/value of type ED with text of its own beside the passage it references reports that text", () => {
+  const both = ofValue('<value xsi:type="ED">Lysed<reference value="#comment1"/></value>');
+  assert.deepEqual(kindAndText(both), [AS_TEXT, ["Hemolyzed sample"]]);
+  assert.equal(both.notes[""]["ccda:onlyFirstCarried"], "Lysed");
+});
+
+test("ResultObservation/value of type ED that is base64 or no text is reported, not carried", () => {
+  refusedValue('<value xsi:type="ED" representation="B64">Q2xlYXI=</value>', "B64");
+  refusedValue('<value xsi:type="ED" mediaType="application/pdf">x</value>', "application/pdf");
+  refusedValue('<value xsi:type="ED"><reference value="#nowhere"/></value>', "#nowhere");
+  refusedValue('<value xsi:type="ST"/>', "ST");
+});
+
+test("ResultObservation/value of type INT or REAL is a quantity with no unit", () => {
+  for (const [type, written] of [["INT", "7"], ["REAL", "0.25"]]) {
+    const number = ofValue(`<value xsi:type="${type}" value="${written}"/>`);
+    assert.deepEqual(kindOf(number), ["cascade:QuantityResultValue"]);
+    assert.deepEqual(node(number)["cascade:writtenValue"], [written]);
+    assert.equal(node(number)["cascade:ucumUnit"], undefined);
+  }
+  refusedValue('<value xsi:type="INT"/>', "INT");
+});
+
+test("ResultObservation/value of type BL is a BooleanResultValue", () => {
+  for (const written of ["true", "false"]) {
+    const flag = ofValue(`<value xsi:type="BL" value="${written}"/>`);
+    assert.deepEqual(kindOf(flag), ["cascade:BooleanResultValue"]);
+    assert.deepEqual(flag.version["cascade:resultValueBoolean"], [`${written}^^xsd:boolean`]);
+  }
+  refusedValue('<value xsi:type="BL" value="yes"/>', "yes");
+});
+
+test("ResultObservation/value of type TS is a DateTimeResultValue, typed by the precision written", () => {
+  const day = ofValue('<value xsi:type="TS" value="20250701"/>');
+  assert.deepEqual(kindOf(day), ["cascade:DateTimeResultValue"]);
+  assert.deepEqual(day.version["cascade:resultValueDateTime"], ["2025-07-01^^xsd:date"]);
+  const minute = ofValue('<value xsi:type="TS" value="202507010830"/>');
+  assert.deepEqual(minute.version["cascade:resultValueDateTime"], ["2025-07-01T08:30:00^^xsd:dateTime"]);
+  assert.ok(minute.version["cascade:paddedDateTime"]);
+  refusedValue('<value xsi:type="TS" value="20251345"/>', "20251345");
+  refusedValue('<value xsi:type="TS"/>', "TS");
+});
+
+test("ResultObservation/value of type TS with a nullFlavor is why the value kind is absent", () => {
+  const unknown = ofValue('<value xsi:type="TS" nullFlavor="UNK"/>');
+  assert.equal(unknown.absent["cascade:resultValueKind"], `${NULL_FLAVORS}/UNK`);
+});
+
+const period = (inside, attributes = "") => `<value xsi:type="IVL_TS" ${attributes}>${inside}</value>`;
+
+test("ResultObservation/value of type IVL_TS is a PeriodResultValue with its start and end", () => {
+  const both = ofValue(period('<low value="20250101"/><high value="202507"/>'));
+  assert.deepEqual(kindOf(both), ["cascade:PeriodResultValue"]);
+  assert.deepEqual(both.version["cascade:resultValuePeriodStart"], ["2025-01-01^^xsd:date"]);
+  assert.deepEqual(both.version["cascade:resultValuePeriodEnd"], ["2025-07^^xsd:gYearMonth"]);
+  const open = ofValue(period('<low value="20250101"/>'));
+  assert.equal(open.version["cascade:resultValuePeriodEnd"], undefined);
+  const unknown = ofValue(period('<low value="20250101"/><high nullFlavor="UNK"/>'));
+  assert.equal(unknown.absent["cascade:resultValuePeriodEnd"], `${NULL_FLAVORS}/UNK`);
+});
+
+test("ResultObservation/value of type IVL_TS that a period cannot hold whole is refused whole", () => {
+  const cases = [
+    [period('<low value="20250101"/><high value="20251399"/>'), "20251399"],
+    [period('<low value="20250101"/><high value="20250201" inclusive="false"/>'), "20250201", "ccda:resultBoundNotInclusive"],
+    [period('<low value="20250101"/><width value="3" unit="d"/>'), "width"],
+    [period("", 'value="20250101"'), "20250101"],
+    [period(""), "IVL_TS"],
+  ];
+  for (const [fragment, holding, gap] of cases) {
+    const refused = refusedValue(fragment, holding, gap);
+    assert.equal(refused.version["cascade:resultValuePeriodStart"], undefined, fragment);
+  }
+});
+
+test("ResultObservation/value with no xsi:type states no kind and is reported", () => {
+  refusedValue('<value value="3"/>', "value");
+});
+
+test("ResultObservation/value of type CE is its originalText, else its displayName", () => {
+  const ce = (inside) => `<value xsi:type="CE" code="260385009" codeSystem="${SNOMED}" displayName="Negative">${inside}</value>`;
+  assert.deepEqual(ofValue(ce("<originalText>Not seen</originalText>")).version["cascade:resultValueText"], ["Not seen"]);
+  assert.deepEqual(ofValue(ce("")).version["cascade:resultValueText"], ["Negative"]);
+});
+
+test("ResultObservation/referenceRange/observationRange/value coded that becomes the referenceRangeText reports its code", () => {
+  const ranged = convert(
+    add(change(change(change(source, RANGE_VALUE, undefined), RANGE_TEXT, undefined), RANGE_TYPE, undefined), RANGE, coded("")),
+    { at },
+  );
+  assert.deepEqual(rangeOf(ranged)["cascade:referenceRangeText"], ["Negative"]);
+  assert.equal(ranged.notes[`${RANGE_NOTE}/value`][VALUE_GAP], "260385009");
+});
+
+// Specimens. A specimen is a record of its own, named by its id, and linked from the statement that holds it.
+const SPECIMEN_GAP = "ccda:specimenNameNotCarried";
+const specimen = (inside, id = '<id root="2.16.840.1.113883.19.5.99999.11" extension="spec-1"/>') =>
+  `<specimen typeCode="SPC"><specimenRole classCode="SPEC">${id}<specimenPlayingEntity>${inside}</specimenPlayingEntity></specimenRole></specimen>`;
+const URINE = `<code code="122575003" codeSystem="${SNOMED}" displayName="Urine specimen"/>`;
+const onResult = (fragment) => add(source, at, fragment);
+const onOrganizer = (fragment, document = source) => add(document, ORGANIZER, fragment);
+const PLAYING = "specimen/specimenRole";
+const specimenOf = (document, holder = at) => convert(document, { at: `${holder}/${PLAYING}` });
+
+test("ResultObservation/specimen/specimenRole is a Specimen record the result links", () => {
+  const document = onResult(specimen(URINE));
+  const sample = specimenOf(document);
+  assert.deepEqual(sample.record["rdf:type"], ["cascade:Specimen"]);
+  assert.deepEqual(sample.version["cascade:specimenTypeText"], ["Urine specimen"]);
+  assert.deepEqual(sample.version["cascade:specimenTypeCode"], ["http://snomed.info/id/122575003"]);
+  assert.deepEqual(sample.version["dct:identifier"], ["spec-1^^urn:oid:2.16.840.1.113883.19.5.99999.11"]);
+  assert.ok(sample.version["cascade:patient"]);
+  assert.deepEqual(convert(document, { at }).version["cascade:specimen"], [sample.record.id]);
+});
+
+test("ResultObservation/specimen/specimenRole/specimenPlayingEntity/name is the type's text where there is no code", () => {
+  const sample = specimenOf(onResult(specimen("<name>Cyst fluid</name>")));
+  assert.deepEqual(sample.version["cascade:specimenTypeText"], ["Cyst fluid"]);
+  assert.equal(sample.notes["specimenPlayingEntity/name"], undefined);
+});
+
+test("ResultObservation/specimen/specimenRole/specimenPlayingEntity/name beside a code is reported", () => {
+  const sample = specimenOf(onResult(specimen(`${URINE}<name>Cyst fluid</name>`)));
+  assert.deepEqual(sample.version["cascade:specimenTypeText"], ["Urine specimen"]);
+  assert.equal(sample.notes["specimenPlayingEntity/name"][SPECIMEN_GAP], "Cyst fluid");
+});
+
+test("ResultObservation/specimen/specimenRole with its words only in a translation, under a nullFlavor, keeps them", () => {
+  const sample = specimenOf(onResult(specimen('<code nullFlavor="OTH"><translation displayName="Drain fluid"/></code>')));
+  assert.deepEqual(sample.version["cascade:specimenTypeText"], ["Drain fluid"]);
+});
+
+test("ResultObservation/specimen/specimenRole with no id is named by its type and the act's time", () => {
+  const unidentified = onResult(specimen(URINE, ""));
+  const named = specimenOf(unidentified).record.id;
+  assert.equal(specimenOf(change(unidentified, `${at}/id/@extension`, "result-9")).record.id, named);
+  assert.notEqual(specimenOf(change(unidentified, TIME_VALUE, "20250601")).record.id, named);
+});
+
+test("ResultObservation/specimen/specimenRole with no id and nothing that names it is no record and is reported", () => {
+  const nameless = onResult(specimen('<code nullFlavor="UNK"/>', ""));
+  assert.throws(() => specimenOf(nameless), /no record/);
+  assert.equal(convert(nameless, { at }).version["cascade:specimen"], undefined);
+  assert.ok(audit(nameless).findings.some(({ gap }) => gap === "ccda:specimenNamesNothing"));
+});
+
+test("ResultOrganizer/specimen is written once, on the report", () => {
+  const document = onOrganizer(specimen(URINE));
+  const sample = specimenOf(document, ORGANIZER);
+  assert.deepEqual(convert(document, { at: ORGANIZER }).version["cascade:specimen"], [sample.record.id]);
+  assert.equal(convert(document, { at }).version["cascade:specimen"], undefined);
+});
+
+test("a specimen of one id on the organizer and on a result is one record, linked by both", () => {
+  const document = onOrganizer(specimen(URINE), onResult(specimen(URINE)));
+  const report = convert(document, { at: ORGANIZER }).version["cascade:specimen"];
+  assert.equal(report.length, 1);
+  assert.deepEqual(convert(document, { at }).version["cascade:specimen"], report);
+});
+
+// A Specimen Collection Procedure: a component of the organizer whose code is 17636008.
+const collection = (time, extra = "", held = specimen("", '<id root="2.16.840.1.113883.19.5.99999.11" extension="spec-1"/>')) =>
+  `<component><procedure classCode="PROC" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.415"/>
+  <code code="17636008" codeSystem="${SNOMED}"/><statusCode code="completed"/>${time}${extra}${held}</procedure></component>`;
+const collected = (time, extra) => onOrganizer(collection(time, extra), onOrganizer(specimen(URINE)));
+const COLLECTION_GAP = "ccda:specimenCollectionDetailNotCarried";
+
+test("Specimen Collection Procedure/effectiveTime is the specimen's specimenCollectedTime, and it is no member", () => {
+  const document = collected('<effectiveTime value="20250630"/>');
+  assert.deepEqual(specimenOf(document, ORGANIZER).version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
+  const report = convert(document, { at: ORGANIZER });
+  assert.equal(report.version["cascade:specimen"].length, 1);
+  assert.equal(report.version["obo:RO_0002351"].length, 1);
+  assert.equal(report.notes["component[2]/procedure"], undefined);
+});
+
+test("Specimen Collection Procedure/effectiveTime/low is the collected time where there is no value", () => {
+  const document = collected('<effectiveTime><low value="202506301015"/></effectiveTime>');
+  const sample = specimenOf(document, ORGANIZER);
+  assert.deepEqual(sample.version["cascade:specimenCollectedTime"], ["2025-06-30T10:15:00^^xsd:dateTime"]);
+});
+
+test("Specimen Collection Procedure's method, quantity and site are reported, not carried", () => {
+  const extra = `<methodCode code="129316008" codeSystem="${SNOMED}"/><targetSiteCode code="368208006" codeSystem="${SNOMED}"/>`;
+  const held = specimen(`${URINE}<quantity value="5" unit="mL"/>`);
+  const document = onOrganizer(collection('<effectiveTime value="20250630"/>', extra, held));
+  const notes = convert(document, { at: ORGANIZER }).notes;
+  assert.equal(notes["component[2]/procedure/methodCode"][COLLECTION_GAP], "129316008");
+  assert.equal(notes["component[2]/procedure/targetSiteCode"][COLLECTION_GAP], "368208006");
+  assert.equal(notes["component[2]/procedure/specimen/specimenRole/specimenPlayingEntity/quantity"][COLLECTION_GAP], "5 mL");
+});
+
+test("a Specimen Collection Procedure alone gives the report its specimen, with its collected time", () => {
+  const document = onOrganizer(collection('<effectiveTime value="20250630"/>', "", specimen(URINE)));
+  const sample = specimenOf(document, `${ORGANIZER}/component[2]/procedure`);
+  assert.deepEqual(sample.version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
+  assert.deepEqual(convert(document, { at: ORGANIZER }).version["cascade:specimen"], [sample.record.id]);
+});
+
+test("Specimen Collection Procedure: a second time for one specimen is reported, and so is a time no specimen holds", () => {
+  const twice = onOrganizer(collection('<effectiveTime value="20250701"/>'), collected('<effectiveTime value="20250630"/>'));
+  assert.deepEqual(specimenOf(twice, ORGANIZER).version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
+  assert.deepEqual(reported(twice, "ccda:onlyFirstCarried"), ["20250701"]);
+  const nobody = onOrganizer(collection('<effectiveTime value="20250630"/>', "", ""));
+  assert.ok(audit(nobody).findings.some(({ gap }) => gap === "ccda:specimenTimeNotHeld"));
+});
+
+const SECTION = (code) => category(code, SERVICE_SECTION);
+
+test("ResultOrganizer/sdtc:category LAB gives way only to a category that says another kind", () => {
+  const stays = [
+    [SECTION("CH"), "CH"],
+    [category("CHEM", "1.2.3.4"), "CHEM"],
+    ['<sdtc:category code="laboratory"/>', "laboratory"],
+    [category("vital-sign-ish"), "vital-sign-ish"],
+    [SECTION("OTH"), "OTH"],
+  ];
+  for (const [own, held] of stays) {
+    const made = convert(sectioned("LAB", own), { at });
+    assert.deepEqual(classOf(made), LAB, held);
+    assert.equal(made.version["cascade:observationCategory"], undefined, held);
+    assert.equal(made.notes[""][LAB_GAP], held);
+  }
+  for (const own of [SECTION("RAD"), SECTION("EC"), category("exam"), category("imaging", "2.16.840.1.113883.4.642.4.1125")]) {
+    const made = convert(sectioned("LAB", own), { at });
+    assert.deepEqual(classOf(made), PLAIN, own);
+    assert.equal(made.notes[""]["ccda:organizerCategoryNotApplied"], "LAB");
+  }
+});
+
+test("ResultObservation/sdtc:category laboratory by FHIR R4's own OID for observation-category makes a laboratory result", () => {
+  const made = categorised(category("laboratory", "2.16.840.1.113883.4.642.4.1125"));
+  assert.deepEqual(classOf(made), LAB);
+  assert.equal(made.notes[""]?.[LAB_GAP], undefined);
+});
+
+const ABSENT_GAP = "ccda:absentValueDetailNotCarried";
+const heldUnder = (made, gap) => [].concat(made.notes[""]?.[gap] ?? []).sort();
+
+const flavoredValue = (type, flavor, inside, attributes = "") =>
+  `<value xsi:type="${type}" nullFlavor="${flavor}"${attributes}>${inside}</value>`;
+
+test("ResultObservation/value/@nullFlavor OTH or UNC: a coded value that states words or a translation is that value", () => {
+  for (const flavor of ["OTH", "UNC"]) {
+    const cases = [
+      [flavoredValue("CD", flavor, "<originalText>Yellow-green</originalText>"), "Yellow-green", undefined],
+      [flavoredValue("CD", flavor, "", ' displayName="Yellow-green"'), "Yellow-green", undefined],
+      [flavoredValue("CD", flavor, `<translation code="10828004" codeSystem="${SNOMED}" displayName="Positive"/>`), "Positive", [`${SNOMED_IRI}10828004`]],
+      [flavoredValue("CD", flavor, '<translation><originalText>Cloudy</originalText></translation>'), "Cloudy", undefined],
+      [flavoredValue("CD", flavor, `<translation code="Z" codeSystem="${CPT}" displayName="Trace amount"/>`), "Trace amount", undefined],
+    ];
+    for (const [value, text, codes] of cases) {
+      const made = withValue(value);
+      assert.deepEqual(made.version["cascade:resultValueKind"], ["cascade:CodedResultValue"], value);
+      assert.deepEqual(made.version["cascade:resultValueText"], [text], value);
+      assert.deepEqual(made.version["cascade:resultValueCode"], codes, value);
+      assert.equal(made.absent["cascade:resultValueKind"], undefined, value);
+      assert.equal(made.notes[""]?.[ABSENT_GAP], undefined, value);
+    }
+  }
+});
+
+test("ResultObservation/value/@nullFlavor OTH or UNC: a PQ's translation with a number is that number and its unit", () => {
+  const cases = [
+    ['<translation value="10" code="cells/hpf" codeSystem="1.2.3"/>', "cascade:unitText", "cells/hpf"],
+    ['<translation value="10" code="mg/dL" codeSystem="2.16.840.1.113883.6.8"/>', "cascade:ucumUnit", "mg/dL"],
+  ];
+  for (const flavor of ["OTH", "UNC"]) {
+    for (const [inside, term, unit] of cases) {
+      const made = withValue(flavoredValue("PQ", flavor, inside));
+      assert.deepEqual(made.version["cascade:resultValueKind"], ["cascade:QuantityResultValue"], inside);
+      assert.equal(made.absent["cascade:resultValueKind"], undefined, inside);
+      assert.deepEqual(node(made)["cascade:writtenValue"], ["10"], inside);
+      assert.deepEqual(node(made)[term], [unit], inside);
+    }
+  }
+});
+
+test("ResultObservation/value/@nullFlavor OTH or UNC: an ST or ED with text is the text", () => {
+  for (const type of ["ST", "ED"]) {
+    for (const flavor of ["OTH", "UNC"]) {
+      const made = withValue(flavoredValue(type, flavor, "see note"));
+      assert.deepEqual(kindAndText(made), [AS_TEXT, ["see note"]], type);
+      assert.equal(made.absent["cascade:resultValueKind"], undefined, type);
+    }
+  }
+});
+
+const assertAbsent = (value, held) => {
+  const made = withValue(value);
+  assert.equal(made.version["cascade:resultValueKind"], undefined, value);
+  assert.equal(made.version["cascade:resultValueText"], undefined, value);
+  assert.equal(made.version["cascade:resultQuantity"], undefined, value);
+  assert.ok(made.absent["cascade:resultValueKind"], value);
+  assert.deepEqual(heldUnder(made, ABSENT_GAP), held, value);
+};
+
+test("ResultObservation/value/@nullFlavor OTH with nothing else, or a translation that cannot be read, is absent", () => {
+  assertAbsent(flavoredValue("CD", "OTH", ""), []);
+  assertAbsent(flavoredValue("CD", "OTH", "", ' displayName="Other"'), ["Other"]);
+  assertAbsent(flavoredValue("CD", "OTH", `<translation code="Z" codeSystem="${CPT}"/>`), ["Z"]);
+  assertAbsent(flavoredValue("PQ", "OTH", '<translation value="ten" code="cells/hpf" codeSystem="1.2.3"/>'), ["cells/hpf", "ten"]);
+  assertAbsent(flavoredValue("ED", "OTH", "c2Vl", ' representation="B64"'), ["c2Vl"]);
+});
+
+test("ResultObservation/value/@nullFlavor other than OTH and UNC: what else the value states is reported beside the reason", () => {
+  assertAbsent(flavoredValue("CD", "NI", "<originalText>Yellow-green</originalText>"), ["Yellow-green"]);
+  assertAbsent(flavoredValue("CD", "UNK", `<translation code="10828004" codeSystem="${SNOMED}" displayName="Positive"/>`), ["10828004", "Positive"]);
+  assertAbsent(flavoredValue("PQ", "NI", '<translation value="10" code="cells/hpf" codeSystem="1.2.3"/>'), ["10", "cells/hpf"]);
+  assertAbsent(flavoredValue("ST", "NI", "see note"), ["see note"]);
+});
+
+test("ResultObservation/value of a coded type that says nothing is no value, and is reported", () => {
+  const empty = [
+    '<value xsi:type="CD"><originalText/></value>',
+    '<value xsi:type="CD"><originalText><reference value="#nowhere"/></originalText></value>',
+    '<value xsi:type="CD" displayName=" "/>',
+  ];
+  for (const value of empty) {
+    const made = withValue(value);
+    assert.equal(made.version["cascade:resultValueKind"], undefined, value);
+    assert.equal(made.version["cascade:resultValueText"], undefined, value);
+    assert.equal(made.notes[""]["ccda:resultValueNotCarried"], "CD", value);
+  }
+});
+
+test("ResultObservation/value/qualifier is reported", () => {
+  const qualifier = `<qualifier><name code="272741003" codeSystem="${SNOMED}"/><value code="7771000" codeSystem="${SNOMED}" displayName="Left"/></qualifier>`;
+  const made = withValue(coded(qualifier));
+  assert.deepEqual(made.version["cascade:resultValueCode"], [NEGATIVE]);
+  assert.equal(made.notes[""]["ccda:valueQualifierNotCarried"], "Left");
+});
+
+test("ResultObservation/value/width of an IVL_PQ is no value of a kind, and is reported", () => {
+  const made = withValue('<value xsi:type="IVL_PQ"><low value="5" unit="mg"/><width value="3" unit="mg"/></value>');
+  assert.equal(made.version["cascade:resultValueKind"], undefined);
+  assert.equal(made.version["cascade:resultQuantity"], undefined);
+  assert.equal(made.notes[""]["ccda:resultValueNotCarried"], "width");
+});
+
+// Results with no id, told apart by what they state.
+const unnamed = (value) =>
+  `<component><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.2"/>
+  <code code="2951-2" codeSystem="${LOINC}"/><statusCode code="completed"/><effectiveTime value="20250701"/>${value}</observation></component>`;
+const members = (...values) =>
+  convert(add(source, ORGANIZER, values.map(unnamed).join("")), { at: ORGANIZER }).version["obo:RO_0002351"];
+
+test("ResultObservation with no id is told apart by an IVL_TS's bounds, a CD's originalText and a referenced passage", () => {
+  const pairs = [
+    ['<value xsi:type="IVL_TS"><low value="2024"/></value>', '<value xsi:type="IVL_TS"><low value="2025"/></value>'],
+    ['<value xsi:type="IVL_TS"><high value="2024"/></value>', '<value xsi:type="IVL_TS"><high value="2025"/></value>'],
+    ['<value xsi:type="CD"><originalText>Red</originalText></value>', '<value xsi:type="CD"><originalText>Blue</originalText></value>'],
+    ['<value xsi:type="ED"><reference value="#comment1"/></value>', '<value xsi:type="ED"><reference value="#panelName1"/></value>'],
+    [
+      '<value xsi:type="CD"><originalText><reference value="#comment1"/></originalText></value>',
+      '<value xsi:type="CD"><originalText><reference value="#panelName1"/></originalText></value>',
+    ],
+  ];
+  for (const pair of pairs) assert.equal(members(...pair).length, 3, pair[0]);
+});
+
+// Specimens a collection procedure names, and two mentions of one.
+const ID = (extension) => `<id root="2.16.840.1.113883.19.5.99999.11" extension="${extension}"/>`;
+const BLOOD = `<code code="119297000" codeSystem="${SNOMED}" displayName="Blood specimen"/>`;
+const TIMED = '<effectiveTime value="20250630"/>';
+const second = (inside) =>
+  `<component><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.2"/>
+  <id root="2.16.840.1.113883.19.5.99999.5" extension="result-2"/><code code="2951-2" codeSystem="${LOINC}"/>
+  <statusCode code="completed"/><effectiveTime value="20250701"/><value xsi:type="PQ" value="140" unit="mmol/L"/>${inside}</observation></component>`;
+
+test("Specimen Collection Procedure naming a result's specimen by id gives it the time, and the report no link", () => {
+  const document = onOrganizer(collection(TIMED, "", specimen("", ID("A"))) + second(""), onResult(specimen(URINE, ID("A"))));
+  const sample = specimenOf(document);
+  assert.deepEqual(sample.version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
+  assert.equal(convert(document, { at: ORGANIZER }).version["cascade:specimen"], undefined);
+  assert.deepEqual(convert(document, { at }).version["cascade:specimen"], [sample.record.id]);
+});
+
+test("Specimen Collection Procedure whose only match by type is a result's specimen gives it the time, and the report no link", () => {
+  const document = onOrganizer(collection(TIMED, "", specimen(URINE, "")), onResult(specimen(URINE, "")));
+  assert.deepEqual(specimenOf(document).version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
+  assert.equal(convert(document, { at: ORGANIZER }).version["cascade:specimen"], undefined);
+});
+
+const UNTIMED = change(source, `${ORGANIZER}/effectiveTime`, undefined);
+const bloodOn = (document) => add(document, ORGANIZER, specimen(BLOOD, ""));
+const bloodName = (document) => convert(document, { at: `${ORGANIZER}/specimen/specimenRole` }).record.id;
+
+test("a specimen with no id and no time is named by its document and its place, never by its type alone", () => {
+  const one = bloodOn(UNTIMED);
+  const other = change(change(one, "/ClinicalDocument/id/@extension", "doc-2"), `${ORGANIZER}/id/@extension`, "panel-2");
+  assert.notEqual(bloodName(one), bloodName(other));
+  const panel = `<entry><organizer classCode="BATTERY" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.1"/>
+    <id root="1.2.9" extension="p2"/><code code="24323-8" codeSystem="${LOINC}"/><statusCode code="completed"/>${specimen(BLOOD, "")}</organizer></entry>`;
+  const two = add(one, "//section", panel);
+  const reports = [
+    convert(two, { at: "//entry/organizer" }),
+    convert(two, { at: "//entry[2]/organizer" }),
+  ].map((made) => made.version["cascade:specimen"]);
+  assert.notDeepEqual(reports[0], reports[1]);
+});
+
+test("Specimen Collection Procedure that is cancelled or aborted gives no time and no specimen, and both are reported", () => {
+  for (const status of ["cancelled", "aborted"]) {
+    const notDone = collection(TIMED).replace('<statusCode code="completed"/>', `<statusCode code="${status}"/>`);
+    const document = onOrganizer(notDone, onOrganizer(specimen(URINE)));
+    assert.equal(specimenOf(document, ORGANIZER).version["cascade:specimenCollectedTime"], undefined, status);
+    assert.deepEqual(reported(document, "ccda:plannedSpecimenNotCarried").sort(), ["20250630", "spec-1"], status);
+  }
+});
+
+const MENTION_GAP = "ccda:specimenMentionNotCarried";
+
+test("two mentions of one specimen are one record: every id is written, and what differs is reported", () => {
+  const more = specimen(
+    `${URINE}<name>Midstream</name><quantity value="5" unit="mL"/><desc>cloudy</desc>`,
+    `${ID("spec-1")}<id root="2.16.840.1.113883.19.5.99999.12" extension="acc-7"/>`,
+  );
+  const document = onOrganizer(specimen(URINE), onResult(more));
+  const sample = specimenOf(document, ORGANIZER);
+  assert.equal(sample.version["dct:identifier"].length, 2);
+  assert.deepEqual(reported(document, MENTION_GAP).sort(), ["5 mL", "Midstream", "cloudy"]);
+});
+
+test("two mentions of one specimen: the second's type words are carried where the first has none", () => {
+  const coded = `<code code="122575003" codeSystem="${SNOMED}"/>`;
+  const document = onOrganizer(specimen(coded), onResult(specimen(URINE)));
+  assert.deepEqual(specimenOf(document, ORGANIZER).version["cascade:specimenTypeText"], ["Urine specimen"]);
+});
+
+test("Specimen Collection Procedure's nested observation is reported holding what it says", () => {
+  const nested = `<entryRelationship typeCode="COMP"><observation classCode="OBS" moodCode="EVN">
+    <code code="93047-7" codeSystem="${LOINC}"/><value xsi:type="CD" code="FROZ" codeSystem="2.16.840.1.113883.18.317" displayName="Frozen"/>
+    </observation></entryRelationship>`;
+  const document = onOrganizer(collection(TIMED, "", specimen("", ID("spec-1")) + nested), onOrganizer(specimen(URINE)));
+  assert.deepEqual(reported(document, COLLECTION_GAP), ["Frozen"]);
+});
+
+// Under OTH a value is what its translation states, so that tells apart two with no id.
+const otherwise = (type, ...attributes) => attributes.map((one) => `<value xsi:type="${type}" nullFlavor="OTH"><translation ${one}/></value>`);
+const otherwiseSaid = (...words) =>
+  words.map((one) => `<value xsi:type="CD" nullFlavor="OTH"><translation><originalText>${one}</originalText></translation></value>`);
+const TRANSLATED = [
+  otherwise("PQ", 'value="5" code="a"', 'value="6" code="a"'),
+  otherwise("PQ", 'value="5" code="a"', 'value="5" code="b"'),
+  otherwise("PQ", `value="5" code="a" codeSystem="${UCUM}"`, `value="5" code="a" codeSystem="${LOINC}"`),
+  otherwise("CD", 'displayName="Red"', 'displayName="Blue"'),
+  otherwiseSaid("Red", "Blue"),
+  otherwiseSaid('<reference value="#comment1"/>', '<reference value="#panelName1"/>'),
+];
+
+test("ResultObservation with no id is told apart by its value's translation", () => {
+  for (const pair of TRANSLATED) assert.equal(members(...pair).length, 3, pair[0]);
+});
+
+test("a laboratory result with no id is told apart by its value's translation", () => {
+  const laboratory = (value) => value + category("laboratory");
+  for (const pair of TRANSLATED) assert.equal(members(...pair.map(laboratory)).length, 3, pair[0]);
+});
+
+const timedAt = (time) => `<effectiveTime value="${time}"/>`;
+const BARE = specimen(URINE, "");
+const heldByBoth = onOrganizer(BARE, onResult(BARE));
+const timedBy = (time, document) => onOrganizer(collection(timedAt(time), "", specimen("", "")), document);
+const collectedOf = (sample) => sample.version["cascade:specimenCollectedTime"];
+
+test("two organizers of one day, collected at two times, give two specimens with no id, each with its time", () => {
+  const panel = (extension, time) =>
+    `<entry><organizer classCode="BATTERY" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.1"/>
+    <id root="1.2.9" extension="${extension}"/><code code="24323-8" codeSystem="${LOINC}"/><statusCode code="completed"/>
+    <effectiveTime value="20250630"/>${BARE}${collection(timedAt(time), "", BARE)}</organizer></entry>`;
+  const document = add(add(source, "//section", panel("p2", "202506300800")), "//section", panel("p3", "202506302000"));
+  const [morning, evening] = ["//entry[2]/organizer", "//entry[3]/organizer"].map((holder) => specimenOf(document, holder));
+  assert.notEqual(morning.record.id, evening.record.id);
+  assert.deepEqual(collectedOf(morning), ["2025-06-30T08:00:00^^xsd:dateTime"]);
+  assert.deepEqual(collectedOf(evening), ["2025-06-30T20:00:00^^xsd:dateTime"]);
+});
+
+test("a specimen with no id that a result and its organizer both hold is one record, named with its collected time", () => {
+  const untimed = specimenOf(heldByBoth, ORGANIZER).record.id;
+  assert.deepEqual(convert(heldByBoth, { at }).version["cascade:specimen"], [untimed]);
+  assert.equal(collectedOf(specimenOf(heldByBoth, ORGANIZER)), undefined);
+  const timed = timedBy("20250630", heldByBoth);
+  const sample = specimenOf(timed, ORGANIZER);
+  assert.notEqual(sample.record.id, untimed);
+  assert.deepEqual(collectedOf(sample), ["2025-06-30^^xsd:date"]);
+  assert.deepEqual(convert(timed, { at }).version["cascade:specimen"], [sample.record.id]);
+  assert.deepEqual(convert(timed, { at: ORGANIZER }).version["cascade:specimen"], [sample.record.id]);
+  const other = onOrganizer(specimen(BLOOD, ""), onResult(BARE));
+  const two = timedBy("20250630", other);
+  assert.notDeepEqual(convert(two, { at }).version["cascade:specimen"], convert(two, { at: ORGANIZER }).version["cascade:specimen"]);
+});
+
+test("two collection times for one type with no id in one organizer: no specimen takes one, and both are reported", () => {
+  const untimed = specimenOf(heldByBoth, ORGANIZER).record.id;
+  const twice = timedBy("202506302000", timedBy("202506300800", heldByBoth));
+  const sample = specimenOf(twice, ORGANIZER);
+  assert.equal(sample.record.id, untimed);
+  assert.equal(collectedOf(sample), undefined);
+  assert.deepEqual(convert(twice, { at }).version["cascade:specimen"], [untimed]);
+  assert.deepEqual(reported(twice, "ccda:specimenTimeNotHeld").sort(), ["202506300800", "202506302000"]);
+  const alone = onOrganizer(
+    collection(timedAt("202506300800"), "", BARE),
+    onOrganizer(collection(timedAt("202506302000"), "", BARE)),
+  );
+  // With no other mention, each collection says which time is its own specimen's.
+  assert.equal(convert(alone, { at: ORGANIZER }).version["cascade:specimen"].length, 2);
+  assert.deepEqual(collectedOf(specimenOf(alone, `${ORGANIZER}/component[2]/procedure`)), ["2025-06-30T20:00:00^^xsd:dateTime"]);
+  assert.deepEqual(reported(alone, "ccda:specimenTimeNotHeld"), []);
+});
+
+test("ResultObservation/value of a PQ under OTH that states every part: each is written or reported, words whole", () => {
+  const made = withValue(`<value xsi:type="PQ" nullFlavor="OTH" value="7" unit="own-unit" displayName="shown">
+    <originalText>greater than 100 cells</originalText>
+    <translation value="100" code="cells" codeSystem="1.2.3" displayName="Cells"><originalText>about a hundred cells</originalText></translation>
+    <translation value="200" code="other-unit" displayName="Other unit"><originalText>two hundred</originalText></translation></value>`);
+  const quantity = made.node(made.version["cascade:resultQuantity"]);
+  assert.deepEqual([quantity["cascade:writtenValue"], quantity["cascade:unitText"]], [["100"], ["cells"]]);
+  const stated = (gap) => [made.notes[""][gap]].flat().sort();
+  assert.deepEqual(stated("ccda:onlyFirstCarried"), ["200", "7"]);
+  assert.deepEqual(stated("ccda:resultValueNotCarried"), ["1.2.3", "Cells", "Other unit", "about a hundred cells",
+    "greater than 100 cells", "other-unit", "own-unit", "shown", "two hundred"]);
+});

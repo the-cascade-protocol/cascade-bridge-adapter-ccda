@@ -18,6 +18,11 @@ rows:
   - { path: code/@displayName, predicate: cascade:reportName, rule: first-said, together: true }
   - { path: "code[]", predicate: cascade:reportCode, rule: codes,
       with: { other: cascade:reportCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }
+  # CF-results: the organizer's sdtc:category "will map directly" to DiagnosticReport.category.
+  - { path: "sdtc:category[]", predicate: cascade:reportCategory, rule: categories,
+      gaps: { category: ccda:observationCategoryNotCarried } }
+  - { predicate: cascade:specimen, rule: specimens }
+  - { rule: specimen-collection, gap: ccda:specimenCollectionDetailNotCarried }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:reportStatusNotMapped,
       with: { map: report-statuses } }
   - { path: "effectiveTime[]", predicate: cascade:reportEffectiveTime, rule: first-time, with: { of: value low } }

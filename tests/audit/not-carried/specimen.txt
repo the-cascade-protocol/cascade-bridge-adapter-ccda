@@ -1,0 +1,2 @@
+specimen/@classCode	out: the template fixes it
+specimen/specimenPlayingEntity/code/@codeSystemName	out: a display or a code system's name repeats what its code names

@@ -26,6 +26,11 @@ gaps:
   section-title: ccda:sectionTitleNotCarried
   document-id: ccda:documentId
   document-type: ccda:documentType
+  organizer-category: ccda:organizerCategoryNotApplied
+  specimen-time-not-held: ccda:specimenTimeNotHeld
+  planned-specimen: ccda:plannedSpecimenNotCarried
+  specimen-names-nothing: ccda:specimenNamesNothing
+  specimen-mention: ccda:specimenMentionNotCarried
 
 rows:
   - { rule: source-record-id, predicate: cascade:sourceRecordId, on: record }

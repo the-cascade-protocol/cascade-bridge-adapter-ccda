@@ -1,10 +1,12 @@
-# A social-history observation the vocabulary has a home for: a Smoking Status or a Tobacco Use observation, directly
-# in an entry. One its entry negates (negationInd true) is a record too, stated absent. Another Social History
-# Observation (...4.38) is no record yet. What it carries is in `observation.yaml`.
+# A social-history observation: a Smoking Status, a Tobacco Use or a Social History Observation, directly in an
+# entry. One its entry negates (negationInd true) is a record too, stated absent. What it carries is in
+# `observation.yaml`.
 kind: SocialHistory
 from:
   - { type: social-history, at: observation, when: 2.16.840.1.113883.10.20.22.4.78 }
   - { type: social-history, at: observation, when: 2.16.840.1.113883.10.20.22.4.85 }
+  - { type: social-history, at: observation, when: 2.16.840.1.113883.10.20.22.4.38,
+      with: { not: 2.16.840.1.113883.10.20.22.4.78 2.16.840.1.113883.10.20.22.4.85 } }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
 key:
   - code=code/@code
@@ -13,7 +15,22 @@ key:
   - unit=value/@unit
   - valueCode=value/@code
   - valueText=value/text()
+  - translationValue=value/translation/@value
+  - translationCode=value/translation/@code
+  - translationCodeSystem=value/translation/@codeSystem
+  - translationDisplayName=value/translation/@displayName
+  - translationOriginalText=value/translation/originalText/text()
+  - translationOriginalPassage=value/translation/originalText/passage()
+  - valueLow=value/low/@value
+  - valueHigh=value/high/@value
+  - valueOriginalText=value/originalText/text()
+  - valueOriginalPassage=value/originalText/passage()
+  - valuePassage=value/passage()
   - negationInd=@negationInd=true
 becomes: cascade:Observation
 
-rows: []
+rows:
+  - { path: "sdtc:category[]", predicate: cascade:observationCategory, rule: categories,
+      gaps: { category: ccda:observationCategoryNotCarried } }
+  - { predicate: cascade:observationCategory, rule: template-category,
+      with: { category: social-history, system: 2.16.840.1.113883.4.642.1.1125 } }

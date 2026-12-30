@@ -23,6 +23,7 @@ rows:
   - { predicate: cascade:procedureName, rule: coded-name }
   - { path: "code[]", predicate: cascade:procedureCode, rule: codes, with: { other: cascade:procedureCodeInOtherSystem } }
   - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT } }
+  - { predicate: cascade:specimen, rule: specimens }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
       with: { map: procedure-statuses, negated: not-done, planned-in: INT RQO PRP ARQ PRMS APT },
       gaps: { planned: ccda:plannedActStateNotCarried } }

@@ -1,10 +1,12 @@
 //! The clinical statements of a document's sections that are records, and what tells one with
 //! no id from the others.
 
+use crate::category::{class_of, Class};
 use crate::coded::{system_key, writes_name};
 use crate::condition::says_none_known;
 use crate::naming::attribute;
 use crate::narrative::Anchors;
+use crate::specimen::Specimens;
 use crate::SPACE;
 use cascade_convert::rules::{items, member};
 use cascade_convert::{xml, CodeSystems, Table};
@@ -24,6 +26,10 @@ pub(crate) struct Statement<'d> {
     /// How a note is told; none for a statement of any other kind.
     pub(crate) note: Option<NoteOf>,
     pub(crate) around: Around,
+    /// Whether a result is a laboratory's.
+    pub(crate) class: Class,
+    /// What tells it from another of its kind, where its table's `key` cannot say.
+    pub(crate) told: Option<Vec<String>>,
 }
 
 /// Where a statement stands, each a step from the document element.
@@ -59,6 +65,7 @@ pub(crate) struct Statements {
     pub(crate) named: HashMap<String, HowNamed>,
     /// The record of each statement, by its step.
     pub(crate) records: HashMap<String, String>,
+    pub(crate) specimens: Specimens,
     /// How each note is told, by its step.
     pub(crate) notes: HashMap<String, NoteOf>,
     /// The kept text of each section that is a note, by its step.
@@ -190,8 +197,8 @@ pub(crate) fn refused(table: &Table) -> Option<String> {
 /// A table's `at` is the path from the entry to its statements, and its `when` the template a
 /// statement states. Under `with`: `holder` is a template the element directly in the entry
 /// states, where the statement is under it; `section` lists the templates one of which the
-/// section states; `not` is a template the statement does not state; `mood` lists the moods it
-/// is in. A statement the source negates is a record like any other: its rules read the negation.
+/// section states; `not` lists templates the statement does not state; `mood` lists the moods
+/// it is in. A statement the source negates is a record like any other: its rules read the negation.
 pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<'d>> {
     let mut found: Vec<Statement> = Vec::new();
     let sections = ["component", "structuredBody", "component", "section"];
@@ -219,7 +226,9 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
                     for (step, element) in along(holder, &names[1..]) {
                         let matched = in_holder
                             && has_template(element, template)
-                            && said("not").is_none_or(|root| !has_template(element, root))
+                            && said("not").is_none_or(|roots| {
+                                !roots.split(' ').any(|root| has_template(element, root))
+                            })
                             && said("mood")
                                 .is_none_or(|moods| lists(moods, attribute(element, "@moodCode")));
                         if !matched {
@@ -239,6 +248,13 @@ pub(crate) fn found<'d>(document: &'d Value, tables: &[Table]) -> Vec<Statement<
                                 act: within_act.then(|| format!("{entry_step}{holder_step}")),
                                 first_of_entry,
                             },
+                            class: if kind == "result" {
+                                let organizer = (names[0] == "organizer").then_some(holder);
+                                class_of(element, organizer)
+                            } else {
+                                Class::default()
+                            },
+                            told: None,
                         });
                     }
                 }
@@ -330,11 +346,12 @@ fn field(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let (name, path) = line.split_once('=')?;
     let mut steps: Vec<&str> = path.split('/').collect();
     let last = steps.pop()?;
-    (!name.is_empty() && (last == "text()" || last.starts_with('@'))).then_some((name, steps, last))
+    let read = last == "text()" || last == "passage()" || last.starts_with('@');
+    (!name.is_empty() && read).then_some((name, steps, last))
 }
 
 /// Adds the fields a table's `key` names that an element holds, each as `name=value`.
-fn keyed(element: &Value, lines: &[String], fields: &mut Vec<String>) {
+fn keyed(element: &Value, lines: &[String], anchors: &Anchors, fields: &mut Vec<String>) {
     for (name, steps, last) in lines.iter().filter_map(|line| field(line)) {
         let mut reached = vec![element];
         for step in steps {
@@ -360,6 +377,12 @@ fn keyed(element: &Value, lines: &[String], fields: &mut Vec<String>) {
         for held in reached {
             if last == "text()" {
                 fields.extend(said(held).map(|text| format!("{name}={text}")));
+            } else if last == "passage()" {
+                let passages = items(member(held, "reference"))
+                    .iter()
+                    .filter_map(|reference| attribute(reference, "@value"))
+                    .filter_map(|written| anchors.passage(written));
+                fields.extend(passages.map(|text| format!("{name}={text}")));
             } else if let Some(value) = attribute(held, attribute_name) {
                 if only.is_none_or(|(is, listed)| (value == listed) == is) {
                     fields.push(format!("{name}={value}"));
@@ -383,25 +406,30 @@ pub(crate) fn key(
     kept: Option<&str>,
     of_every_kind: &[String],
     of_its_kind: &[String],
+    anchors: &Anchors,
 ) -> Option<String> {
+    if let Some(told) = &statement.told {
+        return fingerprint(told.iter().cloned());
+    }
     let mut fields = Vec::new();
     let code = [
         "code=code/@code".to_owned(),
         "codeSystem=code/@codeSystem".to_owned(),
     ];
     match statement.note {
-        Some(NoteOf::Section) => keyed(statement.element, &code, &mut fields),
+        Some(NoteOf::Section) => keyed(statement.element, &code, anchors, &mut fields),
         Some(NoteOf::Body) => {
-            keyed(document, &code, &mut fields);
+            keyed(document, &code, anchors, &mut fields);
             keyed(
                 document,
                 &["effectiveTime=effectiveTime/@value".to_owned()],
+                anchors,
                 &mut fields,
             );
         }
         _ => {
-            keyed(statement.element, of_every_kind, &mut fields);
-            keyed(statement.element, of_its_kind, &mut fields);
+            keyed(statement.element, of_every_kind, anchors, &mut fields);
+            keyed(statement.element, of_its_kind, anchors, &mut fields);
             return fingerprint(fields);
         }
     }

@@ -157,3 +157,27 @@ ccda:dataAbsentReasons a skos:ConceptScheme ;
 <https://ns.cascadeprotocol.org/codes/data-absent-reason/positive-infinity> skos:inScheme ccda:dataAbsentReasons .
 <https://ns.cascadeprotocol.org/codes/data-absent-reason/not-performed> skos:inScheme ccda:dataAbsentReasons .
 <https://ns.cascadeprotocol.org/codes/data-absent-reason/not-permitted> skos:inScheme ccda:dataAbsentReasons .
+
+ccda:codeSystemObservationCategory a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.4.642.1.1125" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/observation-category"^^xsd:anyURI ;
+  dct:source <https://terminology.hl7.org/CodeSystem-observation-category.html> .
+
+ccda:codeSystemObservationCategoryOfFhirR4 a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.4.642.4.1125" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/observation-category"^^xsd:anyURI ;
+  dct:source <https://hl7.org/fhir/R4/codesystem-observation-category.html> .
+
+ccda:codeSystemDiagnosticServiceSections a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.18.29" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/v2-0074"^^xsd:anyURI ;
+  dct:source <https://terminology.hl7.org/CodeSystem-v2-0074.html> .
+
+ccda:codeSystemDiagnosticServiceSectionsOfTheVersion a skos:Concept ;
+  skos:inScheme ccda:codeSystems ;
+  skos:notation "2.16.840.1.113883.12.74" ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/v2-0074"^^xsd:anyURI ;
+  dct:source <https://oid-base.com/get/2.16.840.1.113883.12.74> .

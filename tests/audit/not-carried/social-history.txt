@@ -2,3 +2,5 @@ social-history/@classCode	out: the template fixes it
 social-history/@moodCode	out: the template fixes it
 social-history/author	6
 social-history/code/@codeSystemName	out: a display or a code system's name repeats what its code names
+social-history/code/translation/@codeSystemName	out: a display or a code system's name repeats what its code names
+social-history/code/translation/@displayName	out: a display or a code system's name repeats what its code names

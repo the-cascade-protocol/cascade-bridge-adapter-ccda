@@ -15,7 +15,18 @@ key:
   - unit=value/@unit
   - valueCode=value/@code
   - valueText=value/text()
+  - translationValue=value/translation/@value
+  - translationCode=value/translation/@code
+  - translationCodeSystem=value/translation/@codeSystem
+  - translationDisplayName=value/translation/@displayName
+  - translationOriginalText=value/translation/originalText/text()
+  - translationOriginalPassage=value/translation/originalText/passage()
   - negationInd=@negationInd=true
 becomes: cascade:Observation
 
-rows: []
+rows:
+  - { path: "sdtc:category[]", predicate: cascade:observationCategory, rule: categories,
+      gaps: { category: ccda:observationCategoryNotCarried } }
+  # CF-results: the template says which category the observation is of.
+  - { predicate: cascade:observationCategory, rule: template-category,
+      with: { category: vital-signs, system: 2.16.840.1.113883.4.642.1.1125 } }

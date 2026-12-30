@@ -39,8 +39,8 @@ const commenting = (id) => `<entryRelationship typeCode="SUBJ"><act classCode="A
   <templateId root="2.16.840.1.113883.10.20.22.4.64"/><code code="48767-8" codeSystem="2.16.840.1.113883.6.1"/>
   <text><reference value="#${id}"/></text></act></entryRelationship>`;
 const READING_SECOND_ITEM = '<originalText><reference value="#item2"/></originalText>';
-const SOCIAL_HISTORY = `<entry><observation classCode="OBS" moodCode="EVN">
-  <templateId root="2.16.840.1.113883.10.20.22.4.38"/><text><reference value="#row2"/></text></observation></entry>`;
+const NO_RECORD = `<entry><observation classCode="OBS" moodCode="EVN">
+  <templateId root="2.16.840.1.113883.10.20.22.4.200"/><text><reference value="#row2"/></text></observation></entry>`;
 const SAME_WORDS = `<component><section><code code="47519-4" codeSystem="2.16.840.1.113883.6.1"/>
   <text>Lead-in.</text></section></component>`;
 const SECOND_SECTION = `<component><section><code code="51847-2" codeSystem="2.16.840.1.113883.6.1"/>
@@ -125,7 +125,7 @@ test(`${TEXT} with a header row referenced keeps the other header rows`, () => {
 });
 
 test(`${TEXT} that only an entry with no record references stays in the note`, () => {
-  assert.ok(kept(add(referencing("cell1"), SECTION_PLACE, SOCIAL_HISTORY)).includes("Second row"));
+  assert.ok(kept(add(referencing("cell1"), SECTION_PLACE, NO_RECORD)).includes("Second row"));
 });
 
 test(`${TEXT} that a comment under an entry references is not in the note`, () => {

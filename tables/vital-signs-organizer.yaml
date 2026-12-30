@@ -14,6 +14,9 @@ rows:
   - { predicate: cascade:patient, rule: patient }
   - { predicate: dct:identifier, rule: identifiers }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
+  # CF-results: the template says which category the observation is of, the panel as its members.
+  - { predicate: cascade:observationCategory, rule: template-category,
+      with: { category: vital-signs, system: 2.16.840.1.113883.4.642.1.1125 } }
   - { predicate: cascade:testName, rule: coded-name, with: { last: translation } }
   - { path: "code[]", predicate: cascade:testCode, rule: codes,
       with: { other: cascade:testCodeInOtherSystem, only: 2.16.840.1.113883.6.1 2.16.840.1.113883.6.96 } }

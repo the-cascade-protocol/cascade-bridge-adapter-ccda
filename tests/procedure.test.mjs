@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, audit, change, convert } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./procedure.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";
@@ -351,4 +351,32 @@ test("IVL_TS/low/@nullFlavor that is no NullFlavor code is reported, not carried
 
 test("IVL_TS/high/@nullFlavor that is no NullFlavor code is reported, not carried", () => {
   assert.equal(timed(bound("high")).notes[""]["ccda:nullFlavorNotListed"], "QQ");
+});
+
+const SPECIMEN = `<specimen typeCode="SPC"><specimenRole classCode="SPEC">
+  <id root="a6d7b927-2b70-43c7-bdf3-0e7c4133062c"/>
+  <specimenPlayingEntity><code code="57259009" codeSystem="${SNOMED}" displayName="gallbladder bile"/></specimenPlayingEntity>
+</specimenRole></specimen>`;
+
+test("ProcedureActivityProcedure/specimen/specimenRole is a Specimen record the procedure links", () => {
+  const document = add(source, at, SPECIMEN);
+  const sample = convert(document, { at: `${at}/specimen/specimenRole` });
+  assert.deepEqual(sample.record["rdf:type"], ["cascade:Specimen"]);
+  assert.deepEqual(sample.version["cascade:specimenTypeText"], ["gallbladder bile"]);
+  assert.deepEqual(convert(document, { at }).version["cascade:specimen"], [sample.record.id]);
+});
+
+test("ProcedureActivityProcedure/specimen of a planned procedure is no specimen taken, and is reported", () => {
+  const planned = change(add(source, at, SPECIMEN), MOOD, "INT");
+  assert.equal(convert(planned, { at }).version["cascade:specimen"], undefined);
+  assert.throws(() => convert(planned, { at: `${at}/specimen/specimenRole` }), /no record/);
+  assert.ok(audit(planned).findings.some(({ gap }) => gap === "ccda:plannedSpecimenNotCarried"));
+});
+
+test("ProcedureActivityProcedure/specimen of a cancelled or aborted procedure is no specimen taken, and is reported", () => {
+  for (const status of ["cancelled", "aborted"]) {
+    const notDone = change(add(source, at, SPECIMEN), STATUS, status);
+    assert.equal(convert(notDone, { at }).version["cascade:specimen"], undefined, status);
+    assert.ok(audit(notDone).findings.some(({ gap }) => gap === "ccda:plannedSpecimenNotCarried"), status);
+  }
 });

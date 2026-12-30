@@ -1,0 +1,18 @@
+# A specimen: what a specimen/specimenRole of a result, a Result Organizer or a procedure that was done names,
+# one record for each id and, with none, for each type and time. Its identifiers, what it is, and when the
+# organizer's Specimen Collection Procedure says it was collected.
+kind: Specimen
+from: { type: specimen }
+becomes: cascade:Specimen
+
+rows:
+  - { predicate: cascade:patient, rule: patient }
+  - { predicate: dct:identifier, rule: identifiers }
+  - { path: "specimenPlayingEntity[]", predicate: cascade:specimenTypeText, rule: specimen-type-text,
+      gaps: { specimen-name: ccda:specimenNameNotCarried } }
+  - { path: "specimenPlayingEntity/code[]", predicate: cascade:specimenTypeCode, rule: codes,
+      with: { other: cascade:specimenTypeCodeInOtherSystem } }
+  - { predicate: cascade:specimenCollectedTime, rule: specimen-collected }
+  # What only another mention of the specimen says.
+  - { predicate: dct:identifier, rule: specimen-other-identifiers }
+  - { predicate: cascade:specimenTypeText, rule: specimen-other-type-text }
