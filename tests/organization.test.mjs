@@ -30,7 +30,10 @@ const written = (lines) => [lines.join(String.fromCharCode(10))];
 for (const { line, at, root, extension, name } of ROLES) {
   const { version, record } = convert(source, { at });
   const converted = (path, value) => convert(change(source, path, value), { at }).version;
-  const address = (place, value) => converted(`${at}/addr/${place}`, value)["cascade:organizationAddress"];
+  const address = (place, value) => {
+    const one = convert(change(source, `${at}/addr/${place}`, value), { at });
+    return one.node(one.version["cascade:address"]);
+  };
 
   test(`${line}/id/@extension is the org:identifier, with the root as the system`, () => {
     assert.deepEqual(version["org:identifier"], [`${extension}^^urn:oid:${root}`]);
@@ -43,26 +46,25 @@ for (const { line, at, root, extension, name } of ROLES) {
     assert.deepEqual(converted(`${at}/name`, "Renamed")["foaf:name"], ["Renamed"]);
   });
 
-  test(`${line}/addr/streetAddressLine are the first lines of the organizationAddress`, () => {
-    assert.deepEqual(version["cascade:organizationAddress"], written(ADDRESS));
-    assert.deepEqual(address("streetAddressLine[2]", undefined), written(["1 Main St", ...ADDRESS.slice(2)]));
+  test(`${line}/addr is an address node: its lines, city, state, postal code and country`, () => {
+    const one = convert(source, { at });
+    const node = one.node(one.version["cascade:address"]);
+    assert.deepEqual(node["vcard:street-address"], written(ADDRESS.slice(0, 2)));
+    assert.deepEqual(
+      ["vcard:locality", "vcard:region", "vcard:postal-code", "vcard:country-name"].map((term) => node[term][0]),
+      ADDRESS.slice(2),
+    );
+    assert.deepEqual(address("city", "Peoria")["vcard:locality"], ["Peoria"]);
+    assert.equal(one.version["cascade:organizationAddress"], undefined);
   });
 
-  test(`${line}/addr/city is a line of the organizationAddress`, () => {
-    const peoria = ADDRESS.map((part) => (part === "Springfield" ? "Peoria" : part));
-    assert.deepEqual(address("city", "Peoria"), written(peoria));
-  });
-
-  test(`${line}/addr/state is a line of the organizationAddress`, () => {
-    assert.deepEqual(address("state", undefined), written(ADDRESS.filter((part) => part !== "IL")));
-  });
-
-  test(`${line}/addr/postalCode is a line of the organizationAddress`, () => {
-    assert.deepEqual(address("postalCode", undefined), written(ADDRESS.filter((part) => part !== "62701")));
-  });
-
-  test(`${line}/addr/country is a line of the organizationAddress`, () => {
-    assert.deepEqual(address("country", undefined), written(ADDRESS.filter((part) => part !== "US")));
+  test(`${line}/telecom is a contact point`, () => {
+    const one = convert(add(source, at, '<telecom use="WP" value="tel:+1(555)555-5000"/>'), { at });
+    const node = one.node(one.version["cascade:contactPoint"]);
+    assert.deepEqual(
+      ["cascade:contactPointSystem", "cascade:contactPointValue", "cascade:contactPointUse"].map((term) => node[term][0]),
+      ["phone", "+1(555)555-5000", "work"],
+    );
   });
 }
 
@@ -160,6 +162,11 @@ test("an author's organization naming the custodian's with an identifier the rec
 test("an author's organization naming the custodian's with an address the record lacks is reported", () => {
   const peoria = change(sameName, ADDRESS_LINE, "Peoria");
   assert.deepEqual(duplicateOf(peoria), { "ccda:duplicateOrganizationNotCarried": `org-1^^${OID}` });
+});
+
+test("an author's organization naming the custodian's with a telecom the record lacks is reported", () => {
+  const extra = add(sameName, AUTHOR, '<telecom value="tel:12"/>');
+  assert.deepEqual(duplicateOf(extra), { "ccda:duplicateOrganizationNotCarried": `org-1^^${OID}` });
 });
 
 test("a second author's organization naming the first's with a name the record lacks is reported", () => {
