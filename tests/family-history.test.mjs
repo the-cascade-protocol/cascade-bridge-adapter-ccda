@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, reported } from "./small-tests.mjs";
+import { add, audit, change, convert, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./family-history.xml", import.meta.url), "utf8");
 const at = "//entry/organizer";
@@ -63,6 +63,22 @@ test("relatedSubject/subject/name is the relative's name, its parts in order, or
   assert.deepEqual(made.version["foaf:name"], ["Adam Meridian"]);
   const aunt = read(add(change(source, `${RELATIVE}/name`, undefined), RELATIVE, "<name>Aunt Susan</name>"));
   assert.deepEqual(aunt.version["foaf:name"], ["Aunt Susan"]);
+});
+
+test("relatedSubject/subject/name's use, period and a part's qualifier are listed as not carried", () => {
+  const named = add(
+    change(source, `${RELATIVE}/name`, undefined),
+    RELATIVE,
+    '<name use="L"><given qualifier="CL">Ad</given><family nullFlavor="UNK"/><validTime><low value="1950"/></validTime></name>',
+  );
+  assert.deepEqual(read(named).version["foaf:name"], ["Ad"]);
+  const lost = audit(named).notCarried.filter((place) => place.includes("subject/name/"));
+  assert.deepEqual(lost, [
+    "family-history/subject/relatedSubject/subject/name/@use",
+    "family-history/subject/relatedSubject/subject/name/family",
+    "family-history/subject/relatedSubject/subject/name/given/@qualifier",
+    "family-history/subject/relatedSubject/subject/name/validTime",
+  ]);
 });
 
 test("a second name, and a name with a nullFlavor alone, are reported", () => {

@@ -219,8 +219,19 @@ impl Rule for RelativeName {
         for (index, (step, name)) in each(subject, "name").enumerate() {
             let place = format!("{at}{step}");
             let words = Self::written(name);
-            out.carried(&place);
             if index == 0 && !words.is_empty() {
+                // The words alone are read: what else the name states is listed as not carried.
+                let mut parts = NAME_PARTS
+                    .iter()
+                    .flat_map(|part| each(name, part))
+                    .filter(|(_, part)| said(part).next().is_some())
+                    .peekable();
+                if parts.peek().is_none() {
+                    out.carried(&format!("{place}/#text"));
+                }
+                for (within, _) in parts {
+                    out.carried(&format!("{place}{within}/#text"));
+                }
                 out.write(&self.predicate, term::text(words));
             } else {
                 let held = Some(words)

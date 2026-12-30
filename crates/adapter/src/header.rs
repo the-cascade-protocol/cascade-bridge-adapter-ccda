@@ -5,12 +5,11 @@ use crate::entry::{along, said, Statements};
 use crate::naming::{as_identifier, attribute, identifier_of};
 use crate::narrative::{is_visible, on_one_line};
 use crate::part::coded_element;
+use crate::person::LANGUAGE_TAG;
 use crate::time::read_time;
 use cascade_convert::rules::{items, member};
 use cascade_convert::{term, Ctx, Make, Out, Params, Reads, Rule, Subject};
-use regex::Regex;
 use serde_json::Value;
-use std::sync::LazyLock;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -134,10 +133,6 @@ fn carry<'t>(
         }
     }
 }
-
-static LANGUAGE_TAG: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$").expect("a regular expression")
-});
 
 const TITLE: &str = "http://purl.org/dc/terms/title";
 const LANGUAGE: &str = "http://purl.org/dc/terms/language";

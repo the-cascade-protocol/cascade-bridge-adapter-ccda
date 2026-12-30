@@ -926,7 +926,7 @@ fn ethnicity<'t>(patient: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't
     category(patient, pointer, elements, terms, ctx, out);
 }
 
-static LANGUAGE_TAG: LazyLock<Regex> = LazyLock::new(|| {
+pub(crate) static LANGUAGE_TAG: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$").expect("a regular expression")
 });
 
