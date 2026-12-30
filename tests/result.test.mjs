@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, audit, change, convert, namesNothing, notCarried } from "./small-tests.mjs";
+import { add, audit, change, convert, namesNothing, notCarried, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./result.xml", import.meta.url), "utf8");
 const at = "//entry/organizer/component/observation";
@@ -910,31 +910,41 @@ const classOf = (made) => made.record["rdf:type"];
 const LAB = ["cascade:LaboratoryTestResult"];
 const PLAIN = ["cascade:Observation"];
 
-test("ResultObservation/sdtc:category laboratory makes a laboratory result, and states no category beside its class", () => {
+test("ResultObservation/sdtc:category laboratory makes a laboratory result, and is its observationCategory too", () => {
   const made = categorised(category("laboratory"));
   assert.deepEqual(classOf(made), LAB);
-  assert.equal(made.version["cascade:observationCategory"], undefined);
+  assert.deepEqual(made.version["cascade:observationCategory"], [`laboratory^^${CATEGORY_SYSTEM}`]);
   assert.equal(made.notes[""]?.[CATEGORY_GAP], undefined);
 });
 
-test("ResultObservation/sdtc:category/translation saying laboratory makes a laboratory result; the other code is reported", () => {
+test("ResultObservation/sdtc:category/translation saying laboratory makes a laboratory result, and every code is written", () => {
   const made = categorised(category("imaging", OBSERVATION_CATEGORY, `<translation code="laboratory" codeSystem="${OBSERVATION_CATEGORY}"/>`));
   assert.deepEqual(classOf(made), LAB);
-  assert.equal(made.version["cascade:observationCategory"], undefined);
-  assert.equal(made.notes[""][CATEGORY_GAP], "imaging");
+  assert.deepEqual(made.version["cascade:observationCategory"], [
+    `imaging^^${CATEGORY_SYSTEM}`,
+    `laboratory^^${CATEGORY_SYSTEM}`,
+  ]);
 });
 
-test("ResultOrganizer/sdtc:category LAB makes its results laboratory results, by either OID of v2 table 0074", () => {
+test("ResultOrganizer/sdtc:category LAB makes its results laboratory results of that category, by either OID of v2 table 0074", () => {
   for (const system of [SERVICE_SECTION, SERVICE_SECTION_V2]) {
     const document = add(source, ORGANIZER, category("LAB", system));
-    assert.deepEqual(classOf(convert(document, { at })), LAB);
+    const made = convert(document, { at });
+    assert.deepEqual(classOf(made), LAB);
+    assert.deepEqual(made.version["cascade:observationCategory"], [`LAB^^${SECTION_SYSTEM}`]);
     assert.deepEqual(convert(document, { at: ORGANIZER }).version["cascade:reportCategory"], [`LAB^^${SECTION_SYSTEM}`]);
   }
+});
+
+test("ResultObservation/sdtc:category laboratory beside its organizer's LAB is the only observationCategory", () => {
+  const made = convert(sectioned("LAB", category("laboratory")), { at });
+  assert.deepEqual(made.version["cascade:observationCategory"], [`laboratory^^${CATEGORY_SYSTEM}`]);
 });
 
 test("ResultOrganizer/sdtc:category that says no laboratory is the report's category and leaves its results observations", () => {
   const document = add(source, ORGANIZER, category("RAD", SERVICE_SECTION));
   assert.deepEqual(classOf(convert(document, { at })), PLAIN);
+  assert.equal(convert(document, { at }).version["cascade:observationCategory"], undefined);
   assert.deepEqual(convert(document, { at: ORGANIZER }).version["cascade:reportCategory"], [`RAD^^${SECTION_SYSTEM}`]);
 });
 
@@ -1239,4 +1249,12 @@ test("a Specimen Collection Procedure alone gives the report its specimen, with 
   const sample = specimenOf(document, `${ORGANIZER}/component[2]/procedure`);
   assert.deepEqual(sample.version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
   assert.deepEqual(convert(document, { at: ORGANIZER }).version["cascade:specimen"], [sample.record.id]);
+});
+
+test("Specimen Collection Procedure: a second time for one specimen is reported, and so is a time no specimen holds", () => {
+  const twice = onOrganizer(collection('<effectiveTime value="20250701"/>'), collected('<effectiveTime value="20250630"/>'));
+  assert.deepEqual(specimenOf(twice, ORGANIZER).version["cascade:specimenCollectedTime"], ["2025-06-30^^xsd:date"]);
+  assert.deepEqual(reported(twice, "ccda:onlyFirstCarried"), ["20250701"]);
+  const nobody = onOrganizer(collection('<effectiveTime value="20250630"/>', "", ""));
+  assert.ok(audit(nobody).findings.some(({ gap }) => gap === "ccda:specimenTimeNotHeld"));
 });
