@@ -5,5 +5,4 @@ procedure/entryRelationship	9
 procedure/methodCode	9
 procedure/participant	9
 procedure/performer	6
-procedure/specimen	9
 procedure/targetSiteCode	9
