@@ -50,6 +50,12 @@ test("ClinicalDocument/title that is blank, and languageCode with no code, are r
   assert.deepEqual(noted(unknown, "languageCode"), { "ccda:documentValueNotCarried": "UNK" });
 });
 
+test("ClinicalDocument/languageCode that is no BCP 47 tag is reported, never dct:language", () => {
+  const named = change(source, `${DOCUMENT}/languageCode/@code`, "en US");
+  assert.equal(facts(named, "dct:language"), undefined);
+  assert.deepEqual(noted(named, "languageCode"), { "ccda:documentValueNotCarried": "en US" });
+});
+
 test("ClinicalDocument/id is dct:identifier of the document, a root alone being its IRI", () => {
   assert.deepEqual(facts(source, "dct:identifier"), [`doc-1^^${ID_SYSTEM}`]);
   assert.equal(noted(source, "id"), undefined);

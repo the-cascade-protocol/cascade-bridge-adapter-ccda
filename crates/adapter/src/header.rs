@@ -8,7 +8,9 @@ use crate::part::coded_element;
 use crate::time::read_time;
 use cascade_convert::rules::{items, member};
 use cascade_convert::{term, Ctx, Make, Out, Params, Reads, Rule, Subject};
+use regex::Regex;
 use serde_json::Value;
+use std::sync::LazyLock;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -133,6 +135,10 @@ fn carry<'t>(
     }
 }
 
+static LANGUAGE_TAG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$").expect("a regular expression")
+});
+
 const TITLE: &str = "http://purl.org/dc/terms/title";
 const LANGUAGE: &str = "http://purl.org/dc/terms/language";
 const IDENTIFIER: &str = "http://purl.org/dc/terms/identifier";
@@ -188,16 +194,18 @@ impl Rule for DocumentHeader {
                 }
             }
         }
-        for (name, place, predicate) in [
-            ("languageCode", "@code", LANGUAGE),
-            ("versionNumber", "@value", VERSION),
+        // A language is a BCP 47 tag, as the vocabulary holds it: a language's name is none.
+        let tag: fn(&str) -> bool = |written| LANGUAGE_TAG.is_match(written);
+        for (name, place, predicate, holds) in [
+            ("languageCode", "@code", LANGUAGE, tag),
+            ("versionNumber", "@value", VERSION, |_| true),
         ] {
             for (at, (step, element)) in each(name).into_iter().enumerate() {
                 let written = attribute(element, place)
                     .map(str::trim)
                     .filter(|written| !written.is_empty());
                 match written {
-                    Some(written) if at == 0 => {
+                    Some(written) if at == 0 && holds(written) => {
                         out.write_on(Subject::Document, predicate, term::text(written));
                     }
                     _ => {
