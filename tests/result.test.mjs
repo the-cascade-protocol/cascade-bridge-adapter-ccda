@@ -1540,3 +1540,12 @@ test("ResultObservation/value of a PQ under OTH that states every part: each is 
   assert.deepEqual(stated("ccda:resultValueNotCarried"), ["1.2.3", "Cells", "Other unit", "about a hundred cells",
     "greater than 100 cells", "other-unit", "own-unit", "shown", "two hundred"]);
 });
+
+test("a result or laboratory result that has no id is also told apart by its value's displayName", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  for (const document of [withoutId, add(withoutId, at, category("laboratory"))]) {
+    const named = (display) =>
+      convert(add(change(document, VALUE, undefined), at, `<value xsi:type="CD" displayName="${display}"/>`), { at }).record.id;
+    assert.notEqual(named("Negative"), named("Positive"));
+  }
+});
