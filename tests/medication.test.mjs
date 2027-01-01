@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert, notCarried } from "./small-tests.mjs";
+import { add, change, convert, notCarried, records, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./medication.xml", import.meta.url), "utf8");
 const at = "//entry/substanceAdministration";
@@ -125,6 +125,121 @@ test(
 test("MedicationActivity/statusCode/@code that the concept map does not hold is reported, not carried", () => {
   assert.equal(carried(STATUS, "bogus", "cascade:workflowStatus"), undefined);
   assert.equal(converted(STATUS, "bogus").notes["statusCode/@code"]["ccda:medicationStatusNotMapped"], "bogus");
+});
+
+// A completed entry tells of a medication no longer taken only where the time it states has passed. C-CDA R2.1 Medication
+// Activity: "Ongoing medications will not have a stop date (or will have a stop date with a suitable NULL value)"; its
+// effectiveTime is "either the medication duration ... or the single-administration timestamp". The document is of 2 July 2025.
+const UNFINISHED = "ccda:completedMedicationWithoutPastStop";
+const completed = (times, { mood = "EVN", made } = {}) => {
+  const bare = change(change(change(source, MOOD, mood), PERIODIC, undefined), TIME, undefined);
+  const dated = made === undefined ? bare : change(bare, "/ClinicalDocument/effectiveTime/@value", made || undefined);
+  return convert(add(change(dated, STATUS, "completed"), at, times), { at });
+};
+const span = (inside) => `<effectiveTime xsi:type="IVL_TS"><low value="20240101"/>${inside}</effectiveTime>`;
+const until = (high) => span(`<high value="${high}"/>`);
+const TWICE_A_DAY = '<effectiveTime xsi:type="PIVL_TS" operator="A"><period value="12" unit="h"/></effectiveTime>';
+
+test("MedicationActivity/statusCode/@code completed is completed where the time the entry states has passed by the document's day", () => {
+  for (const mood of ["EVN", "INT"]) {
+    for (const times of [until("20240415"), until("2024"), until("20250702"), until("202507020830+0000"), until("20240415") + TWICE_A_DAY,
+      until("20240415") + until("20250101"), '<effectiveTime value="20240101"/>']) {
+      const read = completed(times, { mood });
+      assert.deepEqual(read.version["cascade:workflowStatus"], ["completed"], `${mood} ${times}`);
+      assert.equal(read.notes["statusCode/@code"], undefined, `${mood} ${times}`);
+    }
+  }
+});
+
+const lasting = (width, low = "20240101") => `<effectiveTime xsi:type="IVL_TS"><low value="${low}"/>${width}</effectiveTime>`;
+const unread = (read, said) => {
+  assert.equal(read.version["cascade:workflowStatus"], undefined, said);
+  assert.equal(read.notes["statusCode/@code"][UNFINISHED], "completed", said);
+};
+
+test("MedicationActivity/statusCode/@code completed of an event that states no stop, or none that has passed, is reported and no status", () => {
+  for (const times of [span(""), span('<high nullFlavor="UNK"/>'), span('<high nullFlavor="NA"/>'), until("20250703"), until("20260101"),
+    until("202507022359+0000"), until("2025"), until("202507"), until("20241345"), until("20240415") + span(""), span("") + TWICE_A_DAY,
+    '<effectiveTime value="20240101"/>' + TWICE_A_DAY, '<effectiveTime value="20260101"/>', '<effectiveTime nullFlavor="UNK"/>', ""]) {
+    unread(completed(times), times);
+  }
+});
+
+// C-CDA on FHIR CF-medications, of INT: "completed" "but containing dates in the future ... may more align with a FHIR
+// status of "active"". An order of no later date is completed as it says: no stop on a prescription is no use still going on.
+test("MedicationActivity/statusCode/@code completed of an intended one is completed, but where a date it states is later than the document", () => {
+  for (const times of [span(""), span('<high nullFlavor="UNK"/>'), span("") + TWICE_A_DAY, until("2025"), '<effectiveTime value="20240101"/>' + TWICE_A_DAY, ""]) {
+    const read = completed(times, { mood: "INT" });
+    assert.deepEqual(read.version["cascade:workflowStatus"], ["completed"], times);
+    assert.equal(read.notes["statusCode/@code"], undefined, times);
+  }
+  for (const times of [until("20250703"), until("20260101"), '<effectiveTime value="20260101"/>', lasting("", "20250801"),
+    lasting('<width value="10" unit="d"/>', "20250628")]) unread(completed(times, { mood: "INT" }), times);
+});
+
+// CDA R2 IVL_TS states an interval by its low and its high, or by its low and its width.
+test("MedicationActivity/effectiveTime/width of a completed one with no high is its stop: completed where low and width have passed", () => {
+  for (const mood of ["EVN", "INT"]) {
+    for (const times of [lasting('<width value="10" unit="d"/>'), lasting('<width value="2" unit="wk"/>'), lasting('<width value="1" unit="mo"/>'),
+      lasting('<width value="1" unit="a"/>'), lasting('<width value="36" unit="h"/>'), lasting('<width value="10" unit="d"/>', "20250622"),
+      lasting('<width value="10" unit="d"/>', "2024"), lasting('<width value="10" unit="d"/>') + TWICE_A_DAY]) {
+      assert.deepEqual(completed(times, { mood }).version["cascade:workflowStatus"], ["completed"], `${mood} ${times}`);
+    }
+  }
+  for (const times of [lasting('<width value="10" unit="d"/>', "20250623"), lasting('<width value="2" unit="a"/>'), lasting('<width value="10" unit="d"/>', "2025"),
+    lasting('<width value="10"/>'), lasting('<width value="10" unit="{dose}"/>'), lasting('<width value="-10" unit="d"/>'), lasting('<width nullFlavor="UNK"/>'),
+    lasting('<high nullFlavor="UNK"/><width value="10" unit="d"/>'), '<effectiveTime xsi:type="IVL_TS"><width value="10" unit="d"/></effectiveTime>']) {
+    unread(completed(times), times);
+  }
+});
+
+test("MedicationActivity/statusCode/@code completed of an event in a document that states no time it was made is reported and no status", () => {
+  for (const made of ["", "20241345"]) {
+    const read = completed(until("20240415"), { made });
+    assert.equal(read.version["cascade:workflowStatus"], undefined, made);
+    assert.equal(read.notes["statusCode/@code"][UNFINISHED], "completed", made);
+  }
+});
+
+test("MedicationActivity/statusCode/@code of any other word is read whatever stop the entry states", () => {
+  for (const times of [span(""), until("20240415"), until("20260101")]) {
+    for (const [code, status] of [["active", "active"], ["aborted", "stopped"], ["suspended", "on-hold"]]) {
+      const entry = change(change(change(source, MOOD, "EVN"), TIME, undefined), STATUS, code);
+      assert.deepEqual(convert(add(entry, at, times), { at }).version["cascade:workflowStatus"], [status], `${code} ${times}`);
+    }
+  }
+});
+
+// C-CDA general guidance, its "No Known Medications Example": a negated event of SNOMED CT 410942007 "drug or medication".
+const GENERAL = `<code nullFlavor="OTH"><translation code="410942007" displayName="drug or medication" codeSystem="${SNOMED}"/></code>`;
+const general = (inside, { mood = "EVN", negated = "true", text = "<text>No known medications</text>" } = {}) => {
+  const said = add(change(source, TEXT, undefined), at, text);
+  return add(change(change(change(change(said, NAME, undefined), CODE, undefined), MOOD, mood), NEGATION, negated), MATERIAL, inside);
+};
+const NONE_KNOWN = "ccda:noneKnownNotCarried";
+
+test("MedicationActivity/@negationInd of an event of the general code for a drug says no medication is known: no record, reported", () => {
+  const own = `<code code="410942007" displayName="drug or medication" codeSystem="${SNOMED}"/>`;
+  const worded = own.replace("/>", "><originalText>No known medications</originalText></code>");
+  for (const inside of [GENERAL, own, worded]) {
+    const read = general(inside);
+    assert.deepEqual(records(read).filter(({ type }) => type === "cascade:PrescribedOrReportedMedication"), [], inside);
+    assert.equal(reported(read, NONE_KNOWN).length, 1, inside);
+  }
+});
+
+test("MedicationActivity/@negationInd of an event that names a drug beside the general code is that drug, not taken", () => {
+  for (const inside of [`${GENERAL}<name>Amoxil</name>`, GENERAL.replace("<translation", "<originalText>Amoxil</originalText><translation"),
+    GENERAL.replace("</code>", '<translation code="308191" codeSystem="2.16.840.1.113883.6.88"/></code>')]) {
+    assert.deepEqual(convert(general(inside), { at }).version["cascade:workflowStatus"], ["not-taken"], inside);
+    assert.deepEqual(reported(general(inside), NONE_KNOWN), [], inside);
+  }
+  for (const said of [{ mood: "INT" }, { negated: "false" }]) assert.deepEqual(reported(general(GENERAL, said), NONE_KNOWN), []);
+  // The entry's own text names it, here or in the narrative.
+  for (const text of ["<text>Amoxil</text>", '<text><reference value="#med1"/></text>']) {
+    assert.deepEqual(convert(general(GENERAL, { text }), { at }).version["cascade:workflowStatus"], ["not-taken"], text);
+    assert.deepEqual(reported(general(GENERAL, { text }), NONE_KNOWN), [], text);
+  }
 });
 
 // A Medication Activity of an event tells of use; one intended plans it (C-CDA on FHIR CF-medications maps its

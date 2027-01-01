@@ -128,6 +128,12 @@ ccda:negatedEntryNamesNothing a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:noneKnownNotCarried a skos:Concept ;
+  skos:prefLabel "A medication or a procedure its entry negates names no drug or procedure but any one at all (SNOMED CT 410942007, 71388002), which says none is known, and it makes no record: the vocabulary's term for none known is of allergies and problems alone."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:negatedNoKnownPhraseNotGeneral a skos:Concept ;
   skos:prefLabel "An allergy its entry negates says \"no known\" of one thing by name and names no allergen otherwise, so it makes no record: none known of its type would say more than the source. Its words are reported."@en ;
   skos:inScheme ccda:gaps ;
@@ -158,12 +164,22 @@ ccda:codeNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 ccda:concernStatusNotMapped a skos:Concept ;
-  skos:prefLabel "A problem states no status of its own, and its concern act a status outside the concept map of concern statuses, so no status is carried."@en ;
+  skos:prefLabel "A problem states no status of its own and no end that has come, and its concern act a status outside the concept map of concern statuses, such as completed, which says the concern is over and not the problem, so no status is carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
 
 ccda:concernStatusNotCarriedBesideUnmappedStatus a skos:Concept ;
   skos:prefLabel "A problem or an allergy states a status of its own that the concept map does not hold, so no status is carried and the status its concern act states is not read: a concern act's status is read only where the statement states none."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+ccda:concernStatusNotCarriedBesideEnd a skos:Concept ;
+  skos:prefLabel "A problem states no status of its own and an end that had come when the document was made, so it is inactive, and the status its concern act states, which is the concern's, is not read."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+ccda:visitDiagnosisEndNotStatus a skos:Concept ;
+  skos:prefLabel "A visit's diagnosis states no status of its own and an end that had come when the document was made. The end may be the visit's, so no status is read from it. It is kept as the problem's abatement date."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -196,6 +212,12 @@ ccda:medicationStatusNotMapped a skos:Concept ;
   skos:prefLabel "A medication states a status outside the concept map of medication statuses, and it is not carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
+
+ccda:completedMedicationWithoutPastStop a skos:Concept ;
+  skos:prefLabel "A medication's entry is completed, and it is use that states no stop that had passed when the document was made, or an order that states a date later than the document, so the word is the entry's and not the medication's, and no status is carried."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
 
 ccda:resultStatusNotMapped a skos:Concept ;
   skos:prefLabel "A result states a status outside the concept map of result statuses, and it is not carried."@en ;

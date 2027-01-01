@@ -793,6 +793,16 @@ impl Adapter for Ccda {
             }));
             record
         });
+        // Nor is an event that says no medication, or no procedure, is known.
+        statements.retain(|statement| {
+            let none_known = medication::says_none_known(statement, &anchors);
+            denied.extend(none_known.then(|| section::Beside {
+                gap: "none-known",
+                at: statement.step.clone(),
+                holding: entry::reported_words(&statement.kind, statement.element, &anchors),
+            }));
+            !none_known
+        });
         // Nor is a visit its entry negates, or what that visit holds.
         statements.retain(|statement| {
             let why = encounter::unrecorded(statement, root);
