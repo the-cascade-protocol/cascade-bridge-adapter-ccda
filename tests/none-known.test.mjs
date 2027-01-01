@@ -257,7 +257,7 @@ test("ProblemObservation of HL7's example of no diabetes is diabetes stated abse
   assert.equal(before.version["cascade:statedAbsent"], undefined);
   assert.deepEqual(after.version["cascade:statedAbsent"], TRUE);
   assert.deepEqual(after.version["cascade:conditionCode"], [`${IRI}44054006`]);
-  assert.deepEqual(after.version["cascade:conditionName"], ["No Diabetes (ruled out)"]);
+  assert.deepEqual(after.version["cascade:conditionName"], ["Type 2 diabetes mellitus"]);
   assert.equal(after.record.id, before.record.id);
 });
 

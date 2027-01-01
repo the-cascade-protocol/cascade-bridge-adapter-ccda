@@ -189,14 +189,127 @@ const LIMITS: [&str; 13] = [
 /// Only "no", "no known" or "denies", one word and "allergy", "allergies" or "intolerance" are. Any
 /// other words can hold a warning ("No penicillin - anaphylaxis"), so they are kept as the name.
 pub(crate) fn denies(words: &str) -> bool {
+    denied_allergen(words).is_some()
+}
+
+/// The thing of the allergy that words wholly deny: "penicillin", of "No known penicillin allergy".
+fn denied_allergen(words: &str) -> Option<String> {
     let line = on_one_line(words).to_lowercase();
     let line = line.strip_suffix('.').unwrap_or(&line);
     let thing = match line.split(' ').collect::<Vec<_>>()[..] {
         ["no" | "denies", thing, "allergy" | "allergies" | "intolerance"]
         | ["no", "known", thing, "allergy" | "allergies" | "intolerance"] => thing,
-        _ => return false,
+        _ => return None,
     };
-    thing.chars().all(char::is_alphabetic) && !LIMITS.contains(&thing)
+    let is_thing = thing.chars().all(char::is_alphabetic) && !LIMITS.contains(&thing);
+    is_thing.then(|| thing.to_owned())
+}
+
+/// Whether words are wholly a denial of the allergy that a name calls by the same thing ("No known
+/// penicillin allergy", of "Allergy to penicillin"), which is no negative itself.
+pub(crate) fn denies_allergy(words: &str, name: &str) -> bool {
+    !is_negative(name) && denied_allergen(words).is_some_and(|thing| holds(name, &thing))
+}
+
+/// The words a denial of one condition opens with, the longer before those they begin with.
+const DENIALS: [&str; 5] = [
+    "no history of ",
+    "no evidence of ",
+    "no known ",
+    "no ",
+    "denies ",
+];
+
+/// What words deny, where they open as a denial: "diabetes", of "No Diabetes (ruled out)".
+fn denied_by(words: &str) -> Option<String> {
+    let line = on_one_line(words).to_lowercase();
+    let line = line.strip_suffix('.').unwrap_or(&line);
+    let line = line.strip_suffix("(ruled out)").unwrap_or(line).trim_end();
+    DENIALS
+        .iter()
+        .find_map(|opening| line.strip_prefix(opening))
+        .map(str::to_owned)
+}
+
+/// The words that make a name a negative wherever they stand in it ("Diabetes mellitus excluded
+/// (situation)", "Diabetes mellitus without complication").
+const NEGATIVES: [&str; 4] = ["without", "excluded", "absent", "not"];
+
+/// The words of a name, as they are compared.
+fn words_of(name: &str) -> Vec<String> {
+    plain(name)
+        .split(|one: char| !one.is_alphanumeric())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether a name is a negative itself: beside a denial it reads as a double one.
+fn is_negative(name: &str) -> bool {
+    let held = words_of(name);
+    denied_by(name).is_some() || held.iter().any(|one| NEGATIVES.contains(&one.as_str()))
+}
+
+/// The words that make a name one of something else than the thing in it ("Family history of
+/// diabetes", "Leukemia in remission").
+const OTHERWISE: [&str; 5] = ["history", "remission", "risk", "suspected", "screening"];
+
+/// Whether every word of a thing is a word of a name, which is not one of something else.
+fn holds(name: &str, thing: &str) -> bool {
+    let held = words_of(name);
+    !thing.is_empty()
+        && !held.iter().any(|one| OTHERWISE.contains(&one.as_str()))
+        && thing
+            .split(' ')
+            .all(|word| held.iter().any(|one| one == word))
+}
+
+/// Whether words are wholly a denial of what a name calls a condition ("No Diabetes (ruled out)", of
+/// "Diabetes mellitus type 2 (disorder)"): beside a denial they read as a double negative.
+///
+/// They are only where each word after the denial is one of the name, which is no negative itself. Any
+/// other word can say more than the name does ("No diabetes, but prediabetes", "No recurrence").
+pub(crate) fn denies_what(words: &str, name: &str) -> bool {
+    !is_negative(name) && denied_by(words).is_some_and(|thing| holds(name, &thing))
+}
+
+/// Those of some denials that are passed over for the name that is `shown` without them: the ones
+/// it `is_denied` by, so that what is absent is never called by another thing's name, nor by a wider
+/// one. The others stay, and can be what is shown. All are where nothing is shown without them.
+pub(crate) fn passed_over<T>(
+    mut denials: Vec<T>,
+    is_denied: impl Fn(&T, &str) -> bool,
+    shown: impl Fn(&[T]) -> Option<String>,
+) -> Vec<T> {
+    while !denials.is_empty() {
+        let before = denials.len();
+        let Some(name) = shown(&denials) else {
+            break;
+        };
+        denials.retain(|one| is_denied(one, &name));
+        if denials.len() == before {
+            break;
+        }
+    }
+    denials
+}
+
+/// Takes from a statement the texts and the attributes at some places in it.
+pub(crate) fn take_out(statement: &mut Value, places: &[&str]) {
+    for at in places {
+        match at.rsplit_once('/') {
+            Some((holder, name)) if name.starts_with('@') => {
+                let holder = statement.pointer_mut(holder).and_then(Value::as_object_mut);
+                if let Some(members) = holder {
+                    members.remove(name);
+                }
+            }
+            _ => {
+                if let Some(text) = statement.pointer_mut(at) {
+                    *text = json!({});
+                }
+            }
+        }
+    }
 }
 
 impl Of {
@@ -776,6 +889,72 @@ mod tests {
             "",
         ] {
             assert!(!super::denies(words), "{words}");
+        }
+    }
+
+    #[test]
+    fn only_words_that_are_wholly_a_denial_of_a_name_deny_what_it_names() {
+        let diabetes = "Diabetes mellitus type 2 (disorder)";
+        for (words, name) in [
+            ("No Diabetes (ruled out)", diabetes),
+            ("NO  diabetes mellitus.", diabetes),
+            ("Denies diabetes", diabetes),
+            ("No known diabetes", diabetes),
+            ("No history of diabetes", diabetes),
+            ("No evidence of heart failure", "Congestive heart failure"),
+        ] {
+            assert!(super::denies_what(words, name), "{words}");
+        }
+        for (words, name) in [
+            ("No diabetes, but prediabetes", diabetes),
+            ("No diabetes - prediabetes", diabetes),
+            ("No diabetes (ruled out) prediabetes", diabetes),
+            ("No diabetes*", diabetes),
+            ("No family history of diabetes", diabetes),
+            ("No longer diabetes", diabetes),
+            ("No recurrence", "Breast cancer"),
+            ("No severe asthma", "Asthma"),
+            ("No asthma", diabetes),
+            ("No Diabetes", "No diabetes mellitus"),
+            ("No complication", "Diabetes mellitus without complication"),
+            ("No diabetes", "Diabetes mellitus excluded (situation)"),
+            ("No diabetes", "Diabetes mellitus absent"),
+            ("No diabetes", "Diabetes mellitus not present"),
+            ("No diabetes", "Family history of diabetes"),
+            ("No leukemia", "Leukemia in remission"),
+            ("No remission", "Leukemia in remission"),
+            ("Not diabetes", diabetes),
+            ("Diabetes", diabetes),
+            ("Nodular diabetes", diabetes),
+            ("No (ruled out)", diabetes),
+            ("No", diabetes),
+            ("", diabetes),
+            ("No Diabetes", ""),
+        ] {
+            assert!(!super::denies_what(words, name), "{words}");
+        }
+    }
+
+    #[test]
+    fn denials_are_passed_over_only_where_the_name_left_holds_what_each_denies() {
+        let passed = |names: &[&'static str]| {
+            let denials = names.iter().copied().filter(|one| one.starts_with("No "));
+            super::passed_over(
+                denials.collect(),
+                |one: &&str, name| super::denies_what(one, name),
+                |passed| {
+                    let left = names.iter().find(|one| !passed.contains(one));
+                    left.map(|one| one.to_string())
+                },
+            )
+        };
+        assert_eq!(passed(&["No asthma", "Asthma"]), ["No asthma"]);
+        assert_eq!(passed(&["No asthma"]), ["No asthma"]);
+        for names in [
+            ["No left breast cancer", "No breast cancer", "Breast cancer"],
+            ["No asthma", "Hypertension", "Asthma"],
+        ] {
+            assert!(passed(&names).is_empty(), "{names:?}");
         }
     }
 

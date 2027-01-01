@@ -390,7 +390,7 @@ fn kept(path: String) -> &'static str {
 /// that reads one references, on one line; the first text written in a code's `originalText`;
 /// the first text written in a `name`; the first `displayName` of a code; the first
 /// `displayName` of a code's `last`.
-struct CodedName {
+pub(crate) struct CodedName {
     predicate: String,
     code: String,
     name: Option<String>,
@@ -401,6 +401,10 @@ struct CodedName {
 
 impl CodedName {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(CodedName::of(row)?))
+    }
+
+    pub(crate) fn of(row: &mut Params) -> Result<CodedName, String> {
         let code = row.optional("code").unwrap_or_else(|| "code".to_owned());
         let name = row.optional("name");
         let last = row.optional("last");
@@ -414,28 +418,25 @@ impl CodedName {
             last.iter()
                 .map(|last| kept(format!("{code}/{last}/@displayName"))),
         );
-        Ok(Box::new(CodedName {
+        Ok(CodedName {
             code,
             name,
             last,
             translated,
             reads,
             predicate: row.predicate()?,
-        }))
+        })
     }
-}
 
-impl CodedName {
     /// The first words that name something in a translation of a code with a `nullFlavor`, its
-    /// `originalText` before its `displayName`, marked as carried.
+    /// `originalText` before its `displayName`, and where they stand.
     fn translation(
         &self,
         holders: &[&Value],
         listed: bool,
         at: &str,
         ctx: &Ctx,
-        out: &mut Out,
-    ) -> Option<String> {
+    ) -> Option<(String, String)> {
         for (holder_at, holder) in holders.iter().enumerate() {
             for (code_at, code) in items(member(holder, &self.code)).iter().enumerate() {
                 if attribute(code, "@nullFlavor").is_none() {
@@ -453,42 +454,22 @@ impl CodedName {
                         self.code
                     );
                     if let Some((member, words)) = translation_words(translation, ctx) {
-                        out.carried(&format!("{below}/{member}"));
-                        return Some(words);
+                        return Some((words, format!("{below}/{member}")));
                     }
                 }
             }
         }
         None
     }
-}
 
-/// The words of a translation that name something, and the member that holds them.
-pub(crate) fn translation_words(translation: &Value, ctx: &Ctx) -> Option<(&'static str, String)> {
-    let originals = items(member(translation, "originalText"));
-    originals
-        .iter()
-        .find_map(|original| referenced(original, ctx).map(on_one_line))
-        .or_else(|| {
-            originals
-                .iter()
-                .find_map(|original| said(original).next().map(str::to_owned))
-        })
-        .filter(|words| is_name(words))
-        .map(|words| ("originalText", words))
-        .or_else(|| {
-            attribute(translation, "@displayName")
-                .filter(|words| is_name(words))
-                .map(|words| ("@displayName", words.to_owned()))
-        })
-}
-
-impl Rule for CodedName {
-    fn reads(&self) -> cascade_convert::Reads<'_> {
-        cascade_convert::Reads::Members(&self.reads)
-    }
-
-    fn apply<'t>(&'t self, holders: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    /// What the things that hold a code are called, and, where a translation calls them so, where
+    /// it stands.
+    pub(crate) fn name_of(
+        &self,
+        holders: &Value,
+        at: &str,
+        ctx: &Ctx,
+    ) -> Option<(String, Option<String>)> {
         let listed = holders.is_array();
         let holders = each_of(holders);
         let codes = || {
@@ -518,12 +499,48 @@ impl Rule for CodedName {
                     .flat_map(|code| items(member(code, last)))
                     .find_map(display)
             });
-        let name = match name {
-            Some(name) if !self.translated || is_name(&name) => Some(name),
-            other if self.translated => self.translation(&holders, listed, at, ctx, out).or(other),
+        let name = name.map(|name| (name, None));
+        match name {
+            Some((name, _)) if !self.translated || is_name(&name) => Some((name, None)),
+            other if self.translated => self
+                .translation(&holders, listed, at, ctx)
+                .map(|(words, place)| (words, Some(place)))
+                .or(other),
             other => other,
-        };
-        if let Some(name) = name {
+        }
+    }
+}
+
+/// The words of a translation that name something, and the member that holds them.
+pub(crate) fn translation_words(translation: &Value, ctx: &Ctx) -> Option<(&'static str, String)> {
+    let originals = items(member(translation, "originalText"));
+    originals
+        .iter()
+        .find_map(|original| referenced(original, ctx).map(on_one_line))
+        .or_else(|| {
+            originals
+                .iter()
+                .find_map(|original| said(original).next().map(str::to_owned))
+        })
+        .filter(|words| is_name(words))
+        .map(|words| ("originalText", words))
+        .or_else(|| {
+            attribute(translation, "@displayName")
+                .filter(|words| is_name(words))
+                .map(|words| ("@displayName", words.to_owned()))
+        })
+}
+
+impl Rule for CodedName {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Members(&self.reads)
+    }
+
+    fn apply<'t>(&'t self, holders: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if let Some((name, place)) = self.name_of(holders, at, ctx) {
+            if let Some(place) = place {
+                out.carried(&place);
+            }
             out.write(&self.predicate, term::text(name));
         }
     }
