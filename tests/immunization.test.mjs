@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, records, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./immunization.xml", import.meta.url), "utf8");
 const at = "//entry/substanceAdministration";
@@ -39,7 +39,7 @@ const CVX = "2.16.840.1.113883.12.292";
 // HL7's own CCD example writes CVX as this OID, in its Immunization Activities.
 const CVX_OF_THE_CCD = "2.16.840.1.113883.6.59";
 const CODES = "https://ns.cascadeprotocol.org/codes";
-const timed = (fragment) => convert(add(change(source, TIME, undefined), at, fragment), { at });
+const timed = (fragment, document = source) => convert(add(change(document, TIME, undefined), at, fragment), { at });
 const doseOf = (made) => made.node(made.version["cascade:vaccineDoseQuantity"]);
 const vaccineOf = (document) => convert(document, { at }).version["cascade:vaccineName"];
 
@@ -89,15 +89,59 @@ test("ImmunizationActivity/@moodCode INT is planned true and no workflowStatus: 
   assert.deepEqual(version["cascade:workflowStatus"], ["completed"]);
 });
 
-test("ImmunizationActivity/@moodCode INT: its statusCode and its negation are reported, not carried", () => {
+test("ImmunizationActivity/@moodCode INT: its statusCode is reported, not carried", () => {
   const planned = converted(MOOD, "INT");
   assert.equal(planned.notes["statusCode/@code"]["ccda:plannedActStateNotCarried"], "completed");
-  const denied = convert(change(change(source, MOOD, "INT"), NEGATION, "true"), { at });
-  assert.deepEqual(denied.version["cascade:planned"], ["true^^xsd:boolean"]);
-  assert.equal(denied.version["cascade:workflowStatus"], undefined);
-  assert.equal(denied.notes["@negationInd"]["ccda:plannedActStateNotCarried"], "true");
-  assert.equal(version["cascade:planned"], undefined);
-  assert.equal(notesOfSource["statusCode/@code"], undefined);
+});
+
+// C-CDA on FHIR reads a negated INT as a request that it not be done (CF-medications: "set .doNotPerform=true").
+test("ImmunizationActivity/@negationInd true in a mood of a plan is doNotPerform, and never planned or not-done", () => {
+  for (const mood of ["INT", "ARQ", "PRMS", "PRP", "RQO", "APT"]) {
+    const denied = convert(change(change(source, MOOD, mood), NEGATION, "true"), { at });
+    assert.deepEqual(denied.version["cascade:doNotPerform"], ["true^^xsd:boolean"], mood);
+    for (const term of ["planned", "plannedTime", "workflowStatus", "vaccinationOccurrenceTime"])
+      assert.equal(denied.version[`cascade:${term}`], undefined, `${mood} ${term}`);
+    assert.deepEqual(denied.version["cascade:vaccineName"], version["cascade:vaccineName"], mood);
+    assert.equal(denied.notes["@negationInd"], undefined, mood);
+    assert.equal(denied.notes["statusCode/@code"]["ccda:plannedActStateNotCarried"], "completed", mood);
+  }
+});
+
+// As of a procedure, whose tests hold each way of saying it.
+test("ImmunizationActivity/@negationInd in a mood of a plan that says none is planned makes no record, and is reported", () => {
+  const planned = change(change(source, MOOD, "INT"), NEGATION, "true");
+  const bare = [CODE, TEXT, LOT].reduce((document, path) => change(document, path, undefined), planned);
+  const worded = (words, beside = "", document = bare) => add(document, MATERIAL, `<code nullFlavor="OTH"><originalText>${words}</originalText></code>${beside}`);
+  const made = (document) => records(document).filter(({ type }) => type === "cascade:Vaccination").length;
+  for (const words of ["No planned immunizations", "No vaccines planned", "None planned"]) {
+    assert.equal(made(worded(words)), 0, words);
+    assert.equal(reported(worded(words), "ccda:noneKnownNotCarried").length, 1, words);
+  }
+  const none = "No planned immunizations";
+  for (const document of [worded("Influenza vaccine"), worded("No planned influenza vaccine"), worded("No vaccines"), worded(none, "<name>Fluzone</name>"),
+    worded(none, "<lotNumberText>LOT-4471</lotNumberText>"), add(worded(none), at, "<text>Influenza vaccine</text>"), change(worded(none), MOOD, "EVN")]) {
+    assert.equal(made(document), 1);
+    assert.deepEqual(reported(document, "ccda:noneKnownNotCarried"), []);
+  }
+});
+
+test("ImmunizationActivity/@negationInd false, or true of an event, is no doNotPerform", () => {
+  const intended = convert(change(change(source, MOOD, "INT"), NEGATION, "false"), { at }).version;
+  assert.deepEqual(intended["cascade:planned"], ["true^^xsd:boolean"]);
+  assert.equal(intended["cascade:doNotPerform"], undefined);
+  assert.equal(carried(NEGATION, "true", "cascade:doNotPerform"), undefined);
+});
+
+test("ImmunizationActivity/effectiveTime of one planned not to be done is reported, each of its times, and is no plannedTime", () => {
+  const denied = change(change(source, MOOD, "INT"), NEGATION, "true");
+  const notes = (document) => convert(document, { at }).notes;
+  assert.ok(notes(denied)["effectiveTime/@value"]["ccda:timeNotToBeDoneNotCarried"]);
+  const ranged = timed('<effectiveTime><low value="20261002"/><high value="20261102"/></effectiveTime>', denied);
+  assert.equal(ranged.version["cascade:plannedTime"], undefined);
+  assert.equal(ranged.notes["effectiveTime/low/@value"]["ccda:timeNotToBeDoneNotCarried"], "20261002");
+  assert.equal(ranged.notes["effectiveTime/high/@value"]["ccda:timeNotToBeDoneNotCarried"], "20261102");
+  const unknown = timed('<effectiveTime nullFlavor="UNK"/>', denied);
+  assert.equal(unknown.version["cascade:valueAbsentForReason"], undefined);
 });
 
 test("ImmunizationActivity/@moodCode in any mood of a plan or a request is planned", () => {

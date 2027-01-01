@@ -141,7 +141,7 @@ ccda:negatedEntryNamesNothing a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:noneKnownNotCarried a skos:Concept ;
-  skos:prefLabel "A medication or a procedure its entry negates names no drug or procedure but any one at all (SNOMED CT 410942007, 71388002), which says none is known, and it makes no record: the vocabulary's term for none known is of allergies and problems alone."@en ;
+  skos:prefLabel "A medication or a procedure its entry negates names no drug or procedure but any one at all (SNOMED CT 410942007, 71388002), which says none is known, or a vaccination or a procedure in a mood of a plan that its entry negates says so or says in words that none is planned, and it makes no record: the vocabulary's term for none known is of allergies and problems alone, and it has none for none planned."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -153,9 +153,14 @@ ccda:negatedNoKnownPhraseNotGeneral a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:plannedActStateNotCarried a skos:Concept ;
-  skos:prefLabel "A vaccination or a procedure in a mood of a plan states a status, or its entry negates it, and neither is carried: where a plan stands is no status of an act done, and no term says a plan not to give or do it."@en ;
+  skos:prefLabel "A vaccination, a procedure or a visit in a mood of a plan states a status, and it is not carried: where a plan stands is no status of an act done."@en ;
   skos:inScheme ccda:gaps ;
-  skos:note "An act in a mood of a plan whose entry negates it is an intent not to give or do it. The vocabulary has no term for that; cascade-vocabulary#828 (https://github.com/the-cascade-protocol/cascade-vocabulary/issues/828) asks for one. Until then it is written planned, and the negation is reported here."@en ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+ccda:timeNotToBeDoneNotCarried a skos:Concept ;
+  skos:prefLabel "A vaccination or a procedure its source asks not to be given or done (a mood of a plan, negated by its own entry) states when, and the time is not carried: the planned time is when an act is to take place, and no term holds the time it is not to."@en ;
+  skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 

@@ -3,7 +3,8 @@
 
 use crate::absent::write_node_absent;
 use crate::coded::{
-    code_key, codings, is_stated_code, key_in, system_read, words_of, writes_name, SNOMED_CT,
+    code_key, codings, is_name, is_stated_code, key_in, system_read, words_of, writes_name,
+    SNOMED_CT,
 };
 use crate::detail::{names_condition, problem_named, stands};
 use crate::entry::{
@@ -18,9 +19,11 @@ use crate::SPACE;
 use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
 use cascade_convert::{CodeSystems, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
+use regex::Regex;
 use serde_json::Value;
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -223,13 +226,16 @@ fn is_to_come(medication: &Value, document: &Value) -> bool {
 }
 
 /// Whether a statement says the person takes no medication, or has had no procedure, that is
-/// known: an event its entry negates whose every code is SNOMED CT's for any drug or any
+/// known, or that none is planned, as `says_none_planned` has it: an event its entry negates whose every code is SNOMED CT's for any drug or any
 /// procedure, and whose words, its own `text`'s among them, name none. C-CDA general guidance
 /// gives the first as its "No Known Medications Example", and says of "no known" that "a
 /// negationInd can be used on the corresponding act (substanceAdministration, Procedure, etc.)".
 /// The vocabulary has no term for either, and a record would be of a drug called "drug or
 /// medication".
 pub(crate) fn says_none_known(statement: &Statement, anchors: &Anchors) -> bool {
+    if says_none_planned(statement, anchors) {
+        return true;
+    }
     let element = statement.element;
     let (general, codes, names) = match statement.kind.as_str() {
         "medication" => {
@@ -261,6 +267,88 @@ pub(crate) fn says_none_known(statement: &Statement, anchors: &Anchors) -> bool 
                 let said = words.trim().to_lowercase();
                 displays.contains(&words) || said.starts_with("no known") || said == "none"
             })
+}
+
+/// HL7 v3 ActMood's moods of a plan or a request, and its appointment, as `tables/procedure.yaml` lists them.
+const PLANS: [&str; 6] = ["INT", "RQO", "PRP", "ARQ", "PRMS", "APT"];
+
+/// SNOMED CT's Procedure, any at all.
+const ANY_PROCEDURE: &str = "71388002";
+
+/// The descriptions of 71388002 in SNOMED CT's International Edition 20260701.
+const ANY_PROCEDURE_WORDS: [&str; 3] = ["procedure", "procedure, nos", "procedure (procedure)"];
+
+/// Words that say nothing is planned: of procedures, vaccines, tests or treatments in general, and of
+/// no one of them ("No planned colonoscopy" names one). "No surgery" can ask that none be done, so it
+/// is not among them. The wordings are this adapter's own choice.
+static NONE_PLANNED: LazyLock<Regex> = LazyLock::new(|| {
+    let thing = "(?:procedures?|surger(?:y|ies)|operations?|immuni[sz]ations?|vaccinations?|vaccines?|tests?|treatments?)";
+    let things = format!("{thing}(?:(?:,| or| and|/) ?{thing})*");
+    let planned = "(?:planned|scheduled|upcoming|future|known)";
+    Regex::new(&format!(
+        "^(?:(?:no (?:{planned} )+{things}|no {things} (?:are )?{planned}|none(?: {planned})?|nothing {planned}|{planned} {things}: none)(?: at this time| at present| currently)?)$"
+    ))
+    .expect("a regular expression")
+});
+
+/// Whether a vaccination or a procedure says that none is planned: one in a mood of a plan that its
+/// entry negates, of SNOMED CT's code for any procedure, or of no code and words that say so. HL7's
+/// example "No Planned Tests" writes it so: "a nullFlavor of OTH is used to represent the negation of
+/// any planned procedure". Any other code or word, of what is given or done, how, where or with what,
+/// names a thing, and the entry then asks that it not be given or done.
+fn says_none_planned(statement: &Statement, anchors: &Anchors) -> bool {
+    let element = statement.element;
+    let product = ["consumable", "manufacturedProduct"];
+    let material = [&product[..], &["manufacturedMaterial"]].concat();
+    let under = |path: &[&'static str], name| along(element, &[path, &[name]].concat());
+    let named = match statement.kind.as_str() {
+        "procedure" => [
+            under(&[], "code"),
+            under(&[], "methodCode"),
+            under(&[], "targetSiteCode"),
+            under(&[], "approachSiteCode"),
+            under(&[], "value"),
+            under(&["participant", "participantRole", "playingDevice"], "code"),
+        ]
+        .concat(),
+        "immunization" => [
+            under(&material, "code"),
+            under(&material, "name"),
+            under(&material, "lotNumberText"),
+            under(
+                &[&product[..], &["manufacturerOrganization"]].concat(),
+                "name",
+            ),
+        ]
+        .concat(),
+        _ => return false,
+    };
+    let planned = attribute(element, "@moodCode").is_some_and(|mood| PLANS.contains(&mood));
+    if !planned || attribute(element, "@negationInd") != Some("true") {
+        return false;
+    }
+    let stated: Vec<&Value> = named
+        .iter()
+        .flat_map(|(_, held)| codings(held))
+        .filter(|coding| is_stated_code(coding))
+        .collect();
+    let any = |coding: &&Value| key_in(coding, SNOMED_CT).as_deref() == Some(ANY_PROCEDURE);
+    let texts = along(element, &["text"]);
+    let lines: Vec<String> = named
+        .iter()
+        .chain(&texts)
+        .flat_map(|(_, held)| words_of(held, Some(anchors)))
+        .flat_map(str::lines)
+        .filter(|line| is_name(line) && line.chars().any(char::is_alphanumeric))
+        .map(|line| on_one_line(line).to_lowercase())
+        .map(|line| line.trim_end_matches(['.', '!', '*', ' ']).to_owned())
+        .collect();
+    let says_none = |line: &String| NONE_PLANNED.is_match(line);
+    stated.iter().all(any)
+        && lines
+            .iter()
+            .all(|line| says_none(line) || ANY_PROCEDURE_WORDS.contains(&line.as_str()))
+        && (!stated.is_empty() || lines.iter().any(says_none))
 }
 
 /// **prescription-written.** The day a prescription was written: the earliest time that an

@@ -1,5 +1,6 @@
 # A vaccination: an Immunization Activity, directly in an entry. One in a mood of a plan or a request is planned,
-# not given, as a procedure is; C-CDA binds INT or EVN here, and no other of those moods says it was given.
+# not given, as a procedure is; C-CDA binds INT or EVN here, and no other of those moods says it was given. One its
+# entry negates is not planned: the source asks that it not be given, or says that none is planned, which is reported.
 kind: Immunization
 from: { type: immunization, at: substanceAdministration, when: 2.16.840.1.113883.10.20.22.4.52 }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.
@@ -43,12 +44,15 @@ rows:
       with: { system: 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 } }
   - { path: "consumable/manufacturedProduct/manufacturedMaterial/lotNumberText[]", predicate: cascade:vaccineLotNumber, rule: first-said }
   - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT } }
+  # CF-immunizations: "For INT, use the MedicationRequest resource"; CF-medications: a negationInd of true is its doNotPerform.
+  - { predicate: cascade:doNotPerform, rule: do-not-perform, with: { moods: INT RQO PRP ARQ PRMS APT } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:immunizationStatusNotMapped,
       with: { map: immunization-statuses, negated: not-done, planned-in: INT RQO PRP ARQ PRMS APT },
       gaps: { planned: ccda:plannedActStateNotCarried } }
   - { path: "effectiveTime[]", predicate: cascade:plannedTime, rule: first-time,
-      with: { of: value low, moods: INT RQO PRP ARQ PRMS APT } }
+      with: { of: value low, moods: INT RQO PRP ARQ PRMS APT, unless-negated: "true" } }
   - { rule: planned-end, gap: ccda:plannedEndNotCarried, with: { moods: INT RQO PRP ARQ PRMS APT } }
+  - { rule: time-not-to-be-done, gap: ccda:timeNotToBeDoneNotCarried, with: { moods: INT RQO PRP ARQ PRMS APT } }
   - { path: "effectiveTime[]", predicate: cascade:vaccinationOccurrenceTime, rule: first-time,
       with: { of: value low, also: high, not-moods: INT RQO PRP ARQ PRMS APT } }
   # CF-immunizations: the earliest author/time is Immunization.recorded.

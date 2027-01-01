@@ -1,7 +1,10 @@
 # A procedure: a Procedure Activity Procedure, or a Planned Procedure, directly in an entry. One in
 # a mood of a plan or a request is planned, not done: HL7 v3 ActMood's intent (INT), its plan and request
 # moods (ARQ, PRMS, PRP, RQO) and its appointment (APT). Its time is the planned time, and no time it was done.
-# An event its entry negates of any procedure at all says none is known, and is reported.
+# One in those moods that its entry negates is not planned: the source asks that it not be done, as FHIR's
+# ServiceRequest.doNotPerform does ("it is a request for the procedure to not occur").
+# An event its entry negates of any procedure at all says none is known, and is reported; so does one in those moods
+# that none is planned, of any procedure at all or in words (HL7's example "No Planned Tests").
 kind: Procedure
 from:
   - { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.14 }
@@ -48,12 +51,14 @@ rows:
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.143]", rule: priority-preference }
   - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT } }
   - { predicate: cascade:specimen, rule: specimens }
+  - { predicate: cascade:doNotPerform, rule: do-not-perform, with: { moods: INT RQO PRP ARQ PRMS APT } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:procedureStatusNotMapped,
       with: { map: procedure-statuses, negated: not-done, planned-in: INT RQO PRP ARQ PRMS APT },
       gaps: { planned: ccda:plannedActStateNotCarried } }
   - { path: "effectiveTime[]", predicate: cascade:plannedTime, rule: first-time,
-      with: { of: value low, moods: INT RQO PRP ARQ PRMS APT } }
+      with: { of: value low, moods: INT RQO PRP ARQ PRMS APT, unless-negated: "true" } }
   - { rule: planned-end, gap: ccda:plannedEndNotCarried, with: { moods: INT RQO PRP ARQ PRMS APT } }
+  - { rule: time-not-to-be-done, gap: ccda:timeNotToBeDoneNotCarried, with: { moods: INT RQO PRP ARQ PRMS APT } }
   - { path: "effectiveTime[]", predicate: cascade:procedureDate, rule: first-time,
       with: { of: value low, not-moods: INT RQO PRP ARQ PRMS APT } }
   # C-CDA on FHIR (CF-procedures) maps effectiveTime/low and /high to performedPeriod.start and .end, "when
