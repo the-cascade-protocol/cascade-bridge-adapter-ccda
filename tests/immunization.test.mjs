@@ -125,6 +125,39 @@ test("ImmunizationActivity/@negationInd in a mood of a plan that says none is pl
   }
 });
 
+// A Planned Immunization Activity (2.16.840.1.113883.10.20.22.4.120): HL7's examples write one in INT mood, with an active status.
+const planning = (mood, document = source) => change(change(change(document, TEMPLATE, "2.16.840.1.113883.10.20.22.4.120"), MOOD, mood), STATUS, "active");
+
+test("PlannedImmunizationActivity = 2.16.840.1.113883.10.20.22.4.120: a vaccination planned, in any mood of a plan, and never given", () => {
+  for (const mood of ["INT", "RQO", "PRP", "ARQ", "PRMS", "APT"]) {
+    const { record: made, version: planned } = convert(planning(mood), { at });
+    assert.deepEqual(made["rdf:type"], ["cascade:Vaccination"], mood);
+    assert.deepEqual(planned["cascade:planned"], ["true^^xsd:boolean"], mood);
+    assert.deepEqual(planned["cascade:plannedTime"], ["2023-10-01^^xsd:date"], mood);
+    assert.deepEqual(planned["cascade:vaccineName"], version["cascade:vaccineName"], mood);
+    assert.deepEqual(planned["cascade:vaccineCode"], version["cascade:vaccineCode"], mood);
+    for (const term of ["workflowStatus", "vaccinationOccurrenceTime", "doNotPerform"]) assert.equal(planned[`cascade:${term}`], undefined, `${mood} ${term}`);
+  }
+});
+
+test("PlannedImmunizationActivity/@negationInd true is doNotPerform, and one that says none is planned makes no record", () => {
+  const denied = change(planning("INT"), NEGATION, "true");
+  const { version: asked } = convert(denied, { at });
+  assert.deepEqual(asked["cascade:doNotPerform"], ["true^^xsd:boolean"]);
+  for (const term of ["planned", "plannedTime", "workflowStatus"]) assert.equal(asked[`cascade:${term}`], undefined, term);
+  const bare = [CODE, TEXT, LOT].reduce((document, path) => change(document, path, undefined), denied);
+  const none = add(bare, MATERIAL, '<code nullFlavor="OTH"><originalText>No planned immunizations</originalText></code>');
+  assert.throws(() => convert(none, { at }), /no record/);
+  assert.equal(reported(none, "ccda:noneKnownNotCarried").length, 1);
+});
+
+test("PlannedImmunizationActivity/@moodCode EVN, or none of a plan's, makes no record; one stating both templates is read once", () => {
+  for (const mood of ["EVN", "DEF", "int"]) assert.throws(() => convert(planning(mood), { at }), /no record/, mood);
+  const both = add(planning("INT"), at, '<templateId root="2.16.840.1.113883.10.20.22.4.52"/>');
+  assert.deepEqual(convert(both, { at }).version["cascade:planned"], ["true^^xsd:boolean"]);
+  assert.equal(records(both).filter(({ type }) => type === "cascade:Vaccination").length, 1);
+});
+
 test("ImmunizationActivity/@negationInd false, or true of an event, is no doNotPerform", () => {
   const intended = convert(change(change(source, MOOD, "INT"), NEGATION, "false"), { at }).version;
   assert.deepEqual(intended["cascade:planned"], ["true^^xsd:boolean"]);
