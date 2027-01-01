@@ -1607,3 +1607,7 @@ test("a result that has no id and a coded value is told by its code, not its dis
     convert(add(change(withoutId, VALUE, undefined), at, `<value xsi:type="CD" code="10828004" codeSystem="2.16.840.1.113883.6.96" displayName="${display}"/>`), { at }).record.id;
   assert.equal(named("Positive"), named("positive"));
 });
+
+test("ResultObservation/statusCode/@code nullified is the workflowStatus entered-in-error", () => {
+  assert.deepEqual(converted(STATUS, "nullified").version["cascade:workflowStatus"], ["entered-in-error"]);
+});

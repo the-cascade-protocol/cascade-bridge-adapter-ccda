@@ -292,3 +292,9 @@ test("a reference to an id a planned and another visit state is to the one as pl
     assert.deepEqual(made.version["cascade:encounter"], [convert(document, { at: visit }).record.id], mood);
   }
 });
+
+test("Encounter Diagnosis observation whose value says it is absent is not linked", () => {
+  const absent = '<qualifier><name code="408729009" codeSystem="2.16.840.1.113883.6.96"/><value code="410516002" codeSystem="2.16.840.1.113883.6.96"/></qualifier>';
+  const made = converted(add(source, "//act/entryRelationship/observation/value", absent));
+  assert.equal(made.version["cascade:encounterDiagnosis"], undefined);
+});

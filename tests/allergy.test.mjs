@@ -1539,3 +1539,31 @@ test("AllergyIntoleranceObservation with no id: what tells it from another is al
 test("AllergyIntoleranceObservation/id/@extension is a dct:identifier", () => {
   assert.deepEqual(version["dct:identifier"], ["allergy-1^^urn:oid:2.16.840.1.113883.19.5.99999.5"]);
 });
+
+const KNOWN_ABSENT = `<qualifier><name code="408729009" codeSystem="${SNOMED}"/><value code="410516002" codeSystem="${SNOMED}"/></qualifier>`;
+
+test("AllergyIntoleranceObservation: a qualifier saying the value or the allergen is absent is statedAbsent, as a negated one is", () => {
+  for (const place of [`${at}/value`, `${ENTITY}/code`]) {
+    const document = add(source, place, KNOWN_ABSENT);
+    const read = convert(document, { at });
+    statedAbsent(read.version);
+    assert.deepEqual(read.version["cascade:allergenName"], version["cascade:allergenName"], place);
+    assert.deepEqual(read.version["cascade:allergenCode"], version["cascade:allergenCode"], place);
+    assert.ok(!audit(document).notCarried.some((lost) => /qualifier/.test(lost)), place);
+  }
+});
+
+test("AllergyIntoleranceObservation: a value saying it is absent and naming no allergen is noneKnownCode", () => {
+  const unnamed = change(source, `${at}/participant`, undefined);
+  const read = convert(add(unnamed, `${at}/value`, KNOWN_ABSENT), { at }).version;
+  assert.deepEqual(read["cascade:noneKnownCode"], convert(change(unnamed, NEGATION, "true"), { at }).version["cascade:noneKnownCode"]);
+  assert.equal(read["cascade:statedAbsent"], undefined);
+});
+
+test("AllergyIntoleranceObservation: with no id, one saying it is absent is named as a negated one is", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = (document) => convert(document, { at }).record.id;
+  const absent = named(add(withoutId, `${at}/value`, KNOWN_ABSENT));
+  assert.notEqual(absent, named(withoutId));
+  assert.equal(absent, named(change(withoutId, NEGATION, "true")));
+});

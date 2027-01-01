@@ -549,3 +549,23 @@ test("ProcedureActivityProcedure/performer of a planned procedure, or an orderin
   assert.equal(ordering.version["cascade:performer"], undefined);
   assert.equal(ordering.notes["performer"]["ccda:performerNotWhoActed"], "Sue Lind");
 });
+
+const KNOWN_ABSENT = `<qualifier><name code="408729009" codeSystem="${SNOMED}"/><value code="410516002" codeSystem="${SNOMED}"/></qualifier>`;
+
+test("Indication/value saying it is absent gives no reason, not even its words, and is reported", () => {
+  const value = `<value xsi:type="CD" code="59621000" codeSystem="${SNOMED}" displayName="Essential hypertension"><originalText>High blood pressure</originalText>${KNOWN_ABSENT}</value>`;
+  const read = having(indication({ value, id: "nothing" }));
+  for (const term of ["cascade:reasonCode", "cascade:reasonText", "cascade:reasonCondition"]) {
+    assert.equal(read.version[term], undefined, term);
+  }
+  assert.equal(read.notes["entryRelationship/observation/value"]["ccda:reasonNotCarried"], "59621000");
+});
+
+test("Indication/id naming a problem whose value says it is absent is no reasonCondition", () => {
+  const document = add(withProblem(indication({ value: "" })), "//component[2]/section/entry/act/entryRelationship/observation/value", KNOWN_ABSENT);
+  assert.equal(convert(document, { at }).version["cascade:reasonCondition"], undefined);
+});
+
+test("ProcedureActivityProcedure/statusCode/@code nullified is workflowStatus entered-in-error", () => {
+  assert.deepEqual(carried(STATUS, "nullified", "cascade:workflowStatus"), ["entered-in-error"]);
+});

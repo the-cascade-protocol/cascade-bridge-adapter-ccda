@@ -772,3 +772,38 @@ test("ProblemObservation/value/@code of NullFlavor under another code system is 
   assert.equal(read.version["cascade:conditionCode"], undefined);
   assert.equal(read.absent["cascade:conditionCode"], "https://ns.cascadeprotocol.org/codes/nullflavor/UNK");
 });
+
+// SNOMED CT: 408729009 Finding context; 410516002 Known absent, 2667000 Absent, 410515003 Known present.
+const context = (code) => qualifier("408729009", code, "Finding context");
+const ABSENT = context("410516002");
+
+test("ProblemObservation/value/qualifier saying Known absent or Absent is statedAbsent, and the condition keeps its name and code", () => {
+  for (const code of ["410516002", "2667000"]) {
+    const read = qualified(context(code));
+    statedAbsent(read.version, code);
+    assert.deepEqual(read.version["cascade:conditionName"], version["cascade:conditionName"], code);
+    assert.deepEqual(read.version["cascade:conditionCode"], version["cascade:conditionCode"], code);
+    assert.equal(read.notes.value?.["ccda:valueQualifierNotCarried"], undefined, code);
+    assert.equal(read.record.id, record.id, code);
+  }
+  assert.equal(qualified(context("410515003")).version["cascade:statedAbsent"], undefined);
+});
+
+test("ProblemObservation/value/qualifier saying it is absent: with no id, it is named as a negated problem is, never as a present one", () => {
+  const withoutId = change(source, `${at}/id`, undefined);
+  const named = (document) => convert(document, { at }).record.id;
+  const absent = named(add(withoutId, VALUE, ABSENT));
+  assert.notEqual(absent, named(withoutId));
+  assert.equal(absent, named(change(withoutId, NEGATION, "true")));
+});
+
+test("ProblemObservation/value/qualifier saying 64572001 is absent is noneKnownCode", () => {
+  const read = convert(add(change(source, CODE, "64572001"), VALUE, ABSENT), { at }).version;
+  assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}64572001`]);
+  assert.equal(read["cascade:statedAbsent"], undefined);
+  assert.equal(read["cascade:conditionName"], undefined);
+});
+
+test("ProblemObservation/value/qualifier saying absent on a value that names nothing makes no record", () => {
+  namesNothing(add(change(source, VALUE, undefined), at, `<value xsi:type="CD" nullFlavor="NI">${ABSENT}</value>`), at);
+});
