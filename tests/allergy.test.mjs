@@ -1475,9 +1475,12 @@ test("AllergyIntoleranceObservation/effectiveTime/high/@value is abatementDate, 
   assert.equal(version["cascade:abatementDate"], undefined);
 });
 
-test("AllergyIntoleranceObservation/effectiveTime/width beside a low is the abatementDate", () => {
+test("AllergyIntoleranceObservation/effectiveTime/width ends no allergy: no abatementDate, still active, and listed as not carried", () => {
   const timed = add(change(source, `${at}/effectiveTime`, undefined), at, '<effectiveTime><low value="20140401"/><width value="3" unit="d"/></effectiveTime>');
-  assert.deepEqual(convert(timed, { at }).version["cascade:abatementDate"], ["2014-04-04^^xsd:date"]);
+  const read = convert(timed, { at }).version;
+  assert.equal(read["cascade:abatementDate"], undefined);
+  assert.deepEqual(read["cascade:clinicalStatus"], ["active"]);
+  assert.deepEqual(audit(timed).notCarried.filter((place) => place.includes("/width/")).map((place) => place.split("/width/")[1]), ["@unit", "@value"]);
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/high/@nullFlavor is why there is no abatementDate", () => {

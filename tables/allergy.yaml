@@ -70,7 +70,7 @@ rows:
               nothing-carried: ccda:reactionNothingCarried, severity-text: ccda:severityTextNotCarried },
       with: { systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 2.16.840.1.113883.4.9" } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
-  - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high, unknown-only: "true", or-width: "true" } }
+  - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high, unknown-only: "true" } }
   # CF-allergies: the earliest author/time is the recorded date.
   - { predicate: cascade:recordedDate, rule: recorded-date }
   # The latest author is who recorded it.
