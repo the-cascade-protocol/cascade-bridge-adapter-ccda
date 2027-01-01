@@ -310,6 +310,24 @@ test("ProblemObservation/@negationInd true whose words deny the condition is cal
     assert.deepEqual(reported(document, NOT_NAMED), [DENIES], inside);
   }
   const referenced = change(change(source, "//td[@ID='problemName1']", "No hypertension"), NEGATION, "true");
+  assert.deepEqual(convert(referenced, { at }).version["cascade:conditionName"], ["Essential hypertension"]);
+  assert.deepEqual(reported(referenced, NOT_NAMED), ["No hypertension"]);
+});
+
+test("ProblemObservation/@negationInd true keeps its words as its name where the name left in their place holds not every one of them, or is itself a negative", () => {
+  for (const [words, display, other] of [
+    ["No left breast cancer", "Breast cancer", "Cancer of left breast"],
+    ["No diabetes", "Hypertension", "Diabetes mellitus"],
+    ["No complication", "Diabetes mellitus without complication"],
+    ["No diabetes", "Diabetes mellitus excluded (situation)"],
+  ]) {
+    const translation = other === undefined ? "" : `<translation displayName="${other}"/>`;
+    const document = valued(`<value xsi:type="CD" ${DIABETES} displayName="${display}"><originalText>${words}</originalText>${translation}</value>`);
+    const read = convert(document, { at }).version;
+    statedAbsent(read);
+    assert.deepEqual(read["cascade:conditionName"], [words], display);
+    assert.deepEqual(reported(document, NOT_NAMED), [], display);
+  }
 });
 
 test("ProblemObservation/value words stay its name where it is not denied, they say more than a denial of its other name, or it has none", () => {
