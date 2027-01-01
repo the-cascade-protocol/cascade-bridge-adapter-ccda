@@ -391,13 +391,20 @@ const PLANNED_IN_WORDS: [(&str, &str); 8] = [
     ("2.16.840.1.113883.10.20.22.4.146", "planned intervention"),
 ];
 
-/// What a person calls a planned statement: what its template plans, or a goal where its mood is GOL.
-fn planned_in_words(element: &Value) -> Option<&'static str> {
+/// What a person calls a planned statement: what its template plans, or a goal where its mood is GOL, and that its
+/// entry negates it, where it does: "No planned tests" is no planned test.
+fn planned_in_words(element: &Value) -> Option<String> {
     let (_, words) = PLANNED_IN_WORDS
         .iter()
         .find(|(template, _)| entry::has_template(element, template))?;
     let goal = naming::attribute(element, "@moodCode") == Some("GOL");
-    Some(if goal { "goal" } else { *words })
+    let words = if goal { "goal" } else { *words };
+    let negated = naming::attribute(element, "@negationInd") == Some("true");
+    Some(if negated {
+        format!("{words}, negated in the file")
+    } else {
+        words.to_owned()
+    })
 }
 
 /// The places of an element no record is and none holds: its own, or, for an `entryRelationship`
