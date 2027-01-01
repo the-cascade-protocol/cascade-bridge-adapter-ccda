@@ -198,7 +198,7 @@ ccda:medicationStatusNotMapped a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 ccda:completedMedicationWithoutPastStop a skos:Concept ;
-  skos:prefLabel "A medication's entry is completed and states no stop that had passed when the document was made, so the word is the entry's and not the medication's, and no status is carried."@en ;
+  skos:prefLabel "A medication's entry is completed, and it is use that states no stop that had passed when the document was made, or an order that states a date later than the document, so the word is the entry's and not the medication's, and no status is carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

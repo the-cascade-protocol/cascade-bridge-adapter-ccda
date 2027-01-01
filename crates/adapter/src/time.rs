@@ -130,6 +130,44 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     year * 365 + year / 4 - year / 100 + year / 400 + of_year - 719_468
 }
 
+/// The date of a day counted from 1970, as HL7 writes it: `days_from_civil` undone.
+fn civil_from_days(days: i64) -> String {
+    let days = days + 719_468;
+    let era = days.div_euclid(146_097);
+    let of_era = days.rem_euclid(146_097);
+    let year = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let from_march = (5 * of_year + 2) / 153;
+    let day = of_year - (153 * from_march + 2) / 5 + 1;
+    let month = (from_march + 2) % 12 + 1;
+    let year = year + era * 400 + i64::from(month <= 2);
+    format!("{year:04}{month:02}{day:02}")
+}
+
+/// The latest day on which what began at a time and lasted a width, a number of a UCUM unit of
+/// time, may have ended: from the last day the time may name, a month taken as 31 days and a
+/// year as 366. `None` where either is not read.
+pub(crate) fn latest_day_after(written: &str, width: &str, unit: &str) -> Option<String> {
+    let (_, end) = local_span(digits(written))?;
+    let unit = match unit.trim() {
+        "s" => 1.0,
+        "min" => 60.0,
+        "h" => 3600.0,
+        "d" => 86_400.0,
+        "wk" => 7.0 * 86_400.0,
+        "mo" => 31.0 * 86_400.0,
+        "a" => 366.0 * 86_400.0,
+        _ => return None,
+    };
+    let lasted = width.trim().parse::<f64>().ok()? * unit;
+    // Past a thousand years it is no course.
+    if !(0.0..=366_000.0 * 86_400.0).contains(&lasted) {
+        return None;
+    }
+    let last = end - 1 + lasted.ceil() as i64;
+    Some(civil_from_days(last.div_euclid(86_400)))
+}
+
 /// The first second a time with no offset may be, and the first after it, each as if it were
 /// UTC.
 fn local_span(written: &str) -> Option<(i64, i64)> {
@@ -319,7 +357,9 @@ pub(crate) fn write_earliest<'t>(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_earlier, read_time, same_time};
+    use super::{
+        civil_from_days, days_from_civil, is_earlier, latest_day_after, read_time, same_time,
+    };
     use cascade_convert::term::{self, Term};
 
     fn read(written: &str) -> Option<(Term, bool)> {
@@ -404,6 +444,29 @@ mod tests {
         assert!(same_time("20240214", "20240214090000-0500"));
         assert!(!same_time("20240214090000+0000", "20240214090000-0500"));
         assert!(!same_time("20240214", "20240215"));
+    }
+
+    #[test]
+    fn a_day_counted_from_1970_is_written_as_its_date() {
+        for (year, month, day) in [(1970, 1, 1), (2000, 2, 29), (2024, 12, 31), (2025, 3, 1)] {
+            let written = format!("{year:04}{month:02}{day:02}");
+            assert_eq!(civil_from_days(days_from_civil(year, month, day)), written);
+        }
+    }
+
+    #[test]
+    fn what_lasted_a_width_ended_by_the_latest_day_it_may_have() {
+        let after = |low, width, unit| latest_day_after(low, width, unit);
+        assert_eq!(after("20240101", "10", "d").as_deref(), Some("20240111"));
+        assert_eq!(after("20240228", "1", "wk").as_deref(), Some("20240306"));
+        assert_eq!(
+            after("202401012300+0000", "1.5", "h").as_deref(),
+            Some("20240102")
+        );
+        assert_eq!(after("2024", "1", "mo").as_deref(), Some("20250131"));
+        assert_eq!(after("20240101", "1", "{dose}"), None);
+        assert_eq!(after("20240101", "-1", "d"), None);
+        assert_eq!(after("soon", "1", "d"), None);
     }
 
     #[test]

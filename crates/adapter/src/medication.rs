@@ -13,7 +13,9 @@ use crate::entry::{
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{on_one_line, Anchors};
 use crate::part::{coded_element, outside_the_list, says_absent, written};
-use crate::time::{documented, has_passed, write_earliest};
+use crate::time::{
+    documented, has_passed, is_earlier, latest_day_after, read_time, write_earliest,
+};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
@@ -120,8 +122,11 @@ impl Rule for DrugCodes {
 /// "completed"", C-CDA general guidance), and the medication only where the time the entry states
 /// has passed by the day the document was made: C-CDA R2.1 Medication Activity says "Ongoing
 /// medications will not have a stop date (or will have a stop date with a suitable NULL value)".
-/// Where it has not, or nothing says so, the code is reported, holding it, and no status is
-/// written: no sentence says such a medication is still taken either.
+/// That is of use, so of an event. One intended is completed as it says, but where a date it
+/// states is later than the document: C-CDA on FHIR CF-medications, "completed" "but containing
+/// dates in the future ... may more align with a FHIR status of "active"". Where the word is not
+/// the medication's, the code is reported, holding it, and no status is written: no sentence says
+/// such a medication is still taken either.
 struct MedicationStatus {
     status: Box<dyn Rule>,
 }
@@ -141,15 +146,19 @@ impl Rule for MedicationStatus {
     }
 
     fn apply<'t>(&'t self, medication: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let not_taken = attribute(medication, "@negationInd") == Some("true")
-            && attribute(medication, "@moodCode") == Some("EVN");
+        let document = ctx.record.envelope;
+        let of_entry = if attribute(medication, "@moodCode") == Some("EVN") {
+            attribute(medication, "@negationInd") != Some("true") && !is_over(medication, document)
+        } else {
+            is_to_come(medication, document)
+        };
         let completed = each(medication, "statusCode").find_map(|(step, status)| {
             attribute(status, "@code")
                 .filter(|code| code_key(code) == "completed")
                 .map(|code| (step, code))
         });
         match completed {
-            Some((step, code)) if !not_taken && !is_over(medication, ctx.record.envelope) => {
+            Some((step, code)) if of_entry => {
                 out.refuse(
                     out.gap("completed-without-stop"),
                     &format!("{step}/@code"),
@@ -163,13 +172,10 @@ impl Rule for MedicationStatus {
 
 /// Whether the time a medication states had passed when its document was made. C-CDA R2.1: its
 /// `effectiveTime` is "either the medication duration (i.e., the time the medication was started
-/// and stopped) or the single-administration timestamp". So every duration it states has a `high`
-/// that has passed; or it states none, and single moments alone, each passed: a moment beside a
-/// frequency is no single administration.
+/// and stopped) or the single-administration timestamp". So every duration it states has a `high`,
+/// or with none a `low` and a `width`, that has passed; or it states none, and single moments
+/// alone, each passed: a moment beside a frequency is no single administration.
 fn is_over(medication: &Value, document: &Value) -> bool {
-    fn bounds<'v>(time: &'v Value, name: &str) -> &'v [Value] {
-        items(member(time, name))
-    }
     let Some(made) = documented(document) else {
         return false;
     };
@@ -182,19 +188,56 @@ fn is_over(medication: &Value, document: &Value) -> bool {
     if durations.peek().is_some() {
         durations.all(|time| {
             let highs = bounds(time, "high");
-            !highs.is_empty() && highs.iter().all(passed)
+            if highs.is_empty() {
+                stop_by_width(time).is_some_and(|stop| has_passed(&stop, made))
+            } else {
+                highs.iter().all(passed)
+            }
         })
     } else {
         !times.is_empty() && times.iter().all(passed)
     }
 }
 
+/// The bounds of a name that a time states.
+fn bounds<'v>(time: &'v Value, name: &str) -> &'v [Value] {
+    items(member(time, name))
+}
+
+/// The day a duration that states no `high` stops, by its `low` and its `width`.
+fn stop_by_width(time: &Value) -> Option<String> {
+    let low = attribute(bounds(time, "low").first()?, "@value")?;
+    let width = bounds(time, "width").first()?;
+    latest_day_after(low, attribute(width, "@value")?, attribute(width, "@unit")?)
+}
+
+/// Whether a date a medication states, one moment, a start or a stop, is later than the day its
+/// document was made.
+fn is_to_come(medication: &Value, document: &Value) -> bool {
+    let Some(made) = documented(document) else {
+        return false;
+    };
+    let later = |at: &str| read_time(at).is_some() && is_earlier(made, at);
+    items(member(medication, "effectiveTime"))
+        .iter()
+        .any(|time| {
+            std::iter::once(time)
+                .chain(bounds(time, "low"))
+                .chain(bounds(time, "high"))
+                .filter_map(|bound| attribute(bound, "@value"))
+                .any(later)
+                || (bounds(time, "high").is_empty()
+                    && stop_by_width(time).is_some_and(|stop| later(&stop)))
+        })
+}
+
 /// Whether a statement says the person takes no medication, or has had no procedure, that is
 /// known: an event its entry negates whose every code is SNOMED CT's for any drug or any
-/// procedure, and whose words name none. C-CDA general guidance gives the first as its "No Known
-/// Medications Example", and says of "no known" that "a negationInd can be used on the
-/// corresponding act (substanceAdministration, Procedure, etc.)". The vocabulary has no term for
-/// either, and a record would be of a drug called "drug or medication".
+/// procedure, and whose words, its own `text`'s among them, name none. C-CDA general guidance
+/// gives the first as its "No Known Medications Example", and says of "no known" that "a
+/// negationInd can be used on the corresponding act (substanceAdministration, Procedure, etc.)".
+/// The vocabulary has no term for either, and a record would be of a drug called "drug or
+/// medication".
 pub(crate) fn says_none_known(statement: &Statement, anchors: &Anchors) -> bool {
     let element = statement.element;
     let (general, codes, names) = match statement.kind.as_str() {
@@ -221,6 +264,7 @@ pub(crate) fn says_none_known(statement: &Statement, anchors: &Anchors) -> bool 
         && codes
             .iter()
             .chain(&names)
+            .chain(&along(element, &["text"]))
             .flat_map(|(_, named)| words_of(named, Some(anchors)))
             .all(|words| {
                 let said = words.trim().to_lowercase();
