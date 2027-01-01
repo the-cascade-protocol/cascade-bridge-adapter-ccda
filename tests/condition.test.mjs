@@ -535,6 +535,63 @@ test("IVL_TS/high of a visit's diagnosis that states a status of its own, or an 
   }
 });
 
+// The CDA R2 schema says of IVL_TS that "only two of the three properties high, low, and width need to be stated and the third
+// can be derived", and that a width is "the difference between high and low boundary".
+const lasting = (width, low = "20140401", document = ONGOING) =>
+  convert(add(change(document, `${TIME}/low/@value`, low), TIME, width), { at });
+const WIDTH = "effectiveTime/width/@value";
+const endOf = (read) => read.version["cascade:abatementDate"];
+
+test("IVL_TS/width beside a low is the end, as a high is: the abatementDate, and inactive where it has come", () => {
+  for (const [width, low, end] of [['value="3" unit="d"', "20140401", "2014-04-04"], ['value="2" unit="wk"', "20140401", "2014-04-15"],
+    ['value="72" unit="h"', "20140401", "2014-04-04"], ['value="3" unit="d"', "201404012330-0500", "2014-04-04"],
+    ['value="0" unit="d"', "20140401", "2014-04-01"]]) {
+    const read = lasting(`<width ${width}/>`, low);
+    assert.deepEqual(endOf(read), [`${end}^^xsd:date`], width);
+    assert.deepEqual(read.version["cascade:clinicalStatus"], ["inactive"], width);
+    assert.equal(read.notes[ACT_NOTE]["ccda:concernStatusNotCarriedBesideEnd"], "active", width);
+  }
+});
+
+test("IVL_TS/width that has passed, and whose last day is not known, is inactive with no abatementDate", () => {
+  for (const [width, low] of [['value="1" unit="mo"', "20140401"], ['value="1" unit="a"', "20140401"], ['value="5" unit="h"', "20140401"],
+    ['value="3" unit="d"', "201404"], ['value="3" unit="d"', "2014"]]) {
+    const read = lasting(`<width ${width}/>`, low);
+    assert.equal(endOf(read), undefined, width);
+    assert.deepEqual(read.version["cascade:clinicalStatus"], ["inactive"], width);
+  }
+});
+
+test("IVL_TS/width that gives no end, or one that has not come, leaves the concern's status", () => {
+  for (const width of ['value="3"', 'value="3" unit="1"', 'value="3" unit="{episode}"', 'value="-3" unit="d"', 'unit="d"', 'nullFlavor="UNK"']) {
+    const read = lasting(`<width ${width}/>`);
+    assert.equal(endOf(read), undefined, width);
+    assert.deepEqual(read.version["cascade:clinicalStatus"], ["active"], width);
+  }
+  const later = lasting('<width value="10000" unit="d"/>');
+  assert.deepEqual(endOf(later), ["2041-08-17^^xsd:date"]);
+  assert.deepEqual(later.version["cascade:clinicalStatus"], ["active"]);
+  const noLow = convert(add(change(ONGOING, `${TIME}/low`, undefined), TIME, '<width value="3" unit="d"/>'), { at }).version;
+  assert.deepEqual([noLow["cascade:abatementDate"], noLow["cascade:clinicalStatus"]], [undefined, ["active"]]);
+});
+
+test("IVL_TS/width of a concern act is the concern's, and never the problem's end", () => {
+  const concern = change(ONGOING, `${ACT}/effectiveTime/low/@value`, "20140401");
+  const over = add(concern, `${ACT}/effectiveTime`, '<width value="3" unit="d"/>');
+  const ongoing = convert(over, { at }).version;
+  assert.deepEqual([ongoing["cascade:abatementDate"], ongoing["cascade:clinicalStatus"]], [undefined, ["active"]]);
+  const longer = add(concern, `${ACT}/effectiveTime`, '<width value="10000" unit="d"/>');
+  const ended = lasting('<width value="3" unit="d"/>', "20140401", longer).version;
+  assert.deepEqual([ended["cascade:abatementDate"], ended["cascade:clinicalStatus"]], [["2014-04-04^^xsd:date"], ["inactive"]]);
+});
+
+test("IVL_TS/width of a visit's diagnosis is its abatementDate and no clinicalStatus, reported as a high is", () => {
+  const read = followed('<width value="1" unit="d"/>');
+  assert.equal(read.version["cascade:clinicalStatus"], undefined);
+  assert.deepEqual(endOf(read), ["2024-02-15^^xsd:date"]);
+  assert.deepEqual(read.notes[WIDTH], { "ccda:visitDiagnosisEndNotStatus": "1" });
+});
+
 // What the adapter does besides, that a reader would want stated.
 
 test("POCD_MT000040.Section/code/@code of the problem list is conditionCategory problem-list-item", () => {
