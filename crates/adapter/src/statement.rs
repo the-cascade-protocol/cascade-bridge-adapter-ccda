@@ -7,6 +7,7 @@ use crate::dosage::{self, DOSAGE};
 use crate::entry::{along, descendants, each, is_concern, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
+use crate::part::negated;
 use crate::time::{end_by_width, read_time, write_earliest};
 use crate::{codes_of, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, read_decimal};
@@ -32,7 +33,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "planned" => TrueInMood::planned,
         "do-not-perform" => TrueInMood::do_not_perform,
         "stated-absent" => TrueInMood::stated_absent,
-        "planned-end" => PlannedEnd::make,
+        "planned-end" => PlannedTimes::end,
+        "time-not-to-be-done" => PlannedTimes::not_to_be_done,
         "recorded-date" => RecordedDate::make,
         "first-said" => FirstSaid::make,
         "members" => Members::make,
@@ -774,6 +776,8 @@ impl Rule for FirstPassage {
 /// Where the row says `or-width`, and no place gives a time, an `effectiveTime` that states a low, a width and no high
 /// gives the day it ends, as `end_by_width` derives it.
 ///
+/// Where the row says `unless-negated`, a statement whose `negationInd` is `true` has no such time.
+///
 /// Where the row names a place as `differing-from`, a value there that is the written value of
 /// that place, in the same `effectiveTime`, is no time of this row: a high that repeats the low,
 /// read as a time (`201402140900` and `20140214090000` are one moment), is no end. A second
@@ -785,6 +789,7 @@ pub(crate) struct FirstTime {
     differing_from: Option<String>,
     moods: Option<String>,
     not_moods: Option<String>,
+    unless_negated: bool,
     node: Option<String>,
     moment: bool,
     /// What the rule reads of a time: the value and the nullFlavor at each place of `of`, and
@@ -804,6 +809,7 @@ impl FirstTime {
         let differing_from = row.optional("differing-from");
         let moods = row.optional("moods");
         let not_moods = row.optional("not-moods");
+        let unless_negated = row.optional("unless-negated").is_some();
         let node = row.optional_iri("node");
         let moment = row.optional("moment").is_some();
         let unknown_only = row.optional("unknown-only").is_some();
@@ -815,6 +821,7 @@ impl FirstTime {
         }
         rule.moods = moods;
         rule.not_moods = not_moods;
+        rule.unless_negated = unless_negated;
         rule.node = node;
         rule.moment = moment;
         rule.unknown_only = unknown_only;
@@ -860,6 +867,7 @@ impl FirstTime {
             differing_from,
             moods: None,
             not_moods: None,
+            unless_negated: false,
             node: None,
             moment: false,
             unknown_only: false,
@@ -890,6 +898,9 @@ impl Rule for FirstTime {
     }
 
     fn apply<'t>(&'t self, times: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if self.unless_negated && negated(ctx.record.resource) {
+            return;
+        }
         if self.moods.is_some() || self.not_moods.is_some() {
             let mood = attribute(ctx.record.resource, "@moodCode");
             let among = |listed: &Option<String>| listed.as_deref().map(|one| in_moods(one, mood));
@@ -1068,8 +1079,8 @@ impl FirstTime {
 /// **workflow-status.** How far what a statement describes has got.
 ///
 /// A statement in a mood the row lists as `planned-in` is a plan, and says no status: where a
-/// plan stands is no status of an act done. What its `statusCode` and its `negationInd` say is
-/// reported at each, holding it.
+/// plan stands is no status of an act done. What its `statusCode` says is reported there, holding
+/// it. Its `negationInd` is `do-not-perform`'s to read.
 ///
 /// Where the row names a status as `negated`, a statement whose `negationInd` is `true` has
 /// that status, whatever its own says, in the moods the row lists as `negated-in`, in any
@@ -1101,7 +1112,7 @@ impl WorkflowStatus {
             row.reports(&["planned"])?;
         }
         let mut reads = vec!["statusCode/@code"];
-        if negated.is_some() || planned_in.is_some() {
+        if negated.is_some() {
             reads.push("@negationInd");
         }
         if negated_in.is_some() || planned_in.is_some() {
@@ -1125,7 +1136,6 @@ impl Rule for WorkflowStatus {
     }
 
     fn apply<'t>(&'t self, statement: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let negated = attribute(statement, "@negationInd") == Some("true");
         let mood = attribute(statement, "@moodCode");
         if self
             .planned_in
@@ -1138,20 +1148,17 @@ impl Rule for WorkflowStatus {
                     out.refuse(out.gap("planned"), &format!("{step}/@code"), held);
                 }
             }
-            if negated {
-                out.refuse(
-                    out.gap("planned"),
-                    "/@negationInd",
-                    Some(term::text("true")),
-                );
-            }
             return;
         }
         let negated_here = self
             .negated_in
             .as_deref()
             .is_none_or(|listed| in_moods(listed, mood));
-        if let Some(status) = self.negated.as_deref().filter(|_| negated && negated_here) {
+        if let Some(status) = self
+            .negated
+            .as_deref()
+            .filter(|_| negated_here && negated(statement))
+        {
             out.write(&self.predicate, term::text(status));
             return;
         }
@@ -1175,10 +1182,12 @@ impl Rule for WorkflowStatus {
 const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
 
 /// **planned.** `true` as an `xsd:boolean` where the statement is in a mood the row lists as
-/// `moods`: the source records the act as planned, not as given or done.
+/// `moods` and its `negationInd` is not `true`: the source records the act as planned, not as
+/// given or done.
 ///
-/// **do-not-perform.** The same where the statement's `negationInd` is `true` too: the source
-/// asks that the act not be done. Any other `negationInd`, `false` among them, writes nothing.
+/// **do-not-perform.** The same where the statement's `negationInd` is `true`: the source
+/// asks that the act not be done. CDA says that a negation leaves the mood as it is, so what is
+/// negated is the act intended. Any other `negationInd`, `false` among them, writes nothing.
 ///
 /// **stated-absent.** The same, in any mood, where the statement's `negationInd` is `true`: the
 /// source says what the statement names is absent.
@@ -1216,17 +1225,15 @@ impl TrueInMood {
 
 impl Rule for TrueInMood {
     fn reads(&self) -> cascade_convert::Reads<'_> {
-        cascade_convert::Reads::Members(match (&self.moods, self.negated) {
-            (None, _) => &["@negationInd"],
-            (Some(_), true) => &["@moodCode", "@negationInd"],
-            (Some(_), false) => &["@moodCode"],
+        cascade_convert::Reads::Members(match self.moods {
+            None => &["@negationInd"],
+            Some(_) => &["@moodCode", "@negationInd"],
         })
     }
 
     fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let negation = !self.negated || attribute(statement, "@negationInd") == Some("true");
         let mood = attribute(statement, "@moodCode");
-        if negation
+        if negated(statement) == self.negated
             && self
                 .moods
                 .as_deref()
@@ -1244,31 +1251,55 @@ pub(crate) fn write_true<'t>(predicate: &'t str, out: &mut Out<'_, 't>) {
 
 /// **planned-end.** Each high that an `effectiveTime` of a statement in one of the row's
 /// `moods` states is reported at its value: a plan's end is no time the pod holds.
-struct PlannedEnd {
+///
+/// **time-not-to-be-done.** Each value, low and high that an `effectiveTime` of one whose
+/// `negationInd` is `true` states is reported so instead: it is no time the act is planned for.
+struct PlannedTimes {
     moods: String,
     gap: String,
+    negated: bool,
 }
 
-impl PlannedEnd {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(PlannedEnd {
+impl PlannedTimes {
+    fn made(row: &mut Params, negated: bool) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PlannedTimes {
             moods: row.text("moods")?,
             gap: row.gap()?,
+            negated,
         }))
+    }
+
+    fn end(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        PlannedTimes::made(row, false)
+    }
+
+    fn not_to_be_done(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        PlannedTimes::made(row, true)
     }
 }
 
-impl Rule for PlannedEnd {
+impl Rule for PlannedTimes {
     fn reads(&self) -> cascade_convert::Reads<'_> {
         cascade_convert::Reads::Members(&[])
     }
 
     fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if !in_moods(&self.moods, attribute(statement, "@moodCode")) {
+        if !in_moods(&self.moods, attribute(statement, "@moodCode"))
+            || negated(statement) != self.negated
+        {
             return;
         }
-        for (step, high) in along(statement, &["effectiveTime", "high"]) {
-            if let Some(written) = attribute(high, "@value") {
+        let places: &[&[&str]] = if self.negated {
+            &[
+                &["effectiveTime"],
+                &["effectiveTime", "low"],
+                &["effectiveTime", "high"],
+            ]
+        } else {
+            &[&["effectiveTime", "high"]]
+        };
+        for (step, time) in places.iter().flat_map(|place| along(statement, place)) {
+            if let Some(written) = attribute(time, "@value") {
                 let at = format!("{step}/@value");
                 out.carried(&at);
                 out.refuse(&self.gap, &at, Some(term::text(written)));
