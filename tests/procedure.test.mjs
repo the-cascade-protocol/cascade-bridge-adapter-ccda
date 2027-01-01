@@ -558,7 +558,7 @@ test("Indication/value saying it is absent gives no reason, not even its words, 
   for (const term of ["cascade:reasonCode", "cascade:reasonText", "cascade:reasonCondition"]) {
     assert.equal(read.version[term], undefined, term);
   }
-  assert.equal(read.notes["entryRelationship/observation/value"]["ccda:reasonNotCarried"], "59621000");
+  assert.equal(read.notes["entryRelationship/observation"]["ccda:reasonNotCarried"], "59621000");
 });
 
 test("Indication/id naming a problem whose value says it is absent is no reasonCondition", () => {

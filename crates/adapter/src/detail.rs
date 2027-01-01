@@ -10,7 +10,7 @@ use crate::entry::{
 };
 use crate::naming::{self, attribute, identifier, identifier_of, Id};
 use crate::narrative::{own_text, Anchors};
-use crate::part::CodedPart;
+use crate::part::{denied, is_absent, CodedPart};
 use crate::result::AGE_UNITS;
 use crate::statement::FirstTime;
 use crate::{NULL_FLAVORS, SPACE};
@@ -53,10 +53,10 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-/// Whether a nested act says what is or was: not negated, and its `statusCode`, where it states
+/// Whether a nested act says what is or was: not denied, and its `statusCode`, where it states
 /// one, completed or active.
 pub(crate) fn stands(act: &Value) -> bool {
-    attribute(act, "@negationInd") != Some("true")
+    !denied(act)
         && items(member(act, "statusCode"))
             .iter()
             .filter_map(|status| attribute(status, "@code"))
@@ -316,6 +316,10 @@ impl Rule for FindingSite {
         for value_held in items(Some(value)) {
             for (step, qualifier) in each(value_held, "qualifier") {
                 // HL7's CCD writes the name with no codeSystem.
+                // Carried as the condition's `statedAbsent`.
+                if is_absent(qualifier) {
+                    continue;
+                }
                 let site =
                     each(qualifier, "name").any(|(_, name)| match attribute(name, "@codeSystem") {
                         Some(_) => key_in(name, SNOMED_CT).as_deref() == Some(FINDING_SITE),

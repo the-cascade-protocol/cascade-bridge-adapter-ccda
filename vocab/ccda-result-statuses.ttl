@@ -13,3 +13,8 @@ ccda:resultStatusCompleted a skos:Concept ;
   skos:inScheme ccda:resultStatuses ;
   skos:notation "completed" ;
   skos:exactMatch [ skos:notation "final" ; skos:inScheme <http://hl7.org/fhir/observation-status> ] .
+
+ccda:resultStatusNullified a skos:Concept ;
+  skos:inScheme ccda:resultStatuses ;
+  skos:notation "nullified" ;
+  skos:exactMatch [ skos:notation "entered-in-error" ; skos:inScheme <http://hl7.org/fhir/observation-status> ] .

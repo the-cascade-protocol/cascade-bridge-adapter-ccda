@@ -30,7 +30,7 @@ Read on 2026-10-07. Licence: [BSD-4-Clause](https://spdx.org/licenses/BSD-4-Clau
 | `ccda-allergy-concern-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ConditionClinicalStatus.xml> |
 | `ccda-problem-categories.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ProblemCategory.xml> |
 | `ccda-immunization-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ImmunizationStatus.xml> |
-| `ccda-procedure-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ProcedureStatus.xml> |
+| `ccda-procedure-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ProcedureStatus.xml><br>HL7's map has no `nullified` row: it is added, to `entered-in-error`, as the medication and immunization maps read CDA's word |
 | `ccda-encounter-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-EncounterStatus.json> |
 | `ccda-allergy-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-AllergyStatus.xml> |
 | `ccda-allergy-intolerance-types.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-AllergyIntoleranceType.xml> |
@@ -41,7 +41,7 @@ Read on 2026-10-07. Licence: [BSD-4-Clause](https://spdx.org/licenses/BSD-4-Clau
 | `ccda-administrative-genders.ttl` | <https://hl7.org/fhir/us/ccda/ConceptMap-CF-AdministrativeGender.json> |
 | `ccda-medication-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-MedicationStatus.xml> |
 | `ccda-dispense-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-MedicationStatus.xml><br>C-CDA on FHIR maps no dispense: its rows but `active`, to the same codes of FHIR R4's MedicationDispense.status (<https://hl7.org/fhir/R4/valueset-medicationdispense-status.html>) |
-| `ccda-result-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultStatus.xml> |
+| `ccda-result-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultStatus.xml><br>HL7's map has no `nullified` row: it is added, to `entered-in-error`, as the medication and immunization maps read CDA's word |
 | `ccda-report-statuses.ttl` | <https://github.com/HL7/ccda-on-fhir/blob/2ecc324bb9225a76f321b2df01e6515dec9bcc3a/input/maps/ConceptMap-CF-ResultReportStatus.xml> |
 | `ccda-note-statuses.ttl` | <https://build.fhir.org/ig/HL7/CDA-ccda-2.1-sd/StructureDefinition-NoteActivity.html><br><https://hl7.org/fhir/R4/valueset-composition-status.html><br>C-CDA on FHIR maps no note status: the one row is the template's "completed indicating the note is signed and finalized" to CompositionStatus's `final` |
 | `ccda-null-flavors.ttl` | <https://terminology.hl7.org/CodeSystem-v3-NullFlavor.html> |

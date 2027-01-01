@@ -9,6 +9,7 @@ use crate::detail::stands;
 use crate::entry::{along, each, has_template, is_concern, said, status_values, Statements};
 use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, own_text, referenced, Anchors};
+use crate::part::{deniable, denied, is_absent};
 use crate::statement::{sort_among, write_true, Among, FirstTime, Timed};
 use crate::time::write_node_padded_time;
 use crate::{codes_of, labels_of, SPACE};
@@ -511,7 +512,7 @@ impl Rule for Reactions {
             out.refuse(out.gap("none-known"), pointer, None);
             return;
         }
-        if attribute(reaction, "@negationInd") == Some("true") {
+        if denied(reaction) {
             out.refuse(out.gap("negated"), pointer, None);
             return;
         }
@@ -797,7 +798,7 @@ pub(crate) fn unrecorded<'a>(
     anchors: &'a Anchors,
     systems: &CodeSystems,
 ) -> Option<Unrecorded<'a>> {
-    if attribute(allergy, "@negationInd") != Some("true")
+    if !denied(allergy)
         || names_allergen(allergy, Some(anchors), systems)
         || !none_known_concepts(allergy, Some(anchors), systems).is_empty()
     {
@@ -862,7 +863,7 @@ fn none_known_concepts(
 /// Whether an allergy says none is known: it is negated, and it names no allergen or states a
 /// concept that says none is known.
 fn says_none_known(allergy: &Value, ctx: &Ctx) -> bool {
-    attribute(allergy, "@negationInd") == Some("true")
+    denied(allergy)
         && (!names_allergen(allergy, ctx.index.kept::<Anchors>(), ctx.codes)
             || !none_known_concepts(allergy, ctx.index.kept::<Anchors>(), ctx.codes).is_empty())
 }
@@ -875,8 +876,9 @@ fn snomed(code: &str, system: &str, ctx: &Ctx) -> Option<term::Term> {
     }
 }
 
-/// **negated-allergy.** What an Allergy - Intolerance Observation with a `negationInd` of
-/// `true` says: the allergy was not observed.
+/// **negated-allergy.** What a denied Allergy - Intolerance Observation says, one with a
+/// `negationInd` of `true`, or a qualifier saying its value or its allergen is absent: the
+/// allergy was not observed.
 ///
 /// One that states a concept which says none is known says it by that code, the row's
 /// `none-known` predicate. One that names an allergen is that allergy stated absent: the row's
@@ -888,8 +890,8 @@ fn snomed(code: &str, system: &str, ctx: &Ctx) -> Option<term::Term> {
 /// row's `system`. A value the map does not hold, or none, leaves no code of its kind to say it
 /// by: the allergy says none is known by the row's `generic` code of `system`. What that loses,
 /// the type, is reported: each code of its value at the code, holding it, else the allergy. One
-/// that says none is known is not also stated absent: the code says it. Any other `negationInd`
-/// writes nothing.
+/// that says none is known is not also stated absent: the code says it. Any other allergy writes
+/// nothing.
 struct NegatedAllergy {
     predicate: String,
     none_known: String,
@@ -927,8 +929,15 @@ impl Rule for NegatedAllergy {
     );
 
     fn apply<'t>(&'t self, allergy: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        if attribute(allergy, "@negationInd") != Some("true") {
+        if !denied(allergy) {
             return;
+        }
+        for (step, element) in deniable(allergy) {
+            for (within, qualifier) in each(element, "qualifier") {
+                if is_absent(qualifier) {
+                    out.carried(&format!("{step}{within}"));
+                }
+            }
         }
         let anchors = ctx.index.kept::<Anchors>();
         let concepts = none_known_concepts(allergy, anchors, ctx.codes);

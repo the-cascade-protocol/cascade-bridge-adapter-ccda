@@ -1,7 +1,7 @@
 //! A coded element of an observation that says how or where it was made: its words and its codes.
 
 use crate::coded::{code_key, codings, is_name, key_in, read, system_read, Read, SNOMED_CT};
-use crate::entry::said;
+use crate::entry::{along, each, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
 use crate::statement::{listed, Codes};
@@ -10,6 +10,7 @@ use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
 use serde_json::Value;
+use std::borrow::Cow;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -202,13 +203,46 @@ const ABSENT_QUALIFIERS: [&str; 4] = ["410516002", "410594000", "410593006", "26
 
 /// Whether a qualifier of a coded element says what it codes is absent.
 pub(crate) fn says_absent(element: &Value) -> bool {
-    items(member(element, "qualifier"))
+    items(member(element, "qualifier")).iter().any(is_absent)
+}
+
+/// Whether one `qualifier` says so.
+pub(crate) fn is_absent(qualifier: &Value) -> bool {
+    items(member(qualifier, "value"))
         .iter()
-        .flat_map(|qualifier| items(member(qualifier, "value")))
         .flat_map(codings)
         .any(|coding| {
             key_in(coding, SNOMED_CT).is_some_and(|code| ABSENT_QUALIFIERS.contains(&code.as_str()))
         })
+}
+
+/// Where a statement holds an allergen's code.
+const ALLERGEN: [&str; 4] = ["participant", "participantRole", "playingEntity", "code"];
+
+/// The coded elements of a statement that a qualifier can say are absent, each with its step:
+/// its `value`s, and an allergen's `code`.
+pub(crate) fn deniable(statement: &Value) -> impl Iterator<Item = (String, &Value)> {
+    each(statement, "value").chain(along(statement, &ALLERGEN))
+}
+
+/// Whether a statement says that what it names is not so: its `negationInd` is `true`, or a
+/// qualifier says its value, or its allergen, is absent.
+pub(crate) fn denied(statement: &Value) -> bool {
+    attribute(statement, "@negationInd") == Some("true")
+        || deniable(statement).any(|(_, element)| says_absent(element))
+}
+
+/// A statement as its key reads it: one a qualifier denies is keyed as a negated one is, so that
+/// with no id it is never named as the one that says it is so.
+pub(crate) fn keyed_as_denied(statement: &Value) -> Cow<'_, Value> {
+    if attribute(statement, "@negationInd") == Some("true") || !denied(statement) {
+        return Cow::Borrowed(statement);
+    }
+    let mut negated = statement.clone();
+    if let Some(members) = negated.as_object_mut() {
+        members.insert("@negationInd".to_owned(), Value::from("true"));
+    }
+    Cow::Owned(negated)
 }
 
 /// A coded element with a `qualifier`, which says something narrower than its code and its `displayName`: as

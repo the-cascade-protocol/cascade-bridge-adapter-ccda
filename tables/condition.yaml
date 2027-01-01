@@ -1,5 +1,5 @@
-# A problem: a Problem Observation in a Problem Concern Act. One its entry negates (negationInd true)
-# is a record too: stated absent, or, where its value says no known problems, none known.
+# A problem: a Problem Observation in a Problem Concern Act. One its entry negates (negationInd true),
+# or whose value a qualifier says is absent, is a record too: stated absent, or, where its value says no known problems, none known.
 kind: Condition
 from:
   - { type: problem, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.4, with: { holder: 2.16.840.1.113883.10.20.22.4.3 } }

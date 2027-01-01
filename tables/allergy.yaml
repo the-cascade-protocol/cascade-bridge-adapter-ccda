@@ -1,5 +1,5 @@
 # An allergy or intolerance: an Allergy Intolerance Observation, in an act. One its entry negates
-# (negationInd true) is a record too: stated absent where it names an allergen, else none known.
+# (negationInd true), or a qualifier says is absent, is a record too: stated absent where it names an allergen, else none known.
 kind: AllergyIntolerance
 from:
   - { type: allergy, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.7 }

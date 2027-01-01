@@ -937,7 +937,8 @@ test("an Indication's value a qualifier says is absent gives no reason", () => {
     '<value code="410516002" codeSystem="2.16.840.1.113883.6.96"/></qualifier>', `${INDICATION}/value`);
   assert.equal(read.version["cascade:reasonCode"], undefined);
   assert.equal(read.version["cascade:reasonText"], undefined);
-  assert.ok("ccda:reasonNotCarried" in read.notes[`${INDICATED}/value`]);
+  assert.equal(read.version["cascade:reasonCondition"], undefined);
+  assert.equal(read.notes[INDICATED]["ccda:reasonNotCarried"], "43878008");
 });
 
 const ofAmoxicillin = (code) => differs(added(ORDERED(code)));

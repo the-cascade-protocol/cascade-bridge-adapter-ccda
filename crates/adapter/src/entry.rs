@@ -8,6 +8,7 @@ use crate::condition::says_none_known;
 use crate::family;
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{lines as text_lines, on_one_line, Anchors};
+use crate::part::denied;
 use crate::participant;
 use crate::specimen::Specimens;
 use crate::SPACE;
@@ -189,12 +190,12 @@ pub(crate) fn names_nothing(
     let named = |name: &'static str| {
         each(element, name).any(|(_, held)| writes_name(held, anchors, systems))
     };
-    attribute(element, "@negationInd") == Some("true")
-        && match statement.kind.as_str() {
-            "problem" => !says_none_known(element) && !named("value"),
-            "result" | "vital-sign" | "social-history" => !named("code"),
-            _ => false,
-        }
+    let negated = attribute(element, "@negationInd") == Some("true");
+    match statement.kind.as_str() {
+        "problem" => denied(element) && !says_none_known(element) && !named("value"),
+        "result" | "vital-sign" | "social-history" => negated && !named("code"),
+        _ => false,
+    }
 }
 
 const ROLE_CODE: &str = "2.16.840.1.113883.5.111";
@@ -325,7 +326,7 @@ pub(crate) fn reported_words(kind: &str, element: &Value, anchors: &Anchors) -> 
         .then(|| measured(element, anchors))
         .flatten()
         .or_else(|| named_words(kind, element, anchors))?;
-    Some(if attribute(element, "@negationInd") == Some("true") {
+    Some(if denied(element) {
         format!("Not present: {words}")
     } else {
         words

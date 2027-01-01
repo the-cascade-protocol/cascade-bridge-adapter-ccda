@@ -268,10 +268,7 @@ fn stated<'a, 'd>(
     // The ids that name a condition of the document.
     let conditions: HashSet<naming::Id> = statements
         .iter()
-        .filter(|statement| {
-            statement.kind == "problem"
-                && naming::attribute(statement.element, "@negationInd") != Some("true")
-        })
+        .filter(|statement| statement.kind == "problem" && !part::denied(statement.element))
         .flat_map(|statement| items(member(statement.element, "id")))
         .filter_map(naming::identifier_of)
         .collect();
@@ -281,10 +278,12 @@ fn stated<'a, 'd>(
             .get(statement.kind.as_str())
             .copied()
             .unwrap_or_default();
-        let element = if statement.kind == "medication" {
-            medication::as_keyed(statement.element, &conditions, root, anchors, codes)
-        } else {
-            Cow::Borrowed(statement.element)
+        let element = match statement.kind.as_str() {
+            "medication" => {
+                medication::as_keyed(statement.element, &conditions, root, anchors, codes)
+            }
+            "problem" | "allergy" => part::keyed_as_denied(statement.element),
+            _ => Cow::Borrowed(statement.element),
         };
         let (key, told) = entry::key(
             statement,
@@ -1056,9 +1055,7 @@ impl Adapter for Ccda {
                     .map(naming::Id::written),
             };
             said.named.insert(one.step.clone(), how_named);
-            if entry::has_template(one.element, detail::PROBLEM)
-                && naming::attribute(one.element, "@negationInd") != Some("true")
-            {
+            if entry::has_template(one.element, detail::PROBLEM) && !part::denied(one.element) {
                 let condition = self.tables[table].kind == detail::CONDITION;
                 for id in items(member(one.element, "id"))
                     .iter()

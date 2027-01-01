@@ -5,6 +5,7 @@ use crate::entry::{along, each, said, status_values, Statements, PROBLEM_STATUS}
 use crate::labels_of;
 use crate::naming::attribute;
 use crate::narrative::is_visible;
+use crate::part::denied;
 use crate::statement::write_true;
 use crate::time::write_earliest;
 use cascade_convert::rules::{items, member};
@@ -154,10 +155,10 @@ fn no_known_problems(coding: &Value) -> Option<String> {
     key_in(coding, SNOMED_CT).filter(|key| NO_KNOWN_PROBLEMS.contains(&key.as_str()))
 }
 
-/// Whether a problem says the person has none known: its `negationInd` is `true` and a coding
-/// that states a value of it is one of those above.
+/// Whether a problem says the person has none known: it is denied, and a coding that states a
+/// value of it is one of those above.
 pub(crate) fn says_none_known(problem: &Value) -> bool {
-    attribute(problem, "@negationInd") == Some("true")
+    denied(problem)
         && items(member(problem, "value")).iter().any(|value| {
             stating(value)
                 .into_iter()
@@ -273,11 +274,10 @@ impl Rule for ProblemName {
     }
 }
 
-/// **problem-stated-absent.** `true`, the row's predicate's value, for a problem its entry
-/// negates that does not say none is known: the source says the person does not have the
-/// condition. It is no `refuted`, which says the condition was ruled out by evidence, and a
-/// negation states none. One that names no condition is no record, so is not read here. Any
-/// other `negationInd` writes nothing.
+/// **problem-stated-absent.** `true`, the row's predicate's value, for a problem that is denied,
+/// by its entry or by a qualifier of its value, and does not say none is known: the source says
+/// the person does not have the condition. It is no `refuted`, which says the condition was ruled out by evidence, and a
+/// negation states none. One that names no condition is no record, so is not read here.
 struct ProblemStatedAbsent {
     predicate: String,
 }
@@ -300,7 +300,7 @@ impl Rule for ProblemStatedAbsent {
     );
 
     fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if attribute(problem, "@negationInd") == Some("true") && !says_none_known(problem) {
+        if denied(problem) && !says_none_known(problem) {
             write_true(&self.predicate, out);
         }
     }

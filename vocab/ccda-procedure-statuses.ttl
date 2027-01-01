@@ -23,3 +23,8 @@ ccda:procedureStatusCompleted a skos:Concept ;
   skos:inScheme ccda:procedureStatuses ;
   skos:notation "completed" ;
   skos:exactMatch [ skos:notation "completed" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:procedureStatusNullified a skos:Concept ;
+  skos:inScheme ccda:procedureStatuses ;
+  skos:notation "nullified" ;
+  skos:exactMatch [ skos:notation "entered-in-error" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
