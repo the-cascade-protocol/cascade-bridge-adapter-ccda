@@ -47,6 +47,29 @@ test("a statement of an entry that is no record and holds none is listed as entr
   assert.deepEqual(withEncounter["entry/encounter"], { count: 1, first: `${SECTION}/entry[2]/encounter` });
 });
 
+test("a planned statement that is no record is listed in words, by its template, and a goal by its mood", () => {
+  const planned = (name, template, mood = "INT") =>
+    Object.keys(notCarried(add(source, SECTION, `<entry><${name} moodCode="${mood}"><templateId root="2.16.840.1.113883.10.20.22.4.${template}"/></${name}></entry>`)));
+  for (const [name, template, words, mood] of [
+    ["substanceAdministration", "42", "planned medication"],
+    ["substanceAdministration", "120", "planned vaccine", "EVN"],
+    ["supply", "43", "planned supply"],
+    ["observation", "44", "planned test"],
+    ["observation", "44", "goal", "GOL"],
+    ["act", "39", "planned act"],
+    ["act", "146", "planned intervention"],
+    ["procedure", "41", "planned procedure", "EVN"],
+    ["encounter", "40", "planned visit", "EVN"],
+  ]) {
+    const listed = planned(name, template, mood);
+    assert.ok(listed.includes(`entry/${words}`), `${words}: ${listed.filter((place) => place.startsWith("entry"))}`);
+    assert.ok(!listed.some((place) => place.startsWith(`entry/${name}`) && name !== "act"), words);
+  }
+  // "No planned tests" is no planned test left out.
+  const denied = planned("observation", "44", 'INT" negationInd="true');
+  assert.ok(denied.includes("entry/planned test, negated in the file"), denied);
+});
+
 test("a statement of an entry that holds a record is not listed: the act around the allergy", () => {
   assert.equal(left["entry/act"], undefined);
 });
