@@ -378,9 +378,36 @@ fn around_records(
 /// `entryRelationship` or a `component` that holds nothing else wraps.
 const TOLD_BY_TEMPLATE: [&str; 2] = ["observation", "organizer"];
 
+/// C-CDA's templates of what is planned, and what a person calls each. Of a Planned Observation, "Examples of these
+/// observations are laboratory tests, diagnostic imaging tests, EEGs, and EKGs."
+const PLANNED_IN_WORDS: [(&str, &str); 8] = [
+    ("2.16.840.1.113883.10.20.22.4.39", "planned act"),
+    ("2.16.840.1.113883.10.20.22.4.40", "planned visit"),
+    ("2.16.840.1.113883.10.20.22.4.41", "planned procedure"),
+    ("2.16.840.1.113883.10.20.22.4.42", "planned medication"),
+    ("2.16.840.1.113883.10.20.22.4.43", "planned supply"),
+    ("2.16.840.1.113883.10.20.22.4.44", "planned test"),
+    ("2.16.840.1.113883.10.20.22.4.120", "planned vaccine"),
+    ("2.16.840.1.113883.10.20.22.4.146", "planned intervention"),
+];
+
+/// What a person calls a planned statement: what its template plans, or a goal where its mood is GOL.
+fn planned_in_words(element: &Value) -> Option<&'static str> {
+    let (_, words) = PLANNED_IN_WORDS
+        .iter()
+        .find(|(template, _)| entry::has_template(element, template))?;
+    let goal = naming::attribute(element, "@moodCode") == Some("GOL");
+    Some(if goal { "goal" } else { *words })
+}
+
 /// The places of an element no record is and none holds: its own, or, for an `entryRelationship`
-/// or a `component` that holds only observations and organizers, theirs, each with its step.
+/// or a `component` that holds only observations and organizers, theirs, each with its step. A planned
+/// statement's is called in words, `entry/planned medication`.
 fn unread_places(called: &str, name: &str, element: &Value, step: &str) -> Vec<(String, String)> {
+    if let Some(words) = planned_in_words(element) {
+        let holder = called.strip_suffix(name).unwrap_or(called);
+        return vec![(format!("{holder}{words}"), step.to_owned())];
+    }
     if TOLD_BY_TEMPLATE.contains(&name) {
         return vec![(told_by_template(called, element), step.to_owned())];
     }
