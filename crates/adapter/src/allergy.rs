@@ -703,10 +703,9 @@ enum Reading {
 
 /// What of a denied allergy makes it no record.
 pub(crate) enum Unrecorded {
-    /// Words that deny or except one thing by name ("no known penicillin allergy"): "none known" of
-    /// its type would say more than the source.
-    NarrowDenial(String),
-    /// It names an allergen only by what the record does not write, or names none and is not one of
+    /// Words that say none is known but for one thing ("NKA except penicillin"), which may be so.
+    Exception(String),
+    /// It names an allergen only by a code the record does not write, or names none and is not one of
     /// the forms that say none is known, or denies a code that says none is known. Holds that code,
     /// else the value's.
     Unwritten(Option<String>),
@@ -727,31 +726,6 @@ fn reacts(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> 
         })
 }
 
-/// Whether the record writes a code that names a thing in one place of an allergy.
-fn writes_code(
-    slot: Slot,
-    allergy: &Value,
-    anchors: Option<&Anchors>,
-    systems: &CodeSystems,
-) -> bool {
-    match slot {
-        Slot::Participant => {
-            let listed = ALLERGEN_SYSTEMS.map(str::to_owned);
-            allergen_codings(allergy).into_iter().any(|coding| {
-                !Of::Allergy.is_generic(coding)
-                    && matches!(
-                        sort_among(coding, &listed, true, systems),
-                        Some(Among::Listed(_) | Among::Other(_))
-                    )
-            })
-        }
-        Slot::Value(place) => items(member(allergy, "value"))
-            .get(place)
-            .is_some_and(|value| !allergen_of(value, anchors, systems).1.is_empty()),
-        Slot::Description | Slot::Qualifier | Slot::Text => false,
-    }
-}
-
 /// Whether the record can write what names a thing in one place of an allergy.
 fn writes(
     slot: Slot,
@@ -762,11 +736,21 @@ fn writes(
 ) -> bool {
     let things = || stated.things().filter(|one| one.slot == slot);
     match slot {
-        Slot::Qualifier => false,
-        Slot::Description | Slot::Text => things().next().is_some(),
+        Slot::Description | Slot::Qualifier | Slot::Text => {
+            things().any(|one| is_visible(&one.held))
+        }
         Slot::Participant => {
+            let listed = ALLERGEN_SYSTEMS.map(str::to_owned);
+            let is_written = |coding: &Value| {
+                !Of::Allergy.is_generic(coding)
+                    && matches!(
+                        sort_among(coding, &listed, true, systems),
+                        Some(Among::Listed(_) | Among::Other(_))
+                    )
+            };
             things().any(|one| !one.is_code)
-                || things().next().is_some() && writes_code(slot, allergy, anchors, systems)
+                || things().next().is_some()
+                    && allergen_codings(allergy).into_iter().any(is_written)
         }
         Slot::Value(place) => items(member(allergy, "value"))
             .get(place)
@@ -829,11 +813,10 @@ fn allergen_of(value: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) 
 /// unless words do: an allergy of that kind is what had the reaction.
 ///
 /// Where one of them names a thing, the allergy is to that thing, denied or not: to what a
-/// participant names, in a code or a name, else in its description, else a value, else its own
-/// text. Of a denied one whose words except a thing, or deny one that nothing else names, or that only
-/// names what the record cannot write, as by a qualifier, or that denies a code of none known, what
-/// is absent cannot be told, and it is no record. Where words deny a thing, it is to what a code
-/// names, else to what other words do.
+/// participant names, in a code or a name, else in its description, else a value, else the agent of
+/// a qualifier, else its own text. A denied one is stated absent whatever its words, for a denial
+/// that is lost leaves an older record to say it is so, but for one whose words except a thing from
+/// none known, or that names it only by a code the record cannot write: it is no record.
 fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> (Stated, Reading) {
     let is_denied = denied(allergy);
     let stated = Stated::of(Of::Allergy, allergy, is_denied, anchors, systems);
@@ -863,20 +846,13 @@ fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
             _ => Reading::Named(None),
         }
     } else {
-        let slots = || {
-            [Slot::Participant, Slot::Description]
-                .into_iter()
-                .chain((0..values.len()).map(Slot::Value))
-                .chain([Slot::Text])
-                .filter(|slot| writes(*slot, allergy, &stated, anchors, systems))
-        };
-        let named = slots()
-            .find(|slot| stated.has_code(*slot) && writes_code(*slot, allergy, anchors, systems))
-            .or_else(|| slots().find(|slot| stated.names_in(*slot)))
-            .filter(|_| is_denied && stated.has_denial());
-        let slot = named.or_else(|| slots().next());
-        match (is_denied, stated.untold(slot), slot) {
-            (true, Some(words), _) => Reading::NoRecord(Unrecorded::NarrowDenial(words)),
+        let slot = [Slot::Participant, Slot::Description]
+            .into_iter()
+            .chain((0..values.len()).map(Slot::Value))
+            .chain([Slot::Qualifier, Slot::Text])
+            .find(|slot| writes(*slot, allergy, &stated, anchors, systems));
+        match (is_denied, stated.exception(Of::Allergy), slot) {
+            (true, Some(words), _) => Reading::NoRecord(Unrecorded::Exception(words)),
             (true, None, None) => unwritten(None),
             (_, _, slot) => Reading::Named(slot),
         }
@@ -1133,7 +1109,7 @@ impl Rule for NegatedAllergy {
             write_true(&self.predicate, out);
         }
         let type_denied = denied(allergy)
-            && matches!(slot, Some(Slot::Description | Slot::Value(_) | Slot::Text))
+            && !matches!(slot, None | Some(Slot::Participant))
             && stated
                 .all
                 .iter()
@@ -1155,8 +1131,9 @@ impl Rule for NegatedAllergy {
 }
 
 /// **allergen-in-value.** The allergen of an allergy that names it in no code or name of a
-/// participant: by the participant's `desc`, in words, else by its `value`, as 91936005 Allergy to penicillin does, in a code or in words, else, where it is denied
-/// or also says that none is known, by its own text. The words are the row's predicate, and the
+/// participant: by the participant's `desc`, in words, else by its `value`, as 91936005 Allergy to
+/// penicillin does, in a code or in words, else by the causative agent a qualifier names, in words,
+/// else, where it is denied or also says that none is known, by its own text. The words are the row's predicate, and the
 /// codes the row's `code`, or its `other` in a system that has no IRI form for its codes.
 struct AllergenInValue {
     predicate: String,
@@ -1188,8 +1165,8 @@ impl Rule for AllergenInValue {
         let (stated, read) = read_in(ctx);
         let place = match read {
             Reading::Named(Some(Slot::Value(place))) => place,
-            Reading::Named(Some(Slot::Description)) => {
-                let named = stated.things().find(|one| one.slot == Slot::Description);
+            Reading::Named(Some(slot @ (Slot::Description | Slot::Qualifier))) => {
+                let named = stated.things().find(|one| one.slot == slot);
                 if let Some(named) = named {
                     out.carried(&named.at);
                     out.write(&self.predicate, term::text(&named.held));

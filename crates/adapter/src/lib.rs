@@ -775,7 +775,7 @@ impl Adapter for Ccda {
         statements.retain(|statement| {
             statement.kind != "family-history" || family::has_relative(statement.element)
         });
-        // Nor is a negated allergy that denies one thing by name, or names one it cannot write.
+        // Nor is a negated allergy whose words except a thing from none known, or that names none the record can write.
         let mut denied = Vec::new();
         statements.retain(|statement| {
             let why = (statement.kind == "allergy")
@@ -784,7 +784,7 @@ impl Adapter for Ccda {
             let record = why.is_none();
             denied.extend(why.map(|why| {
                 let (gap, holding) = match why {
-                    allergy::Unrecorded::NarrowDenial(words) => {
+                    allergy::Unrecorded::Exception(words) => {
                         ("negated-no-known-phrase", Some(words))
                     }
                     allergy::Unrecorded::Unwritten(held) => ("negated-names-nothing", held),

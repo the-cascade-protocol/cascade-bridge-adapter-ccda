@@ -245,7 +245,8 @@ enum Reading {
 /// `NO_KNOWN_PROBLEMS` says none is known by that code, and any other that says so, by 160245001 No
 /// current problems or disability, which C-CDA's guidance names: "Specific codes are still
 /// allowed; however, use of these codes is not recommended". Denied, that code is no record: no
-/// standard says what the two say together.
+/// standard says what the two say together. Nor is a denied one that says nothing, or whose words
+/// except a thing from none known; any other is stated absent, whatever its words.
 fn reading(problem: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> (Stated, Reading) {
     let is_denied = denied(problem);
     let stated = Stated::of(Of::Problem, problem, is_denied, anchors, systems);
@@ -264,7 +265,7 @@ fn reading(problem: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
             Reading::NoneKnown(generic)
         } else if stated.none_known {
             Reading::NoneKnown(vec![NO_CURRENT_PROBLEMS])
-        } else if is_denied && generic.is_empty() {
+        } else if is_denied && stated.all.iter().all(|one| one.says == Says::Nothing) {
             Reading::NoRecord
         } else {
             Reading::Named(None)
@@ -279,7 +280,7 @@ fn reading(problem: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
         let slot = value
             .map(Slot::Value)
             .or_else(|| stated.text_names().then_some(Slot::Text));
-        if is_denied && (slot.is_none() || stated.untold(slot).is_some()) {
+        if is_denied && (slot.is_none() || stated.exception(Of::Problem).is_some()) {
             Reading::NoRecord
         } else {
             Reading::Named(slot)

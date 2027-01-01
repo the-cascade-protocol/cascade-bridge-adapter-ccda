@@ -9,7 +9,7 @@
 use crate::coded::{is_name, is_stated_code, key_in, read, type_of, Read, SNOMED_CT};
 use crate::entry::{along, each, said};
 use crate::naming::attribute;
-use crate::narrative::{is_visible, on_one_line, own_text_in, Anchors};
+use crate::narrative::{on_one_line, own_text_in, Anchors};
 use crate::part::{held_of, is_agent};
 use cascade_convert::rules::{items, member};
 use cascade_convert::CodeSystems;
@@ -52,7 +52,7 @@ pub(crate) enum Slot {
     Participant,
     /// In the `desc` of a playing entity.
     Description,
-    /// In a qualifier of a participant's code or of a value, which no record writes.
+    /// In a qualifier of a participant's code or of a value, the causative agent it names.
     Qualifier,
     /// In the `value` of this place among its values.
     Value(usize),
@@ -71,9 +71,7 @@ pub(crate) struct Said {
     pub(crate) is_code: bool,
     /// Whether it is the `displayName` of a code that says none is known, which only repeats it.
     pub(crate) repeats: bool,
-    /// Whether it is the `displayName` of a code a reader can check that names a thing.
-    is_term: bool,
-    /// Whether it is a code no reader can check, with no words of its own.
+    /// Whether it is a code no reader can check, with no words of its own that say anything.
     mute: bool,
 }
 
@@ -163,6 +161,27 @@ impl Of {
             }
             says => says,
         }
+    }
+
+    /// Whether words are a phrase of none known and an exception to it ("No known allergies (except
+    /// penicillin)", "NKA other than latex"). One after any other words is part of what they name.
+    fn excepts(self, words: &str) -> bool {
+        let plain = plain(words);
+        let before = |exception: &str| {
+            plain.match_indices(exception).any(|(at, _)| {
+                let phrase = plain[..at].trim_end_matches([' ', ',', ';', '-', '(', '[']);
+                matches!(self.words(phrase), Says::NoneKnown(_))
+            })
+        };
+        [
+            "except",
+            "excluding",
+            "other than",
+            "apart from",
+            "with the exception of",
+        ]
+        .into_iter()
+        .any(before)
     }
 
     /// What a line of an entry's own text says: words of none known say so with a word that says
@@ -414,7 +433,6 @@ impl Found<'_> {
             held: on_one_line(words),
             is_code: false,
             repeats: false,
-            is_term: false,
             mute: false,
         });
     }
@@ -429,13 +447,12 @@ impl Found<'_> {
                 held: held_of(qualifier).unwrap_or_default().to_owned(),
                 is_code: true,
                 repeats: false,
-                is_term: false,
                 mute: false,
             });
         }
     }
 
-    /// A coded element. A code no reader can check that has no words says nothing beside a type in
+    /// A coded element. A code no reader can check whose words say nothing says nothing beside a type in
     /// the same element, which is the same concept in another code.
     fn element(&mut self, element: &Value, at: String, slot: Slot) {
         let first = self.said.len();
@@ -462,13 +479,12 @@ impl Found<'_> {
         if let Some(words) = string_of(coding) {
             self.words(words, at.to_owned(), slot);
         }
-        let worded = self.said[first..].iter().any(|one| is_visible(&one.held));
+        let worded = self.said[first..]
+            .iter()
+            .any(|one| one.says != Says::Nothing);
         if let Some((says, mute)) = self.code(coding, worded) {
             if display.is_some() && matches!(says, Says::NoneKnown(_)) {
                 self.said[first].repeats = true;
-            }
-            if display.is_some() && says == Says::Thing && !mute {
-                self.said[first].is_term = true;
             }
             self.said.push(Said {
                 says,
@@ -477,7 +493,6 @@ impl Found<'_> {
                 held: attribute(coding, "@code").unwrap_or_default().to_owned(),
                 is_code: true,
                 repeats: false,
-                is_term: false,
                 mute,
             });
         }
@@ -487,7 +502,8 @@ impl Found<'_> {
     }
 
     /// What a coding's code says, and whether it is mute; nothing where it states none, or only why
-    /// there is none. A code in a system with no IRI form for its codes is what its words say.
+    /// there is none. A code in a system with no IRI form for its codes is what its words say, and
+    /// a thing where they say nothing.
     fn code(&self, coding: &Value, worded: bool) -> Option<(Says, bool)> {
         if !is_stated_code(coding) {
             return None;
@@ -506,62 +522,6 @@ impl Found<'_> {
             _ if worded => None,
             _ => Some((Says::Thing, true)),
         }
-    }
-}
-
-/// What stands before the words by which words that name a thing except one ("NKA except
-/// penicillin", "No known allergies (other than penicillin)"), where they do.
-fn before_exception(words: &str) -> Option<String> {
-    let lower = words.to_lowercase();
-    let apart: Vec<&str> = lower
-        .split(|letter: char| !letter.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .collect();
-    (0..apart.len())
-        .find(|at| {
-            matches!(
-                &apart[*at..],
-                ["except" | "excluding", ..] | ["other", "than", ..] | ["apart", "from", ..]
-            )
-        })
-        .map(|at| apart[..at].join(" "))
-}
-
-/// Whether words except something of what they deny. An exception without a denial before it can be
-/// of a thing itself ("Epilepsy, other than absence epilepsy").
-fn excepts_of_a_denial(words: &str) -> bool {
-    before_exception(words).is_some_and(|before| {
-        denies(&before)
-            || before
-                .split(' ')
-                .any(|word| ["no", "none", "nka", "nkda", "nkfa", "denies"].contains(&word))
-    })
-}
-
-/// Whether words that name a thing deny or except one ("no known penicillin allergy", "NKA except
-/// penicillin"): what a denied entry that names the thing by such words alone says is absent cannot
-/// be told.
-pub(crate) fn denies(words: &str) -> bool {
-    let plain = plain(words);
-    let first = plain
-        .split(|letter: char| !letter.is_alphanumeric())
-        .next()
-        .unwrap_or_default();
-    [
-        "no", "not", "none", "nka", "nkda", "nkfa", "denies", "denied", "negative", "without",
-    ]
-    .contains(&first)
-        || plain.starts_with("patient denies")
-        || plain.contains("no known")
-        || before_exception(words).is_some()
-}
-
-/// Whether one code or text names a thing without denying it: a code only where a reader can check it.
-fn names(one: &Said) -> bool {
-    if one.is_code {
-        !one.mute
-    } else {
-        !denies(&one.held)
     }
 }
 
@@ -603,67 +563,12 @@ impl Stated {
             .find(|one| one.is_code && matches!(one.says, Says::NoneKnown(_)))
     }
 
-    /// Of a denied statement that is about what a `slot` names, the words for which what is absent
-    /// cannot be told: words that except a thing, or, where no code a reader can check and no words
-    /// of any place name it without denying it, words that deny it. Words that deny what the rest
-    /// names say what the denied entry says: HL7's example of no diabetes is a negated 44054006 of
-    /// the text "No Diabetes (ruled out)".
-    pub(crate) fn untold(&self, slot: Option<Slot>) -> Option<String> {
-        let words = || self.things().filter(|one| !one.is_code);
-        if let Some(one) = words().find(|one| self.excepts(one)) {
-            return Some(one.held.clone());
-        }
-        let text = self.text();
-        let named = self.things().any(|one| match one.slot {
-            Slot::Text => !denies(&text),
-            _ => names(one),
-        });
-        if named {
-            return None;
-        }
-        words()
-            .find(|one| one.slot != Slot::Text)
+    /// The words that except a thing from none known, where any do: what follows may be so, and what a
+    /// denied statement of them says is absent cannot be told.
+    pub(crate) fn exception(&self, of: Of) -> Option<String> {
+        self.things()
+            .find(|one| !one.is_code && of.excepts(&one.held))
             .map(|one| one.held.clone())
-            .or_else(|| (slot == Some(Slot::Text)).then_some(text))
-    }
-
-    /// Whether words except a thing from what they say. Those of its own text, which a row's other
-    /// cells are in, and those that are the name of its code do so only where they deny.
-    fn excepts(&self, one: &Said) -> bool {
-        let is_term = || {
-            self.all
-                .iter()
-                .any(|term| term.is_term && plain(&term.held) == plain(&one.held))
-        };
-        if one.slot == Slot::Text || is_term() {
-            excepts_of_a_denial(&one.held)
-        } else {
-            before_exception(&one.held).is_some()
-        }
-    }
-
-    /// The lines of its own text that say anything.
-    fn text(&self) -> String {
-        let lines = self.all.iter().filter(|one| one.slot == Slot::Text);
-        let held: Vec<&str> = lines.map(|one| one.held.as_str()).collect();
-        held.join(" ")
-    }
-
-    /// Whether any words outside its own text deny or except a thing.
-    pub(crate) fn has_denial(&self) -> bool {
-        self.things()
-            .any(|one| one.slot != Slot::Text && !one.is_code && denies(&one.held))
-    }
-
-    /// Whether a place other than its own text names a thing without denying it.
-    pub(crate) fn names_in(&self, slot: Slot) -> bool {
-        slot != Slot::Text && self.things().any(|one| one.slot == slot && names(one))
-    }
-
-    /// Whether a code a reader can check names a thing in a place.
-    pub(crate) fn has_code(&self, slot: Slot) -> bool {
-        self.things()
-            .any(|one| one.is_code && !one.mute && one.slot == slot)
     }
 
     /// Whether its own text names a thing.
@@ -679,7 +584,7 @@ pub(crate) fn text_of(statement: &Value, anchors: Option<&Anchors>) -> Option<St
 
 #[cfg(test)]
 mod tests {
-    use super::{denies, Of, Says, NO_CURRENT_PROBLEMS, NO_KNOWN_ALLERGY};
+    use super::{Of, Says, NO_CURRENT_PROBLEMS, NO_KNOWN_ALLERGY};
 
     #[test]
     fn ordinary_wordings_of_none_known_are_read_whatever_their_space_case_or_full_stop() {
@@ -730,21 +635,23 @@ mod tests {
     }
 
     #[test]
-    fn words_that_deny_or_except_a_thing_do_not_say_what_is_absent() {
+    fn only_a_phrase_of_none_known_has_an_exception() {
         for words in [
-            "No known penicillin allergy",
             "NKA except penicillin",
             "Allergies: NKA except latex",
-            "Every antibiotic (except: penicillin)",
-            "Antibiotics, other than penicillin",
-            "Antibiotics apart from penicillin",
-            "Antibiotics excluding penicillin",
-            "Patient has no known penicillin allergy",
+            "No known allergies (other than penicillin)",
+            "No known allergies with the exception of penicillin",
         ] {
-            assert!(denies(words), "{words}");
+            assert!(Of::Allergy.excepts(words), "{words}");
         }
-        for words in ["Penicillin", "Nonoxynol", "Norfloxacin", "Exceptional pain"] {
-            assert!(!denies(words), "{words}");
+        for words in [
+            "No known penicillin allergy",
+            "Penicillins, other than amoxicillin",
+            "Not allergic, tolerated all except high dose",
+            "Exceptional pain",
+        ] {
+            assert!(!Of::Allergy.excepts(words), "{words}");
         }
+        assert!(Of::Problem.excepts("No known problems except diabetes"));
     }
 }
