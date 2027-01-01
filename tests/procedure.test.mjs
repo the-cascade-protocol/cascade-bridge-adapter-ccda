@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, audit, change, convert } from "./small-tests.mjs";
+import { add, audit, change, convert, records, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./procedure.xml", import.meta.url), "utf8");
 const at = "//entry/procedure";
@@ -548,4 +548,16 @@ test("ProcedureActivityProcedure/performer of a planned procedure, or an orderin
   const ordering = convert(add(source, at, performer.replace("<performer>", '<performer><functionCode code="OP" codeSystem="2.16.840.1.113883.12.443"/>')), { at });
   assert.equal(ordering.version["cascade:performer"], undefined);
   assert.equal(ordering.notes["performer"]["ccda:performerNotWhoActed"], "Sue Lind");
+});
+
+// C-CDA general guidance: "If the sender wants to state "no known", a negationInd can be used on the corresponding act
+// (substanceAdministration, Procedure, etc.)". SNOMED CT 71388002 is Procedure, any procedure.
+test("ProcedureActivityProcedure/@negationInd of an event of the general code for a procedure says none is known: no record, reported", () => {
+  const event = change(change(alone, MOOD, "EVN"), NEGATION, "true");
+  const coded = (inside) => add(change(event, CODE, undefined), at, `<code code="71388002" codeSystem="${SNOMED}" displayName="Procedure">${inside}</code>`);
+  const made = (document) => records(document).filter(({ type }) => type === "cascade:MedicalProcedure");
+  assert.deepEqual(made(coded("")), []);
+  assert.equal(reported(coded(""), "ccda:noneKnownNotCarried").length, 1);
+  assert.equal(made(coded("<originalText>Appendectomy</originalText>")).length, 1);
+  assert.equal(made(change(coded(""), NEGATION, "false")).length, 1);
 });
