@@ -7,7 +7,7 @@ use crate::dosage::{self, DOSAGE};
 use crate::entry::{along, descendants, each, is_concern, said, Statements};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::time::{read_time, write_earliest};
+use crate::time::{end_by_width, read_time, write_earliest};
 use crate::{codes_of, NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
@@ -723,6 +723,9 @@ impl Rule for FirstPassage {
 /// nullFlavor at one of its places is reported, under the `end-null-flavor` gap. An end that
 /// does not apply, or is not told, does not say there was one.
 ///
+/// Where the row says `or-width`, and no place gives a time, an `effectiveTime` that states a low, a width and no high
+/// gives the day it ends, as `end_by_width` derives it.
+///
 /// Where the row names a place as `differing-from`, a value there that is the written value of
 /// that place, in the same `effectiveTime`, is no time of this row: a high that repeats the low,
 /// read as a time (`201402140900` and `20140214090000` are one moment), is no end. A second
@@ -740,6 +743,7 @@ pub(crate) struct FirstTime {
     /// the nullFlavor at each of `also`.
     reads: Vec<&'static str>,
     unknown_only: bool,
+    or_width: bool,
 }
 
 impl FirstTime {
@@ -755,6 +759,7 @@ impl FirstTime {
         let node = row.optional_iri("node");
         let moment = row.optional("moment").is_some();
         let unknown_only = row.optional("unknown-only").is_some();
+        let or_width = row.optional("or-width").is_some();
         let mut rule = FirstTime::new(row.predicate()?, of, also, differing_from)?;
         // A row for some moods says what it read where it applies, not for every statement.
         if moods.is_some() || not_moods.is_some() {
@@ -765,6 +770,7 @@ impl FirstTime {
         rule.node = node;
         rule.moment = moment;
         rule.unknown_only = unknown_only;
+        rule.or_width = or_width;
         Ok(Box::new(rule))
     }
 
@@ -809,6 +815,7 @@ impl FirstTime {
             node: None,
             moment: false,
             unknown_only: false,
+            or_width: false,
             reads,
             predicate,
         })
@@ -959,6 +966,16 @@ impl FirstTime {
                         Some(term::text(written)),
                     ),
                 }
+            }
+        }
+        if self.or_width && time.is_none() {
+            let ends = listed(times, pointer)
+                .into_iter()
+                .find_map(|(step, time)| Some((step, end_by_width(time)?)));
+            if let Some((step, end)) = ends {
+                time = read_time(&end).map(|(read, _)| (read, None));
+                out.carried(&format!("{step}/width/0/@value"));
+                out.carried(&format!("{step}/width/0/@unit"));
             }
         }
         let mut reason = None;

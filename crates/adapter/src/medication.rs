@@ -13,9 +13,7 @@ use crate::entry::{
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{on_one_line, Anchors};
 use crate::part::{coded_element, outside_the_list, says_absent, written};
-use crate::time::{
-    documented, has_passed, is_earlier, latest_day_after, read_time, write_earliest,
-};
+use crate::time::{documented, has_passed, is_earlier, read_time, stop_by_width, write_earliest};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
@@ -202,13 +200,6 @@ fn is_over(medication: &Value, document: &Value) -> bool {
 /// The bounds of a name that a time states.
 fn bounds<'v>(time: &'v Value, name: &str) -> &'v [Value] {
     items(member(time, name))
-}
-
-/// The day a duration that states no `high` stops, by its `low` and its `width`.
-fn stop_by_width(time: &Value) -> Option<String> {
-    let low = attribute(bounds(time, "low").first()?, "@value")?;
-    let width = bounds(time, "width").first()?;
-    latest_day_after(low, attribute(width, "@value")?, attribute(width, "@unit")?)
 }
 
 /// Whether a date a medication states, one moment, a start or a stop, is later than the day its
