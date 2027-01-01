@@ -234,6 +234,12 @@ test("AllergyIntoleranceObservation/value of a local code names the allergen by 
   assert.equal(mute.notes["value/@code"]["ccda:allergyTypeNotMapped"], "PCN");
 });
 
+test("an entry's own text beside a name of its value is its narrative, and no disagreement", () => {
+  const made = recordOf(add(allergy(NO_KNOWN, "value originalText", "Penicillin", calm), at, "<text>Hives</text>"));
+  assert.deepEqual(made.version["cascade:allergenName"], ["Penicillin"]);
+  assert.equal(made.notes[""][DISAGREES], "Penicillin");
+});
+
 const KNOWN_ABSENT = `<qualifier><name code="408729009" codeSystem="${SNOMED}"/><value code="410516002" codeSystem="${SNOMED}"/></qualifier>`;
 
 test("an allergy or a problem that a qualifier alone denies reports once that HL7's texts disagree; one its entry negates does not", () => {

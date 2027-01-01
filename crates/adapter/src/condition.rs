@@ -406,7 +406,8 @@ impl ProblemName {
         }
         for one in &stated.all {
             let at = match one.says {
-                Says::Thing => "",
+                // Its own text is carried as its narrative, so is told of only where it names the thing.
+                Says::Thing if one.slot != Slot::Text || slot == Some(Slot::Text) => "",
                 Says::NoneKnown(_) if one.slot != Slot::Text => one.at.as_str(),
                 _ if type_denied && generic(one) => one.at.as_str(),
                 _ => continue,
