@@ -807,3 +807,62 @@ test("ProblemObservation/value/qualifier saying 64572001 is absent is noneKnownC
 test("ProblemObservation/value/qualifier saying absent on a value that names nothing makes no record", () => {
   namesNothing(add(change(source, VALUE, undefined), at, `<value xsi:type="CD" nullFlavor="NI">${ABSENT}</value>`), at);
 });
+
+// Shown as a problem with no qualifier is, and each qualifier reported.
+const shown = (document, held, told) => {
+  const read = convert(document, { at });
+  assert.equal(read.version["cascade:statedAbsent"], undefined, told);
+  assert.deepEqual(read.version["cascade:conditionName"], version["cascade:conditionName"], told);
+  assert.deepEqual(read.notes.value["ccda:valueQualifierNotCarried"], held, told);
+};
+
+test("ProblemObservation/value/qualifier saying Probably not present is a possibility: the problem is shown, and the qualifier reported", () => {
+  shown(add(source, VALUE, context("410593006")), "Finding context");
+});
+
+test("ProblemObservation/value/qualifier saying something else than the finding is absent leaves the problem shown, and is reported", () => {
+  shown(add(source, VALUE, qualifier("246112005", "2667000", "Severity")), "Severity", "another name");
+  shown(add(source, VALUE, `<qualifier><name nullFlavor="UNK"/><value code="2667000" codeSystem="${SNOMED}" displayName="Absent"/></qualifier>`), "Absent", "a name that is not known");
+});
+
+test("ProblemObservation/value/qualifier saying absent with no name, or a name with no codeSystem, is statedAbsent", () => {
+  for (const name of ["", '<name code="408729009"/>']) {
+    statedAbsent(qualified(`<qualifier>${name}<value code="410516002" codeSystem="${SNOMED}"/></qualifier>`).version, name);
+  }
+});
+
+test("ProblemObservation/value/qualifier saying absent beside one that contradicts or narrows it leaves the problem shown", () => {
+  for (const [other, held] of [[context("410515003"), "Finding context"], [LEFT, ["Finding context", "Left"]], [qualifier("408731000", "410513005", "In the past"), ["Finding context", "In the past"]]]) {
+    shown(add(source, VALUE, ABSENT + other), held, other);
+  }
+});
+
+// SNOMED CT's context of a finding is three: whether it is present, when, and of whom.
+test("ProblemObservation/value/qualifier saying absent, now, of the patient, or at a site the record carries, is statedAbsent", () => {
+  const now = qualifier("408731000", "410512000", "Current or specified");
+  const self = qualifier("408732007", "410604004", "Subject of record");
+  statedAbsent(qualified(ABSENT + now + self).version);
+  const site = qualified(ABSENT + ARM).version;
+  statedAbsent(site);
+  assert.deepEqual(site["cascade:bodySiteText"], ["Left upper arm"]);
+});
+
+test("ProblemObservation/value: one of two values absent leaves the problem shown; both absent is statedAbsent", () => {
+  const second = (inside) => `<value xsi:type="CD" code="38341003" codeSystem="${SNOMED}" displayName="Hypertension">${inside}</value>`;
+  shown(add(source, at, second(ABSENT)), "Finding context");
+  const one = add(source, VALUE, ABSENT);
+  assert.equal(convert(add(one, at, second("")), { at }).version["cascade:statedAbsent"], undefined);
+  statedAbsent(convert(add(one, at, second(ABSENT)), { at }).version);
+  statedAbsent(convert(add(one, at, '<value xsi:type="CD" nullFlavor="NI"/>'), { at }).version);
+});
+
+test("ProblemObservation/@negationInd true with a value saying absent is statedAbsent, and the qualifier is reported", () => {
+  const read = convert(add(change(source, NEGATION, "true"), VALUE, ABSENT), { at });
+  statedAbsent(read.version);
+  assert.equal(read.notes.value["ccda:valueQualifierNotCarried"], "Finding context");
+});
+
+test("ProblemObservation/participant saying what it names is absent is no denial of the problem", () => {
+  const pollen = `<participant typeCode="CSM"><participantRole classCode="MANU"><playingEntity classCode="MMAT"><code code="256277009" codeSystem="${SNOMED}">${ABSENT}</code></playingEntity></participantRole></participant>`;
+  assert.equal(convert(add(source, at, pollen), { at }).version["cascade:statedAbsent"], undefined);
+});

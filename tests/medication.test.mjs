@@ -941,6 +941,21 @@ test("an Indication's value a qualifier says is absent gives no reason", () => {
   assert.equal(read.notes[INDICATED]["ccda:reasonNotCarried"], "43878008");
 });
 
+test("an Indication with two values, one a qualifier says is absent, gives the other as the reason", () => {
+  const absent = '<value xsi:type="CD" code="195967001" codeSystem="2.16.840.1.113883.6.96"><originalText>Asthma</originalText><qualifier>' +
+    '<name code="408729009" codeSystem="2.16.840.1.113883.6.96"/><value code="410516002" codeSystem="2.16.840.1.113883.6.96"/></qualifier></value>';
+  const read = added(absent, INDICATION);
+  assert.deepEqual(read.version["cascade:reasonText"], version["cascade:reasonText"]);
+  assert.deepEqual(read.version["cascade:reasonCode"], version["cascade:reasonCode"]);
+  assert.equal(read.notes[`${INDICATED}/value[2]`]["ccda:reasonNotCarried"], "195967001");
+});
+
+test("an Indication's words are its reason where a qualifier says something else is absent", () => {
+  const aura = '<value xsi:type="CD" code="37796009" codeSystem="2.16.840.1.113883.6.96"><originalText>Migraine</originalText><qualifier>' +
+    '<name code="18618006" codeSystem="2.16.840.1.113883.6.96"/><value code="2667000" codeSystem="2.16.840.1.113883.6.96"/></qualifier></value>';
+  assert.ok(added(aura, INDICATION).version["cascade:reasonText"].includes("Migraine"));
+});
+
 const ofAmoxicillin = (code) => differs(added(ORDERED(code)));
 
 test("SupplyOrder/product named by reference is followed, on both sides", () => {

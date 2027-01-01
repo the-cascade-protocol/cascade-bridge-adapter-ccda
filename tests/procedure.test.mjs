@@ -569,3 +569,10 @@ test("Indication/id naming a problem whose value says it is absent is no reasonC
 test("ProcedureActivityProcedure/statusCode/@code nullified is workflowStatus entered-in-error", () => {
   assert.deepEqual(carried(STATUS, "nullified", "cascade:workflowStatus"), ["entered-in-error"]);
 });
+
+test("Indication with two values, one saying it is absent, gives the other as the reason, and reports the absent one", () => {
+  const absent = `<value xsi:type="CD" code="195967001" codeSystem="${SNOMED}"><originalText>Asthma</originalText>${KNOWN_ABSENT}</value>`;
+  const read = having(indication({ value: HYPERTENSION + absent, id: "nothing" }));
+  assert.deepEqual(read.version["cascade:reasonText"], having(indication({ id: "nothing" })).version["cascade:reasonText"]);
+  assert.equal(read.notes["entryRelationship/observation/value[2]"]["ccda:reasonNotCarried"], "195967001");
+});
