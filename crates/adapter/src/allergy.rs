@@ -820,7 +820,8 @@ fn allergen_of(
 /// `negationInd` of `true`. HL7's C-CDA example of no known allergies is one of value 419199007
 /// Allergy to substance: "The negationInd = true negates the observation/value". C-CDA on FHIR's map
 /// CF-NoKnownAllergies reads three types so, and says of the others, and of no value, only that
-/// best practice is not to negate them: that they are read so too is the adapter's choice. A qualifier that says Known absent is not
+/// best practice is not to negate them: that they are read so too is the adapter's choice. A
+/// qualifier that says Known absent is not
 /// read so: SNOMED CT's own concepts of no known allergy have another context, 1381510001 No
 /// known. Nor does a type of a drug or of a food say so beside a reaction that says what it was,
 /// unless words do: an allergy of that kind is what had the reaction.
@@ -828,7 +829,8 @@ fn allergen_of(
 /// Where one of them names a thing, the allergy is to that thing, denied or not: to what a
 /// participant names, in a code or a name, else in its description, else a value, else the agent of
 /// a qualifier, else its own text, else, where it is denied, a value's code that has no words, in a
-/// system with no IRI form for its codes. A denied one is stated absent whatever its words, for a denial
+/// system with no IRI form for its codes. A denied one is stated absent whatever its words, for a
+/// denial
 /// that is lost leaves an older record to say it is so, but for one whose words except a thing from
 /// none known, or that names it only by a code the record cannot write: it is no record.
 fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> (Stated, Reading) {
@@ -1018,7 +1020,8 @@ fn report_qualifiers(statement: &Value, at: &str, out: &mut Out) {
 /// another kind than its words, by the map `allergy-intolerance-categories`, and each code of none
 /// known that is not written, is reported at the code under `other-kind`; where neither a code of none
 /// known, nor words of one kind, nor the map of types gives the code, the value's are reported under
-/// `not-mapped`, or the allergy where it says neither a type nor that none is known; and words of its value that say nothing, under `detail`.
+/// `not-mapped`, or the allergy where it says neither a type nor that none is known; and words of its
+/// value that say nothing, under `detail`.
 ///
 /// Where one names a thing, and a code or words beside it say that none is known, or a denied type
 /// is what its words name the thing of, each thing and each of those is reported under
