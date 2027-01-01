@@ -286,7 +286,7 @@ test("AllergyIntoleranceObservation and ProblemObservation: more ordinary wordin
     assert.deepEqual(none(allergy(SUBSTANCE, "value originalText", words, denied)), expected, words);
     assert.deepEqual(none(allergy(NO_KNOWN, "participant originalText", words, calm)), expected, words);
   }
-  for (const words of ["No known health problems", "No medical problems", "No active medical problems", "No chronic problems"]) {
+  for (const words of ["No known health problems", "No medical problems", "No active medical problems", "No chronic problems", "No Problems indicated"]) {
     assert.deepEqual(none(problem("55607006", "text", words, true)), [`${IRI}55607006`], words);
     assert.deepEqual(none(problem("160245001", "value originalText", words, false)), [`${IRI}160245001`], words);
   }
