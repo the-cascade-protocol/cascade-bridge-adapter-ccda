@@ -9,7 +9,7 @@
 use crate::coded::{is_name, is_stated_code, key_in, read, Read, SNOMED_CT};
 use crate::entry::{along, each, said};
 use crate::naming::attribute;
-use crate::narrative::{on_one_line, own_text_in, Anchors};
+use crate::narrative::{is_visible, on_one_line, own_text_in, Anchors};
 use cascade_convert::rules::{items, member};
 use cascade_convert::CodeSystems;
 use serde_json::{json, Value};
@@ -387,9 +387,7 @@ impl Found<'_> {
                 self.words(words, format!("{at}{within}"), slot);
             }
         }
-        let worded = self.said[first..]
-            .iter()
-            .any(|one| one.says != Says::Nothing);
+        let worded = self.said[first..].iter().any(|one| is_visible(&one.held));
         if let Some((says, mute)) = self.code(coding, worded) {
             if display.is_some() && matches!(says, Says::NoneKnown(_)) {
                 self.said[first].repeats = true;

@@ -211,8 +211,9 @@ test("AllergyIntoleranceObservation/@negationInd true with the allergen Substanc
 
 test("AllergyIntoleranceObservation with a local code of no words beside a code of none known is none known, and the code is reported", () => {
   const document = add(allergy(NO_KNOWN, "", undefined, calm), `${at}/participant/participantRole/playingEntity/code`, `<translation code="X9" codeSystem="${LOCAL}"/>`);
-  assert.deepEqual(none(document), [`${IRI}716186003`]);
-  assert.ok(reported(document, "ccda:noneKnownAllergyDetailNotCarried").includes("X9"));
+  const made = recordOf(document);
+  assert.deepEqual(made.version["cascade:noneKnownCode"], [`${IRI}716186003`]);
+  assert.ok([made.notes[""]["ccda:noneKnownAllergyDetailNotCarried"]].flat().includes("X9"));
 });
 
 test("AllergyIntoleranceObservation/@negationInd true whose words except a thing is no record: what is absent cannot be told", () => {
