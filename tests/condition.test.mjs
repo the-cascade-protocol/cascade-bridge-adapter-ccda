@@ -290,6 +290,45 @@ test("ProblemObservation/@negationInd true with words or a translation's code, a
   assert.equal(translated.version["cascade:noneKnownCode"], undefined);
 });
 
+const NOT_NAMED = "ccda:deniedConditionNotNamed";
+const DIABETES = `code="44054006" codeSystem="${SNOMED}"`;
+const DIABETES_NAME = "Diabetes mellitus type 2 (disorder)";
+const DENIES = "No Diabetes (ruled out)";
+
+// The first is HL7's example "Patient Does Not Have Diabetes" (C-CDA 2.1).
+test("ProblemObservation/@negationInd true whose words deny the condition is called by another name the value gives it", () => {
+  for (const [inside, name] of [
+    [`<value xsi:type="CD" ${DIABETES} displayName="${DIABETES_NAME}"><originalText>${DENIES}</originalText></value>`, DIABETES_NAME],
+    [`<value xsi:type="CD" ${DIABETES}><originalText>${DENIES}</originalText><translation displayName="Diabetes"/></value>`, "Diabetes"],
+    [`<value xsi:type="CD" ${DIABETES} displayName="${DENIES}"><translation displayName="Diabetes"/></value>`, "Diabetes"],
+  ]) {
+    const document = valued(inside);
+    const read = convert(document, { at }).version;
+    statedAbsent(read);
+    assert.deepEqual(read["cascade:conditionName"], [name], inside);
+    assert.deepEqual(read["cascade:conditionCode"], [`${SNOMED_IRI}44054006`], inside);
+    assert.deepEqual(reported(document, NOT_NAMED), [DENIES], inside);
+  }
+  const referenced = change(change(source, "//td[@ID='problemName1']", "No hypertension"), NEGATION, "true");
+});
+
+test("ProblemObservation/value words stay its name where it is not denied, they say more than a denial of its other name, or it has none", () => {
+  const worded = (words, display = ` displayName="${DIABETES_NAME}"`) =>
+    valued(`<value xsi:type="CD" ${DIABETES}${display}><originalText>${words}</originalText></value>`);
+  for (const [document, name] of [
+    [change(worded(DENIES), NEGATION, "false"), DENIES],
+    [worded("No diabetes, but prediabetes"), "No diabetes, but prediabetes"],
+    [worded("No diabetic foot ulcer"), "No diabetic foot ulcer"],
+    [worded("Type 2 diabetes"), "Type 2 diabetes"],
+    [worded(DENIES, ""), DENIES],
+    [worded(DENIES, ` displayName="${DENIES}"`), DENIES],
+    [valued(`<value xsi:type="ST">${DENIES}</value>`), DENIES],
+  ]) {
+    assert.deepEqual(convert(document, { at }).version["cascade:conditionName"], [name], name);
+    assert.deepEqual(reported(document, NOT_NAMED), [], name);
+  }
+});
+
 test("ProblemObservation with a name only in a translation, under a nullFlavor, keeps it", () => {
   for (const inside of [
     '<translation displayName="Asthma"/>',
