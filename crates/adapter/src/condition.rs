@@ -263,7 +263,9 @@ fn reading(problem: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
             .or_else(|| stated.text_names().then_some(Slot::Text));
         let text_denies = slot == Some(Slot::Text)
             && none_known::text_of(problem, anchors).is_some_and(|text| none_known::denies(&text));
-        if is_denied && (slot.is_none() || stated.denial().is_some() || text_denies) {
+        let coded = (0..items(member(problem, "value")).len())
+            .any(|place| stated.has_code(Slot::Value(place)));
+        if is_denied && (slot.is_none() || stated.denial(coded).is_some() || text_denies) {
             Reading::NoRecord
         } else {
             Reading::Named(slot)
@@ -428,6 +430,11 @@ impl Rule for ProblemName {
         let (stated, read) = read_in(ctx);
         if let Reading::Named(slot) = read {
             self.disagreeing(problem, slot, &stated, out);
+            for (step, value) in each(problem, "value") {
+                if none_known::string_of(value).is_some() {
+                    out.carried(&step);
+                }
+            }
             let anchors = ctx.index.kept::<Anchors>();
             if slot == Some(Slot::Text) {
                 if let Some(words) = none_known::text_of(problem, anchors) {

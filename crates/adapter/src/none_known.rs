@@ -6,10 +6,11 @@
 //! thing. CDA does not say which holds where a code and its words disagree, so this is the
 //! adapter's choice: an allergy or a problem is never lost to a code that says there is none.
 
-use crate::coded::{is_name, is_stated_code, key_in, read, Read, SNOMED_CT};
+use crate::coded::{is_name, is_stated_code, key_in, read, type_of, Read, SNOMED_CT};
 use crate::entry::{along, each, said};
 use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, own_text_in, Anchors};
+use crate::part::{held_of, is_agent};
 use cascade_convert::rules::{items, member};
 use cascade_convert::CodeSystems;
 use serde_json::{json, Value};
@@ -19,7 +20,8 @@ use std::sync::LazyLock;
 /// What one code or one text says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Says {
-    /// That none is known: of all, or of a kind, as this SNOMED CT code says it.
+    /// That none is known: of all, or of a kind, as this SNOMED CT code says it, or of several kinds,
+    /// as these codes with a space between do.
     NoneKnown(&'static str),
     /// A type of one kind, by the code of none known of that kind.
     Kind(&'static str),
@@ -46,8 +48,12 @@ pub(crate) enum Of {
 /// Where a statement says a thing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Slot {
-    /// In a playing entity of a participant.
+    /// In a code or a name of a playing entity of a participant.
     Participant,
+    /// In the `desc` of a playing entity.
+    Description,
+    /// In a qualifier of a participant's code or of a value, which no record writes.
+    Qualifier,
     /// In the `value` of this place among its values.
     Value(usize),
     /// In its own `text`.
@@ -66,7 +72,7 @@ pub(crate) struct Said {
     /// Whether it is the `displayName` of a code that says none is known, which only repeats it.
     pub(crate) repeats: bool,
     /// Whether it is a code no reader can check, with no words of its own.
-    mute: bool,
+    pub(crate) mute: bool,
 }
 
 const DRUG: &str = "409137002";
@@ -136,10 +142,7 @@ static WORDS: LazyLock<HashMap<String, Says>> = LazyLock::new(|| {
 /// Words as they are compared.
 fn plain(words: &str) -> String {
     let line = on_one_line(words).to_lowercase();
-    line.strip_suffix('.')
-        .unwrap_or(&line)
-        .trim_end()
-        .to_owned()
+    line.trim_end_matches(['.', ':', '*', '!', ' ']).to_owned()
 }
 
 impl Of {
@@ -182,7 +185,8 @@ impl Of {
     }
 
     /// What the thing of a statement is called and coded as: every code and every text of its
-    /// playing entities, where it is an allergy, and of its values, and each line of its own text.
+    /// playing entities, where it is an allergy, and of its values, each line of its own text, and the
+    /// causative agent that a qualifier of an allergy names.
     pub(crate) fn said(
         self,
         statement: &Value,
@@ -205,10 +209,19 @@ impl Of {
                 }
                 for (within, code) in each(entity, "code") {
                     found.element(code, format!("{step}{within}"), Slot::Participant);
+                    found.agents(code, &format!("{step}{within}"));
+                }
+                for (within, words) in each(entity, "desc") {
+                    for words in said(words) {
+                        found.words(words, format!("{step}{within}"), Slot::Description);
+                    }
                 }
             }
         }
         for (place, (step, value)) in each(statement, "value").enumerate() {
+            if self == Of::Allergy {
+                found.agents(value, &step);
+            }
             found.element(value, step, Slot::Value(place));
         }
         let text = member(statement, "text").and_then(|texts| own_text_in(texts, anchors));
@@ -230,7 +243,9 @@ impl Of {
     /// A coded element without what of it names no thing: each code and text that says none is
     /// known, and, where it is `strict`, each that is a type or says nothing. Where that takes
     /// anything from the element itself and it is read for its `name`, its translations are read
-    /// as those of an element that has a `nullFlavor` are.
+    /// as those of an element that has a `nullFlavor` are. A translation of a translation stands
+    /// after the element's own, and the text of a value of type `ST` is its `originalText`, where the
+    /// rules that read a coded element read them.
     pub(crate) fn naming(
         self,
         element: &Value,
@@ -247,6 +262,11 @@ impl Of {
         let Some(members) = kept.as_object_mut() else {
             return kept;
         };
+        if name && member(element, "originalText").is_none() {
+            if let Some(words) = string_of(element) {
+                members.insert("originalText".to_owned(), json!([{ "#text": words }]));
+            }
+        }
         let mut taken = false;
         if self.code(element).is_some_and(goes) {
             members.remove("@code");
@@ -269,9 +289,17 @@ impl Of {
             }
         }
         if let Some(Value::Array(translations)) = members.get_mut("translation") {
-            for translation in translations {
+            let mut nested = Vec::new();
+            for translation in translations.iter_mut() {
                 *translation = self.naming(translation, strict, false, anchors);
+                let inside = translation
+                    .as_object_mut()
+                    .and_then(|members| members.remove("translation"));
+                if let Some(Value::Array(inside)) = inside {
+                    nested.extend(inside);
+                }
             }
+            translations.extend(nested);
         }
         if taken && name {
             members.insert("@nullFlavor".to_owned(), json!("OTH"));
@@ -307,7 +335,7 @@ impl Of {
     }
 
     /// The words a coding names a thing by, its `originalText` before its `displayName`, and the
-    /// member that holds them.
+    /// step to what holds them: none for the text of a value of type `ST`.
     pub(crate) fn thing_in(
         self,
         coding: &Value,
@@ -316,8 +344,9 @@ impl Of {
         items(member(coding, "originalText"))
             .iter()
             .flat_map(|text| words_in(text, anchors))
-            .map(|words| ("originalText", words))
-            .chain(attribute(coding, "@displayName").map(|words| ("@displayName", words)))
+            .map(|words| ("/originalText", words))
+            .chain(attribute(coding, "@displayName").map(|words| ("/@displayName", words)))
+            .chain(string_of(coding).map(|words| ("", words)))
             .find(|(_, words)| self.words(words) == Says::Thing)
             .map(|(member, words)| (member, on_one_line(words)))
     }
@@ -331,6 +360,13 @@ impl Of {
     pub(crate) fn is_generic(self, coding: &Value) -> bool {
         self.code(coding).is_some()
     }
+}
+
+/// The text of a value of type `ST`.
+pub(crate) fn string_of(value: &Value) -> Option<&str> {
+    (type_of(value) == "ST")
+        .then(|| said(value).next())
+        .flatten()
 }
 
 /// The words of a text: the passages it references, and those written in it.
@@ -363,6 +399,21 @@ impl Found<'_> {
         });
     }
 
+    /// The causative agents that the qualifiers of a coded element name.
+    fn agents(&mut self, element: &Value, at: &str) {
+        for (within, qualifier) in each(element, "qualifier").filter(|(_, one)| is_agent(one)) {
+            self.said.push(Said {
+                says: Says::Thing,
+                slot: Slot::Qualifier,
+                at: format!("{at}{within}"),
+                held: held_of(qualifier).unwrap_or_default().to_owned(),
+                is_code: true,
+                repeats: false,
+                mute: false,
+            });
+        }
+    }
+
     /// A coded element. A code no reader can check that has no words says nothing beside a type in
     /// the same element, which is the same concept in another code.
     fn element(&mut self, element: &Value, at: String, slot: Slot) {
@@ -386,6 +437,9 @@ impl Found<'_> {
             for words in words_in(text, self.anchors) {
                 self.words(words, format!("{at}{within}"), slot);
             }
+        }
+        if let Some(words) = string_of(coding) {
+            self.words(words, at.to_owned(), slot);
         }
         let worded = self.said[first..].iter().any(|one| is_visible(&one.held));
         if let Some((says, mute)) = self.code(coding, worded) {
@@ -430,8 +484,14 @@ impl Found<'_> {
     }
 }
 
+/// Whether words that name a thing except one ("NKA except penicillin").
+fn excepts(words: &str) -> bool {
+    plain(words).contains(" except ")
+}
+
 /// Whether words that name a thing deny or except one ("no known penicillin allergy", "NKA except
-/// penicillin"): what a denied entry of such words says is absent cannot be told.
+/// penicillin"): what a denied entry that names the thing by such words alone says is absent cannot
+/// be told.
 pub(crate) fn denies(words: &str) -> bool {
     let plain = plain(words);
     let first = plain
@@ -443,7 +503,8 @@ pub(crate) fn denies(words: &str) -> bool {
     ]
     .contains(&first)
         || plain.starts_with("patient denies")
-        || plain.contains(" except ")
+        || plain.contains("no known")
+        || excepts(words)
 }
 
 /// Every code and text of a statement, and what they come to.
@@ -484,11 +545,21 @@ impl Stated {
             .find(|one| one.is_code && matches!(one.says, Says::NoneKnown(_)))
     }
 
-    /// The words outside its own text that name a thing by denying one.
-    pub(crate) fn denial(&self) -> Option<&str> {
+    /// The words outside its own text that name a thing by denying one; where a code names the thing
+    /// it is `coded` by, only by excepting one. Words that deny what the code names say what the
+    /// denied entry says: HL7's example of no diabetes is a negated 44054006 of the text "No Diabetes
+    /// (ruled out)".
+    pub(crate) fn denial(&self, coded: bool) -> Option<&str> {
+        let blocks = if coded { excepts } else { denies };
         self.things()
-            .find(|one| one.slot != Slot::Text && !one.is_code && denies(&one.held))
+            .find(|one| one.slot != Slot::Text && !one.is_code && blocks(&one.held))
             .map(|one| one.held.as_str())
+    }
+
+    /// Whether a code a reader can check names a thing in a place.
+    pub(crate) fn has_code(&self, slot: Slot) -> bool {
+        self.things()
+            .any(|one| one.is_code && !one.mute && one.slot == slot)
     }
 
     /// Whether its own text names a thing.
@@ -541,6 +612,7 @@ mod tests {
     fn words_that_are_not_listed_whole_name_a_thing() {
         for words in [
             "No known allergies except penicillin",
+            "No known allergies to penicillin",
             "No known allergies (penicillin)",
             "No known problems",
             "Penicillin",
@@ -559,6 +631,7 @@ mod tests {
             "No known penicillin allergy",
             "NKA except penicillin",
             "Allergies: NKA except latex",
+            "Patient has no known penicillin allergy",
         ] {
             assert!(denies(words), "{words}");
         }

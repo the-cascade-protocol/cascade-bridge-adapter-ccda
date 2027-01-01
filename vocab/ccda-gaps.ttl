@@ -147,7 +147,7 @@ ccda:noneKnownNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:negatedNoKnownPhraseNotGeneral a skos:Concept ;
-  skos:prefLabel "An allergy its entry negates says \"no known\" of one thing by name, or excepts one (\"NKA except latex\"), so what is absent cannot be told and it makes no record: none known of its type would say more than the source. Its words are reported."@en ;
+  skos:prefLabel "An allergy its entry negates says \"no known\" of one thing by name, with no code that names it, or excepts one (\"NKA except latex\"), so what is absent cannot be told and it makes no record: none known of its type would say more than the source. Its words are reported."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

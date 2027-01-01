@@ -240,6 +240,14 @@ fn is_named(qualifier: &Value, code: &str) -> bool {
     each(qualifier, "name").any(|(_, name)| key_in(name, SNOMED_CT).as_deref() == Some(code))
 }
 
+/// SNOMED CT's Causative agent, by which a finding such as Allergy to substance names the substance.
+const CAUSATIVE_AGENT: &str = "246075003";
+
+/// Whether a `qualifier` names what causes the finding.
+pub(crate) fn is_agent(qualifier: &Value) -> bool {
+    is_named(qualifier, CAUSATIVE_AGENT)
+}
+
 /// Whether a `qualifier` names a finding site. HL7's CCD writes the name with no codeSystem.
 pub(crate) fn is_site(qualifier: &Value) -> bool {
     is_named(qualifier, FINDING_SITE)

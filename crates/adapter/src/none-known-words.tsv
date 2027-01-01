@@ -1,10 +1,10 @@
 # The words that name no allergy and no problem, and what each says: a phrase, its sort, and a SNOMED CT code, a tab between.
-#   a       that none is known, of what the code says
+#   a       that none is known, of what the code says, or of what two codes with a space between say
 #   a-type  a type of allergy or problem, or a term of a code that names no one thing
 #   a-kind  a type of one kind, the code being that of none known of it
-#   b       nothing
+#   b       nothing, or less than that none is known
 # Words that are not here name a thing. They are compared in lower case, with each run of white space as one space and
-# without one full stop at the end.
+# without a full stop, colon, asterisk or exclamation mark at the end.
 #
 # The terms of SNOMED CT codes are the English descriptions of the International Edition 20260701, as tx.fhir.org/r4
 # returned them for a $lookup of each code on 2026-12-29 and 2026-12-31. The others are this adapter's own choice, kept
@@ -62,7 +62,25 @@ No known current allergies	a	716186003
 No known allergies on file	a	716186003
 No known allergies or intolerances	a	716186003
 No known allergies or adverse reactions	a	716186003
+Patient has no known allergies	a	716186003
+Denies allergies	a	716186003
+Patient denies allergies	a	716186003
+Allergies: None	a	716186003
+Allergies: None known	a	716186003
+Allergies: NKA	a	716186003
+Allergies: No known allergies	a	716186003
+No known allergies/intolerances	a	716186003
+No known allergies or adverse drug reactions	a	716186003
 NKDA	a	409137002
+NKMA	a	409137002
+No known allergies to medications	a	409137002
+No known allergies to medication	a	409137002
+No known allergies to medicines	a	409137002
+No known allergies to drugs	a	409137002
+No known food or drug allergies	a	409137002 429625007
+No known drug or food allergies	a	409137002 429625007
+No known allergies to drugs or food	a	409137002 429625007
+No known allergies to food or drugs	a	409137002 429625007
 NKDA (No known drug allergies)	a	409137002
 NKDA (No known drug allergy)	a	409137002
 No known drug allergies (NKDA)	a	409137002
@@ -86,6 +104,9 @@ No known problems on file	a	160245001
 No known active problems	a	160245001
 No known current problems	a	160245001
 No known medical problems	a	160245001
+No medical problems	a	160245001
+No active medical problems	a	160245001
+No known health problems	a	160245001
 No active problems	a	160245001
 No active problems on file	a	160245001
 No current problems	a	160245001
@@ -139,6 +160,7 @@ Substance allergy	a-type
 Problems	a-type
 Condition	a-type
 Conditions	a-type
+No chronic problems	b
 Not on file	b
 Allergies not on file	b
 Problems not on file	b
@@ -200,3 +222,6 @@ Active	b
 Inactive	b
 Resolved	b
 Completed	b
+Verified	b
+Confirmed	b
+Assertion	b
