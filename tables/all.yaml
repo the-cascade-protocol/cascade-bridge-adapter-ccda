@@ -25,6 +25,7 @@ gaps:
   end-null-flavor: ccda:endNullFlavorNotCarried
   reason: ccda:reasonNotCarried
   negated-names-nothing: ccda:negatedEntryNamesNothing
+  none-known: ccda:noneKnownNotCarried
   negated-no-known-phrase: ccda:negatedNoKnownPhraseNotGeneral
   display-name: ccda:observationValueDisplayNameNotCarried
   absent-reason: ccda:absentReasonNotCarried
