@@ -157,6 +157,22 @@ pub(crate) fn id_of(statement: &Statement, document: &Value) -> Option<crate::na
         })
 }
 
+/// Whether a statement is a problem a visit holds, in its Encounter Diagnosis.
+///
+/// The C-CDA companion guide has one id for "the same piece of information", so a problem of the problem list and a
+/// visit's diagnosis with its id are one problem, and each record of the two has the identifier. They are two records
+/// by choice: a record's newest version stands for the whole of it, and the visit's statement is not the whole. The
+/// status is its Problem Concern Act's, which a visit's diagnosis does not have.
+pub(crate) fn is_visits(statement: &Statement) -> bool {
+    statement.kind == "problem" && statement.step.contains("/encounter/")
+}
+
+/// What tells a visit's diagnosis with an id from the other records of its patient: the id, and that a visit holds it.
+/// What it says is no part of it, so one that a later document corrects is the same record.
+pub(crate) fn visits_key(id: &Id) -> Option<String> {
+    fingerprint([format!("visitDiagnosis={}", id.written())])
+}
+
 /// Whether an element states a template.
 pub(crate) fn has_template(element: &Value, root: &str) -> bool {
     items(member(element, "templateId"))

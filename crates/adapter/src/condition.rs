@@ -10,7 +10,7 @@ use crate::narrative::{is_visible, Anchors};
 use crate::none_known::{self, Of, Said, Says, Slot, Stated, NO_CURRENT_PROBLEMS};
 use crate::part::{denied, negated};
 use crate::statement::write_true;
-use crate::time::{documented, is_earlier, read_time, write_earliest};
+use crate::time::{documented, is_earlier, read_time, stop_by_width, write_earliest};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{CodeSystems, Ctx, Make, Out, Params, Rule};
@@ -69,7 +69,8 @@ struct ProblemStatus {
 /// an effectiveTime/high would be present", with
 /// `UNK` where "the date of resolution is not known". Its Problem Concern Act's problem that is
 /// over has a high "present and in the past", so one later than the document is no end yet. Any
-/// other `nullFlavor` does not say there was an end.
+/// other `nullFlavor` does not say there was an end. One with no high ends by its low and its width, where the latest
+/// day those give is not later than the document.
 fn end_come<'v>(problem: &'v Value, document: &Value) -> Option<(String, &'v str)> {
     let highs = along(problem, &["effectiveTime", "high"]);
     let stated = |name: &str, is_end: &dyn Fn(&str) -> bool| {
@@ -84,8 +85,25 @@ fn end_come<'v>(problem: &'v Value, document: &Value) -> Option<(String, &'v str
             let to_come = documented(document).is_some_and(|made| is_earlier(made, end));
             (!to_come).then_some((step, end))
         }
-        None => stated("@nullFlavor", &|flavor| code_key(flavor) == "unk"),
+        None => stated("@nullFlavor", &|flavor| code_key(flavor) == "unk")
+            .or_else(|| width_come(problem, document)),
     }
+}
+
+/// The width by which a problem that states no high had ended, its step from the problem and what it says.
+fn width_come<'v>(problem: &'v Value, document: &Value) -> Option<(String, &'v str)> {
+    let made = documented(document);
+    each(problem, "effectiveTime")
+        .filter(|(_, time)| {
+            stop_by_width(time).is_some_and(|end| !made.is_some_and(|made| is_earlier(made, &end)))
+        })
+        .find_map(|(step, time)| {
+            let (within, width) = each(time, "width").next()?;
+            Some((
+                format!("{step}{within}/@value"),
+                attribute(width, "@value")?,
+            ))
+        })
 }
 
 impl ProblemStatus {

@@ -144,11 +144,47 @@ fn civil_from_days(days: i64) -> String {
     format!("{year:04}{month:02}{day:02}")
 }
 
-/// The latest day on which what began at a time and lasted a width, a number of a UCUM unit of
-/// time, may have ended: from the last day the time may name, a month taken as 31 days and a
-/// year as 366. `None` where either is not read.
-pub(crate) fn latest_day_after(written: &str, width: &str, unit: &str) -> Option<String> {
-    let (_, end) = local_span(digits(written))?;
+/// The low, and the value and the unit of the width, of an interval that states no `high`.
+///
+/// The CDA R2 schema, of IVL_TS: a width is "the difference between high and low boundary", and "only two of the three
+/// properties high, low, and width need to be stated and the third can be derived".
+fn low_and_width(time: &Value) -> Option<(&str, &str, &str)> {
+    if !items(member(time, "high")).is_empty() {
+        return None;
+    }
+    let low = items(member(time, "low")).first()?;
+    let width = items(member(time, "width")).first()?;
+    Some((
+        attribute(low, "@value")?,
+        attribute(width, "@value")?,
+        attribute(width, "@unit")?,
+    ))
+}
+
+/// The latest day on which an interval that states no `high` may end, by its `low` and its `width`.
+pub(crate) fn stop_by_width(time: &Value) -> Option<String> {
+    let (low, width, unit) = low_and_width(time)?;
+    latest_day_after(low, width, unit)
+}
+
+/// The day an interval that states no `high` ends, where its `low` and its `width` tell it: the low is written to the
+/// day, and the width is whole days. A month and a year of UCUM are a mean one, so neither tells a day.
+pub(crate) fn end_by_width(time: &Value) -> Option<String> {
+    let (low, width, unit) = low_and_width(time)?;
+    let unit = unit.trim();
+    if day(low).len() < 8 || ["mo", "a"].contains(&unit) {
+        return None;
+    }
+    let days = lasted(width, unit)? / 86_400.0;
+    let low = WRITTEN.captures(low).filter(|_| read_time(low).is_some())?;
+    let number = |at: usize| low.get(at)?.as_str().parse::<i64>().ok();
+    let from = days_from_civil(number(1)?, number(2)?, number(3)?);
+    (days.fract() == 0.0).then(|| civil_from_days(from + days as i64))
+}
+
+/// The seconds of a width, a number of a UCUM unit of time, a month taken as 31 days and a year as 366. `None` where
+/// it is not read.
+fn lasted(width: &str, unit: &str) -> Option<f64> {
     let unit = match unit.trim() {
         "s" => 1.0,
         "min" => 60.0,
@@ -161,10 +197,17 @@ pub(crate) fn latest_day_after(written: &str, width: &str, unit: &str) -> Option
     };
     let lasted = width.trim().parse::<f64>().ok()? * unit;
     // Past a thousand years it is no course.
-    if !(0.0..=366_000.0 * 86_400.0).contains(&lasted) {
-        return None;
-    }
-    let last = end - 1 + lasted.ceil() as i64;
+    (0.0..=366_000.0 * 86_400.0)
+        .contains(&lasted)
+        .then_some(lasted)
+}
+
+/// The latest day on which what began at a time and lasted a width, a number of a UCUM unit of
+/// time, may have ended: from the last day the time may name, a month taken as 31 days and a
+/// year as 366. `None` where either is not read.
+fn latest_day_after(written: &str, width: &str, unit: &str) -> Option<String> {
+    let (_, end) = local_span(digits(written))?;
+    let last = end - 1 + lasted(width, unit)?.ceil() as i64;
     Some(civil_from_days(last.div_euclid(86_400)))
 }
 

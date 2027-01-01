@@ -6,7 +6,7 @@ use crate::allergy::{manifest, node_time};
 use crate::coded::{code_key, key_in, writes_name};
 use crate::entry::said;
 use crate::entry::{
-    along, each, fields_of, has_template, id_of, Around, Keying, Statement, Statements,
+    along, each, fields_of, has_template, id_of, is_visits, Around, Keying, Statement, Statements,
 };
 use crate::naming::{self, attribute, identifier, identifier_of, Id};
 use crate::narrative::{own_text, Anchors};
@@ -190,12 +190,16 @@ pub(crate) fn linked(among: &Among) -> HashMap<String, Linked> {
             if among.records.contains_key(&step) {
                 continue;
             }
-            let with_id: Vec<(&Statement, &str)> = among
+            let mut with_id: Vec<(&Statement, &str)> = among
                 .statements
                 .iter()
                 .filter(|one| id_of(one, among.document).as_ref() == Some(&id))
                 .filter_map(|one| Some((one, among.records.get(&one.step)?.as_str())))
                 .collect();
+            // The problem list's record, where a visit's diagnosis has the id too.
+            if with_id.iter().any(|(one, _)| !is_visits(one)) {
+                with_id.retain(|(one, _)| !is_visits(one));
+            }
             let names: BTreeSet<&str> = with_id
                 .iter()
                 .filter(|(one, _)| one.step != problem.step)
