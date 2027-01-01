@@ -535,6 +535,25 @@ test("AllergyIntoleranceObservation/value whose words deny the thing, denied, is
   }
 });
 
+test("AllergyIntoleranceObservation/@negationInd true whose words say more than a denial keeps them in full as its name", () => {
+  for (const words of [
+    "No penicillin - anaphylaxis",
+    "Not to be given penicillin: anaphylaxis",
+    "No known penicillin allergy, but amoxicillin caused hives",
+    "No known penicillin allergy, but amoxicillin causes an allergy",
+    "No alergico a penicilina",
+  ]) {
+    for (const display of [' displayName="Penicillin"', ""]) {
+      const document = entity(`<code code="764146007" codeSystem="${SNOMED}"${display}><originalText>${words}</originalText></code>`);
+      const read = convert(document, { at }).version;
+      statedAbsent(read);
+      assert.deepEqual(read["cascade:allergenName"], [words], display);
+      assert.deepEqual(read["cascade:allergenCode"], [`${SNOMED_IRI}764146007`]);
+      assert.deepEqual(reported(document, NOT_NAMED), [], words);
+    }
+  }
+});
+
 test("AllergyIntoleranceObservation whose words begin with a denial and that is not denied keeps them as its name", () => {
   const read = convert(change(entity(`<code ${LOCAL} displayName="${DENIES}"/>`), NEGATION, undefined), { at }).version;
   assert.equal(read["cascade:statedAbsent"], undefined);

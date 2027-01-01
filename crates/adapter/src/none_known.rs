@@ -714,16 +714,41 @@ mod tests {
     }
 
     #[test]
-    fn words_that_begin_with_a_denial_or_hold_no_known_deny_what_they_name() {
+    fn only_words_that_are_wholly_a_denial_of_one_allergy_deny_what_they_name() {
         for words in [
             "No known penicillin allergy",
-            "NOT allergic to penicillin",
+            "No known sulfa allergies.",
+            "NO penicillin allergy",
             "Denies penicillin allergy",
-            "Patient has no known penicillin allergy",
+            "No lactose intolerance",
         ] {
             assert!(super::denies(words), "{words}");
         }
-        for words in ["Penicillin", "No-see-um bite", "Nonoxynol", "Nuts", ""] {
+        for words in [
+            "No penicillin - anaphylaxis",
+            "Not to be given penicillin: anaphylaxis",
+            "No known penicillin allergy, but amoxicillin caused hives",
+            "No known penicillin allergy, but amoxicillin causes an allergy",
+            "No known penicillin allergy but amoxicillin allergy",
+            "No known penicillin allergy except amoxicillin allergy",
+            "No penicillin: allergy",
+            "No penicillin (allergy)",
+            "No penicillin. Allergy",
+            "No penicillin due to allergy",
+            "No penicillin severe allergy",
+            "No severe allergy",
+            "No longer allergy",
+            "No known penicillin allergy*",
+            "No alergico a penicilina",
+            "Not allergic to penicillin",
+            "Patient has no known penicillin allergy",
+            "No Doz",
+            "No-see-um bite",
+            "Penicillin allergy",
+            "Penicillin",
+            "No",
+            "",
+        ] {
             assert!(!super::denies(words), "{words}");
         }
     }
