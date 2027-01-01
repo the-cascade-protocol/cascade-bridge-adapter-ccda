@@ -49,7 +49,8 @@ rows:
       gaps: { mention: ccda:evidenceMentionNotCarried } }
   - { predicate: cascade:clinicalStatus, rule: problem-status,
       gaps: { status: ccda:problemStatusNotMapped, concern-status: ccda:concernStatusNotMapped,
-              concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus } }
+              concern-beside-status: ccda:concernStatusNotCarriedBesideUnmappedStatus,
+              concern-beside-end: ccda:concernStatusNotCarriedBesideEnd, visit-end: ccda:visitDiagnosisEndNotStatus } }
   - { predicate: cascade:conditionCategory, rule: section-category, with: { map: problem-categories } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
   - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high, unknown-only: "true" } }

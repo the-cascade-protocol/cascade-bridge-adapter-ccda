@@ -52,7 +52,10 @@ const OTHER_SYSTEM = "2.16.840.1.113883.19.5";
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const NO_CODE = '<value xsi:type="CD" nullFlavor="NI"/>';
 const NO_STATUS = change(source, STATUS, undefined);
-const withoutStatusObservation = (concernStatus) => convert(change(NO_STATUS, ACT_STATUS, concernStatus), { at });
+// A problem that states no status of its own and no end, and the same with an end, in a concern act of a status.
+const ONGOING = change(NO_STATUS, `${TIME}/high`, undefined);
+const withoutStatusObservation = (concernStatus) => convert(change(ONGOING, ACT_STATUS, concernStatus), { at });
+const ending = (high, concernStatus = "active") => convert(add(change(ONGOING, ACT_STATUS, concernStatus), TIME, high), { at });
 const alone = change(source, TRANSLATION, undefined);
 const ICD9 = change(change(source, CODE_SYSTEM, "2.16.840.1.113883.6.42"), TRANSLATION_SYSTEM, "2.16.840.1.113883.6.2");
 const unlisted = (code) => coded(code, NULL_FLAVOR_SYSTEM);
@@ -174,8 +177,8 @@ test("ProblemObservation/value/@codeSystem: ICD-9-CM under either of its OIDs is
 
 test("ProblemStatus/value/@code: a value with no code states no status, the concern act's status is read", () => {
   const flavored = add(change(source, `${STATUS}/observation/value`, undefined), `${STATUS}/observation`, NO_CODE);
-  const inactive = convert(change(flavored, ACT_STATUS, "completed"), { at });
-  assert.deepEqual(inactive.version["cascade:clinicalStatus"], ["inactive"]);
+  const going = convert(change(flavored, `${TIME}/high`, undefined), { at });
+  assert.deepEqual(going.version["cascade:clinicalStatus"], ["active"]);
 });
 
 test("ProblemObservation/value/@code that is no absent reason of its system is reported, not carried", () => {
@@ -429,9 +432,41 @@ test(
   },
 );
 
-test("ProblemConcernAct/statusCode/@code of completed, aborted and suspended is clinicalStatus inactive", () => {
+// C-CDA R2.1 Problem Concern Act: "The statusCode of the Problem Concern Act is the definitive indication of the status of
+// the concern, whereas the effectiveTime of the nested Problem Observation is the definitive indication of whether or not
+// the underlying condition is resolved." The document is of 2 July 2025.
+test("ProblemConcernAct/statusCode/@code of a concern that is over says nothing of a problem with no end: no clinicalStatus, reported", () => {
   for (const status of ["completed", "aborted", "suspended"]) {
-    assert.deepEqual(withoutStatusObservation(status).version["cascade:clinicalStatus"], ["inactive"], status);
+    const read = withoutStatusObservation(status);
+    assert.equal(read.version["cascade:clinicalStatus"], undefined, status);
+    assert.equal(read.notes[ACT_NOTE]["ccda:concernStatusNotMapped"], status);
+  }
+});
+
+test("IVL_TS/high of a problem that has ended is clinicalStatus inactive, whatever its concern act's status, which is reported", () => {
+  for (const high of ['<high value="20240601"/>', '<high value="2025"/>', '<high value="20250702"/>', '<high nullFlavor="UNK"/>']) {
+    for (const concern of ["active", "completed"]) {
+      const read = ending(high, concern);
+      assert.deepEqual(read.version["cascade:clinicalStatus"], ["inactive"], `${high} ${concern}`);
+      assert.deepEqual(read.notes[ACT_NOTE], { "ccda:concernStatusNotCarriedBesideEnd": concern }, high);
+    }
+  }
+  const undated = change(change(NO_STATUS, "/ClinicalDocument/effectiveTime/@value", undefined), ACT_STATUS, "active");
+  assert.deepEqual(convert(undated, { at }).version["cascade:clinicalStatus"], ["inactive"]);
+});
+
+test("IVL_TS/high that is later than the document, no time, or of a nullFlavor other than UNK is no end that has come: the concern act's status is read", () => {
+  for (const high of ['<high value="20250703"/>', '<high value="2026"/>', '<high value="20241345"/>', '<high nullFlavor="NA"/>', '<high nullFlavor="NI"/>', "<high/>"]) {
+    const read = ending(high);
+    assert.deepEqual(read.version["cascade:clinicalStatus"], ["active"], high);
+    assert.equal(read.notes[ACT_NOTE], undefined, high);
+    assert.equal(ending(high, "completed").version["cascade:clinicalStatus"], undefined, high);
+  }
+});
+
+test("IVL_TS/high of a problem beside a Problem Status Observation leaves the status it states", () => {
+  for (const [code, status] of [["55561003", "active"], ["413322009", "resolved"], ["277022003", "remission"]]) {
+    assert.deepEqual(carried(STATUS_VALUE, code, "cascade:clinicalStatus"), [status], code);
   }
 });
 
@@ -465,8 +500,39 @@ test("ProblemConcernAct/statusCode/@code beside an unmapped status of a problem 
 });
 
 test("ProblemConcernAct/statusCode/@code of an act holding the problem directly is clinicalStatus", () => {
-  const stateless = change(change(direct, `${ACT}/observation/entryRelationship`, undefined), ACT_STATUS, "completed");
-  assert.deepEqual(convert(stateless, { at: DIRECT }).version["cascade:clinicalStatus"], ["inactive"]);
+  const stateless = change(change(direct, `${ACT}/observation/entryRelationship`, undefined), `${ACT}/observation/effectiveTime/high`, undefined);
+  assert.deepEqual(convert(stateless, { at: DIRECT }).version["cascade:clinicalStatus"], ["active"]);
+});
+
+// C-CDA R2.1 Encounter Diagnosis "wraps relevant problems or diagnoses at the close of a visit or that need to be followed
+// after the visit", so an end there may be the visit's own last day.
+const visit = readFileSync(new URL("./encounter.xml", import.meta.url), "utf8");
+const DIAGNOSIS = "//act/entryRelationship/observation";
+const SEEN = '<low value="20240214"/>';
+const followed = (high, own = "") =>
+  convert(add(visit, DIAGNOSIS, `<effectiveTime>${SEEN}${high}</effectiveTime>${own}`), { at: DIAGNOSIS });
+const STATED = `<entryRelationship typeCode="REFR"><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.6"/>
+  <value xsi:type="CD" code="413322009" codeSystem="${SNOMED}"/></observation></entryRelationship>`;
+
+test("IVL_TS/high of a visit's diagnosis is its abatementDate and no clinicalStatus, reported: the end may be the visit's", () => {
+  const read = followed('<high value="20240214"/>');
+  assert.equal(read.version["cascade:clinicalStatus"], undefined);
+  assert.deepEqual(read.version["cascade:abatementDate"], ["2024-02-14^^xsd:date"]);
+  assert.deepEqual(read.notes["effectiveTime/high/@value"], { "ccda:visitDiagnosisEndNotStatus": "20240214" });
+  const unknown = followed('<high nullFlavor="UNK"/>');
+  assert.equal(unknown.version["cascade:clinicalStatus"], undefined);
+  assert.deepEqual(unknown.notes["effectiveTime/high/@nullFlavor"], { "ccda:visitDiagnosisEndNotStatus": "UNK" });
+});
+
+test("IVL_TS/high of a visit's diagnosis that states a status of its own, or an end that has not come, is not reported", () => {
+  const stated = followed('<high value="20240214"/>', STATED);
+  assert.deepEqual(stated.version["cascade:clinicalStatus"], ["resolved"]);
+  assert.equal(stated.notes["effectiveTime/high/@value"], undefined);
+  for (const high of ["", '<high value="20260101"/>']) {
+    const read = followed(high);
+    assert.equal(read.version["cascade:clinicalStatus"], undefined, high);
+    assert.equal(read.notes["effectiveTime/high/@value"], undefined, high);
+  }
 });
 
 // What the adapter does besides, that a reader would want stated.

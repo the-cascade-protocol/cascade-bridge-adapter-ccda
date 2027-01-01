@@ -158,12 +158,22 @@ ccda:codeNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 ccda:concernStatusNotMapped a skos:Concept ;
-  skos:prefLabel "A problem states no status of its own, and its concern act a status outside the concept map of concern statuses, so no status is carried."@en ;
+  skos:prefLabel "A problem states no status of its own and no end that has come, and its concern act a status outside the concept map of concern statuses, such as completed, which says the concern is over and not the problem, so no status is carried."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:valueNotMapped .
 
 ccda:concernStatusNotCarriedBesideUnmappedStatus a skos:Concept ;
   skos:prefLabel "A problem or an allergy states a status of its own that the concept map does not hold, so no status is carried and the status its concern act states is not read: a concern act's status is read only where the statement states none."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+ccda:concernStatusNotCarriedBesideEnd a skos:Concept ;
+  skos:prefLabel "A problem states no status of its own and an end that had come when the document was made, so it is inactive, and the status its concern act states, which is the concern's, is not read."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+ccda:visitDiagnosisEndNotStatus a skos:Concept ;
+  skos:prefLabel "A visit's diagnosis states no status of its own and an end that had come when the document was made. The end may be the visit's, so no status is read from it. It is kept as the problem's abatement date."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
