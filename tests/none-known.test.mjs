@@ -312,8 +312,12 @@ test("AllergyIntoleranceObservation and ProblemObservation: more ordinary wordin
     assert.deepEqual(none(problem("160245001", "value originalText", words, false)), [`${IRI}160245001`], words);
   }
   for (const words of ["Verified", "Confirmed", "Assertion"]) {
-    const row = `<content>No Known Allergies</content><br/><content>${words}</content>`;
-    assert.deepEqual(none(allergy(SUBSTANCE, "text", row, denied)), [`${IRI}716186003`], words);
+    for (const between of ["<br/>", " "]) {
+      const row = (said) => `<content>${said}</content>${between}<content>${words}</content>`;
+      assert.deepEqual(none(allergy(SUBSTANCE, "text", row("No Known Allergies"), denied)), [`${IRI}716186003`], words);
+      assert.deepEqual(none(problem("55607006", "text", row("No known problems"), true)), [`${IRI}55607006`], words);
+      assert.equal(cameTo(recordOf(allergy(SUBSTANCE, "text", row("Penicillin"), denied))), "absent", words);
+    }
   }
 });
 
