@@ -39,8 +39,9 @@ rows:
               by-qualifier: ccda:deniedByQualifierAlone, detail: ccda:noneKnownAllergyDetailNotCarried,
               qualifier: ccda:valueQualifierNotCarried, disagrees: ccda:noneKnownCodeBesideOtherWords } }
   - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: allergen-name, together: true,
-      gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried }, with: { name: name, translations: under-null-flavor } }
+      gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried, not-named: ccda:allergenNotNamed }, with: { name: name, translations: under-null-flavor } }
   - { predicate: cascade:allergenName, rule: allergen-in-value,
+      gaps: { not-named: ccda:allergenNotNamed },
       with: { code: cascade:allergenCode, other: cascade:allergenCodeInOtherSystem } }
   # The code systems an allergen or a reaction is carried in: RxNorm, SNOMED CT, LOINC, ICD-10-CM,
   # ICD-9-CM, CPT, CVX (under either OID) and UNII. An NDC names a packaged product, not a substance.

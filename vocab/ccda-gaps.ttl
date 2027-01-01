@@ -122,6 +122,12 @@ ccda:noneKnownCodeBesideOtherWords a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:allergenNotNamed a skos:Concept ;
+  skos:prefLabel "What the document writes for the cause of an allergy is no name of it: a code with no words, words that say nothing or none, or, of an allergy stated absent, words that are themselves a denial. The allergy is carried, named by other words the same element gives the cause, else by its code with no name; one stated absent that has neither keeps the words as its name."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:deniedByQualifierAlone a skos:Concept ;
   skos:prefLabel "An allergy or a problem is stated absent by a qualifier of its value alone, and it is carried as stated absent. HL7's guide to SNOMED CT in version 3 writes an absence so, and C-CDA R2.1 says that a qualifier cannot negate a problem's code: the two disagree."@en ;
   skos:inScheme ccda:gaps ;

@@ -166,6 +166,14 @@ fn plain(words: &str) -> String {
     line.trim_end_matches(['.', ':', '*', '!', ' ']).to_owned()
 }
 
+/// Whether words deny what they name ("No known penicillin allergy"): beside a denial they read as a
+/// double negative, so they are no name of what an entry says is absent.
+pub(crate) fn denies(words: &str) -> bool {
+    let plain = plain(words);
+    let first = plain.split(' ').next().unwrap_or_default();
+    ["no", "not", "denies", "denied", "without"].contains(&first) || plain.contains("no known ")
+}
+
 impl Of {
     /// What words say. "None" says it of anything; "no known problems" says it of no allergy.
     fn words(self, words: &str) -> Says {
@@ -400,14 +408,44 @@ impl Of {
         coding: &Value,
         anchors: Option<&Anchors>,
     ) -> Option<(&'static str, String)> {
+        self.things_in(coding, anchors).into_iter().next()
+    }
+
+    /// Each of the words that `thing_in` takes the first of.
+    pub(crate) fn things_in(
+        self,
+        coding: &Value,
+        anchors: Option<&Anchors>,
+    ) -> Vec<(&'static str, String)> {
         items(member(coding, "originalText"))
             .iter()
             .flat_map(|text| words_in(text, anchors))
             .map(|words| ("/originalText", words))
             .chain(attribute(coding, "@displayName").map(|words| ("/@displayName", words)))
             .chain(string_of(coding).map(|words| ("", words)))
-            .find(|(_, words)| self.words(words) == Says::Thing)
+            .filter(|(_, words)| self.words(words) == Says::Thing)
             .map(|(member, words)| (member, on_one_line(words)))
+            .collect()
+    }
+
+    /// The words that name a causative agent, its `displayName` before its `originalText`, and before
+    /// those of a translation: none that say nothing or that none is known, and no number.
+    pub(crate) fn agent_words(self, coding: &Value, anchors: Option<&Anchors>) -> Option<String> {
+        attribute(coding, "@displayName")
+            .into_iter()
+            .chain(
+                items(member(coding, "originalText"))
+                    .iter()
+                    .flat_map(|text| words_in(text, anchors)),
+            )
+            .find(|words| {
+                words.chars().any(char::is_alphabetic)
+                    && !matches!(self.words(words), Says::Nothing | Says::NoneKnown(_))
+            })
+            .map(on_one_line)
+            .or_else(|| {
+                each(coding, "translation").find_map(|(_, inner)| self.agent_words(inner, anchors))
+            })
     }
 
     /// Whether a coding is a code that says none is known.
@@ -672,6 +710,21 @@ mod tests {
         assert_eq!(Of::Problem.words("No known allergies"), Says::Thing);
         for words in ["Not on File", "Unknown", "--", ""] {
             assert_eq!(Of::Allergy.words(words), Says::Nothing, "{words}");
+        }
+    }
+
+    #[test]
+    fn words_that_begin_with_a_denial_or_hold_no_known_deny_what_they_name() {
+        for words in [
+            "No known penicillin allergy",
+            "NOT allergic to penicillin",
+            "Denies penicillin allergy",
+            "Patient has no known penicillin allergy",
+        ] {
+            assert!(super::denies(words), "{words}");
+        }
+        for words in ["Penicillin", "No-see-um bite", "Nonoxynol", "Nuts", ""] {
+            assert!(!super::denies(words), "{words}");
         }
     }
 

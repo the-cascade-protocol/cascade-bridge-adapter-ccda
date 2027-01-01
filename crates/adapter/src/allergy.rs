@@ -7,7 +7,7 @@ use crate::detail::stands;
 use crate::entry::{along, each, has_template, is_concern, said, status_values, Statements};
 use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, own_text, referenced, Anchors};
-use crate::none_known::{self, is_general, Of, Says, Slot, Stated, NO_KNOWN_ALLERGY};
+use crate::none_known::{self, denies, is_general, Of, Said, Says, Slot, Stated, NO_KNOWN_ALLERGY};
 use crate::part::{
     denied, denied_by_qualifier, display, held_of, is_absent, negated, report_denied_by_qualifier,
 };
@@ -726,6 +726,13 @@ fn reacts(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> 
         })
 }
 
+/// The code of a coding that names one thing, where the record can write it.
+fn carried_code(coding: &Value, systems: &CodeSystems) -> Option<Among> {
+    let listed = ALLERGEN_SYSTEMS.map(str::to_owned);
+    sort_among(coding, &listed, true, systems)
+        .filter(|among| !Of::Allergy.is_generic(coding) && !matches!(among, Among::Not(..)))
+}
+
 /// Whether the record can write what names a thing in one place of an allergy.
 fn writes(
     slot: Slot,
@@ -740,17 +747,11 @@ fn writes(
             things().any(|one| is_visible(&one.held))
         }
         Slot::Participant => {
-            let listed = ALLERGEN_SYSTEMS.map(str::to_owned);
-            let is_written = |coding: &Value| {
-                !Of::Allergy.is_generic(coding)
-                    && matches!(
-                        sort_among(coding, &listed, true, systems),
-                        Some(Among::Listed(_) | Among::Other(_))
-                    )
-            };
             things().any(|one| !one.is_code)
                 || things().next().is_some()
-                    && allergen_codings(allergy).into_iter().any(is_written)
+                    && allergen_codings(allergy)
+                        .into_iter()
+                        .any(|coding| carried_code(coding, systems).is_some())
         }
         Slot::Value(place) => items(member(allergy, "value"))
             .get(place)
@@ -763,7 +764,7 @@ fn writes(
 
 /// The words a `value` names an allergen by, with their place, and the codes, each with its place:
 /// those that are no type and do not say that none is known, of the value and of each translation,
-/// one of a translation too. A code in a system that has no IRI form for its codes is one beside such
+/// one of a translation too. Of a denied one, words that do not deny it come first. A code in a system that has no IRI form for its codes is one beside such
 /// words. By itself it can be a type, so it is one only where the allergy `is_denied` and nothing
 /// else of the value is one: a denial that is lost leaves an older record to say it is so.
 type Allergen = (Option<(String, String)>, Vec<(String, Among)>);
@@ -786,11 +787,17 @@ fn allergen_of(
 ) -> Allergen {
     let listed = ALLERGEN_SYSTEMS.map(str::to_owned);
     let codings = stepped(value);
-    let words = codings.iter().find_map(|(step, coding)| {
-        Of::Allergy
-            .thing_in(coding, anchors)
-            .map(|(within, words)| (format!("{step}{within}"), words))
-    });
+    let mut named: Vec<(String, String)> = codings
+        .iter()
+        .flat_map(|(step, coding)| {
+            let things = Of::Allergy.things_in(coding, anchors).into_iter();
+            things.map(move |(within, words)| (format!("{step}{within}"), words))
+        })
+        .collect();
+    if is_denied {
+        named.sort_by_key(|(_, words)| denies(words));
+    }
+    let words = named.into_iter().next();
     let codes = |wordless: bool| -> Vec<(String, Among)> {
         codings
             .iter()
@@ -974,6 +981,50 @@ fn is_strict(slot: Option<Slot>, stated: &Stated, allergy: &Value) -> bool {
         Some(Slot::Participant) => stated.none_known || denied(allergy),
         Some(_) => true,
     }
+}
+
+/// The words by which a denied allergy names its thing in `slot` and that deny it themselves.
+fn denials<'a>(slot: Slot, stated: &'a Stated, allergy: &Value) -> Vec<&'a Said> {
+    let is_denied = denied(allergy);
+    stated
+        .things()
+        .filter(|one| is_denied && one.slot == slot && !one.is_code && denies(&one.held))
+        .collect()
+}
+
+/// Each of some words that are no name of the allergen is reported where it stands, holding it.
+fn report_not_named(words: &[&Said], out: &mut Out) {
+    for one in words {
+        let held = Some(term::text(&one.held));
+        out.refuse(out.gap("not-named"), &one.at, held);
+    }
+}
+
+/// An allergy without some words of its playing entities, its allergen's codes read as ones with a
+/// `nullFlavor` are, so that the words of a translation can name it.
+fn without(allergy: &Value, words: &[&Said]) -> Value {
+    let mut kept = allergy.clone();
+    for one in words {
+        match one.at.rsplit_once('/') {
+            Some((holder, name)) if name.starts_with('@') => {
+                let holder = kept.pointer_mut(holder).and_then(Value::as_object_mut);
+                if let Some(members) = holder {
+                    members.remove(name);
+                }
+            }
+            _ => {
+                if let Some(text) = kept.pointer_mut(&one.at) {
+                    *text = json!({});
+                }
+            }
+        }
+    }
+    for (step, _) in along(allergy, &[&ENTITIES[..], &["code"]].concat()) {
+        if let Some(code) = kept.pointer_mut(&step).and_then(Value::as_object_mut) {
+            code.insert("@nullFlavor".to_owned(), json!("OTH"));
+        }
+    }
+    kept
 }
 
 /// A SNOMED CT code as its IRI.
@@ -1173,6 +1224,12 @@ impl Rule for NegatedAllergy {
 /// penicillin does, in a code or in words, else by the causative agent a qualifier names, in words,
 /// else, where it is denied or also says that none is known, by its own text. The words are the row's predicate, and the
 /// codes the row's `code`, or its `other` in a system that has no IRI form for its codes.
+///
+/// A causative agent is named by the words of the qualifier's value. Where that has none, or only
+/// words that say nothing or that none is known, it is no name: its code is written, and the
+/// qualifier is reported under the row's `not-named` gap. Words of the `value` of a denied allergy that deny
+/// it themselves are reported under it too, and are its name only where nothing else of the value is
+/// its name or its code. A denied allergy with neither keeps the words it has: it has to say of what.
 struct AllergenInValue {
     predicate: String,
     code: String,
@@ -1181,6 +1238,7 @@ struct AllergenInValue {
 
 impl AllergenInValue {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["not-named"])?;
         Ok(Box::new(AllergenInValue {
             code: row
                 .optional_iri("code")
@@ -1190,6 +1248,55 @@ impl AllergenInValue {
                 .ok_or("allergen-in-value: the row names no `other`")?,
             predicate: row.predicate()?,
         }))
+    }
+
+    fn write_code<'t>(&'t self, code: Among, out: &mut Out<'_, 't>) {
+        match code {
+            Among::Listed(code) => out.write(&self.code, code),
+            Among::Other(code) => out.write(&self.other, code),
+            Among::Not(..) => {}
+        }
+    }
+
+    /// The causative agent of the first qualifier that names one in words, else of the first.
+    fn write_agent<'t>(
+        &'t self,
+        allergy: &Value,
+        stated: &Stated,
+        ctx: &Ctx,
+        out: &mut Out<'_, 't>,
+    ) {
+        let anchors = ctx.index.kept::<Anchors>();
+        let agents = || stated.things().filter(|one| one.slot == Slot::Qualifier);
+        let values = |one: &Said| {
+            let qualifier = allergy.pointer(&one.at);
+            items(qualifier.and_then(|qualifier| member(qualifier, "value")))
+        };
+        let words = agents().find_map(|one| {
+            let mut values = values(one).iter();
+            let words = values.find_map(|value| Of::Allergy.agent_words(value, anchors))?;
+            Some((one, words))
+        });
+        if let Some((one, words)) = words {
+            out.carried(&one.at);
+            out.write(&self.predicate, term::text(words));
+            return;
+        }
+        let Some(one) = agents().next() else {
+            return;
+        };
+        report_not_named(&[one], out);
+        let codes: Vec<Among> = values(one)
+            .iter()
+            .flat_map(codings)
+            .filter_map(|coding| carried_code(coding, ctx.codes))
+            .collect();
+        if codes.is_empty() && denied(allergy) {
+            out.write(&self.predicate, term::text(&one.held));
+        }
+        for code in codes {
+            self.write_code(code, out);
+        }
     }
 }
 
@@ -1203,8 +1310,12 @@ impl Rule for AllergenInValue {
         let (stated, read) = read_in(ctx);
         let place = match read {
             Reading::Named(Some(Slot::Value(place))) => place,
-            Reading::Named(Some(slot @ (Slot::Description | Slot::Qualifier))) => {
-                let named = stated.things().find(|one| one.slot == slot);
+            Reading::Named(Some(Slot::Qualifier)) => {
+                self.write_agent(allergy, &stated, ctx, out);
+                return;
+            }
+            Reading::Named(Some(Slot::Description)) => {
+                let named = stated.things().find(|one| one.slot == Slot::Description);
                 if let Some(named) = named {
                     out.carried(&named.at);
                     out.write(&self.predicate, term::text(&named.held));
@@ -1224,9 +1335,12 @@ impl Rule for AllergenInValue {
         };
         let at = format!("/value/{place}");
         let (words, codes) = allergen_of(value, denied(allergy), anchors, ctx.codes);
+        report_not_named(&denials(Slot::Value(place), &stated, allergy), out);
         if let Some((within, words)) = words {
-            out.carried(&format!("{at}{within}"));
-            out.write(&self.predicate, term::text(words));
+            if codes.is_empty() || !denied(allergy) || !denies(&words) {
+                out.carried(&format!("{at}{within}"));
+                out.write(&self.predicate, term::text(words));
+            }
         } else if let Some(words) = display(value).filter(|_| !Of::Allergy.is_generic(value)) {
             out.carried(&format!("{at}/@displayName"));
             out.write(&self.predicate, term::text(words));
@@ -1234,11 +1348,7 @@ impl Rule for AllergenInValue {
         for (step, code) in codes {
             out.carried(&format!("{at}{step}/@code"));
             out.carried(&format!("{at}{step}/@codeSystem"));
-            match code {
-                Among::Listed(code) => out.write(&self.code, code),
-                Among::Other(code) => out.write(&self.other, code),
-                Among::Not(..) => {}
-            }
+            self.write_code(code, out);
         }
     }
 }
@@ -1246,7 +1356,11 @@ impl Rule for AllergenInValue {
 /// **allergen-name.** What an allergen is called, as the rule `coded-name` reads it, but for an
 /// allergy that says none is known, and without what names no thing (`is_strict`).
 ///
-/// That one has no allergen: each name of its playing entities, a `name`, and the `displayName`
+/// Words of a denied allergy that deny it themselves ("No known penicillin allergy") are each
+/// reported under the row's `not-named` gap. They are its name only where the allergen has no other
+/// words and no code the record can write.
+///
+/// One that says none is known has no allergen: each name of its playing entities, a `name`, and the `displayName`
 /// and the `originalText` of a code, is reported at the name, holding it, under the row's
 /// `none-known` gap.
 struct AllergenName {
@@ -1255,7 +1369,7 @@ struct AllergenName {
 
 impl AllergenName {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["none-known"])?;
+        row.reports(&["none-known", "not-named"])?;
         let name = crate::statement::named("coded-name")
             .ok_or("allergen-name: no rule `coded-name`")?(row)?;
         Ok(Box::new(AllergenName { name }))
@@ -1274,8 +1388,24 @@ impl Rule for AllergenName {
             if matches!(slot, None | Some(Slot::Participant)) {
                 let anchors = ctx.index.kept::<Anchors>();
                 let strict = is_strict(slot, &stated, allergy);
-                let named = items(Some(entities))
-                    .iter()
+                let words = denials(Slot::Participant, &stated, allergy);
+                report_not_named(&words, out);
+                let has_other = stated
+                    .things()
+                    .any(|one| one.slot == Slot::Participant && !one.is_code && !denies(&one.held))
+                    || allergen_codings(allergy)
+                        .into_iter()
+                        .any(|coding| carried_code(coding, ctx.codes).is_some());
+                let rest = (!words.is_empty() && has_other).then(|| without(allergy, &words));
+                let entities: Vec<&Value> = match &rest {
+                    Some(rest) => along(rest, &ENTITIES)
+                        .into_iter()
+                        .map(|(_, one)| one)
+                        .collect(),
+                    None => items(Some(entities)).iter().collect(),
+                };
+                let named = entities
+                    .into_iter()
                     .map(|entity| Of::Allergy.naming_entity(entity, strict, anchors))
                     .collect();
                 self.name.apply(&Value::Array(named), at, ctx, out);
