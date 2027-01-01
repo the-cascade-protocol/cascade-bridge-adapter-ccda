@@ -4,6 +4,7 @@ use crate::absent::write_absent;
 use crate::coded::code_key;
 use crate::naming::attribute;
 use crate::NULL_FLAVORS;
+use cascade_convert::rules::{items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::write::local;
 use cascade_convert::{Ctx, Object, Out, Subject};
@@ -213,6 +214,22 @@ pub(crate) fn is_earlier(written: &str, than: &str) -> bool {
             one[..shared] < other[..shared]
         }
     }
+}
+
+/// Whether a time had passed by another: it is earlier, or both are written to the day at least and it is not later.
+/// Of a year or a month the other time is in, nobody can say.
+pub(crate) fn has_passed(written: &str, by: &str) -> bool {
+    read_time(written).is_some()
+        && (is_earlier(written, by)
+            || (!is_earlier(by, written) && shared_digits(written, by) >= "20240101".len()))
+}
+
+/// When a document says it was made: the first `effectiveTime` of its header that is a time.
+pub(crate) fn documented(document: &Value) -> Option<&str> {
+    items(member(document, "effectiveTime"))
+        .iter()
+        .filter_map(|time| attribute(time, "@value"))
+        .find(|written| read_time(written).is_some())
 }
 
 /// A time as the XSD value it stands for. One padded to the second is also kept as written, on

@@ -1,6 +1,7 @@
 # A medication: a Medication Activity of a Medications section, prescribed or on a list of
 # what the person takes. One its entry negates (negationInd true) is a record too: in INT mood a
-# request that it not be given, in EVN mood one the person did not take.
+# request that it not be given, in EVN mood one the person did not take, but for an EVN one of any drug at all, which
+# says none is known and is reported.
 kind: MedicationRequest
 from: { type: medication, at: substanceAdministration, when: 2.16.840.1.113883.10.20.22.4.16,
         with: { section: 2.16.840.1.113883.10.20.22.2.1 2.16.840.1.113883.10.20.22.2.1.1, not: 2.16.840.1.113883.10.20.22.4.52, mood: INT EVN } }
@@ -75,8 +76,9 @@ rows:
   - { rule: instructions,
       gaps: { several: ccda:instructionsNotJoined, negated-instruction: ccda:negatedInstructionNotCarried } }
 
-  - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:medicationStatusNotMapped,
-      with: { map: medication-statuses, negated: not-taken, negated-in: EVN } }
+  - { predicate: cascade:workflowStatus, rule: medication-status, gap: ccda:medicationStatusNotMapped,
+      with: { map: medication-statuses, negated: not-taken, negated-in: EVN },
+      gaps: { completed-without-stop: ccda:completedMedicationWithoutPastStop } }
   - { predicate: cascade:doNotPerform, rule: do-not-perform, with: { moods: INT } }
   # An event's times are use: its low and high the course's, its value one moment of use, no start of a course. An
   # intended activity's low and high are the plan's: CF-medications maps them to

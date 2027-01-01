@@ -2,15 +2,18 @@
 //! what it was given for.
 
 use crate::absent::write_node_absent;
-use crate::coded::{system_read, writes_name};
+use crate::coded::{
+    code_key, codings, is_stated_code, key_in, system_read, words_of, writes_name, SNOMED_CT,
+};
 use crate::detail::{names_condition, problem_named, stands};
 use crate::entry::{
-    along, each, has_template, is_another, reported_words, said, subject_of, value_of, Statements,
+    along, each, has_template, is_another, reported_words, said, subject_of, value_of, Statement,
+    Statements,
 };
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{on_one_line, Anchors};
 use crate::part::{coded_element, outside_the_list, says_absent, written};
-use crate::time::write_earliest;
+use crate::time::{documented, has_passed, write_earliest};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, ndc_digits};
 use cascade_convert::term;
@@ -26,6 +29,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "indication" => Indication::make,
         "nested-not-read" => NestedNotRead::make,
         "vehicle" => Vehicle::make,
+        "medication-status" => MedicationStatus::make,
         _ => return None,
     })
 }
@@ -107,6 +111,121 @@ impl Rule for DrugCodes {
             }
         }
     }
+}
+
+/// **medication-status.** How far a medication has got, as **workflow-status** reads it, but for a
+/// `statusCode` of `completed`.
+///
+/// That one says the entry is complete ("most acts in the EVN mood usually have a statusCode of
+/// "completed"", C-CDA general guidance), and the medication only where the time the entry states
+/// has passed by the day the document was made: C-CDA R2.1 Medication Activity says "Ongoing
+/// medications will not have a stop date (or will have a stop date with a suitable NULL value)".
+/// Where it has not, or nothing says so, the code is reported, holding it, and no status is
+/// written: no sentence says such a medication is still taken either.
+struct MedicationStatus {
+    status: Box<dyn Rule>,
+}
+
+impl MedicationStatus {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        row.reports(&["completed-without-stop"])?;
+        let status = crate::statement::named("workflow-status")
+            .ok_or("medication-status: no rule `workflow-status`")?(row)?;
+        Ok(Box::new(MedicationStatus { status }))
+    }
+}
+
+impl Rule for MedicationStatus {
+    fn reads(&self) -> Reads<'_> {
+        self.status.reads()
+    }
+
+    fn apply<'t>(&'t self, medication: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let not_taken = attribute(medication, "@negationInd") == Some("true")
+            && attribute(medication, "@moodCode") == Some("EVN");
+        let completed = each(medication, "statusCode").find_map(|(step, status)| {
+            attribute(status, "@code")
+                .filter(|code| code_key(code) == "completed")
+                .map(|code| (step, code))
+        });
+        match completed {
+            Some((step, code)) if !not_taken && !is_over(medication, ctx.record.envelope) => {
+                out.refuse(
+                    out.gap("completed-without-stop"),
+                    &format!("{step}/@code"),
+                    Some(term::text(code)),
+                );
+            }
+            _ => self.status.apply(medication, at, ctx, out),
+        }
+    }
+}
+
+/// Whether the time a medication states had passed when its document was made. C-CDA R2.1: its
+/// `effectiveTime` is "either the medication duration (i.e., the time the medication was started
+/// and stopped) or the single-administration timestamp". So every duration it states has a `high`
+/// that has passed; or it states none, and single moments alone, each passed: a moment beside a
+/// frequency is no single administration.
+fn is_over(medication: &Value, document: &Value) -> bool {
+    fn bounds<'v>(time: &'v Value, name: &str) -> &'v [Value] {
+        items(member(time, name))
+    }
+    let Some(made) = documented(document) else {
+        return false;
+    };
+    let passed = |time: &Value| attribute(time, "@value").is_some_and(|at| has_passed(at, made));
+    let times = items(member(medication, "effectiveTime"));
+    let mut durations = times
+        .iter()
+        .filter(|time| !bounds(time, "low").is_empty() || !bounds(time, "high").is_empty())
+        .peekable();
+    if durations.peek().is_some() {
+        durations.all(|time| {
+            let highs = bounds(time, "high");
+            !highs.is_empty() && highs.iter().all(passed)
+        })
+    } else {
+        !times.is_empty() && times.iter().all(passed)
+    }
+}
+
+/// Whether a statement says the person takes no medication, or has had no procedure, that is
+/// known: an event its entry negates whose every code is SNOMED CT's for any drug or any
+/// procedure, and whose words name none. C-CDA general guidance gives the first as its "No Known
+/// Medications Example", and says of "no known" that "a negationInd can be used on the
+/// corresponding act (substanceAdministration, Procedure, etc.)". The vocabulary has no term for
+/// either, and a record would be of a drug called "drug or medication".
+pub(crate) fn says_none_known(statement: &Statement, anchors: &Anchors) -> bool {
+    let element = statement.element;
+    let (general, codes, names) = match statement.kind.as_str() {
+        "medication" => {
+            let product = ["consumable", "manufacturedProduct", "manufacturedMaterial"];
+            let within = |name| along(element, &[&product[..], &[name]].concat());
+            ("410942007", within("code"), within("name"))
+        }
+        "procedure" => ("71388002", along(element, &["code"]), Vec::new()),
+        _ => return false,
+    };
+    let codings = codes.iter().flat_map(|(_, code)| codings(code));
+    let stated: Vec<&Value> = codings.filter(|coding| is_stated_code(coding)).collect();
+    let displays: Vec<&str> = stated
+        .iter()
+        .filter_map(|coding| attribute(coding, "@displayName"))
+        .collect();
+    attribute(element, "@negationInd") == Some("true")
+        && attribute(element, "@moodCode") == Some("EVN")
+        && !stated.is_empty()
+        && stated
+            .iter()
+            .all(|coding| key_in(coding, SNOMED_CT).as_deref() == Some(general))
+        && codes
+            .iter()
+            .chain(&names)
+            .flat_map(|(_, named)| words_of(named, Some(anchors)))
+            .all(|words| {
+                let said = words.trim().to_lowercase();
+                displays.contains(&words) || said.starts_with("no known") || said == "none"
+            })
 }
 
 /// **prescription-written.** The day a prescription was written: the earliest time that an
