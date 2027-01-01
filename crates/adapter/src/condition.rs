@@ -36,13 +36,20 @@ pub(crate) const CONCERN_STATUSES: &str = "concern-statuses";
 /// at the name, holding it, unless its code is one the map holds and the name is one of the
 /// code's labels.
 ///
-/// Where no status observation states a code and the problem has ended, as `has_ended` reads its
-/// `effectiveTime`, the status is `inactive`, whatever the concern act's `statusCode`, which is
-/// reported at the act's status, holding it. C-CDA R2.1 Problem Concern Act: "The statusCode of
+/// Where no status observation states a code and the problem has ended, as `end_come` reads its
+/// `effectiveTime`, and a concern act holds it, the status is `inactive`, whatever the act's
+/// `statusCode`, which is reported at the act's status, holding it. C-CDA R2.1 Problem Concern Act: "The statusCode of
 /// the Problem Concern Act is the definitive indication of the status of the concern, whereas the
 /// effectiveTime of the nested Problem Observation is the definitive indication of whether or not
 /// the underlying condition is resolved". C-CDA on FHIR CF-problems, of a high: "suggest setting
 /// .clinicalStatus to inactive".
+///
+/// A visit's diagnosis has no concern act, and an end of it that has come gives no status: it is
+/// reported at the end, holding it. C-CDA R2.1 Encounter Diagnosis holds problems "at the close
+/// of a visit or that need to be followed after the visit", so the end may be the visit's, and a
+/// problem still followed would read as over. That is a choice: the Problem Observation's own
+/// page says a high "does indicate that the problem has been resolved". The end stays the
+/// problem's abatement date, as the source states it.
 ///
 /// Where it has not ended, the status is the concern act's `statusCode`, as the adapter's map of
 /// concern statuses reads it, and one the map does not hold is reported at the act's status,
@@ -53,22 +60,27 @@ struct ProblemStatus {
     predicate: String,
 }
 
-/// Whether a problem had ended when its document was made. C-CDA R2.1 Problem Observation: "If
-/// the problem is known to be resolved, then an effectiveTime/high would be present", with
+/// The end of a problem that had come when its document was made, its step from the problem and
+/// what it says. C-CDA R2.1 Problem Observation: "If the problem is known to be resolved, then
+/// an effectiveTime/high would be present", with
 /// `UNK` where "the date of resolution is not known". Its Problem Concern Act's problem that is
 /// over has a high "present and in the past", so one later than the document is no end yet. Any
 /// other `nullFlavor` does not say there was an end.
-fn has_ended(problem: &Value, document: &Value) -> bool {
+fn end_come<'v>(problem: &'v Value, document: &Value) -> Option<(String, &'v str)> {
     let highs = along(problem, &["effectiveTime", "high"]);
-    let written = highs
-        .iter()
-        .filter_map(|(_, high)| attribute(high, "@value"))
-        .find(|written| read_time(written).is_some());
-    match written {
-        Some(end) => !documented(document).is_some_and(|made| is_earlier(made, end)),
-        None => highs.iter().any(|(_, high)| {
-            attribute(high, "@nullFlavor").map(code_key).as_deref() == Some("unk")
-        }),
+    let stated = |name: &str, is_end: &dyn Fn(&str) -> bool| {
+        highs.iter().find_map(|(step, high)| {
+            attribute(*high, name)
+                .filter(|held| is_end(held))
+                .map(|held| (format!("{step}/{name}"), held))
+        })
+    };
+    match stated("@value", &|written| read_time(written).is_some()) {
+        Some((step, end)) => {
+            let to_come = documented(document).is_some_and(|made| is_earlier(made, end));
+            (!to_come).then_some((step, end))
+        }
+        None => stated("@nullFlavor", &|flavor| code_key(flavor) == "unk"),
     }
 }
 
@@ -78,6 +90,7 @@ impl ProblemStatus {
             "status",
             "concern-beside-status",
             "concern-beside-end",
+            "visit-end",
             "concern-status",
         ])?;
         Ok(Box::new(ProblemStatus {
@@ -132,17 +145,19 @@ impl Rule for ProblemStatus {
             }
         }
 
-        let ended = !stated && has_ended(problem, ctx.record.envelope);
-        if ended {
-            read = Some("inactive");
-        }
-
         let act_step = ctx
             .index
             .kept::<Statements>()
             .and_then(|statements| statements.around.get(&ctx.record.step))
             .and_then(|around| around.act.as_deref());
         let act = act_step.and_then(|step| ctx.record.envelope.pointer(step));
+        let end = end_come(problem, ctx.record.envelope).filter(|_| !stated);
+        let ended = end.is_some() && act.is_some();
+        if ended {
+            read = Some("inactive");
+        } else if let Some((at, held)) = end {
+            out.refuse(out.gap("visit-end"), &at, Some(term::text(held)));
+        }
         let statuses = items(act.and_then(|act| member(act, "statusCode")));
         for (at, status) in statuses.iter().enumerate() {
             let Some(code) = attribute(status, "@code") else {

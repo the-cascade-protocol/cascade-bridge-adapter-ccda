@@ -514,7 +514,7 @@ const followed = (high, own = "") =>
 const STATED = `<entryRelationship typeCode="REFR"><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.6"/>
   <value xsi:type="CD" code="413322009" codeSystem="${SNOMED}"/></observation></entryRelationship>`;
 
-test("IVL_TS/high of a visit's diagnosis is its abatementDate and no clinicalStatus, reported: the visit ended, and nothing says the problem did", () => {
+test("IVL_TS/high of a visit's diagnosis is its abatementDate and no clinicalStatus, reported: the end may be the visit's", () => {
   const read = followed('<high value="20240214"/>');
   assert.equal(read.version["cascade:clinicalStatus"], undefined);
   assert.deepEqual(read.version["cascade:abatementDate"], ["2024-02-14^^xsd:date"]);

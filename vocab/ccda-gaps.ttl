@@ -166,6 +166,11 @@ ccda:concernStatusNotCarriedBesideEnd a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
+ccda:visitDiagnosisEndNotStatus a skos:Concept ;
+  skos:prefLabel "A visit's diagnosis states no status of its own and an end that had come when the document was made. The end may be the visit's, so no status is read from it. It is kept as the problem's abatement date."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 ccda:actStatusNotCarried a skos:Concept ;
   skos:prefLabel "An act that wraps the statement of an allergy and is no concern act, one with neither the Allergy Concern Act template nor the code CONC, states a status, and it is the act's, not the allergy's, so no status is carried for the allergy from it."@en ;
   skos:inScheme ccda:gaps ;
