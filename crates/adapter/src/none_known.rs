@@ -72,7 +72,7 @@ pub(crate) struct Said {
     /// Whether it is the `displayName` of a code that says none is known, which only repeats it.
     pub(crate) repeats: bool,
     /// Whether it is a code no reader can check, with no words of its own.
-    pub(crate) mute: bool,
+    mute: bool,
 }
 
 const DRUG: &str = "409137002";
@@ -163,6 +163,20 @@ impl Of {
         }
     }
 
+    /// What a line of an entry's own text says: words of none known say so with a word that says
+    /// nothing after them, which another cell of the row can hold ("No known allergies Verified").
+    fn line(self, line: &str) -> Says {
+        let says = self.words(line);
+        let before = on_one_line(line)
+            .rsplit_once(' ')
+            .filter(|(_, last)| says == Says::Thing && self.words(last) == Says::Nothing)
+            .map(|(before, _)| self.line(before));
+        match before {
+            Some(none @ Says::NoneKnown(_)) => none,
+            _ => says,
+        }
+    }
+
     /// What a code says by itself, where it is one of SNOMED CT's that name no thing.
     fn code(self, coding: &Value) -> Option<Says> {
         let key = key_in(coding, SNOMED_CT)?;
@@ -229,6 +243,9 @@ impl Of {
         let worded = |line: &&str| line.chars().any(char::is_alphabetic);
         for line in text.iter().flat_map(|text| text.lines()).filter(worded) {
             found.words(line, "/text".to_owned(), Slot::Text);
+            if let Some(one) = found.said.last_mut() {
+                one.says = self.line(line);
+            }
         }
         let mut said = found.said;
         let none = said
