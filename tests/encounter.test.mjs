@@ -292,3 +292,55 @@ test("a reference to an id a planned and another visit state is to the one as pl
     assert.deepEqual(made.version["cascade:encounter"], [convert(document, { at: visit }).record.id], mood);
   }
 });
+
+// The illness of the problem list that a visit is about, under the id the list gives it. The visit's Encounter Diagnosis
+// has no concern act, so it states no status.
+const DIAGNOSIS = "//encounter/entryRelationship[2]/act/entryRelationship/observation";
+const LISTED = "//entry/act/entryRelationship/observation";
+const PROBLEM_ID = '<id root="2.16.840.1.113883.19.5.99999.5" extension="diagnosis-1"/>';
+const problemList = (time = "") => `<component><section><templateId root="2.16.840.1.113883.10.20.22.2.5.1" extension="2015-08-01"/>
+  <code code="11450-4" codeSystem="2.16.840.1.113883.6.1"/><entry><act classCode="ACT" moodCode="EVN">
+  <templateId root="2.16.840.1.113883.10.20.22.4.3" extension="2015-08-01"/><code code="CONC" codeSystem="2.16.840.1.113883.5.6"/>
+  <statusCode code="active"/><entryRelationship typeCode="SUBJ"><observation classCode="OBS" moodCode="EVN">
+  <templateId root="2.16.840.1.113883.10.20.22.4.4" extension="2015-08-01"/>${PROBLEM_ID}
+  <code code="282291009" codeSystem="2.16.840.1.113883.6.96"/><statusCode code="completed"/>${time}
+  <value xsi:type="CD" code="195662009" codeSystem="2.16.840.1.113883.6.96" displayName="Acute viral pharyngitis"/>
+  </observation></entryRelationship></act></entry></section></component>`;
+const listing = (time) => add(source, "//structuredBody", problemList(time));
+const problemAt = (document, place) => convert(document, { at: place });
+const listOnly = (time) => change(listing(time), DIAGNOSIS, undefined);
+
+test("ProblemObservation/id of a visit's diagnosis is its identifier and not its record's name: the problem list's entry keeps its own", () => {
+  const visited = problemAt(source, DIAGNOSIS);
+  const listed = problemAt(listOnly(), LISTED);
+  assert.notEqual(visited.record.id, listed.record.id);
+  assert.deepEqual(visited.version["dct:identifier"], listed.version["dct:identifier"]);
+  assert.deepEqual(listed.version["cascade:clinicalStatus"], ["active"]);
+  assert.equal(visited.version["cascade:clinicalStatus"], undefined);
+  // In one document the two are named as in two, whether or not they say the same of its times.
+  for (const time of ["", '<effectiveTime><low value="2010"/></effectiveTime>']) {
+    const both = listing(time);
+    assert.equal(problemAt(both, DIAGNOSIS).record.id, visited.record.id, time);
+    assert.equal(problemAt(both, LISTED).record.id, listed.record.id, time);
+    assert.deepEqual(reported(both, "ccda:entryIdRepeated"), [], time);
+  }
+});
+
+test("ProblemObservation/id of a visit's diagnosis: one a later document corrects is the same record", () => {
+  const name = (document) => problemAt(document, DIAGNOSIS).record.id;
+  assert.equal(name(change(source, `${DIAGNOSIS}/value/@code`, "84757009")), name(source));
+  assert.notEqual(name(change(source, `${DIAGNOSIS}/id/@extension`, "diagnosis-2")), name(source));
+});
+
+test("a visit's diagnosis links the record of what was said at the visit, and a reason with its id the problem list's", () => {
+  const reason = `<entryRelationship typeCode="RSON"><observation classCode="OBS" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.19" extension="2014-06-09"/>${PROBLEM_ID}</observation></entryRelationship>`;
+  const procedure = `<entry><procedure classCode="PROC" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.14" extension="2014-06-09"/>
+    <id root="1.2.3" extension="p1"/><code code="80146002" codeSystem="2.16.840.1.113883.6.96"/><statusCode code="completed"/>${reason}</procedure></entry>`;
+  const document = add(listing(), "//section[entry/encounter]", procedure);
+  const diagnosed = problemAt(document, DIAGNOSIS).record.id;
+  assert.deepEqual(convert(document, { at }).version["cascade:encounterDiagnosis"], [diagnosed]);
+  const because = (text) => convert(text, { at: "//entry[2]/procedure" }).version["cascade:reasonCondition"];
+  assert.deepEqual(because(document), [problemAt(document, LISTED).record.id]);
+  assert.deepEqual(because(add(source, "//section", procedure)), [diagnosed]);
+});
