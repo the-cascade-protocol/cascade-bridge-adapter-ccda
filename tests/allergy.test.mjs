@@ -486,17 +486,15 @@ test("AllergyIntoleranceObservation/@negationInd true with a local code and word
   assert.equal(read["cascade:noneKnownCode"], undefined);
 });
 
-test("AllergyIntoleranceObservation/@negationInd true saying no known of one thing makes no record and is reported with its words", () => {
+test("AllergyIntoleranceObservation/@negationInd true saying no known of one thing is stated absent, by its words", () => {
   for (const [inside, words] of [
     [`<code ${LOCAL} displayName="No known penicillin allergy"/>`, "No known penicillin allergy"],
     ['<code nullFlavor="NA"/><name>No known penicillin allergy</name>', "No known penicillin allergy"],
     ['<code nullFlavor="OTH"><translation displayName="No known sulfa allergies"/></code>', "No known sulfa allergies"],
   ]) {
-    const document = entity(inside);
-    assert.throws(() => convert(document, { at }), /made no record/, inside);
-    const told = audit(document).findings.filter(({ gap }) => gap === "ccda:negatedNoKnownPhraseNotGeneral");
-    assert.equal(told.length, 1, inside);
-    assert.deepEqual(reported(document, "ccda:negatedNoKnownPhraseNotGeneral"), [words], inside);
+    const read = convert(entity(inside), { at }).version;
+    statedAbsent(read);
+    assert.deepEqual(read["cascade:allergenName"], [words], inside);
   }
 });
 

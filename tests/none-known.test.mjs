@@ -76,6 +76,7 @@ const expectedAllergy = (base, place, says, { negated, reaction }) => {
   const words = says === NONE;
   const ofAKind = !base.none || says === TYPE && place !== "text";
   if (negated && base.none) return "no record";
+  if (negated && says === SILENT && place.startsWith("participant translation")) return "absent"; // its local code
   if (reaction && ofAKind && !(words && place !== "text")) return negated ? "no record" : "shown";
   if (base.none || negated) return "none known";
   return words && place !== "text" ? "none known" : "shown";
@@ -105,6 +106,7 @@ for (const [name, base] of Object.entries(ALLERGY_BASES)) {
             const made = recordOf(document);
             assert.equal(cameTo(made), expectedAllergy(base, place, says, { negated, reaction }), told);
             if (made === undefined) assert.ok(audit(document).findings.some(({ gap }) => gap === "ccda:negatedEntryNamesNothing"), told);
+            if (cameTo(made) === "absent") assert.ok(made.version["cascade:allergenName"] ?? made.version["cascade:allergenCodeInOtherSystem"], told);
             if (says !== THING || (place === "text" && !negated && !base.none)) continue;
             assert.deepEqual(made.version["cascade:allergenName"], [said], told);
             assert.equal(made.version["cascade:reaction"]?.length, reaction ? 1 : undefined, told);
@@ -245,31 +247,8 @@ test("an entry's own text beside a name of its value is its narrative, and no di
   assert.equal(made.notes[""][DISAGREES], "Penicillin");
 });
 
-// The case the table lacks: a code and the words beside it name one thing, and the words deny it as the entry does.
 const RXNORM = "2.16.840.1.113883.6.88";
-const participant = (code) => `<participant typeCode="CSM"><participantRole classCode="MANU"><playingEntity classCode="MMAT">${code}</playingEntity></participantRole></participant>`;
-const drugType = coded("value", "416098002", { display: "Drug allergy" });
-const penicillin = (words) => ({ display: "Penicillin", words, system: RXNORM });
 const negate = (document) => change(document, `${at}/@negationInd`, "true");
-const DENYING = {
-  "a participant's code": [calmAllergy, (words) => drugType + participant(coded("code", "70618", penicillin(words))), "Not allergic to penicillin", "allergenCode"],
-  "a participant's translation": [calmAllergy, (words) => drugType + participant(coded("code", undefined, { words, translation: `<translation code="70618" codeSystem="${RXNORM}"/>` })), "No known penicillin allergy", "allergenCode"],
-  "an allergy's value": [calmAllergy, (words) => coded("value", "91936005", { words }), "No penicillin allergy", "allergenCode"],
-  "an allergy's value, the words being the participant's": [calmAllergy, (words) => coded("value", "91936005") + participant(coded("code", undefined, { words })), "Not allergic to penicillin", "allergenCode"],
-  "a problem's value": [bareProblem, (words) => coded("value", "44054006", { display: "Type 2 diabetes", words }), "Denies diabetes", "conditionCode"],
-  "a problem's translation": [bareProblem, (words) => coded("value", undefined, { words, translation: `<translation code="44054006" codeSystem="${SNOMED}"/>` }), "No diabetes", "conditionCode"],
-};
-
-for (const [place, [bare, made, words, term]] of Object.entries(DENYING)) {
-  test(`observation/@negationInd true: words that deny what ${place} names leave it stated absent, and words that except a thing do not`, () => {
-    const { version } = recordOf(negate(add(bare, at, made(words)))) ?? assert.fail("no record");
-    assert.deepEqual(version["cascade:statedAbsent"], TRUE);
-    assert.equal(version[`cascade:${term}`].length, 1);
-    assert.equal(version["cascade:noneKnownCode"], undefined);
-    assert.equal(recordOf(negate(add(bare, at, made("Nothing known except latex")))), undefined);
-  });
-}
-
 // The value of HL7's example "Patient Does Not Have Diabetes" (C-CDA-Examples, Problems).
 test("ProblemObservation of HL7's example of no diabetes is diabetes stated absent, and the record an older file said was present", () => {
   const value = (words) => coded("value", "44054006", { display: "Type 2 diabetes mellitus", words });
@@ -321,11 +300,13 @@ test("AllergyIntoleranceObservation and ProblemObservation: more ordinary wordin
   }
 });
 
-test("AllergyIntoleranceObservation with a qualifier that names the causative agent is never none known: negated, it is no record", () => {
+test("AllergyIntoleranceObservation with a qualifier that names the causative agent is never none known: negated, it is that agent stated absent", () => {
   const agent = `<qualifier><name code="246075003" codeSystem="${SNOMED}"/><value code="373270004" codeSystem="${SNOMED}" displayName="Penicillin"/></qualifier>`;
   for (const place of [`${at}/value`, `${at}/participant/participantRole/playingEntity/code`]) {
     const qualified = (base, how) => add(allergy(base, "", undefined, how), place, agent);
-    assert.equal(recordOf(qualified(SUBSTANCE, denied)), undefined, place);
+    const absent = recordOf(qualified(SUBSTANCE, denied));
+    assert.equal(cameTo(absent), "absent", place);
+    assert.deepEqual(absent.version["cascade:allergenName"], ["Penicillin"], place);
     assert.equal(cameTo(recordOf(qualified(NO_KNOWN, calm))), "shown", place);
   }
 });
@@ -353,8 +334,9 @@ test("act/@negationInd and entryRelationship/@negationInd true leave the allergy
   }
 });
 
-// Every way a denied entry names a thing, times every place whose words deny one: it is no record only where nothing in it
-// names the thing, or where words except one. An entry is the fields of both.
+// Every way a denied entry names a thing, times every place that words can stand in: it is that thing stated absent,
+// whatever the words, for a denial that is lost leaves an older file to say it is so. Only one wording leaves no record: a phrase of
+// none known with an exception after it. An entry is the fields of both.
 const entity = ({ code, display, words, translation, name, desc }) =>
   `<participant typeCode="CSM"><participantRole classCode="MANU"><playingEntity classCode="MMAT">${coded("code", code?.[0], { system: code?.[1], display, words, translation })}${name ? `<name>${name}</name>` : ""}${desc ? `<desc>${desc}</desc>` : ""}</playingEntity></participantRole></participant>`;
 const valued = (type, { valueCode = type, valueDisplay, valueWords, valueTranslation, second, secondText }) =>
@@ -386,63 +368,84 @@ const IN_ENTITY = {
   "a desc alone": { desc: "Penicillin" },
 };
 const VALUE_PLACES = ["valueDisplay", "valueWords", "second", "secondText", "text"];
+const OTHER_WORDS = ["Not otherwise specified", "Negative affect", "Tolerated all except a high dose", "No seizures except in childhood", "Not on File"];
 const WAYS = {
   AllergyIntoleranceObservation: {
     made: deniedAllergy, naming: { ...IN_ENTITY, ...inValue("Penicillin", "91936005") }, places: ["display", "words", "name", "desc", ...VALUE_PLACES],
-    denying: ["Not allergic to penicillin", "No known penicillin allergy", "Denies penicillin allergy"], excepting: "No known allergies (except penicillin)",
+    beside: ["Not allergic to penicillin", "No known penicillin allergy", "Denies penicillin allergy", "Penicillins, other than amoxicillin", "Nuts excluding peanuts", ...OTHER_WORDS],
+    excepting: ["No known allergies (except penicillin)", "NKA other than latex"],
   },
   ProblemObservation: {
     made: deniedProblem, naming: inValue("Diabetes", "73211009"), places: VALUE_PLACES,
-    denying: ["No Diabetes", "Denies diabetes", "No known diabetes"], excepting: "No known problems except diabetes",
+    beside: ["No Diabetes", "Denies diabetes", "No known diabetes", "Epilepsy, other than absence epilepsy", "Pneumonia, excluding viral", ...OTHER_WORDS],
+    excepting: ["No known problems except diabetes"],
   },
 };
 
-for (const [kind, { made, naming, places, denying, excepting }] of Object.entries(WAYS)) {
+for (const [kind, { made, naming, places, beside, excepting }] of Object.entries(WAYS)) {
   for (const [way, named] of Object.entries(naming)) {
-    test(`${kind}/@negationInd true that names a thing by ${way} is that thing stated absent, wherever words deny it, and no record where they except one`, () => {
+    test(`${kind}/@negationInd true that names a thing by ${way} is that thing stated absent, whatever other words it has but none known with an exception`, () => {
       assert.equal(cameTo(recordOf(made(named))), "absent");
       for (const place of places.filter((one) => named[one] === undefined)) {
-        for (const words of denying) assert.equal(cameTo(recordOf(made({ ...named, [place]: words }))), "absent", `${place}: ${words}`);
-        assert.equal(recordOf(made({ ...named, [place]: excepting })), undefined, `${place}: ${excepting}`);
+        for (const words of beside) assert.equal(cameTo(recordOf(made({ ...named, [place]: words }))), "absent", `${place}: ${words}`);
+        for (const words of excepting) assert.equal(recordOf(made({ ...named, [place]: words })), undefined, `${place}: ${words}`);
       }
     });
   }
-  test(`${kind}/@negationInd true that names a thing only by words that deny it is no record`, () => {
-    for (const place of places) {
-      for (const words of denying) assert.equal(recordOf(made({ [place]: words })), undefined, `${place}: ${words}`);
+  test(`${kind}/@negationInd true is the thing its words name, stated absent, whatever the words, by themselves or as the name of a local code`, () => {
+    for (const words of beside) {
+      for (const place of places) {
+        if (words !== "Not on File") assert.equal(cameTo(recordOf(made({ [place]: words }))), "absent", `${place}: ${words}`);
+      }
+      const local = kind === "ProblemObservation"
+        ? [{ valueCode: ["D1", LOCAL], valueDisplay: words }, { valueCode: ["D1", LOCAL], valueWords: words }]
+        : [{ code: ["D1", LOCAL], display: words }, { code: ["D1", LOCAL], words }];
+      for (const fields of local) assert.equal(cameTo(recordOf(made(fields))), "absent", words);
     }
   });
 }
 
-test("AllergyIntoleranceObservation and ProblemObservation: what a later file denies by a local code or a name alone, in words that deny it too, is the older file's record", () => {
+test("ProblemObservation/@negationInd true of a local code with a display name that is only a type is stated absent", () => {
+  assert.equal(cameTo(recordOf(deniedProblem({ valueCode: ["D1", LOCAL], valueDisplay: "Condition" }))), "absent");
+});
+
+test("AllergyIntoleranceObservation and ProblemObservation: what a later file denies is the older file's record, whatever the words of the later", () => {
+  const EPILEPSY = { valueCode: ["84757009", SNOMED], valueDisplay: "Epilepsy" };
+  const PENICILLIN = { code: ["70618", RXNORM], display: "Penicillin" };
+  const local = (valueDisplay) => ({ valueCode: ["D1", LOCAL], valueDisplay });
   const DENIED = [
-    [deniedProblem, { valueCode: ["D1", LOCAL], valueDisplay: "Diabetes" }, { valueWords: "No Diabetes" }],
-    [deniedAllergy, { code: ["PCN", LOCAL], display: "Penicillin" }, { words: "Not allergic to penicillin" }],
-    [deniedAllergy, { name: "Penicillin" }, { words: "Not allergic to penicillin" }],
+    [deniedProblem, EPILEPSY, { ...EPILEPSY, valueWords: "Epilepsy, other than absence epilepsy" }],
+    [deniedProblem, EPILEPSY, { ...EPILEPSY, text: "Epilepsy - no seizures except in childhood" }],
+    [deniedProblem, local("Pneumonia, excluding viral"), local("Pneumonia, excluding viral")],
+    [deniedProblem, local("Diabetes"), local("No Diabetes")],
+    [deniedProblem, local("Diabetes"), { ...local(undefined), valueWords: "No Diabetes" }],
+    [deniedProblem, { valueWords: "Negative affect" }, { valueWords: "Negative affect" }],
+    [deniedProblem, local("Not otherwise specified dementia"), local("Not otherwise specified dementia")],
+    [deniedAllergy, PENICILLIN, { ...PENICILLIN, words: "Penicillins, other than amoxicillin" }],
+    [deniedAllergy, PENICILLIN, { ...PENICILLIN, text: "Not allergic, tolerated all except high dose" }],
+    [deniedAllergy, { name: "Nuts excluding peanuts" }, { name: "Nuts excluding peanuts" }],
+    [deniedAllergy, { code: ["PCN", LOCAL], display: "Penicillin" }, { code: ["PCN", LOCAL], display: "Penicillin", words: "Not allergic to penicillin" }],
+    [deniedAllergy, { name: "Penicillin" }, { name: "Penicillin", words: "Not allergic to penicillin" }],
   ];
-  for (const [made, named, words] of DENIED) {
-    const before = recordOf(change(made(named), `${at}/@negationInd`, "false"));
-    const after = recordOf(made({ ...named, ...words }));
+  for (const [made, older, later] of DENIED) {
+    const before = recordOf(change(made(older), `${at}/@negationInd`, "false"));
+    const after = recordOf(made(later));
     assert.equal(cameTo(before), "shown");
-    assert.equal(cameTo(after), "absent");
+    assert.equal(cameTo(after), "absent", JSON.stringify(later));
     assert.equal(after.record.id, before.record.id);
   }
 });
 
-test("AllergyIntoleranceObservation/@negationInd true: whatever words except a thing, what is absent cannot be told", () => {
+test("AllergyIntoleranceObservation/@negationInd true: a phrase of none known with an exception after it is no record, whatever names the thing", () => {
   for (const words of ["NKA except penicillin", "No known allergies (except penicillin)", "No known allergies, except: penicillin", "No known allergies other than penicillin",
-    "No known allergies apart from penicillin", "No known allergies, excluding penicillin", "Allergies: NKA except penicillin"]) {
+    "No known allergies apart from penicillin", "No known allergies, excluding penicillin", "Allergies: NKA except penicillin", "No known allergies with the exception of penicillin"]) {
     for (const place of ["words", "display", "valueWords", "text"]) {
-      assert.equal(recordOf(deniedAllergy({ code: ["70618", RXNORM], [place]: words })), undefined, `${place}: ${words}`);
-      assert.equal(recordOf(deniedAllergy({ valueCode: ["91936005", SNOMED], [place]: words })), undefined, `${place}: ${words}`);
+      for (const named of [{ code: ["70618", RXNORM] }, { valueCode: ["91936005", SNOMED] }]) {
+        const document = deniedAllergy({ ...named, [place]: words });
+        assert.equal(recordOf(document), undefined, `${place}: ${words}`);
+        assert.deepEqual(reported(document, "ccda:negatedNoKnownPhraseNotGeneral"), [words]);
+      }
     }
-  }
-});
-
-test("ProblemObservation/@negationInd true: an exception in the name of its code is part of the thing, which is stated absent", () => {
-  const named = { valueCode: ["84757009", SNOMED], valueDisplay: "Epilepsy, other than absence epilepsy" };
-  for (const fields of [named, { ...named, valueWords: named.valueDisplay }, { ...named, text: named.valueDisplay }]) {
-    assert.equal(cameTo(recordOf(deniedProblem(fields))), "absent");
   }
 });
 
