@@ -504,6 +504,37 @@ test("ProblemConcernAct/statusCode/@code of an act holding the problem directly 
   assert.deepEqual(convert(stateless, { at: DIRECT }).version["cascade:clinicalStatus"], ["active"]);
 });
 
+// C-CDA R2.1 Encounter Diagnosis "wraps relevant problems or diagnoses at the close of a visit or that need to be followed
+// after the visit", so an end there may be the visit's own last day.
+const visit = readFileSync(new URL("./encounter.xml", import.meta.url), "utf8");
+const DIAGNOSIS = "//act/entryRelationship/observation";
+const SEEN = '<low value="20240214"/>';
+const followed = (high, own = "") =>
+  convert(add(visit, DIAGNOSIS, `<effectiveTime>${SEEN}${high}</effectiveTime>${own}`), { at: DIAGNOSIS });
+const STATED = `<entryRelationship typeCode="REFR"><observation classCode="OBS" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.6"/>
+  <value xsi:type="CD" code="413322009" codeSystem="${SNOMED}"/></observation></entryRelationship>`;
+
+test("IVL_TS/high of a visit's diagnosis is its abatementDate and no clinicalStatus, reported: the visit ended, and nothing says the problem did", () => {
+  const read = followed('<high value="20240214"/>');
+  assert.equal(read.version["cascade:clinicalStatus"], undefined);
+  assert.deepEqual(read.version["cascade:abatementDate"], ["2024-02-14^^xsd:date"]);
+  assert.deepEqual(read.notes["effectiveTime/high/@value"], { "ccda:visitDiagnosisEndNotStatus": "20240214" });
+  const unknown = followed('<high nullFlavor="UNK"/>');
+  assert.equal(unknown.version["cascade:clinicalStatus"], undefined);
+  assert.deepEqual(unknown.notes["effectiveTime/high/@nullFlavor"], { "ccda:visitDiagnosisEndNotStatus": "UNK" });
+});
+
+test("IVL_TS/high of a visit's diagnosis that states a status of its own, or an end that has not come, is not reported", () => {
+  const stated = followed('<high value="20240214"/>', STATED);
+  assert.deepEqual(stated.version["cascade:clinicalStatus"], ["resolved"]);
+  assert.equal(stated.notes["effectiveTime/high/@value"], undefined);
+  for (const high of ["", '<high value="20260101"/>']) {
+    const read = followed(high);
+    assert.equal(read.version["cascade:clinicalStatus"], undefined, high);
+    assert.equal(read.notes["effectiveTime/high/@value"], undefined, high);
+  }
+});
+
 // What the adapter does besides, that a reader would want stated.
 
 test("POCD_MT000040.Section/code/@code of the problem list is conditionCategory problem-list-item", () => {
