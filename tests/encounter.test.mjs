@@ -293,6 +293,12 @@ test("a reference to an id a planned and another visit state is to the one as pl
   }
 });
 
+test("Encounter Diagnosis observation whose value says it is absent is not linked", () => {
+  const absent = '<qualifier><name code="408729009" codeSystem="2.16.840.1.113883.6.96"/><value code="410516002" codeSystem="2.16.840.1.113883.6.96"/></qualifier>';
+  const made = converted(add(source, "//act/entryRelationship/observation/value", absent));
+  assert.equal(made.version["cascade:encounterDiagnosis"], undefined);
+});
+
 // The illness of the problem list that a visit is about, under the id the list gives it. The visit's Encounter Diagnosis
 // has no concern act, so it states no status.
 const DIAGNOSIS = "//encounter/entryRelationship[2]/act/entryRelationship/observation";
@@ -343,4 +349,19 @@ test("a visit's diagnosis links the record of what was said at the visit, and a 
   const because = (text) => convert(text, { at: "//entry[2]/procedure" }).version["cascade:reasonCondition"];
   assert.deepEqual(because(document), [problemAt(document, LISTED).record.id]);
   assert.deepEqual(because(add(source, "//section", procedure)), [diagnosed]);
+});
+
+test("a reason with the id of a visit's diagnosis is the visit's where the problem list says that problem is absent or that none is known", () => {
+  const reason = `<entryRelationship typeCode="RSON"><observation classCode="OBS" moodCode="EVN">
+    <templateId root="2.16.840.1.113883.10.20.22.4.19" extension="2014-06-09"/>${PROBLEM_ID}</observation></entryRelationship>`;
+  const procedure = `<entry><procedure classCode="PROC" moodCode="EVN"><templateId root="2.16.840.1.113883.10.20.22.4.14" extension="2014-06-09"/>
+    <id root="1.2.3" extension="p1"/><code code="80146002" codeSystem="2.16.840.1.113883.6.96"/><statusCode code="completed"/>${reason}</procedure></entry>`;
+  const document = add(listing(), "//section[entry/encounter]", procedure);
+  const value = `${LISTED}/value`;
+  const qualifier = '<qualifier><name code="408729009" codeSystem="2.16.840.1.113883.6.96"/><value code="410516002" codeSystem="2.16.840.1.113883.6.96"/></qualifier>';
+  const noneKnown = change(change(document, `${value}/@code`, "160245001"), `${value}/@displayName`, "No known problems");
+  for (const unlisted of [add(document, value, qualifier), noneKnown]) {
+    const made = convert(unlisted, { at: "//entry[2]/procedure" });
+    assert.deepEqual(made.version["cascade:reasonCondition"], [problemAt(unlisted, DIAGNOSIS).record.id]);
+  }
 });

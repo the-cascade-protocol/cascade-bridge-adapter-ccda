@@ -564,3 +564,37 @@ test("ProcedureActivityProcedure/performer of a planned procedure, or an orderin
   assert.equal(ordering.version["cascade:performer"], undefined);
   assert.equal(ordering.notes["performer"]["ccda:performerNotWhoActed"], "Sue Lind");
 });
+
+const KNOWN_ABSENT = `<qualifier><name code="408729009" codeSystem="${SNOMED}"/><value code="410516002" codeSystem="${SNOMED}"/></qualifier>`;
+
+test("Indication/value saying it is absent gives no reason, not even its words, and is reported", () => {
+  const value = `<value xsi:type="CD" code="59621000" codeSystem="${SNOMED}" displayName="Essential hypertension"><originalText>High blood pressure</originalText>${KNOWN_ABSENT}</value>`;
+  const read = having(indication({ value, id: "nothing" }));
+  for (const term of ["cascade:reasonCode", "cascade:reasonText", "cascade:reasonCondition"]) {
+    assert.equal(read.version[term], undefined, term);
+  }
+  assert.equal(read.notes["entryRelationship/observation"]["ccda:reasonNotCarried"], "59621000");
+});
+
+test("Indication/id naming a problem whose value says it is absent is no reasonCondition", () => {
+  const document = add(withProblem(indication({ value: "" })), "//component[2]/section/entry/act/entryRelationship/observation/value", KNOWN_ABSENT);
+  assert.equal(convert(document, { at }).version["cascade:reasonCondition"], undefined);
+});
+
+test("ProcedureActivityProcedure/statusCode/@code nullified is workflowStatus entered-in-error", () => {
+  assert.deepEqual(carried(STATUS, "nullified", "cascade:workflowStatus"), ["entered-in-error"]);
+});
+
+test("Indication with two values, one saying it is absent, gives the other as the reason, and reports the absent one", () => {
+  const absent = `<value xsi:type="CD" code="195967001" codeSystem="${SNOMED}"><originalText>Asthma</originalText>${KNOWN_ABSENT}</value>`;
+  const read = having(indication({ value: HYPERTENSION + absent, id: "nothing" }));
+  assert.deepEqual(read.version["cascade:reasonText"], having(indication({ id: "nothing" })).version["cascade:reasonText"]);
+  assert.equal(read.notes["entryRelationship/observation/value[2]"]["ccda:reasonNotCarried"], "195967001");
+});
+
+test("Indication/value saying it is probably not present gives no reason, and is reported", () => {
+  const doubted = `<value xsi:type="CD" code="195967001" codeSystem="${SNOMED}"><originalText>Asthma</originalText>${KNOWN_ABSENT.replace("410516002", "410593006")}</value>`;
+  const read = having(indication({ value: doubted, id: "nothing" }));
+  assert.equal(read.version["cascade:reasonText"], undefined);
+  assert.equal(read.notes["entryRelationship/observation/value"]["ccda:reasonNotCarried"], "195967001");
+});

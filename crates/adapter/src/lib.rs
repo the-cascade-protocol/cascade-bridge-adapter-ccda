@@ -32,6 +32,7 @@ mod header;
 mod medication;
 mod naming;
 mod narrative;
+mod none_known;
 mod note;
 mod organization;
 mod part;
@@ -273,7 +274,8 @@ fn stated<'a, 'd>(
         .iter()
         .filter(|statement| {
             statement.kind == "problem"
-                && naming::attribute(statement.element, "@negationInd") != Some("true")
+                && !part::denied(statement.element)
+                && !condition::says_none_known(statement.element, Some(anchors), codes)
         })
         .flat_map(|statement| items(member(statement.element, "id")))
         .filter_map(naming::identifier_of)
@@ -284,10 +286,12 @@ fn stated<'a, 'd>(
             .get(statement.kind.as_str())
             .copied()
             .unwrap_or_default();
-        let element = if statement.kind == "medication" {
-            medication::as_keyed(statement.element, &conditions, root, anchors, codes)
-        } else {
-            Cow::Borrowed(statement.element)
+        let element = match statement.kind.as_str() {
+            "medication" => {
+                medication::as_keyed(statement.element, &conditions, root, anchors, codes)
+            }
+            "problem" | "allergy" => part::keyed_as_denied(statement.element),
+            _ => Cow::Borrowed(statement.element),
         };
         let (key, told) = entry::key(
             statement,
@@ -771,7 +775,7 @@ impl Adapter for Ccda {
         statements.retain(|statement| {
             statement.kind != "family-history" || family::has_relative(statement.element)
         });
-        // Nor is a negated allergy that denies one thing by name, or names one it cannot write.
+        // Nor is a negated allergy whose words except a thing from none known, or that names none the record can write.
         let mut denied = Vec::new();
         statements.retain(|statement| {
             let why = (statement.kind == "allergy")
@@ -780,10 +784,10 @@ impl Adapter for Ccda {
             let record = why.is_none();
             denied.extend(why.map(|why| {
                 let (gap, holding) = match why {
-                    allergy::Unrecorded::NarrowDenial(words) => {
-                        ("negated-no-known-phrase", Some(words.to_owned()))
+                    allergy::Unrecorded::Exception(words) => {
+                        ("negated-no-known-phrase", Some(words))
                     }
-                    allergy::Unrecorded::Unwritten => ("negated-names-nothing", None),
+                    allergy::Unrecorded::Unwritten(held) => ("negated-names-nothing", held),
                 };
                 section::Beside {
                     gap,
@@ -1038,7 +1042,10 @@ impl Adapter for Ccda {
         let listed: HashSet<naming::Id> = stated
             .iter()
             .filter(|one| one.kind == "problem" && !one.of_visit)
-            .filter(|one| naming::attribute(one.element, "@negationInd") != Some("true"))
+            .filter(|one| {
+                !part::denied(one.element)
+                    && !condition::says_none_known(one.element, Some(&anchors), &self.codes)
+            })
             .flat_map(|one| items(member(one.element, "id")))
             .filter_map(naming::identifier_of)
             .collect();
@@ -1083,7 +1090,8 @@ impl Adapter for Ccda {
             };
             said.named.insert(one.step.clone(), how_named);
             if entry::has_template(one.element, detail::PROBLEM)
-                && naming::attribute(one.element, "@negationInd") != Some("true")
+                && !part::denied(one.element)
+                && !condition::says_none_known(one.element, Some(&anchors), &self.codes)
             {
                 let condition = self.tables[table].kind == detail::CONDITION;
                 for id in items(member(one.element, "id"))

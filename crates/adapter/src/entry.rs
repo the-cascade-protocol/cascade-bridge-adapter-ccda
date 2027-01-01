@@ -4,10 +4,11 @@
 use crate::allergy::SEVERITY_WORDS;
 use crate::category::{class_of, Class};
 use crate::coded::{codings, is_name, system_key, writes_name};
-use crate::condition::says_none_known;
+use crate::condition;
 use crate::family;
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{lines as text_lines, on_one_line, Anchors};
+use crate::part::denied;
 use crate::participant;
 use crate::specimen::Specimens;
 use crate::SPACE;
@@ -192,7 +193,7 @@ pub(crate) fn is_concern(act: &Value, templates: &[&str]) -> bool {
 }
 
 /// Whether a statement is one its entry negates that names nothing the record would write: a
-/// problem whose values name no condition and do not say none is known, or an observation whose
+/// problem whose values name no condition and do not say none is known, or deny that none is, or an observation whose
 /// `code` names no test, whatever its `value`. It is no record: `statedAbsent` on one would
 /// state an absence of nothing, and without it the record would read as present. A negated
 /// allergy that names nothing says none is known.
@@ -205,12 +206,12 @@ pub(crate) fn names_nothing(
     let named = |name: &'static str| {
         each(element, name).any(|(_, held)| writes_name(held, anchors, systems))
     };
-    attribute(element, "@negationInd") == Some("true")
-        && match statement.kind.as_str() {
-            "problem" => !says_none_known(element) && !named("value"),
-            "result" | "vital-sign" | "social-history" => !named("code"),
-            _ => false,
-        }
+    let negated = attribute(element, "@negationInd") == Some("true");
+    match statement.kind.as_str() {
+        "problem" => condition::is_no_record(element, anchors, systems),
+        "result" | "vital-sign" | "social-history" => negated && !named("code"),
+        _ => false,
+    }
 }
 
 const ROLE_CODE: &str = "2.16.840.1.113883.5.111";
@@ -341,7 +342,7 @@ pub(crate) fn reported_words(kind: &str, element: &Value, anchors: &Anchors) -> 
         .then(|| measured(element, anchors))
         .flatten()
         .or_else(|| named_words(kind, element, anchors))?;
-    Some(if attribute(element, "@negationInd") == Some("true") {
+    Some(if denied(element) {
         format!("Not present: {words}")
     } else {
         words

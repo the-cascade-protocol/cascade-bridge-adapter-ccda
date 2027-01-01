@@ -18,6 +18,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "patient" => Patient::make,
         "how-named" => HowNamed::make,
+        "negated-around" => NegatedAround::make,
         "beside-records" => BesideRecords::make,
         "references-reading-nothing" => ReferencesReadingNothing::make,
         "codes" => Codes::make,
@@ -65,6 +66,53 @@ impl Rule for Patient {
             .and_then(|statements| statements.patient.as_deref());
         if let Some(patient) = patient {
             out.write(&self.predicate, term::iri(patient));
+        }
+    }
+}
+
+/// **negated-around.** A `negationInd` of `true` on the act that holds a statement, or on a
+/// relationship between the two, is reported there. No sentence of CDA or C-CDA says what it
+/// denies of the statement, which is read as if it had none.
+struct NegatedAround {
+    gap: String,
+}
+
+impl NegatedAround {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(NegatedAround { gap: row.gap()? }))
+    }
+}
+
+impl Rule for NegatedAround {
+    fn reads(&self) -> cascade_convert::Reads<'_> {
+        cascade_convert::Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let step = &ctx.record.step;
+        let act = ctx
+            .index
+            .kept::<Statements>()
+            .and_then(|statements| statements.around.get(step))
+            .and_then(|around| around.act.as_deref());
+        let Some(below) = act.and_then(|act| step.strip_prefix(act)) else {
+            return;
+        };
+        let ends = below.match_indices('/').map(|(at, _)| at);
+        for end in ends {
+            let place = &step[..step.len() - below.len() + end];
+            let negated = ctx
+                .record
+                .envelope
+                .pointer(place)
+                .is_some_and(|around| attribute(around, "@negationInd") == Some("true"));
+            if negated {
+                out.refuse_beside(
+                    &self.gap,
+                    &format!("{place}/@negationInd"),
+                    Some(term::text("true")),
+                );
+            }
         }
     }
 }

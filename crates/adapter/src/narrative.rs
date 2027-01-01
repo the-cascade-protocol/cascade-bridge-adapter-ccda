@@ -162,8 +162,17 @@ impl Narrative {
 /// `texts` that reads one references, as lines; else the text written in the first that has no
 /// reference, is not base64 and holds a visible character, as lines.
 pub(crate) fn own_text(texts: &Value, ctx: &Ctx) -> Option<String> {
+    own_text_in(texts, ctx.index.kept::<Anchors>())
+}
+
+/// The same, of a document whose passages are `anchors`.
+pub(crate) fn own_text_in(texts: &Value, anchors: Option<&Anchors>) -> Option<String> {
     let texts = items(Some(texts));
-    let by_reference = texts.iter().find_map(|text| referenced(text, ctx));
+    let by_reference = texts
+        .iter()
+        .flat_map(|text| items(member(text, "reference")))
+        .filter_map(|reference| attribute(reference, "@value"))
+        .find_map(|written| anchors?.passage(written));
     let written = || {
         texts
             .iter()

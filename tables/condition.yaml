@@ -1,5 +1,5 @@
-# A problem: a Problem Observation in a Problem Concern Act. One its entry negates (negationInd true)
-# is a record too: stated absent, or, where its value says no known problems, none known.
+# A problem: a Problem Observation in a Problem Concern Act. One its entry negates (negationInd true),
+# or whose value a qualifier says is absent, is a record too: stated absent, or, where its value says no known problems, none known.
 kind: Condition
 from:
   - { type: problem, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.4, with: { holder: 2.16.840.1.113883.10.20.22.4.3 } }
@@ -32,17 +32,18 @@ rows:
   - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
   - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]", predicate: cascade:addedNoteText, rule: comment }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
+  - { rule: negated-around, gap: ccda:negationAroundNotRead }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   # A problem that says none is known has no name: the name its code gives is no condition's.
-  - { predicate: cascade:conditionName, rule: problem-name, with: { code: value, translations: under-null-flavor },
-      gaps: { name: ccda:noKnownProblemsNameNotCarried } }
+  - { predicate: cascade:conditionName, rule: problem-name, with: { code: value, translations: under-null-flavor, text: cascade:conditionName },
+      gaps: { name: ccda:noKnownProblemsNameNotCarried, disagrees: ccda:noneKnownCodeBesideOtherWords } }
   - { path: "value[]", predicate: cascade:conditionCode, rule: problem-codes,
       with: { other: cascade:conditionCodeInOtherSystem, none-known: cascade:noneKnownCode } }
   # What kind of thing the problem is, by the observation's own code: never the list it was on.
   - { path: "code[]", predicate: cascade:conditionTypeText, rule: coded-part,
       with: { code: cascade:conditionTypeCode, other: cascade:conditionTypeCodeInOtherSystem } }
   - { path: "value[]", predicate: cascade:bodySiteText, rule: finding-site,
-      gaps: { qualifier: ccda:valueQualifierNotCarried },
+      gaps: { qualifier: ccda:valueQualifierNotCarried, by-qualifier: ccda:deniedByQualifierAlone },
       with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
   - { predicate: cascade:ageAtOnset, rule: onset-age, gap: ccda:ageAtOnsetNotCarried }
   - { predicate: cascade:evidence, rule: evidence, gap: ccda:evidenceNotLinked,

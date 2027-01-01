@@ -10,7 +10,7 @@ use crate::coded::{read, system_key, system_read, type_of, Read, SNOMED_CT};
 use crate::entry::{along, each, has_template, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
-use crate::part::{coded_element, says_absent};
+use crate::part::{coded_element, says_not_present};
 use crate::time::{read_time, write_node_padded_time};
 use crate::SPACE;
 use cascade_convert::rules::{items, member, read_decimal};
@@ -301,7 +301,7 @@ impl Rule for Dose {
             let display =
                 attribute(form, "@displayName").filter(|_| form.get("qualifier").is_none());
             original
-                .filter(|_| !says_absent(form))
+                .filter(|_| !says_not_present(form))
                 .or_else(|| display.map(str::to_owned))
         });
         let names = Amounts {

@@ -1,15 +1,19 @@
 //! The rules of a problem alone: its clinical status, and what its negation says.
 
-use crate::coded::{code_key, key_in, read, says_why_absent, system_key, Read, LOINC, SNOMED_CT};
+use crate::coded::{
+    code_key, key_in, read, says_why_absent, system_key, writes_name, Read, LOINC, SNOMED_CT,
+};
 use crate::entry::{along, each, said, status_values, Statements, PROBLEM_STATUS};
 use crate::labels_of;
 use crate::naming::attribute;
-use crate::narrative::is_visible;
+use crate::narrative::{is_visible, Anchors};
+use crate::none_known::{self, Of, Said, Says, Slot, Stated, NO_CURRENT_PROBLEMS};
+use crate::part::{denied, negated};
 use crate::statement::write_true;
 use crate::time::{documented, is_earlier, read_time, stop_by_width, write_earliest};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
-use cascade_convert::{Ctx, Make, Out, Params, Rule};
+use cascade_convert::{CodeSystems, Ctx, Make, Out, Params, Rule};
 use serde_json::Value;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
@@ -224,20 +228,94 @@ pub(crate) fn stating(value: &Value) -> Vec<&Value> {
     }
 }
 
-/// The key of a coding's code where it is one of those above, in SNOMED CT.
-fn no_known_problems(coding: &Value) -> Option<String> {
-    key_in(coding, SNOMED_CT).filter(|key| NO_KNOWN_PROBLEMS.contains(&key.as_str()))
+/// What a problem says.
+enum Reading {
+    /// That none is known, by these SNOMED CT codes.
+    NoneKnown(Vec<&'static str>),
+    /// A problem, and where it says which.
+    Named(Option<Slot>),
+    /// It is denied, and what is absent cannot be told, so that it is no record.
+    NoRecord,
 }
 
-/// Whether a problem says the person has none known: its `negationInd` is `true` and a coding
-/// that states a value of it is one of those above.
-pub(crate) fn says_none_known(problem: &Value) -> bool {
-    attribute(problem, "@negationInd") == Some("true")
-        && items(member(problem, "value")).iter().any(|value| {
-            stating(value)
-                .into_iter()
-                .any(|coding| no_known_problems(coding).is_some())
-        })
+/// What a problem says, by every code and word of its value and of its own text, as `allergy.rs`
+/// reads an allergy.
+///
+/// Where none of them names a thing, one with a `negationInd` of `true` and one of
+/// `NO_KNOWN_PROBLEMS` says none is known by that code, and any other that says so, by 160245001 No
+/// current problems or disability, which C-CDA's guidance names: "Specific codes are still
+/// allowed; however, use of these codes is not recommended". Denied, that code is no record: no
+/// standard says what the two say together. Nor is a denied one that says nothing, or whose words
+/// except a thing from none known; any other is stated absent, whatever its words.
+fn reading(problem: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> (Stated, Reading) {
+    let is_denied = denied(problem);
+    let stated = Stated::of(Of::Problem, problem, is_denied, anchors, systems);
+    let read = if stated.things().next().is_none() {
+        let generic: Vec<&str> = NO_KNOWN_PROBLEMS
+            .into_iter()
+            .filter(|code| {
+                stated.all.iter().any(|one| {
+                    one.is_code && code_key(&one.held) == *code && one.says == Says::Type
+                })
+            })
+            .collect();
+        if is_denied && stated.none_known_code().is_some() {
+            Reading::NoRecord
+        } else if negated(problem) && !generic.is_empty() {
+            Reading::NoneKnown(generic)
+        } else if stated.none_known {
+            Reading::NoneKnown(vec![NO_CURRENT_PROBLEMS])
+        } else if is_denied && stated.all.iter().all(|one| one.says == Says::Nothing) {
+            Reading::NoRecord
+        } else {
+            Reading::Named(None)
+        }
+    } else {
+        let strict = is_denied || stated.none_known;
+        let none = Anchors::default();
+        let value = items(member(problem, "value")).iter().position(|value| {
+            let named = Of::Problem.naming(value, strict, true, anchors);
+            writes_name(&named, anchors.unwrap_or(&none), systems)
+        });
+        let slot = value
+            .map(Slot::Value)
+            .or_else(|| stated.text_names().then_some(Slot::Text));
+        if is_denied && (slot.is_none() || stated.exception(Of::Problem).is_some()) {
+            Reading::NoRecord
+        } else {
+            Reading::Named(slot)
+        }
+    };
+    (stated, read)
+}
+
+/// Whether a problem says the person has none known.
+pub(crate) fn says_none_known(
+    problem: &Value,
+    anchors: Option<&Anchors>,
+    systems: &CodeSystems,
+) -> bool {
+    matches!(reading(problem, anchors, systems).1, Reading::NoneKnown(_))
+}
+
+/// Whether a problem is denied and what is absent cannot be told.
+pub(crate) fn is_no_record(problem: &Value, anchors: &Anchors, systems: &CodeSystems) -> bool {
+    matches!(
+        reading(problem, Some(anchors), systems).1,
+        Reading::NoRecord
+    )
+}
+
+/// What the problem a rule is run for says.
+fn read_in(ctx: &Ctx) -> (Stated, Reading) {
+    let anchors = ctx.index.kept::<Anchors>();
+    reading(ctx.record.resource, anchors, ctx.codes)
+}
+
+/// Whether what names no thing is left out of what a problem is called and coded as: where it is
+/// denied, or says that none is known, beside a thing it names.
+fn is_strict(slot: Option<Slot>, stated: &Stated, problem: &Value) -> bool {
+    slot.is_some() && (stated.none_known || denied(problem))
 }
 
 /// **problem-codes.** The codes of a problem's values, as the rule `codes` reads them, but for
@@ -268,24 +346,32 @@ impl Rule for ProblemCodes {
     }
 
     fn apply<'t>(&'t self, values: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        if !says_none_known(ctx.record.resource) {
-            return self.codes.apply(values, at, ctx, out);
+        let (stated, read_as) = read_in(ctx);
+        let written = match read_as {
+            Reading::NoneKnown(codes) => codes,
+            Reading::NoRecord => return,
+            Reading::Named(slot) => {
+                let strict = is_strict(slot, &stated, ctx.record.resource);
+                let anchors = ctx.index.kept::<Anchors>();
+                let named = items(Some(values))
+                    .iter()
+                    .map(|value| Of::Problem.naming(value, strict, false, anchors))
+                    .collect();
+                return self.codes.apply(&Value::Array(named), at, ctx, out);
+            }
+        };
+        for code in &written {
+            if let Some(Read::Carried(none, true)) = read(ctx.codes, SNOMED_CT, code) {
+                out.write(&self.none_known, none);
+            }
         }
         for value in items(Some(values)) {
-            let stated = stating(value);
             let translations = items(member(value, "translation"));
             for coding in std::iter::once(value).chain(translations) {
-                let own = no_known_problems(coding)
-                    .filter(|_| stated.iter().any(|one| std::ptr::eq(*one, coding)));
-                let none = own
-                    .zip(attribute(coding, "@codeSystem"))
-                    .and_then(|(key, system)| match read(ctx.codes, system, &key) {
-                        Some(Read::Carried(term, true)) => Some(term),
-                        _ => None,
-                    });
-                match none {
-                    Some(none) => out.write(&self.none_known, none),
-                    None => report(coding, out),
+                let is_written =
+                    key_in(coding, SNOMED_CT).is_some_and(|key| written.contains(&key.as_str()));
+                if !is_written {
+                    report(coding, out);
                 }
             }
         }
@@ -307,16 +393,45 @@ fn report(coded: &Value, out: &mut Out) {
 /// ("Problem", "Disease") is no name of a condition, and a reader that lists names would show
 /// one. Each name of its values, a `displayName` and a text of an `originalText`, is reported
 /// at the name, holding it, under the row's `name` gap.
+///
+/// Where a problem names a thing beside a code or words that say none is known, or, denied, beside a
+/// code of `NO_KNOWN_PROBLEMS`, it is called by the thing, by its own text where its value names
+/// none, and each thing and each of those is reported under the row's `disagrees` gap.
 struct ProblemName {
     name: Box<dyn Rule>,
+    text: String,
 }
 
 impl ProblemName {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["name"])?;
+        row.reports(&["name", "disagrees"])?;
+        let text = row
+            .optional_iri("text")
+            .ok_or("problem-name: the row names no `text`")?;
         let name = crate::statement::named("coded-name")
             .ok_or("problem-name: no rule `coded-name`")?(row)?;
-        Ok(Box::new(ProblemName { name }))
+        Ok(Box::new(ProblemName { name, text }))
+    }
+
+    fn disagreeing(&self, problem: &Value, slot: Option<Slot>, stated: &Stated, out: &mut Out) {
+        let generic = |one: &Said| {
+            one.is_code && one.says == Says::Type && NO_KNOWN_PROBLEMS.contains(&one.held.trim())
+        };
+        let type_denied = denied(problem) && slot.is_some() && stated.all.iter().any(generic);
+        if !stated.none_known && !type_denied {
+            return;
+        }
+        for one in &stated.all {
+            let at = match one.says {
+                // Its own text is carried as its narrative, so is told of only where it names the thing.
+                Says::Thing if one.slot != Slot::Text || slot == Some(Slot::Text) => "",
+                Says::NoneKnown(_) if one.slot != Slot::Text => one.at.as_str(),
+                _ if type_denied && generic(one) => one.at.as_str(),
+                _ => continue,
+            };
+            let held = Some(term::text(&one.held));
+            out.refuse(out.gap("disagrees"), at, held);
+        }
     }
 }
 
@@ -327,8 +442,29 @@ impl Rule for ProblemName {
 
     fn apply<'t>(&'t self, holders: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let problem = ctx.record.resource;
-        if !says_none_known(problem) {
-            return self.name.apply(holders, at, ctx, out);
+        let (stated, read) = read_in(ctx);
+        if let Reading::Named(slot) = read {
+            self.disagreeing(problem, slot, &stated, out);
+            for (step, value) in each(problem, "value") {
+                if none_known::string_of(value).is_some() {
+                    out.carried(&step);
+                }
+            }
+            let anchors = ctx.index.kept::<Anchors>();
+            if slot == Some(Slot::Text) {
+                if let Some(words) = none_known::text_of(problem, anchors) {
+                    out.write(&self.text, term::text(words));
+                }
+                return;
+            }
+            let strict = is_strict(slot, &stated, problem);
+            let mut named = holders.clone();
+            if let Some(Value::Array(values)) = named.get_mut("value") {
+                for value in values {
+                    *value = Of::Problem.naming(value, strict, true, anchors);
+                }
+            }
+            return self.name.apply(&named, at, ctx, out);
         }
         for (step, value) in each(problem, "value") {
             if let Some(display) = attribute(value, "@displayName") {
@@ -348,11 +484,10 @@ impl Rule for ProblemName {
     }
 }
 
-/// **problem-stated-absent.** `true`, the row's predicate's value, for a problem its entry
-/// negates that does not say none is known: the source says the person does not have the
-/// condition. It is no `refuted`, which says the condition was ruled out by evidence, and a
-/// negation states none. One that names no condition is no record, so is not read here. Any
-/// other `negationInd` writes nothing.
+/// **problem-stated-absent.** `true`, the row's predicate's value, for a problem that is denied,
+/// by its entry or by a qualifier of its value, and does not say none is known: the source says
+/// the person does not have the condition. It is no `refuted`, which says the condition was ruled
+/// out by evidence, and a negation states none. One that names no condition is no record, so is not read here.
 struct ProblemStatedAbsent {
     predicate: String,
 }
@@ -374,8 +509,8 @@ impl Rule for ProblemStatedAbsent {
         "value/translation/@codeSystem"
     );
 
-    fn apply<'t>(&'t self, problem: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if attribute(problem, "@negationInd") == Some("true") && !says_none_known(problem) {
+    fn apply<'t>(&'t self, problem: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if denied(problem) && matches!(read_in(ctx).1, Reading::Named(_)) {
             write_true(&self.predicate, out);
         }
     }
