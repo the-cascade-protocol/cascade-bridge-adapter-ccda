@@ -149,7 +149,7 @@ const proceduresOf = (document) => records(document).filter(({ type }) => type =
 test("ProcedureActivityProcedure/@negationInd in a mood of a plan that says none is planned makes no record, and is reported", () => {
   const none = [ANY(), ANY("<originalText>No planned procedures</originalText>"), ANY("", "No planned procedures"), OTH("No planned procedures"),
     OTH("No Planned Tests."), OTH("No procedures scheduled at this time"), OTH("None planned"), OTH("None"),
-    `<code nullFlavor="OTH"><translation code="71388002" codeSystem="${SNOMED}"/></code>`,
+    `<code nullFlavor="OTH"><translation code="71388002" codeSystem="${SNOMED}" displayName="Procedure"/></code>`,
     `${OTH("No planned procedures")}<text>No planned procedures</text>`, '<code nullFlavor="OTH"/><text>No planned procedures</text>'];
   for (const code of none)
     for (const mood of PLANS) {
