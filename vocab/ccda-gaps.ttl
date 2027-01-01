@@ -123,7 +123,7 @@ ccda:noneKnownCodeBesideOtherWords a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:allergenNotNamed a skos:Concept ;
-  skos:prefLabel "What the document writes for the cause of an allergy is no name of it: a code with no words, words that say nothing or none, or, of an allergy stated absent, words that are themselves a denial. The allergy is carried, named by other words the same element gives the cause, else by its code with no name; one stated absent that has neither keeps the words as its name."@en ;
+  skos:prefLabel "What the document writes for the cause of an allergy is no name of it: a code with no words, words that say nothing or none, or, of an allergy stated absent, words that are wholly a denial, as \"No known penicillin allergy\" is. The allergy is carried, named by other words the same element gives the cause, else by its code with no name; one stated absent that has neither keeps the words as its name."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

@@ -166,12 +166,37 @@ fn plain(words: &str) -> String {
     line.trim_end_matches(['.', ':', '*', '!', ' ']).to_owned()
 }
 
-/// Whether words deny what they name ("No known penicillin allergy"): beside a denial they read as a
-/// double negative, so they are no name of what an entry says is absent.
+/// Words that name no thing before "allergy", or deny less than one: "No severe allergy" leaves one.
+const LIMITS: [&str; 13] = [
+    "known",
+    "severe",
+    "serious",
+    "significant",
+    "major",
+    "new",
+    "other",
+    "further",
+    "additional",
+    "longer",
+    "current",
+    "active",
+    "recent",
+];
+
+/// Whether words are wholly a denial of one allergy ("No known penicillin allergy"): beside a denial
+/// they read as a double negative, so they are no name of what an entry says is absent.
+///
+/// Only "no", "no known" or "denies", one word and "allergy", "allergies" or "intolerance" are. Any
+/// other words can hold a warning ("No penicillin - anaphylaxis"), so they are kept as the name.
 pub(crate) fn denies(words: &str) -> bool {
-    let plain = plain(words);
-    let first = plain.split(' ').next().unwrap_or_default();
-    ["no", "not", "denies", "denied", "without"].contains(&first) || plain.contains("no known ")
+    let line = on_one_line(words).to_lowercase();
+    let line = line.strip_suffix('.').unwrap_or(&line);
+    let thing = match line.split(' ').collect::<Vec<_>>()[..] {
+        ["no" | "denies", thing, "allergy" | "allergies" | "intolerance"]
+        | ["no", "known", thing, "allergy" | "allergies" | "intolerance"] => thing,
+        _ => return false,
+    };
+    thing.chars().all(char::is_alphabetic) && !LIMITS.contains(&thing)
 }
 
 impl Of {
@@ -738,6 +763,7 @@ mod tests {
             "No penicillin severe allergy",
             "No severe allergy",
             "No longer allergy",
+            "No known allergy",
             "No known penicillin allergy*",
             "No alergico a penicilina",
             "Not allergic to penicillin",
