@@ -70,7 +70,7 @@ fn end_come<'v>(problem: &'v Value, document: &Value) -> Option<(String, &'v str
     let highs = along(problem, &["effectiveTime", "high"]);
     let stated = |name: &str, is_end: &dyn Fn(&str) -> bool| {
         highs.iter().find_map(|(step, high)| {
-            attribute(*high, name)
+            attribute(high, name)
                 .filter(|held| is_end(held))
                 .map(|held| (format!("{step}/{name}"), held))
         })
