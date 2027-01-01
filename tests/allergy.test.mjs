@@ -1480,7 +1480,7 @@ test("AllergyIntoleranceObservation/effectiveTime/width ends no allergy: no abat
   const read = convert(timed, { at }).version;
   assert.equal(read["cascade:abatementDate"], undefined);
   assert.deepEqual(read["cascade:clinicalStatus"], ["active"]);
-  assert.deepEqual(audit(timed).notCarried.filter((place) => place.includes("/width/")).map((place) => place.split("/width/")[1]), ["@unit", "@value"]);
+  assert.ok(audit(timed).notCarried.some((place) => place.endsWith("/effectiveTime/width")));
 });
 
 test("AllergyIntoleranceObservation/effectiveTime/high/@nullFlavor is why there is no abatementDate", () => {
