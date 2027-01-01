@@ -497,15 +497,94 @@ test("AllergyIntoleranceObservation/@negationInd true with a local code and word
   assert.equal(read["cascade:noneKnownCode"], undefined);
 });
 
-test("AllergyIntoleranceObservation/@negationInd true saying no known of one thing is stated absent, by its words", () => {
-  for (const [inside, words] of [
-    [`<code ${LOCAL} displayName="No known penicillin allergy"/>`, "No known penicillin allergy"],
-    ['<code nullFlavor="NA"/><name>No known penicillin allergy</name>', "No known penicillin allergy"],
-    ['<code nullFlavor="OTH"><translation displayName="No known sulfa allergies"/></code>', "No known sulfa allergies"],
+const NOT_NAMED = "ccda:allergenNotNamed";
+const DENIES = "No known penicillin allergy";
+
+test("AllergyIntoleranceObservation/@negationInd true whose words deny the thing is stated absent by another name of the same element, else by its code, else by its words", () => {
+  const PENICILLIN = `code="764146007" codeSystem="${SNOMED}"`;
+  for (const [inside, name, code] of [
+    [`<code ${PENICILLIN} displayName="Penicillin"><originalText>${DENIES}</originalText></code>`, ["Penicillin"], [`${SNOMED_IRI}764146007`]],
+    [`<code ${PENICILLIN} displayName="Penicillin"/><name>${DENIES}</name>`, ["Penicillin"], [`${SNOMED_IRI}764146007`]],
+    [`<code ${PENICILLIN} displayName="${DENIES}"><translation displayName="Penicillin"/></code>`, ["Penicillin"], [`${SNOMED_IRI}764146007`]],
+    [`<code ${PENICILLIN}/><name>${DENIES}</name>`, undefined, [`${SNOMED_IRI}764146007`]],
+    [`<code nullFlavor="NA"/><name>${DENIES}</name>`, [DENIES], undefined],
+    [`<code nullFlavor="OTH"><translation displayName="${DENIES}"/></code>`, [DENIES], undefined],
   ]) {
-    const read = convert(entity(inside), { at }).version;
+    const document = entity(inside);
+    const read = convert(document, { at }).version;
     statedAbsent(read);
-    assert.deepEqual(read["cascade:allergenName"], [words], inside);
+    assert.deepEqual(read["cascade:allergenName"], name, inside);
+    assert.deepEqual(read["cascade:allergenCode"], code, inside);
+    assert.deepEqual(reported(document, NOT_NAMED), [DENIES], inside);
+  }
+  const local = convert(entity(`<code ${LOCAL} displayName="${DENIES}"/>`), { at }).version;
+  statedAbsent(local);
+  assert.equal(local["cascade:allergenName"], undefined);
+  assert.equal(local["cascade:allergenCodeInOtherSystem"].length, 1);
+});
+
+test("AllergyIntoleranceObservation/value whose words deny the thing, denied, is stated absent by its displayName, else by its code", () => {
+  const value = (display) => add(change(noAllergen, `${at}/value`, undefined), at,
+    `<value xsi:type="CD" code="91936005" codeSystem="${SNOMED}"${display}><originalText>${DENIES}</originalText></value>`);
+  for (const [display, name] of [[' displayName="Allergy to penicillin"', ["Allergy to penicillin"]], ["", undefined]]) {
+    const read = convert(value(display), { at }).version;
+    statedAbsent(read);
+    assert.deepEqual(read["cascade:allergenName"], name, display);
+    assert.deepEqual(read["cascade:allergenCode"], [`${SNOMED_IRI}91936005`]);
+    assert.deepEqual(reported(value(display), NOT_NAMED), [DENIES]);
+  }
+});
+
+test("AllergyIntoleranceObservation/@negationInd true whose words say more than a denial keeps them in full as its name", () => {
+  for (const words of [
+    "No penicillin - anaphylaxis",
+    "Not to be given penicillin: anaphylaxis",
+    "No known penicillin allergy, but amoxicillin caused hives",
+    "No known penicillin allergy, but amoxicillin causes an allergy",
+    "No alergico a penicilina",
+  ]) {
+    for (const display of [' displayName="Penicillin"', ""]) {
+      const document = entity(`<code code="764146007" codeSystem="${SNOMED}"${display}><originalText>${words}</originalText></code>`);
+      const read = convert(document, { at }).version;
+      statedAbsent(read);
+      assert.deepEqual(read["cascade:allergenName"], [words], display);
+      assert.deepEqual(read["cascade:allergenCode"], [`${SNOMED_IRI}764146007`]);
+      assert.deepEqual(reported(document, NOT_NAMED), [], words);
+    }
+  }
+});
+
+test("AllergyIntoleranceObservation whose words begin with a denial and that is not denied keeps them as its name", () => {
+  const read = convert(change(entity(`<code ${LOCAL} displayName="${DENIES}"/>`), NEGATION, undefined), { at }).version;
+  assert.equal(read["cascade:statedAbsent"], undefined);
+  assert.deepEqual(read["cascade:allergenName"], [DENIES]);
+});
+
+// C-CDA puts the cause in a participant; a causative agent in a qualifier is read only where no participant names one.
+test("AllergyIntoleranceObservation: a causative agent of a qualifier is named by its words, never by its code or by None, and keeps its code", () => {
+  const CODE = `code="764146007" codeSystem="${SNOMED}"`;
+  const IRI = [`${SNOMED_IRI}764146007`];
+  const agent = (value) => `<qualifier><name code="246075003" codeSystem="${SNOMED}" displayName="Causative agent"/>${value}</qualifier>`;
+  for (const [value, name, code, held] of [
+    [`<value ${CODE} displayName="Penicillin"/>`, ["Penicillin"], undefined, []],
+    [`<value ${CODE}><originalText>Penicillin</originalText></value>`, ["Penicillin"], undefined, []],
+    [`<value ${CODE}><translation displayName="Penicillin"/></value>`, ["Penicillin"], undefined, []],
+    [`<value ${CODE}/>`, undefined, IRI, ["764146007"]],
+    [`<value ${CODE} displayName="764146007"/>`, undefined, IRI, ["764146007"]],
+    [`<value ${CODE} displayName="None"/>`, undefined, IRI, ["None"]],
+    ['<value nullFlavor="OTH" displayName="None"/>', undefined, undefined, ["None"]],
+    ["", undefined, undefined, ["Causative agent"]],
+  ]) {
+    for (const denied of [undefined, "true"]) {
+      const document = add(change(noAllergen, NEGATION, denied), `${at}/value`, agent(value));
+      const read = convert(document, { at }).version;
+      assert.deepEqual(read["cascade:statedAbsent"], denied && ["true^^xsd:boolean"], value);
+      assert.equal(read["cascade:noneKnownCode"], undefined, value);
+      // A record stated absent has to say of what: with no name and no code it keeps the words it has.
+      assert.deepEqual(read["cascade:allergenName"], name ?? (denied && !code ? held : undefined), value);
+      assert.deepEqual(read["cascade:allergenCode"], code, value);
+      assert.deepEqual(reported(document, NOT_NAMED), held, value);
+    }
   }
 });
 

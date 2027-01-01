@@ -166,6 +166,39 @@ fn plain(words: &str) -> String {
     line.trim_end_matches(['.', ':', '*', '!', ' ']).to_owned()
 }
 
+/// Words that name no thing before "allergy", or deny less than one: "No severe allergy" leaves one.
+const LIMITS: [&str; 13] = [
+    "known",
+    "severe",
+    "serious",
+    "significant",
+    "major",
+    "new",
+    "other",
+    "further",
+    "additional",
+    "longer",
+    "current",
+    "active",
+    "recent",
+];
+
+/// Whether words are wholly a denial of one allergy ("No known penicillin allergy"): beside a denial
+/// they read as a double negative, so they are no name of what an entry says is absent.
+///
+/// Only "no", "no known" or "denies", one word and "allergy", "allergies" or "intolerance" are. Any
+/// other words can hold a warning ("No penicillin - anaphylaxis"), so they are kept as the name.
+pub(crate) fn denies(words: &str) -> bool {
+    let line = on_one_line(words).to_lowercase();
+    let line = line.strip_suffix('.').unwrap_or(&line);
+    let thing = match line.split(' ').collect::<Vec<_>>()[..] {
+        ["no" | "denies", thing, "allergy" | "allergies" | "intolerance"]
+        | ["no", "known", thing, "allergy" | "allergies" | "intolerance"] => thing,
+        _ => return false,
+    };
+    thing.chars().all(char::is_alphabetic) && !LIMITS.contains(&thing)
+}
+
 impl Of {
     /// What words say. "None" says it of anything; "no known problems" says it of no allergy.
     fn words(self, words: &str) -> Says {
@@ -400,14 +433,44 @@ impl Of {
         coding: &Value,
         anchors: Option<&Anchors>,
     ) -> Option<(&'static str, String)> {
+        self.things_in(coding, anchors).into_iter().next()
+    }
+
+    /// Each of the words that `thing_in` takes the first of.
+    pub(crate) fn things_in(
+        self,
+        coding: &Value,
+        anchors: Option<&Anchors>,
+    ) -> Vec<(&'static str, String)> {
         items(member(coding, "originalText"))
             .iter()
             .flat_map(|text| words_in(text, anchors))
             .map(|words| ("/originalText", words))
             .chain(attribute(coding, "@displayName").map(|words| ("/@displayName", words)))
             .chain(string_of(coding).map(|words| ("", words)))
-            .find(|(_, words)| self.words(words) == Says::Thing)
+            .filter(|(_, words)| self.words(words) == Says::Thing)
             .map(|(member, words)| (member, on_one_line(words)))
+            .collect()
+    }
+
+    /// The words that name a causative agent, its `displayName` before its `originalText`, and before
+    /// those of a translation: none that say nothing or that none is known, and no number.
+    pub(crate) fn agent_words(self, coding: &Value, anchors: Option<&Anchors>) -> Option<String> {
+        attribute(coding, "@displayName")
+            .into_iter()
+            .chain(
+                items(member(coding, "originalText"))
+                    .iter()
+                    .flat_map(|text| words_in(text, anchors)),
+            )
+            .find(|words| {
+                words.chars().any(char::is_alphabetic)
+                    && !matches!(self.words(words), Says::Nothing | Says::NoneKnown(_))
+            })
+            .map(on_one_line)
+            .or_else(|| {
+                each(coding, "translation").find_map(|(_, inner)| self.agent_words(inner, anchors))
+            })
     }
 
     /// Whether a coding is a code that says none is known.
@@ -672,6 +735,47 @@ mod tests {
         assert_eq!(Of::Problem.words("No known allergies"), Says::Thing);
         for words in ["Not on File", "Unknown", "--", ""] {
             assert_eq!(Of::Allergy.words(words), Says::Nothing, "{words}");
+        }
+    }
+
+    #[test]
+    fn only_words_that_are_wholly_a_denial_of_one_allergy_deny_what_they_name() {
+        for words in [
+            "No known penicillin allergy",
+            "No known sulfa allergies.",
+            "NO penicillin allergy",
+            "Denies penicillin allergy",
+            "No lactose intolerance",
+        ] {
+            assert!(super::denies(words), "{words}");
+        }
+        for words in [
+            "No penicillin - anaphylaxis",
+            "Not to be given penicillin: anaphylaxis",
+            "No known penicillin allergy, but amoxicillin caused hives",
+            "No known penicillin allergy, but amoxicillin causes an allergy",
+            "No known penicillin allergy but amoxicillin allergy",
+            "No known penicillin allergy except amoxicillin allergy",
+            "No penicillin: allergy",
+            "No penicillin (allergy)",
+            "No penicillin. Allergy",
+            "No penicillin due to allergy",
+            "No penicillin severe allergy",
+            "No severe allergy",
+            "No longer allergy",
+            "No known allergy",
+            "No known penicillin allergy*",
+            "No alergico a penicilina",
+            "Not allergic to penicillin",
+            "Patient has no known penicillin allergy",
+            "No Doz",
+            "No-see-um bite",
+            "Penicillin allergy",
+            "Penicillin",
+            "No",
+            "",
+        ] {
+            assert!(!super::denies(words), "{words}");
         }
     }
 
