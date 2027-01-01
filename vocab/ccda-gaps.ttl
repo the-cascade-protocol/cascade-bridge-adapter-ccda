@@ -123,13 +123,13 @@ ccda:noneKnownCodeBesideOtherWords a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:allergenNotNamed a skos:Concept ;
-  skos:prefLabel "What the document writes for the cause of an allergy is no name of it: a code with no words, words that say nothing or none, or, of an allergy stated absent, words that are wholly a denial, as \"No known penicillin allergy\" is. The allergy is carried, named by other words the same element gives the cause, else by its code with no name; one stated absent that has neither keeps the words as its name."@en ;
+  skos:prefLabel "What the document writes for the cause of an allergy is no name of it: a code with no words, words that say nothing or none, or, of an allergy stated absent, words that are wholly a denial, as \"No known penicillin allergy\" is. The allergy is carried, named by other words the same element gives the cause, else by its code with no name; one stated absent that has neither keeps the words as its name, and so does one whose other words do not hold what is denied."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 ccda:deniedConditionNotNamed a skos:Concept ;
-  skos:prefLabel "Words the document writes for a problem stated absent are wholly a denial of it, as \"No Diabetes (ruled out)\" is, and would read as a double negative. The problem is carried as stated absent, named by other words the same value gives it."@en ;
+  skos:prefLabel "Words the document writes for a problem stated absent are wholly a denial of it, as \"No Diabetes (ruled out)\" is, and would read as a double negative. The problem is carried as stated absent, named by other words the same value gives it, which hold every word that is denied."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

@@ -8,12 +8,13 @@ use crate::entry::{along, each, has_template, is_concern, said, status_values, S
 use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, own_text, referenced, Anchors};
 use crate::none_known::{
-    self, denies, is_general, take_out, Of, Said, Says, Slot, Stated, NO_KNOWN_ALLERGY,
+    self, denies, denies_allergy, is_general, passed_over, take_out, Of, Said, Says, Slot, Stated,
+    NO_KNOWN_ALLERGY,
 };
 use crate::part::{
     denied, denied_by_qualifier, display, held_of, is_absent, negated, report_denied_by_qualifier,
 };
-use crate::statement::{sort_among, write_true, Among, FirstTime, Timed};
+use crate::statement::{sort_among, write_true, Among, CodedName, FirstTime, Timed};
 use crate::time::write_node_padded_time;
 use crate::{codes_of, labels_of, SPACE};
 use cascade_convert::rules::{items, member};
@@ -758,18 +759,24 @@ fn writes(
         Slot::Value(place) => items(member(allergy, "value"))
             .get(place)
             .is_some_and(|value| {
-                let (words, codes) = allergen_of(value, false, anchors, systems);
-                words.is_some() || !codes.is_empty()
+                let allergen = allergen_of(value, false, anchors, systems);
+                allergen.words.is_some() || !allergen.codes.is_empty()
             }),
     }
 }
 
 /// The words a `value` names an allergen by, with their place, and the codes, each with its place:
 /// those that are no type and do not say that none is known, of the value and of each translation,
-/// one of a translation too. Of a denied one, words that do not deny it come first. A code in a system that has no IRI form for its codes is one beside such
+/// one of a translation too. Of a denied one, words that deny it are passed over for the first others,
+/// as `passed_over` has it, and are its words where there are none. A code in a system that has no IRI form for its codes is one beside such
 /// words. By itself it can be a type, so it is one only where the allergy `is_denied` and nothing
 /// else of the value is one: a denial that is lost leaves an older record to say it is so.
-type Allergen = (Option<(String, String)>, Vec<(String, Among)>);
+struct Allergen {
+    words: Option<(String, String)>,
+    /// The words that deny it and are no name of it, each with its place.
+    passed: Vec<(String, String)>,
+    codes: Vec<(String, Among)>,
+}
 
 /// A coded element and its translations, and theirs, each with its step from the element.
 fn stepped(element: &Value) -> Vec<(String, &Value)> {
@@ -789,17 +796,25 @@ fn allergen_of(
 ) -> Allergen {
     let listed = ALLERGEN_SYSTEMS.map(str::to_owned);
     let codings = stepped(value);
-    let mut named: Vec<(String, String)> = codings
+    let named: Vec<(String, String)> = codings
         .iter()
         .flat_map(|(step, coding)| {
             let things = Of::Allergy.things_in(coding, anchors).into_iter();
             things.map(move |(within, words)| (format!("{step}{within}"), words))
         })
         .collect();
-    if is_denied {
-        named.sort_by_key(|(_, words)| denies(words));
-    }
-    let words = named.into_iter().next();
+    let denials = named
+        .iter()
+        .filter(|(_, words)| is_denied && denies(words))
+        .cloned()
+        .collect();
+    let first_but = |passed: &[(String, String)]| named.iter().find(|one| !passed.contains(one));
+    let passed = passed_over(
+        denials,
+        |(_, words), name| denies_allergy(words, name),
+        |passed| first_but(passed).map(|(_, words)| words.clone()),
+    );
+    let words = first_but(&passed).or(named.first()).cloned();
     let codes = |wordless: bool| -> Vec<(String, Among)> {
         codings
             .iter()
@@ -820,7 +835,11 @@ fn allergen_of(
     if is_denied && words.is_none() && found.is_empty() {
         found = codes(true);
     }
-    (words, found)
+    Allergen {
+        words,
+        passed,
+        codes: found,
+    }
 }
 
 /// What an allergy says, by every code and word of its allergen, of its value and of its own text.
@@ -896,7 +915,7 @@ fn wordless_code(
     let values = items(member(allergy, "value")).iter().enumerate();
     values
         .filter(|(place, _)| stated.things().any(|one| one.slot == Slot::Value(*place)))
-        .find(|(_, value)| !allergen_of(value, true, anchors, systems).1.is_empty())
+        .find(|(_, value)| !allergen_of(value, true, anchors, systems).codes.is_empty())
         .map(|(place, _)| Slot::Value(place))
 }
 
@@ -1323,10 +1342,16 @@ impl Rule for AllergenInValue {
             return;
         };
         let at = format!("/value/{place}");
-        let (words, codes) = allergen_of(value, denied(allergy), anchors, ctx.codes);
-        report_not_named(&denials(Slot::Value(place), &stated, allergy), out);
+        let Allergen {
+            words,
+            passed,
+            codes,
+        } = allergen_of(value, denied(allergy), anchors, ctx.codes);
+        let mut not_named = denials(Slot::Value(place), &stated, allergy);
+        not_named.retain(|one| passed.iter().any(|(_, words)| *words == one.held));
+        report_not_named(&not_named, out);
         if let Some((within, words)) = words {
-            if codes.is_empty() || !denied(allergy) || !denies(&words) {
+            if codes.is_empty() || passed.iter().all(|(_, one)| *one != words) {
                 out.carried(&format!("{at}{within}"));
                 out.write(&self.predicate, term::text(words));
             }
@@ -1345,22 +1370,22 @@ impl Rule for AllergenInValue {
 /// **allergen-name.** What an allergen is called, as the rule `coded-name` reads it, but for an
 /// allergy that says none is known, and without what names no thing (`is_strict`).
 ///
-/// Words of a denied allergy that deny it themselves ("No known penicillin allergy") are each
-/// reported under the row's `not-named` gap. They are its name only where the allergen has no other
-/// words and no code the record can write.
+/// Words of a denied allergy that deny it themselves ("No known penicillin allergy") are passed over
+/// for the name left without them, where it holds the thing they deny and is no negative itself, and
+/// for its code, where the allergen has no other words and one the record can write. They are its
+/// name else. Each is reported under the row's `not-named` gap, but where it stays beside another name.
 ///
 /// One that says none is known has no allergen: each name of its playing entities, a `name`, and the `displayName`
 /// and the `originalText` of a code, is reported at the name, holding it, under the row's
 /// `none-known` gap.
 struct AllergenName {
-    name: Box<dyn Rule>,
+    name: CodedName,
 }
 
 impl AllergenName {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         row.reports(&["none-known", "not-named"])?;
-        let name = crate::statement::named("coded-name")
-            .ok_or("allergen-name: no rule `coded-name`")?(row)?;
+        let name = CodedName::of(row)?;
         Ok(Box::new(AllergenName { name }))
     }
 }
@@ -1377,27 +1402,34 @@ impl Rule for AllergenName {
             if matches!(slot, None | Some(Slot::Participant)) {
                 let anchors = ctx.index.kept::<Anchors>();
                 let strict = is_strict(slot, &stated, allergy);
-                let words = denials(Slot::Participant, &stated, allergy);
+                let named = |words: &[&Said]| {
+                    let rest = (!words.is_empty()).then(|| without(allergy, words));
+                    let entities: Vec<&Value> = match &rest {
+                        Some(rest) => along(rest, &ENTITIES)
+                            .into_iter()
+                            .map(|(_, one)| one)
+                            .collect(),
+                        None => items(Some(entities)).iter().collect(),
+                    };
+                    let named = entities
+                        .into_iter()
+                        .map(|entity| Of::Allergy.naming_entity(entity, strict, anchors))
+                        .collect();
+                    Value::Array(named)
+                };
+                let shown = |words: &[&Said]| Some(self.name.name_of(&named(words), at, ctx)?.0);
+                let words = passed_over(
+                    denials(Slot::Participant, &stated, allergy),
+                    |one, name| denies_allergy(&one.held, name),
+                    shown,
+                );
                 report_not_named(&words, out);
-                let has_other = stated
-                    .things()
-                    .any(|one| one.slot == Slot::Participant && !one.is_code && !denies(&one.held))
+                let has_other = shown(&words).is_some()
                     || allergen_codings(allergy)
                         .into_iter()
                         .any(|coding| carried_code(coding, ctx.codes).is_some());
-                let rest = (!words.is_empty() && has_other).then(|| without(allergy, &words));
-                let entities: Vec<&Value> = match &rest {
-                    Some(rest) => along(rest, &ENTITIES)
-                        .into_iter()
-                        .map(|(_, one)| one)
-                        .collect(),
-                    None => items(Some(entities)).iter().collect(),
-                };
-                let named = entities
-                    .into_iter()
-                    .map(|entity| Of::Allergy.naming_entity(entity, strict, anchors))
-                    .collect();
-                self.name.apply(&Value::Array(named), at, ctx, out);
+                let words = if has_other { &words[..] } else { &[] };
+                self.name.apply(&named(words), at, ctx, out);
             }
             return;
         }
@@ -1509,7 +1541,7 @@ impl Rule for TypesNotMapped {
                 let carried = Of::Allergy.says_none_known(value)
                     || named == Some(place)
                         && allergen_of(value, denied(ctx.record.resource), anchors, ctx.codes)
-                            .1
+                            .codes
                             .iter()
                             .any(|(step, _)| step.is_empty());
                 if carried {

@@ -8,10 +8,10 @@ use crate::labels_of;
 use crate::naming::attribute;
 use crate::narrative::{is_visible, Anchors};
 use crate::none_known::{
-    self, denies_what, take_out, Of, Said, Says, Slot, Stated, NO_CURRENT_PROBLEMS,
+    self, denies_what, passed_over, take_out, Of, Said, Says, Slot, Stated, NO_CURRENT_PROBLEMS,
 };
 use crate::part::{denied, negated};
-use crate::statement::write_true;
+use crate::statement::{write_true, CodedName};
 use crate::time::{documented, is_earlier, read_time, stop_by_width, write_earliest};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
@@ -420,13 +420,14 @@ fn report(coded: &Value, out: &mut Out) {
 /// code of `NO_KNOWN_PROBLEMS`, it is called by the thing, by its own text where its value names
 /// none, and each thing and each of those is reported under the row's `disagrees` gap.
 ///
-/// Words of a denied problem's value that only deny what other words of the value call it ("No
+/// Words of a denied problem's value that only deny what it is called without them ("No
 /// Diabetes (ruled out)", beside the `displayName` "Diabetes mellitus type 2 (disorder)") are passed
 /// over for those, and reported under the row's `not-named` gap. C-CDA R2.1 Problem Observation: "The
 /// negationInd is used to indicate the absence of the condition in observation/value", so what is
-/// absent is the condition, and the denial would be read twice. With no such name, the words stay.
+/// absent is the condition, and the denial would be read twice. Where the name
+/// left does not hold every word they deny, or is a negative itself, the words stay.
 struct ProblemName {
-    name: Box<dyn Rule>,
+    name: CodedName,
     text: String,
 }
 
@@ -436,8 +437,7 @@ impl ProblemName {
         let text = row
             .optional_iri("text")
             .ok_or("problem-name: the row names no `text`")?;
-        let name = crate::statement::named("coded-name")
-            .ok_or("problem-name: no rule `coded-name`")?(row)?;
+        let name = CodedName::of(row)?;
         Ok(Box::new(ProblemName { name, text }))
     }
 
@@ -486,27 +486,36 @@ impl Rule for ProblemName {
                 return;
             }
             let strict = is_strict(slot, &stated, problem);
-            let mut named = holders.clone();
-            let denials = denials(&stated, problem);
-            for one in &denials {
-                out.refuse(out.gap("not-named"), &one.at, Some(term::text(&one.held)));
+            let without = |words: &[&Said]| {
+                let mut named = holders.clone();
                 // A translation names a value only under a `nullFlavor`.
-                if let Slot::Value(place) = one.slot {
-                    if let Some(Value::Object(value)) =
-                        named.pointer_mut(&format!("/value/{place}"))
-                    {
-                        value.insert("@nullFlavor".to_owned(), json!("OTH"));
+                for one in words {
+                    if let Slot::Value(place) = one.slot {
+                        if let Some(Value::Object(value)) =
+                            named.pointer_mut(&format!("/value/{place}"))
+                        {
+                            value.insert("@nullFlavor".to_owned(), json!("OTH"));
+                        }
                     }
                 }
-            }
-            let places: Vec<&str> = denials.iter().map(|one| one.at.as_str()).collect();
-            take_out(&mut named, &places);
-            if let Some(Value::Array(values)) = named.get_mut("value") {
-                for value in values {
-                    *value = Of::Problem.naming(value, strict, true, anchors);
+                let places: Vec<&str> = words.iter().map(|one| one.at.as_str()).collect();
+                take_out(&mut named, &places);
+                if let Some(Value::Array(values)) = named.get_mut("value") {
+                    for value in values {
+                        *value = Of::Problem.naming(value, strict, true, anchors);
+                    }
                 }
+                named
+            };
+            let words = passed_over(
+                denials(&stated, problem),
+                |one, name| denies_what(&one.held, name),
+                |words| Some(self.name.name_of(&without(words), at, ctx)?.0),
+            );
+            for one in &words {
+                out.refuse(out.gap("not-named"), &one.at, Some(term::text(&one.held)));
             }
-            return self.name.apply(&named, at, ctx, out);
+            return self.name.apply(&without(&words), at, ctx, out);
         }
         for (step, value) in each(problem, "value") {
             if let Some(display) = attribute(value, "@displayName") {
