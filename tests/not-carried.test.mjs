@@ -65,6 +65,9 @@ test("a planned statement that is no record is listed in words, by its template,
     assert.ok(listed.includes(`entry/${words}`), `${words}: ${listed.filter((place) => place.startsWith("entry"))}`);
     assert.ok(!listed.some((place) => place.startsWith(`entry/${name}`) && name !== "act"), words);
   }
+  // "No planned tests" is no planned test left out.
+  const denied = planned("observation", "44", 'INT" negationInd="true');
+  assert.ok(denied.includes("entry/planned test, negated in the file"), denied);
 });
 
 test("a statement of an entry that holds a record is not listed: the act around the allergy", () => {
