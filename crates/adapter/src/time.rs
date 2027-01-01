@@ -172,6 +172,14 @@ pub(crate) fn same_instant(one: &str, other: &str) -> bool {
             .is_some_and(|((one, _), (other, _))| one == other)
 }
 
+/// Whether a time had passed by another: it is earlier, or both are written to the day at least and it is not later.
+/// Of a year or a month the other time is in, nobody can say.
+pub(crate) fn has_passed(written: &str, by: &str) -> bool {
+    read_time(written).is_some()
+        && (is_earlier(written, by)
+            || (!is_earlier(by, written) && shared_digits(written, by) >= "20240101".len()))
+}
+
 /// How many of two times' digits both write.
 pub(crate) fn shared_digits(one: &str, other: &str) -> usize {
     digits(one).len().min(digits(other).len())
@@ -214,14 +222,6 @@ pub(crate) fn is_earlier(written: &str, than: &str) -> bool {
             one[..shared] < other[..shared]
         }
     }
-}
-
-/// Whether a time had passed by another: it is earlier, or both are written to the day at least and it is not later.
-/// Of a year or a month the other time is in, nobody can say.
-pub(crate) fn has_passed(written: &str, by: &str) -> bool {
-    read_time(written).is_some()
-        && (is_earlier(written, by)
-            || (!is_earlier(by, written) && shared_digits(written, by) >= "20240101".len()))
 }
 
 /// When a document says it was made: the first `effectiveTime` of its header that is a time.
