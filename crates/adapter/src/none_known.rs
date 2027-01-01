@@ -534,7 +534,8 @@ impl Found<'_> {
         }
         let intolerance = key_in(coding, ACT_CODE).and_then(|key| {
             let mut types = INTOLERANCE_TYPES.iter();
-            types.find(|(code, _)| *code == key).map(|(_, says)| *says)
+            let found = types.find(|(code, _)| code.eq_ignore_ascii_case(&key));
+            found.map(|(_, says)| *says)
         });
         if let Some(says) = intolerance.filter(|_| self.of == Of::Allergy && !worded) {
             return Some((says, false));
