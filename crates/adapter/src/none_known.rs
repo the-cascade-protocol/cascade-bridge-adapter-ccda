@@ -77,6 +77,7 @@ pub(crate) struct Said {
 
 const DRUG: &str = "409137002";
 const FOOD: &str = "429625007";
+const ENVIRONMENT: &str = "428607008";
 pub(crate) const NO_KNOWN_ALLERGY: &str = "716186003";
 /// SNOMED CT's No current problems or disability.
 pub(crate) const NO_CURRENT_PROBLEMS: &str = "160245001";
@@ -89,7 +90,7 @@ const NO_ALLERGY: [&str; 8] = [
     "160244002",
     DRUG,
     FOOD,
-    "428607008",
+    ENVIRONMENT,
     "1003774007",
     "716220001",
     "428197003",
@@ -118,6 +119,26 @@ const TYPES: [(&str, Says); 14] = [
     ("414285001", Says::Kind(FOOD)),
     ("418471000", Says::Kind(FOOD)),
     ("235719002", Says::Kind(FOOD)),
+];
+
+/// HL7's ActCode, which holds the types of its ObservationIntoleranceType.
+const ACT_CODE: &str = "2.16.840.1.113883.5.4";
+
+/// The codes of ActCode's ObservationIntoleranceType: each is a type of allergy or intolerance, of
+/// any agent, or of a drug, a food or the environment ("DALG: An allergy to a pharmaceutical product").
+const INTOLERANCE_TYPES: [(&str, Says); 12] = [
+    ("OINT", Says::Type),
+    ("ALG", Says::Type),
+    ("NAINT", Says::Type),
+    ("DINT", Says::Kind(DRUG)),
+    ("DALG", Says::Kind(DRUG)),
+    ("DNAINT", Says::Kind(DRUG)),
+    ("FINT", Says::Kind(FOOD)),
+    ("FALG", Says::Kind(FOOD)),
+    ("FNAINT", Says::Kind(FOOD)),
+    ("EINT", Says::Kind(ENVIRONMENT)),
+    ("EALG", Says::Kind(ENVIRONMENT)),
+    ("ENAINT", Says::Kind(ENVIRONMENT)),
 ];
 
 static WORDS: LazyLock<HashMap<String, Says>> = LazyLock::new(|| {
@@ -502,13 +523,20 @@ impl Found<'_> {
     }
 
     /// What a coding's code says, and whether it is mute; nothing where it states none, or only why
-    /// there is none. A code in a system with no IRI form for its codes is what its words say, and
-    /// a thing where they say nothing.
+    /// there is none. A code in a system with no IRI form for its codes is what its words say. Where
+    /// they say nothing it is a type, where ActCode has it as one of allergy, else a thing.
     fn code(&self, coding: &Value, worded: bool) -> Option<(Says, bool)> {
         if !is_stated_code(coding) {
             return None;
         }
         if let Some(says) = self.of.code(coding) {
+            return Some((says, false));
+        }
+        let intolerance = key_in(coding, ACT_CODE).and_then(|key| {
+            let mut types = INTOLERANCE_TYPES.iter();
+            types.find(|(code, _)| *code == key).map(|(_, says)| *says)
+        });
+        if let Some(says) = intolerance.filter(|_| self.of == Of::Allergy && !worded) {
             return Some((says, false));
         }
         let system = attribute(coding, "@codeSystem").unwrap_or_default();
@@ -554,6 +582,18 @@ impl Stated {
 
     pub(crate) fn things(&self) -> impl Iterator<Item = &Said> {
         self.all.iter().filter(|one| one.says == Says::Thing)
+    }
+
+    /// The codes of none known of each kind that a type of it names.
+    pub(crate) fn kinds(&self) -> Vec<String> {
+        let kind = |one: &Said| match one.says {
+            Says::Kind(code) => Some(code.to_owned()),
+            _ => None,
+        };
+        let mut kinds: Vec<String> = self.all.iter().filter_map(kind).collect();
+        kinds.sort();
+        kinds.dedup();
+        kinds
     }
 
     /// The first code that says none is known.

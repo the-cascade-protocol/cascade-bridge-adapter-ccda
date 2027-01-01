@@ -102,7 +102,7 @@ ccda:immunizationStatusNotMapped a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 ccda:noKnownAllergyNotMapped a skos:Concept ;
-  skos:prefLabel "An allergy its entry negates says \"no known allergies\" in words, and its type is outside the concept map of no known allergies: it is carried as no known allergy of any substance (716186003), and the type it states is lost."@en ;
+  skos:prefLabel "An allergy its entry negates names no allergen, and its type is outside the concept map of no known allergies, or it states none. It is carried as none known of each kind its type names, where no words say that none is known, and else as no known allergy of any substance (716186003). The type it states is lost."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -135,7 +135,7 @@ ccda:negationAroundNotRead a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:negatedEntryNamesNothing a skos:Concept ;
-  skos:prefLabel "An allergy, problem, result, vital sign or social history observation its entry negates, or an allergy or problem whose qualifiers say it is absent, names nothing the record would write (of an observation, by its code, whatever its value; of an allergy, by an allergen), and no allergy or problem of it says none is known, or it denies a code that itself says so; so it makes no record: stated absent it would be an absence of nothing, and without that it would read as present."@en ;
+  skos:prefLabel "An allergy, problem, result, vital sign or social history observation its entry negates, or an allergy or problem whose qualifiers say it is absent, names nothing the record would write (of an observation, by its code, whatever its value; of an allergy, by an allergen), and it is not read as saying that none is known; or it denies a code that itself says so; so it makes no record: stated absent it would be an absence of nothing, and without that it would read as present."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

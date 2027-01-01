@@ -705,9 +705,9 @@ enum Reading {
 pub(crate) enum Unrecorded {
     /// Words that say none is known but for one thing ("NKA except penicillin"), which may be so.
     Exception(String),
-    /// It names an allergen only by a code the record does not write, or names none and is not one of
-    /// the forms that say none is known, or denies a code that says none is known. Holds that code,
-    /// else the value's.
+    /// It names an allergen only by a code the record cannot write, or names none and is denied by a
+    /// qualifier alone or has a reaction beside a type of one kind, or denies a code that says none is
+    /// known. Holds that code, else the value's.
     Unwritten(Option<String>),
 }
 
@@ -755,7 +755,7 @@ fn writes(
         Slot::Value(place) => items(member(allergy, "value"))
             .get(place)
             .is_some_and(|value| {
-                let (words, codes) = allergen_of(value, anchors, systems);
+                let (words, codes) = allergen_of(value, false, anchors, systems);
                 words.is_some() || !codes.is_empty()
             }),
     }
@@ -763,8 +763,9 @@ fn writes(
 
 /// The words a `value` names an allergen by, with their place, and the codes, each with its place:
 /// those that are no type and do not say that none is known, of the value and of each translation,
-/// one of a translation too. A code in a system that has no IRI
-/// form for its codes is one only beside such words: by itself it can be a type.
+/// one of a translation too. A code in a system that has no IRI form for its codes is one beside such
+/// words. By itself it can be a type, so it is one only where the allergy `is_denied` and nothing
+/// else of the value is one: a denial that is lost leaves an older record to say it is so.
 type Allergen = (Option<(String, String)>, Vec<(String, Among)>);
 
 /// A coded element and its translations, and theirs, each with its step from the element.
@@ -777,7 +778,12 @@ fn stepped(element: &Value) -> Vec<(String, &Value)> {
     found
 }
 
-fn allergen_of(value: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> Allergen {
+fn allergen_of(
+    value: &Value,
+    is_denied: bool,
+    anchors: Option<&Anchors>,
+    systems: &CodeSystems,
+) -> Allergen {
     let listed = ALLERGEN_SYSTEMS.map(str::to_owned);
     let codings = stepped(value);
     let words = codings.iter().find_map(|(step, coding)| {
@@ -785,36 +791,44 @@ fn allergen_of(value: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) 
             .thing_in(coding, anchors)
             .map(|(within, words)| (format!("{step}{within}"), words))
     });
-    let codes = codings
-        .iter()
-        .filter(|(_, coding)| !Of::Allergy.is_generic(coding))
-        .filter_map(|(step, coding)| {
-            let among = sort_among(coding, &listed, true, systems)?;
-            let named = || Of::Allergy.thing_in(coding, anchors).is_some();
-            let carried = match &among {
-                Among::Listed(_) => true,
-                Among::Other(_) => named(),
-                Among::Not(..) => false,
-            };
-            carried.then(|| (step.clone(), among))
-        })
-        .collect();
-    (words, codes)
+    let codes = |wordless: bool| -> Vec<(String, Among)> {
+        codings
+            .iter()
+            .filter(|(_, coding)| !Of::Allergy.is_generic(coding))
+            .filter_map(|(step, coding)| {
+                let among = sort_among(coding, &listed, true, systems)?;
+                let named = || Of::Allergy.thing_in(coding, anchors).is_some();
+                let carried = match &among {
+                    Among::Listed(_) => true,
+                    Among::Other(_) => wordless || named(),
+                    Among::Not(..) => false,
+                };
+                carried.then(|| (step.clone(), among))
+            })
+            .collect()
+    };
+    let mut found = codes(false);
+    if is_denied && words.is_none() && found.is_empty() {
+        found = codes(true);
+    }
+    (words, found)
 }
 
 /// What an allergy says, by every code and word of its allergen, of its value and of its own text.
 ///
-/// Where none of them names a thing, one that says none is known says so, and so does one that
-/// C-CDA on FHIR's map CF-NoKnownAllergies reads so, a `negationInd` of `true` with a type alone.
-/// HL7's C-CDA example of no known allergies is one of value 419199007 Allergy to substance: "The
-/// negationInd = true negates the observation/value". A qualifier that says Known absent is not
+/// Where none of them names a thing, one that says none is known says so, and so does one with a
+/// `negationInd` of `true`. HL7's C-CDA example of no known allergies is one of value 419199007
+/// Allergy to substance: "The negationInd = true negates the observation/value". C-CDA on FHIR's map
+/// CF-NoKnownAllergies reads three types so, and says of the others, and of no value, only that
+/// best practice is not to negate them: that they are read so too is the adapter's choice. A qualifier that says Known absent is not
 /// read so: SNOMED CT's own concepts of no known allergy have another context, 1381510001 No
 /// known. Nor does a type of a drug or of a food say so beside a reaction that says what it was,
 /// unless words do: an allergy of that kind is what had the reaction.
 ///
 /// Where one of them names a thing, the allergy is to that thing, denied or not: to what a
 /// participant names, in a code or a name, else in its description, else a value, else the agent of
-/// a qualifier, else its own text. A denied one is stated absent whatever its words, for a denial
+/// a qualifier, else its own text, else, where it is denied, a value's code that has no words, in a
+/// system with no IRI form for its codes. A denied one is stated absent whatever its words, for a denial
 /// that is lost leaves an older record to say it is so, but for one whose words except a thing from
 /// none known, or that names it only by a code the record cannot write: it is no record.
 fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> (Stated, Reading) {
@@ -836,10 +850,9 @@ fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
             && !said()
                 .any(|one| matches!(one.says, Says::NoneKnown(_)) && !one.is_code && !one.repeats)
             && reacts(allergy, anchors, systems);
-        let by_type = negated(allergy) && by_type(allergy, systems).is_some();
         match stated.none_known_code() {
             Some(code) if is_denied => unwritten(Some(&code.held)),
-            _ if (stated.none_known || by_type) && !of_a_kind => {
+            _ if (stated.none_known || negated(allergy)) && !of_a_kind => {
                 Reading::NoneKnown(none_known_codes(allergy, &stated, systems))
             }
             _ if is_denied => unwritten(None),
@@ -850,7 +863,8 @@ fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
             .into_iter()
             .chain((0..values.len()).map(Slot::Value))
             .chain([Slot::Qualifier, Slot::Text])
-            .find(|slot| writes(*slot, allergy, &stated, anchors, systems));
+            .find(|slot| writes(*slot, allergy, &stated, anchors, systems))
+            .or_else(|| wordless_code(allergy, &stated, anchors, systems).filter(|_| is_denied));
         match (is_denied, stated.exception(Of::Allergy), slot) {
             (true, Some(words), _) => Reading::NoRecord(Unrecorded::Exception(words)),
             (true, None, None) => unwritten(None),
@@ -858,6 +872,21 @@ fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
         }
     };
     (stated, read)
+}
+
+/// The first value that names a thing by a code with no words alone, in a system that has no IRI form
+/// for its codes.
+fn wordless_code(
+    allergy: &Value,
+    stated: &Stated,
+    anchors: Option<&Anchors>,
+    systems: &CodeSystems,
+) -> Option<Slot> {
+    let values = items(member(allergy, "value")).iter().enumerate();
+    values
+        .filter(|(place, _)| stated.things().any(|one| one.slot == Slot::Value(*place)))
+        .find(|(_, value)| !allergen_of(value, true, anchors, systems).1.is_empty())
+        .map(|(place, _)| Slot::Value(place))
 }
 
 /// The code of none known of the one type that the codes of an allergy's values state.
@@ -872,7 +901,8 @@ fn by_type<'a>(allergy: &Value, systems: &'a CodeSystems) -> Option<&'a str> {
 
 /// The codes an allergy that says none is known says it by: of each kind its words name; else each
 /// that it states, one of allergies in general only where no other is stated; else that of its
-/// type; else 716186003 No known allergy.
+/// type; else, where nothing says that none is known, that of each kind its types name; else 716186003
+/// No known allergy.
 fn none_known_codes(allergy: &Value, stated: &Stated, systems: &CodeSystems) -> Vec<String> {
     let codes = |is_code: bool, general: bool| -> Vec<String> {
         let mut codes: Vec<String> = stated
@@ -890,14 +920,14 @@ fn none_known_codes(allergy: &Value, stated: &Stated, systems: &CodeSystems) -> 
         codes.dedup();
         codes
     };
+    let by_type = || by_type(allergy, systems).map(|code| vec![code.to_owned()]);
+    let by_kind = || Some(stated.kinds()).filter(|kinds| !stated.none_known && !kinds.is_empty());
     [codes(false, false), codes(true, false), codes(true, true)]
         .into_iter()
         .find(|codes| !codes.is_empty())
-        .unwrap_or_else(|| {
-            vec![by_type(allergy, systems)
-                .unwrap_or(NO_KNOWN_ALLERGY)
-                .to_owned()]
-        })
+        .or_else(by_type)
+        .or_else(by_kind)
+        .unwrap_or_else(|| vec![NO_KNOWN_ALLERGY.to_owned()])
 }
 
 /// Why a denied allergy is no record, where it is none.
@@ -986,9 +1016,9 @@ fn report_qualifiers(statement: &Value, at: &str, out: &mut Out) {
 /// One that says none is known says it by the row's `none-known` predicate, each code as
 /// `none_known_codes` has it, and is not also stated absent. Each code of its value that is of
 /// another kind than its words, by the map `allergy-intolerance-categories`, and each code of none
-/// known that is not written, is reported at the code under `other-kind`; where nothing but the
-/// words "no known allergies" gives the code, the value's are reported under `not-mapped`; and
-/// words of its value that say nothing, under `detail`.
+/// known that is not written, is reported at the code under `other-kind`; where neither a code of none
+/// known, nor words of one kind, nor the map of types gives the code, the value's are reported under
+/// `not-mapped`, or the allergy where it says neither a type nor that none is known; and words of its value that say nothing, under `detail`.
 ///
 /// Where one names a thing, and a code or words beside it say that none is known, or a denied type
 /// is what its words name the thing of, each thing and each of those is reported under
@@ -1046,6 +1076,11 @@ impl NegatedAllergy {
         let by_words = said(false).any(|(_, code)| !is_general(code));
         let by_code = said(true).next().is_some();
         let by_type = by_type(allergy, ctx.codes).is_some();
+        let has_code = |value: &Value| attribute(value, "@code").is_some();
+        let typed = by_type || !stated.kinds().is_empty();
+        if !stated.none_known && !typed && !items(member(allergy, "value")).iter().any(has_code) {
+            out.refuse(out.gap("not-mapped"), "", None);
+        }
         for (step, value) in each(allergy, "value") {
             let Some(code) = attribute(value, "@code") else {
                 continue;
@@ -1185,7 +1220,7 @@ impl Rule for AllergenInValue {
             return;
         };
         let at = format!("/value/{place}");
-        let (words, codes) = allergen_of(value, anchors, ctx.codes);
+        let (words, codes) = allergen_of(value, denied(allergy), anchors, ctx.codes);
         if let Some((within, words)) = words {
             out.carried(&format!("{at}{within}"));
             out.write(&self.predicate, term::text(words));
@@ -1351,7 +1386,7 @@ impl Rule for TypesNotMapped {
             .map(|(place, value)| {
                 let carried = Of::Allergy.says_none_known(value)
                     || named == Some(place)
-                        && allergen_of(value, anchors, ctx.codes)
+                        && allergen_of(value, denied(ctx.record.resource), anchors, ctx.codes)
                             .1
                             .iter()
                             .any(|(step, _)| step.is_empty());
