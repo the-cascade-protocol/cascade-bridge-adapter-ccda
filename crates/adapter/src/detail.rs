@@ -3,14 +3,16 @@
 
 use crate::absent::write_node_absent;
 use crate::allergy::{manifest, node_time};
-use crate::coded::{code_key, key_in, writes_name, SNOMED_CT};
+use crate::coded::{code_key, key_in, writes_name};
 use crate::entry::said;
 use crate::entry::{
     along, each, fields_of, has_template, id_of, Around, Keying, Statement, Statements,
 };
 use crate::naming::{self, attribute, identifier, identifier_of, Id};
 use crate::narrative::{own_text, Anchors};
-use crate::part::{denied, is_absent, CodedPart};
+use crate::part::{
+    denied, denied_by_qualifier, held_of, is_absent, is_site, negated, says_not_present, CodedPart,
+};
 use crate::result::AGE_UNITS;
 use crate::statement::FirstTime;
 use crate::{NULL_FLAVORS, SPACE};
@@ -286,8 +288,6 @@ struct FindingSite {
     gap: String,
 }
 
-const FINDING_SITE: &str = "363698007";
-
 impl FindingSite {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         row.reports(&["qualified-code", "beside-null-flavor", "qualifier"])?;
@@ -313,19 +313,15 @@ impl Rule for FindingSite {
     );
 
     fn apply<'t>(&'t self, value: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let problem = ctx.record.resource;
+        // Then what says it is absent is carried, as the condition's `statedAbsent`.
+        let carried = !negated(problem) && denied_by_qualifier(problem);
         for value_held in items(Some(value)) {
             for (step, qualifier) in each(value_held, "qualifier") {
-                // HL7's CCD writes the name with no codeSystem.
-                // Carried as the condition's `statedAbsent`.
-                if is_absent(qualifier) {
+                if carried && is_absent(qualifier) {
                     continue;
                 }
-                let site =
-                    each(qualifier, "name").any(|(_, name)| match attribute(name, "@codeSystem") {
-                        Some(_) => key_in(name, SNOMED_CT).as_deref() == Some(FINDING_SITE),
-                        None => attribute(name, "@code") == Some(FINDING_SITE),
-                    });
-                if site {
+                if is_site(qualifier) {
                     for (within, site) in each(qualifier, "value") {
                         let at = format!("{at}{step}{within}");
                         if CodedPart::states_nothing(site, ctx) {
@@ -336,12 +332,7 @@ impl Rule for FindingSite {
                     }
                     continue;
                 }
-                let held = ["value", "name"].into_iter().find_map(|name| {
-                    each(qualifier, name).find_map(|(_, held)| {
-                        attribute(held, "@displayName").or_else(|| attribute(held, "@code"))
-                    })
-                });
-                if let Some(held) = held {
+                if let Some(held) = held_of(qualifier) {
                     out.refuse(out.gap(&self.gap), at, Some(term::text(held)));
                 }
             }
@@ -686,6 +677,8 @@ impl Rule for ProcedureReason {
             let at = format!("{at}{step}");
             if CodedPart::states_nothing(value, ctx) {
                 out.refuse(out.gap("reason"), &at, unstated(value));
+            } else if says_not_present(value) {
+                out.refuse(out.gap("reason"), &at, held(value));
             } else {
                 self.part.apply(value, &at, ctx, out);
             }

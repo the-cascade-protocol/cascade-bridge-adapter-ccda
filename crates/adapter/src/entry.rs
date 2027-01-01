@@ -4,7 +4,7 @@
 use crate::allergy::SEVERITY_WORDS;
 use crate::category::{class_of, Class};
 use crate::coded::{codings, is_name, system_key, writes_name};
-use crate::condition::says_none_known;
+use crate::condition::{denies_none_known, says_none_known};
 use crate::family;
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{lines as text_lines, on_one_line, Anchors};
@@ -177,7 +177,7 @@ pub(crate) fn is_concern(act: &Value, templates: &[&str]) -> bool {
 }
 
 /// Whether a statement is one its entry negates that names nothing the record would write: a
-/// problem whose values name no condition and do not say none is known, or an observation whose
+/// problem whose values name no condition and do not say none is known, or deny that none is, or an observation whose
 /// `code` names no test, whatever its `value`. It is no record: `statedAbsent` on one would
 /// state an absence of nothing, and without it the record would read as present. A negated
 /// allergy that names nothing says none is known.
@@ -192,7 +192,10 @@ pub(crate) fn names_nothing(
     };
     let negated = attribute(element, "@negationInd") == Some("true");
     match statement.kind.as_str() {
-        "problem" => denied(element) && !says_none_known(element) && !named("value"),
+        "problem" => {
+            denies_none_known(element)
+                || denied(element) && !says_none_known(element, Some(anchors)) && !named("value")
+        }
         "result" | "vital-sign" | "social-history" => negated && !named("code"),
         _ => false,
     }

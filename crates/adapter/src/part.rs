@@ -1,7 +1,11 @@
 //! A coded element of an observation that says how or where it was made: its words and its codes.
 
-use crate::coded::{code_key, codings, is_name, key_in, read, system_read, Read, SNOMED_CT};
-use crate::entry::{along, each, said};
+use crate::coded::{
+    code_key, codings, is_name, is_stated_code, key_in, read, system_read, words_of, Read,
+    SNOMED_CT,
+};
+use crate::detail::PROBLEM;
+use crate::entry::{each, has_template, said};
 use crate::naming::attribute;
 use crate::narrative::{on_one_line, referenced};
 use crate::statement::{listed, Codes};
@@ -197,63 +201,180 @@ impl Coded {
     }
 }
 
-/// SNOMED CT's Known absent, the two it subsumes, Definitely not present and Probably not present, and Absent
-/// (International 20260701): as a qualifier's value, each says that what it narrows is not so.
-const ABSENT_QUALIFIERS: [&str; 4] = ["410516002", "410594000", "410593006", "2667000"];
+/// The values of SNOMED CT's Finding context that say a finding is absent: Known absent, and
+/// Definitely not present, a kind of it. Probably not present (410593006) is as much a kind of
+/// Known possible, so it is not one (International 20260701, each code's parents).
+///
+/// HL7's TermInfo guide for SNOMED CT in HL7 version 3, 2.2.10: "Assertions of negative Observations
+/// (e.g. absence of a specified finding) SHOULD be represented, as part of the SNOMED CT expression
+/// in the Observation.value attribute, by including the appropriate explicit 408729009 | Finding
+/// context |", as in `finding : 408729009 | Finding context | = 410516002 | Known absent |`.
+const ABSENT: [&str; 2] = ["410516002", "410594000"];
+const PROBABLY_NOT: [&str; 1] = ["410593006"];
+const FINDING_CONTEXT: &str = "408729009";
+/// The other two attributes of a finding's context, each with the value that SNOMED CT's own absent
+/// findings have, as 161922009 No cough does: Current or specified, and Subject of record. Any
+/// other value says another time, or another person.
+const TEMPORAL_CONTEXT: (&str, &str) = ("408731000", "410512000");
+const SUBJECT_CONTEXT: (&str, &str) = ("408732007", "410604004");
+const FINDING_SITE: &str = "363698007";
 
-/// Whether a qualifier of a coded element says what it codes is absent.
-pub(crate) fn says_absent(element: &Value) -> bool {
-    items(member(element, "qualifier")).iter().any(is_absent)
+/// What a `qualifier` says of the finding its element codes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Qualifies {
+    /// That it is absent.
+    Absent,
+    /// That it is probably not present, so may be.
+    ProbablyNot,
+    /// Another context of it: present, possible, or not known.
+    Otherwise,
+    /// Where it is.
+    Site,
+    /// Something else, which the finding with no qualifier is broader than.
+    Narrower,
+    Nothing,
 }
 
-/// Whether one `qualifier` says so.
-pub(crate) fn is_absent(qualifier: &Value) -> bool {
-    items(member(qualifier, "value"))
-        .iter()
-        .flat_map(codings)
-        .any(|coding| {
-            key_in(coding, SNOMED_CT).is_some_and(|code| ABSENT_QUALIFIERS.contains(&code.as_str()))
+/// Whether a `qualifier`'s name is this SNOMED CT code.
+fn is_named(qualifier: &Value, code: &str) -> bool {
+    each(qualifier, "name").any(|(_, name)| key_in(name, SNOMED_CT).as_deref() == Some(code))
+}
+
+/// Whether a `qualifier` names a finding site. HL7's CCD writes the name with no codeSystem.
+pub(crate) fn is_site(qualifier: &Value) -> bool {
+    is_named(qualifier, FINDING_SITE)
+        || each(qualifier, "name").any(|(_, name)| {
+            attribute(name, "@codeSystem").is_none()
+                && attribute(name, "@code") == Some(FINDING_SITE)
         })
 }
 
-/// Where a statement holds an allergen's code.
-const ALLERGEN: [&str; 4] = ["participant", "participantRole", "playingEntity", "code"];
-
-/// The coded elements of a statement that a qualifier can say are absent, each with its step:
-/// its `value`s, and an allergen's `code`.
-pub(crate) fn deniable(statement: &Value) -> impl Iterator<Item = (String, &Value)> {
-    each(statement, "value").chain(along(statement, &ALLERGEN))
+fn qualifies(qualifier: &Value) -> Qualifies {
+    let values = items(member(qualifier, "value"));
+    if values.is_empty() && member(qualifier, "name").is_none() {
+        return Qualifies::Nothing;
+    }
+    // Every SNOMED CT code of every value is one of these, and none is itself qualified or inverted.
+    let holds = |codes: &[&str]| {
+        attribute(qualifier, "@inverted") != Some("true")
+            && !values.is_empty()
+            && values.iter().all(|value| {
+                let keys: Vec<String> = codings(value)
+                    .into_iter()
+                    .filter_map(|coding| key_in(coding, SNOMED_CT))
+                    .collect();
+                member(value, "qualifier").is_none()
+                    && !keys.is_empty()
+                    && keys.iter().all(|key| codes.contains(&key.as_str()))
+            })
+    };
+    let is = |(name, value): (&str, &str)| is_named(qualifier, name) && holds(&[value]);
+    if is_named(qualifier, FINDING_CONTEXT) {
+        if holds(&ABSENT) {
+            Qualifies::Absent
+        } else if holds(&PROBABLY_NOT) {
+            Qualifies::ProbablyNot
+        } else {
+            Qualifies::Otherwise
+        }
+    } else if is_site(qualifier) {
+        Qualifies::Site
+    } else if is(TEMPORAL_CONTEXT) || is(SUBJECT_CONTEXT) {
+        Qualifies::Nothing
+    } else {
+        Qualifies::Narrower
+    }
 }
 
-/// Whether a statement says that what it names is not so: its `negationInd` is `true`, or a
-/// qualifier says its value, or its allergen, is absent.
-pub(crate) fn denied(statement: &Value) -> bool {
+fn all_qualify(element: &Value) -> impl Iterator<Item = Qualifies> + '_ {
+    items(member(element, "qualifier")).iter().map(qualifies)
+}
+
+/// Whether a qualifier of a coded element says what it codes is absent, and none says otherwise.
+pub(crate) fn says_absent(element: &Value) -> bool {
+    all_qualify(element).any(|one| one == Qualifies::Absent)
+        && all_qualify(element).all(|one| one != Qualifies::Otherwise)
+}
+
+/// Whether a qualifier of a coded element says what it codes is absent, or probably is, and none says
+/// otherwise. A reason, a form or a relative's condition has no place for the doubt, so one of these
+/// is not written, and is reported.
+pub(crate) fn says_not_present(element: &Value) -> bool {
+    all_qualify(element).any(|one| matches!(one, Qualifies::Absent | Qualifies::ProbablyNot))
+        && all_qualify(element).all(|one| one != Qualifies::Otherwise)
+}
+
+/// Whether one `qualifier` says what its element codes is absent.
+pub(crate) fn is_absent(qualifier: &Value) -> bool {
+    qualifies(qualifier) == Qualifies::Absent
+}
+
+/// What a report of a `qualifier` holds: the display, else the code, of its value, else of its name.
+pub(crate) fn held_of(qualifier: &Value) -> Option<&str> {
+    ["value", "name"].into_iter().find_map(|name| {
+        each(qualifier, name).find_map(|(_, held)| {
+            attribute(held, "@displayName").or_else(|| attribute(held, "@code"))
+        })
+    })
+}
+
+/// Whether a coded element names something, in a code or in words.
+fn names(element: &Value) -> bool {
+    codings(element).into_iter().any(is_stated_code)
+        || member(element, "originalText").is_some()
+        || words_of(element, None).into_iter().any(is_name)
+}
+
+/// Whether a statement's `negationInd` is `true`.
+pub(crate) fn negated(statement: &Value) -> bool {
     attribute(statement, "@negationInd") == Some("true")
-        || deniable(statement).any(|(_, element)| says_absent(element))
+}
+
+/// Whether the qualifiers of a statement's `value` say that what it names is not so. The templates
+/// give an observation one value; of several, every one that names something is absent. Where a
+/// qualifier says otherwise, or narrows what is absent to less than the record would say, it does
+/// not: a problem's site alone is carried. A participant's code is not read: CDA says of a negated
+/// observation that "the participations are not negated", and nothing says what a qualifier of one denies.
+pub(crate) fn denied_by_qualifier(statement: &Value) -> bool {
+    let values = items(member(statement, "value"));
+    let sited = has_template(statement, PROBLEM);
+    values.iter().any(says_absent)
+        && values.iter().all(|one| says_absent(one) || !names(one))
+        && values.iter().flat_map(all_qualify).all(|one| match one {
+            Qualifies::Absent | Qualifies::Nothing => true,
+            Qualifies::Site => sited,
+            Qualifies::ProbablyNot | Qualifies::Otherwise | Qualifies::Narrower => false,
+        })
+}
+
+/// Whether a statement says that what it names is not so: its `negationInd` is `true`, or its
+/// qualifiers say it is absent.
+pub(crate) fn denied(statement: &Value) -> bool {
+    negated(statement) || denied_by_qualifier(statement)
 }
 
 /// A statement as its key reads it: one a qualifier denies is keyed as a negated one is, so that
 /// with no id it is never named as the one that says it is so.
 pub(crate) fn keyed_as_denied(statement: &Value) -> Cow<'_, Value> {
-    if attribute(statement, "@negationInd") == Some("true") || !denied(statement) {
+    if negated(statement) || !denied_by_qualifier(statement) {
         return Cow::Borrowed(statement);
     }
-    let mut negated = statement.clone();
-    if let Some(members) = negated.as_object_mut() {
+    let mut keyed = statement.clone();
+    if let Some(members) = keyed.as_object_mut() {
         members.insert("@negationInd".to_owned(), Value::from("true"));
     }
-    Cow::Owned(negated)
+    Cow::Owned(keyed)
 }
 
 /// A coded element with a `qualifier`, which says something narrower than its code and its `displayName`: as
 /// `coded-part` has it, neither is carried, the `originalText` alone is, and the element is reported. Where the
-/// qualifier says it is absent, nothing of it is, so that it never reads as present.
+/// qualifier says it is absent, or probably is, nothing of it is, so that it never reads as present.
 fn qualified(element: &Value, ctx: &Ctx) -> Coded {
     let held = display(element)
         .or_else(|| attribute(element, "@code").map(str::to_owned))
         .unwrap_or_else(|| "qualifier".to_owned());
     Coded {
-        words: written(element, ctx).filter(|_| !says_absent(element)),
+        words: written(element, ctx).filter(|_| !says_not_present(element)),
         unread: vec![("qualified-code", String::new(), held)],
         ..Coded::default()
     }

@@ -3,9 +3,10 @@
 
 use crate::absent::write_absent;
 use crate::coded::{codings, system_key, system_read};
+use crate::condition::says_none_known;
 use crate::entry::{along, each, has_template, said, Statement, Statements};
 use crate::naming::{attribute, identifier_of, identifiers, naming, Id};
-use crate::narrative::on_one_line;
+use crate::narrative::{on_one_line, Anchors};
 use crate::part::{coded_element, denied, display, written, Coded};
 use crate::participant::{emit, is_encounter, is_planned, read, Options, Place, TypeCode, Under};
 use crate::statement::listed;
@@ -323,6 +324,7 @@ impl Rule for Diagnoses {
                 for (within, observation) in along(act, &["entryRelationship", "observation"]) {
                     let place = format!("{act_step}{within}");
                     let linked = !denied(observation)
+                        && !says_none_known(observation, ctx.index.kept::<Anchors>())
                         && attribute(observation, "@moodCode").is_none_or(|mood| mood == "EVN")
                         && has_template(observation, PROBLEM);
                     let record = statements.and_then(|statements| {

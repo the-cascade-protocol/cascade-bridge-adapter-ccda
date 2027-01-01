@@ -102,7 +102,7 @@ ccda:immunizationStatusNotMapped a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 ccda:noKnownAllergyNotMapped a skos:Concept ;
-  skos:prefLabel "An allergy its entry negates names no allergen, and its type is outside the concept map of no known allergies, or it states none: it is carried as no known allergy of any substance (716186003), and the type it states is lost."@en ;
+  skos:prefLabel "An allergy its entry negates says \"no known allergies\" in words, and its type is outside the concept map of no known allergies: it is carried as no known allergy of any substance (716186003), and the type it states is lost."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -116,8 +116,14 @@ ccda:noKnownProblemsNameNotCarried a skos:Concept ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss .
 
+ccda:noneKnownCodeBesideOtherWords a skos:Concept ;
+  skos:prefLabel "An allergy or a problem is coded as none known, and its words or another code of it say another thing. No standard says which holds, so it is carried as the allergy or problem it also names, never as none known; each such word or code is reported."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:negatedEntryNamesNothing a skos:Concept ;
-  skos:prefLabel "An allergy, problem, result, vital sign or social history observation its entry negates names nothing the record would write (of an observation, by its code, whatever its value), and no allergy or problem of it says none is known, so it makes no record: stated absent it would be an absence of nothing, and without that it would read as present."@en ;
+  skos:prefLabel "An allergy, problem, result, vital sign or social history observation its entry negates, or an allergy or problem whose qualifiers say it is absent, names nothing the record would write (of an observation, by its code, whatever its value; of an allergy, by an allergen), and no allergy or problem of it says none is known, or it denies a code that itself says so; so it makes no record: stated absent it would be an absence of nothing, and without that it would read as present."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -541,7 +547,7 @@ ccda:organizerCategoryNotApplied a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:qualifiedCodeNotCarried a skos:Concept ;
-  skos:prefLabel "A coded element is narrowed by a qualifier, so neither its code nor its displayName, which say something broader, is carried; its originalText is where it has one, unless the qualifier says it is absent."@en ;
+  skos:prefLabel "A coded element is narrowed by a qualifier, so neither its code nor its displayName, which say something broader, is carried; its originalText is where it has one, unless the qualifier says it is absent or probably not present."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

@@ -576,3 +576,10 @@ test("Indication with two values, one saying it is absent, gives the other as th
   assert.deepEqual(read.version["cascade:reasonText"], having(indication({ id: "nothing" })).version["cascade:reasonText"]);
   assert.equal(read.notes["entryRelationship/observation/value[2]"]["ccda:reasonNotCarried"], "195967001");
 });
+
+test("Indication/value saying it is probably not present gives no reason, and is reported", () => {
+  const doubted = `<value xsi:type="CD" code="195967001" codeSystem="${SNOMED}"><originalText>Asthma</originalText>${KNOWN_ABSENT.replace("410516002", "410593006")}</value>`;
+  const read = having(indication({ value: doubted, id: "nothing" }));
+  assert.equal(read.version["cascade:reasonText"], undefined);
+  assert.equal(read.notes["entryRelationship/observation/value"]["ccda:reasonNotCarried"], "195967001");
+});

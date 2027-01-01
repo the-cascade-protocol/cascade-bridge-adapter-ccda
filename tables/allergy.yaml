@@ -1,5 +1,6 @@
 # An allergy or intolerance: an Allergy Intolerance Observation, in an act. One its entry negates
-# (negationInd true), or a qualifier says is absent, is a record too: stated absent where it names an allergen, else none known.
+# (negationInd true), or a qualifier says is absent, is a record too: stated absent where it names an allergen; none known
+# where it says so.
 kind: AllergyIntolerance
 from:
   - { type: allergy, at: act/entryRelationship/observation, when: 2.16.840.1.113883.10.20.22.4.7 }
@@ -27,16 +28,19 @@ rows:
   - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]", predicate: cascade:addedNoteText, rule: comment }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  # One that names an allergen is stated absent. One that names none, or that states a concept which
-  # says none is known, says none is known, and is not also stated absent: by that concept; else by
-  # the code of each kind its words name ("no known food allergies"), a type of another kind being
-  # reported; else by the code of C-CDA on FHIR's CF-NoKnownAllergies for its type. Where the map
-  # holds no code for its type, or it has none, it says so by 716186003, and the type lost is reported.
+  # A denied one that names an allergen, by a participant or else its value (91936005 Allergy to penicillin),
+  # is stated absent. One that names none says none is known: by the code of each kind its words name ("no
+  # known food allergies"), a type of another kind being reported; else by the code of C-CDA on FHIR's
+  # CF-NoKnownAllergies for its type; else, where its words say "no known allergies", by 716186003, and the
+  # type is reported. Any other is no record, and is reported. One that is not denied and states a concept
+  # which says none is known, as 716186003 does, says it by that concept.
   - { predicate: cascade:statedAbsent, rule: negated-allergy,
-      with: { none-known: cascade:noneKnownCode, map: no-known-allergies, generic: "716186003", system: 2.16.840.1.113883.6.96 },
-      gaps: { not-mapped: ccda:noKnownAllergyNotMapped, other-kind: ccda:noKnownAllergyTypeNotTheWords } }
+      with: { none-known: cascade:noneKnownCode, system: 2.16.840.1.113883.6.96 },
+      gaps: { not-mapped: ccda:noKnownAllergyNotMapped, other-kind: ccda:noKnownAllergyTypeNotTheWords,
+              qualifier: ccda:valueQualifierNotCarried, disagrees: ccda:noneKnownCodeBesideOtherWords } }
   - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: allergen-name, together: true,
       gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried }, with: { name: name, translations: under-null-flavor } }
+  - { path: "value[]", predicate: cascade:allergenName, rule: allergen-in-value, with: { code: cascade:allergenCode } }
   # The code systems an allergen or a reaction is carried in: RxNorm, SNOMED CT, LOINC, ICD-10-CM,
   # ICD-9-CM, CPT, CVX (under either OID) and UNII. An NDC names a packaged product, not a substance.
   # A code in a system that has no IRI form for its codes is the allergen's code in another system.
@@ -67,7 +71,7 @@ rows:
   - { path: "entryRelationship/observation[templateId/@root=2.16.840.1.113883.10.20.22.4.9]", rule: reaction,
       gap: ccda:severityNotMapped,
       gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried, negated: ccda:negatedAllergyDetailNotCarried,
-              nothing-carried: ccda:reactionNothingCarried, severity-text: ccda:severityTextNotCarried },
+              nothing-carried: ccda:reactionNothingCarried, qualifier: ccda:valueQualifierNotCarried, severity-text: ccda:severityTextNotCarried },
       with: { systems: "2.16.840.1.113883.6.88 2.16.840.1.113883.6.96 2.16.840.1.113883.6.1 2.16.840.1.113883.6.90 2.16.840.1.113883.6.103 2.16.840.1.113883.6.12 2.16.840.1.113883.12.292 2.16.840.1.113883.6.59 2.16.840.1.113883.4.9" } }
   - { path: "effectiveTime[]", predicate: cascade:onsetDate, rule: first-time, with: { of: value low } }
   - { path: "effectiveTime[]", predicate: cascade:abatementDate, rule: first-time, with: { of: high, unknown-only: "true" } }

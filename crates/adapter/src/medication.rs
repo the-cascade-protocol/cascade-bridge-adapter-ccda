@@ -9,7 +9,7 @@ use crate::entry::{
 };
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{on_one_line, Anchors};
-use crate::part::{coded_element, outside_the_list, says_absent, written};
+use crate::part::{coded_element, outside_the_list, says_not_present, written};
 use crate::time::write_earliest;
 use crate::SPACE;
 use cascade_convert::rules::{items, member, ndc_digits};
@@ -172,7 +172,7 @@ pub(crate) fn as_keyed<'d>(
         let mut value = value.clone();
         // A qualified value is its originalText alone, and nothing where the qualifier says it is absent.
         if member(&value, "qualifier").is_some() {
-            if says_absent(&value) {
+            if says_not_present(&value) {
                 return None;
             }
             if let Some(members) = value.as_object_mut() {
