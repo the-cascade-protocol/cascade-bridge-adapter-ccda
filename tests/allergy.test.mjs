@@ -374,15 +374,26 @@ test("AllergyIntoleranceObservation/@negationInd true whose words name nothing, 
 });
 
 // C-CDA on FHIR's map leaves these types out: "Best practices from CDA are not to have this as the negated value".
-test("AllergyIntoleranceObservation/@negationInd true naming no allergen, of a type CF-NoKnownAllergies leaves unmapped, or of none, is no record, never none known", () => {
-  for (const type of ["235719002", "418038007", "419511003", "418471000", "420134006", "59037007"]) {
-    const document = change(noAllergen, VALUE, type);
-    namesNothing(document, at);
-    assert.deepEqual(reported(document, "ccda:negatedEntryNamesNothing"), [type]);
+// It does not say what such a one means, so the adapter reads it as the others, of the kind the type names, and reports the type.
+test("AllergyIntoleranceObservation/@negationInd true naming no allergen, of a type CF-NoKnownAllergies leaves unmapped, or of none, is noneKnownCode of that kind, the type reported", () => {
+  const unmapped = "ccda:noKnownAllergyNotMapped";
+  const typeless = change(change(noAllergen, VALUE, undefined), `${at}/value/@displayName`, undefined);
+  for (const [type, none] of [["235719002", "429625007"], ["418038007", "716186003"], ["419511003", "409137002"], ["418471000", "429625007"], ["420134006", "716186003"], ["59037007", "409137002"]]) {
+    const document = change(change(noAllergen, `${at}/value/@displayName`, undefined), VALUE, type);
+    const { version: read, notes: noted } = convert(document, { at });
+    assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}${none}`], type);
+    assert.equal(read["cascade:statedAbsent"], undefined, type);
+    assert.equal(noted["value/@code"][unmapped], type);
   }
-  namesNothing(change(noAllergen, VALUE_SYSTEM, "1.2.3"), at);
-  namesNothing(change(noAllergen, `${at}/value`, undefined), at);
-  namesNothing(add(change(noAllergen, `${at}/value`, undefined), at, '<value xsi:type="CD" nullFlavor="UNK"/>'), at);
+  for (const [document, none] of [
+    [change(noAllergen, VALUE_SYSTEM, "1.2.3"), "409137002"], // "Drug allergy"
+    [typeless, "716186003"],
+    [change(noAllergen, `${at}/value`, undefined), "716186003"],
+    [add(change(noAllergen, `${at}/value`, undefined), at, '<value xsi:type="CD" nullFlavor="UNK"/>'), "716186003"],
+  ]) {
+    assert.deepEqual(convert(document, { at }).version["cascade:noneKnownCode"], [`${SNOMED_IRI}${none}`]);
+    assert.equal(audit(document).findings.filter(({ gap }) => gap === unmapped).length, 1);
+  }
 });
 
 test("AllergyIntoleranceObservation/@negationInd true saying no known allergies in words, of a type with no such code, is noneKnownCode 716186003, the type reported", () => {

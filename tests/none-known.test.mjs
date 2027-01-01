@@ -449,6 +449,51 @@ test("AllergyIntoleranceObservation/@negationInd true: a phrase of none known wi
   }
 });
 
+// A code names a thing, and a local one may be of one allergy, so that none known would say too much.
+test("AllergyIntoleranceObservation/@negationInd true whose value is only a local code is that code stated absent, and the record an older file said was present", () => {
+  const older = recordOf(change(deniedAllergy({ code: ["70618", RXNORM], display: "Penicillin" }), `${at}/@negationInd`, "false"));
+  for (const [fields, mute] of [
+    [{ valueCode: ["D1", LOCAL] }, "value/@code"],
+    [{ valueCode: ["D1", LOCAL], valueWords: "Not on File" }, "value/@code"],
+    [{ valueCode: [], valueTranslation: coding("D1", LOCAL) }, "value/translation/@code"],
+  ]) {
+    const document = deniedAllergy(fields);
+    const made = recordOf(document);
+    assert.equal(cameTo(made), "absent", JSON.stringify(fields));
+    assert.deepEqual(made.version["cascade:allergenCodeInOtherSystem"], [`D1^^urn:oid:${LOCAL}`]);
+    assert.equal(made.version["cascade:allergenName"], undefined);
+    assert.equal(made.notes[mute]?.["ccda:allergyTypeNotMapped"], undefined, "what is carried is not also reported");
+    assert.equal(made.record.id, older.record.id);
+  }
+  const both = recordOf(deniedAllergy({ valueCode: ["D1", LOCAL], text: "Penicillin" }));
+  assert.deepEqual(both.version["cascade:allergenName"], ["Penicillin"], "a name is before a code of no words");
+});
+
+// HL7 ActCode, ObservationIntoleranceType: DALG is "An allergy to a pharmaceutical product", EALG "An allergy to a substance
+// other than a drug or a food", FALG "An allergy to a substance generally consumed for nutritional purposes".
+test("AllergyIntoleranceObservation/@negationInd true of a type alone, in HL7's ActCode or in the words of a local code, or of no value, is none known of that kind", () => {
+  const ACT = "2.16.840.1.113883.5.4";
+  const ALL = "716186003", MEDICINE = "409137002", FOOD = "429625007", ENVIRONMENT = "428607008";
+  const types = { ALG: ALL, OINT: ALL, NAINT: ALL, DALG: MEDICINE, DINT: MEDICINE, DNAINT: MEDICINE, FALG: FOOD, FINT: FOOD, FNAINT: FOOD, EALG: ENVIRONMENT, EINT: ENVIRONMENT, ENAINT: ENVIRONMENT };
+  for (const [fields, code] of [
+    ...Object.entries(types).map(([type, code]) => [{ valueCode: [type, ACT] }, code]),
+    [{ valueCode: ["DALG", ACT], valueDisplay: "Drug Allergy" }, MEDICINE],
+    [{ valueCode: ["DA", LOCAL], valueDisplay: "Drug Allergy" }, MEDICINE],
+    [{ valueCode: ["FA", LOCAL], valueWords: "Food allergy" }, FOOD],
+    [{ valueCode: ["A", LOCAL], valueDisplay: "Allergy" }, ALL],
+    [{ valueCode: ["DALG", ACT], valueTranslation: coding("X9", LOCAL) }, MEDICINE],
+    [{ valueCode: [] }, ALL],
+    [{ valueCode: [], valueWords: "Not on File" }, ALL],
+  ]) {
+    const told = JSON.stringify(fields);
+    const made = recordOf(deniedAllergy(fields));
+    assert.equal(cameTo(made), "none known", told);
+    assert.deepEqual(made.version["cascade:noneKnownCode"], [`${IRI}${code}`], told);
+    assert.equal(cameTo(recordOf(change(deniedAllergy(fields), `${at}/@negationInd`, "false"))), "shown", told);
+  }
+  assert.equal(cameTo(recordOf(deniedAllergy({ valueCode: ["DALG", ACT], valueDisplay: "Allergy to penicillin" }))), "absent");
+});
+
 // The first two are the words of two vendors' sample files.
 test("AllergyIntoleranceObservation: words that there is no data on allergies name none, and do not say that none is known", () => {
   for (const words of ["No allergy data is applicable", "Allergy excluded/not available", "No information about allergies"]) {
