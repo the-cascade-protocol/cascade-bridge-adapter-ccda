@@ -118,12 +118,41 @@ test("ProcedureActivityProcedure/@moodCode INT is planned true and no workflowSt
   assert.deepEqual(version["cascade:workflowStatus"], ["completed"]);
 });
 
-test("ProcedureActivityProcedure/@moodCode INT: its statusCode and its negation are reported, not carried", () => {
-  assert.equal(converted(MOOD, "INT").notes["statusCode/@code"]["ccda:plannedActStateNotCarried"], "completed");
-  const denied = convert(change(change(source, MOOD, "INT"), NEGATION, "true"), { at });
-  assert.deepEqual(denied.version["cascade:planned"], ["true^^xsd:boolean"]);
-  assert.equal(denied.version["cascade:workflowStatus"], undefined);
-  assert.equal(denied.notes["@negationInd"]["ccda:plannedActStateNotCarried"], "true");
+test("ProcedureActivityProcedure/@moodCode INT: its statusCode is reported, not carried", () => {
+  const planned = converted(MOOD, "INT");
+  assert.equal(planned.notes["statusCode/@code"]["ccda:plannedActStateNotCarried"], "completed");
+});
+
+// C-CDA on FHIR reads a negated INT as a request that it not be done (CF-medications: "set .doNotPerform=true").
+test("ProcedureActivityProcedure/@negationInd true in a mood of a plan is doNotPerform, and never planned or not-done", () => {
+  for (const mood of ["INT", "ARQ", "PRMS", "PRP", "RQO", "APT"]) {
+    const denied = convert(change(change(source, MOOD, mood), NEGATION, "true"), { at });
+    assert.deepEqual(denied.version["cascade:doNotPerform"], ["true^^xsd:boolean"], mood);
+    for (const term of ["planned", "plannedTime", "workflowStatus", "procedureDate"])
+      assert.equal(denied.version[`cascade:${term}`], undefined, `${mood} ${term}`);
+    assert.deepEqual(denied.version["cascade:procedureName"], version["cascade:procedureName"], mood);
+    assert.equal(denied.notes["@negationInd"], undefined, mood);
+    assert.equal(denied.notes["statusCode/@code"]["ccda:plannedActStateNotCarried"], "completed", mood);
+  }
+});
+
+test("ProcedureActivityProcedure/@negationInd false, or true of an event, is no doNotPerform", () => {
+  const intended = convert(change(change(source, MOOD, "INT"), NEGATION, "false"), { at }).version;
+  assert.deepEqual(intended["cascade:planned"], ["true^^xsd:boolean"]);
+  assert.equal(intended["cascade:doNotPerform"], undefined);
+  assert.equal(carried(NEGATION, "true", "cascade:doNotPerform"), undefined);
+});
+
+test("ProcedureActivityProcedure/effectiveTime of one planned not to be done is reported, each of its times, and is no plannedTime", () => {
+  const denied = change(change(source, MOOD, "INT"), NEGATION, "true");
+  const notes = (document) => convert(document, { at }).notes;
+  assert.ok(notes(denied)["effectiveTime/@value"]["ccda:timeNotToBeDoneNotCarried"]);
+  const ranged = timed('<effectiveTime><low value="20261002"/><high value="20261102"/></effectiveTime>', denied);
+  assert.equal(ranged.version["cascade:plannedTime"], undefined);
+  assert.equal(ranged.notes["effectiveTime/low/@value"]["ccda:timeNotToBeDoneNotCarried"], "20261002");
+  assert.equal(ranged.notes["effectiveTime/high/@value"]["ccda:timeNotToBeDoneNotCarried"], "20261102");
+  const unknown = timed('<effectiveTime nullFlavor="UNK"/>', denied);
+  assert.equal(unknown.version["cascade:valueAbsentForReason"], undefined);
 });
 
 test("PlannedProcedure = 2.16.840.1.113883.10.20.22.4.41: a procedure planned in any of the moods of a plan or a request", () => {
