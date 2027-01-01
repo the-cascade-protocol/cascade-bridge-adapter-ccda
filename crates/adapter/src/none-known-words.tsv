@@ -1,0 +1,202 @@
+# The words that name no allergy and no problem, and what each says: a phrase, its sort, and a SNOMED CT code, a tab between.
+#   a       that none is known, of what the code says
+#   a-type  a type of allergy or problem, or a term of a code that names no one thing
+#   a-kind  a type of one kind, the code being that of none known of it
+#   b       nothing
+# Words that are not here name a thing. They are compared in lower case, with each run of white space as one space and
+# without one full stop at the end.
+#
+# The terms of SNOMED CT codes are the English descriptions of the International Edition 20260701, as tx.fhir.org/r4
+# returned them for a $lookup of each code on 2026-12-29 and 2026-12-31. The others are this adapter's own choice, kept
+# the same as cascade-bridge-adapter-fhir-r4's but for the types of C-CDA's Allergy and Intolerance Type value set and
+# the words of a status, which a row of the narrative holds beside a name.
+No known allergy	a	716186003
+No known allergy (situation)	a	716186003
+NKA - No known allergy	a	716186003
+No known drug allergy	a	409137002
+No known drug allergy (situation)	a	409137002
+No known drug allergies	a	409137002
+No known drug allergies (context-dependent category)	a	409137002
+No known drug allergies (situation)	a	409137002
+No known history of drug allergy	a	409137002
+No known history of drug allergy (situation)	a	409137002
+No known medicine allergy	a	409137002
+NKDA - No known drug allergies	a	409137002
+NKDA - No known drug allergy	a	409137002
+No known food allergy	a	429625007
+No known food allergy (situation)	a	429625007
+No known environmental allergy	a	428607008
+No known environmental allergy (situation)	a	428607008
+No known Hevea brasiliensis latex allergy	a	1003774007
+No known Hevea brasiliensis latex allergy (situation)	a	1003774007
+Patient not asked	b
+Patient not asked (contextual qualifier)	b
+Patient not asked (contextual qualifier) (qualifier value)	b
+No known animal allergy	a	716220001
+No known animal allergy (situation)	a	716220001
+No past history of animal allergy	a	716220001
+No known insect allergy	a	428197003
+No known insect allergy (situation)	a	428197003
+No known allergies	a	160244002
+No known allergies (context-dependent category)	a	160244002
+NKA - No known allergies	a	160244002
+No known allergies (situation)	a	160244002
+No current problems or disability	a	160245001
+No current problems or disability (context-dependent category)	a	160245001
+No current problems or disability (situation)	a	160245001
+NKA	a	716186003
+NKA (No known allergies)	a	716186003
+NKA (No known allergy)	a	716186003
+No known allergies (NKA)	a	716186003
+None	a	716186003
+None known	a	716186003
+None reported	a	716186003
+None on file	a	716186003
+No allergies	a	716186003
+No allergies on file	a	716186003
+No allergies reported	a	716186003
+No active allergies	a	716186003
+No current allergies	a	716186003
+No known active allergies	a	716186003
+No known current allergies	a	716186003
+No known allergies on file	a	716186003
+No known allergies or intolerances	a	716186003
+No known allergies or adverse reactions	a	716186003
+NKDA	a	409137002
+NKDA (No known drug allergies)	a	409137002
+NKDA (No known drug allergy)	a	409137002
+No known drug allergies (NKDA)	a	409137002
+No drug allergies	a	409137002
+No known medication allergies	a	409137002
+No known medication allergy	a	409137002
+No known medicine allergies	a	409137002
+NKFA	a	429625007
+NKFA (No known food allergies)	a	429625007
+No food allergies	a	429625007
+No known food allergies	a	429625007
+No known environmental allergies	a	428607008
+No known latex allergy	a	1003774007
+No known latex allergies	a	1003774007
+No known animal allergies	a	716220001
+No known insect allergies	a	428197003
+No problems	a	160245001
+No problems on file	a	160245001
+No known problems	a	160245001
+No known problems on file	a	160245001
+No known active problems	a	160245001
+No known current problems	a	160245001
+No known medical problems	a	160245001
+No active problems	a	160245001
+No active problems on file	a	160245001
+No current problems	a	160245001
+No known conditions	a	160245001
+No known active conditions	a	160245001
+No active conditions	a	160245001
+No current conditions	a	160245001
+Allergy to substance	a-type
+Allergy to substance (disorder)	a-type
+Allergy to substance (finding)	a-type
+Allergy to drug	a-kind	409137002
+Drug allergy (disorder)	a-kind	409137002
+Drug allergy	a-kind	409137002
+Medication allergy	a-kind	409137002
+Medicine allergy	a-kind	409137002
+Allergy to drug (finding)	a-kind	409137002
+Allergy to food	a-kind	429625007
+Food allergy (disorder)	a-kind	429625007
+Food allergy	a-kind	429625007
+Allergy to food (finding)	a-kind	429625007
+Substance	a-type
+Substances	a-type
+Substance (substance)	a-type
+No known medications	a-type
+No known medications (situation)	a-type
+Clinical finding absent	a-type
+Clinical finding absent (context-dependent category)	a-type
+Clinical finding absent (context-dependent category (context-dependent category)	a-type
+Clinical finding absent (situation)	a-type
+Problem	a-type
+Problem, NOS	a-type
+Problem (finding)	a-type
+Disease	a-type
+Disease, NOS	a-type
+Disease (disorder)	a-type
+Diseases	a-type
+Disorder	a-type
+Disorder, NOS	a-type
+Disorders	a-type
+Syndrome	a-type
+Syndrome, NOS	a-type
+Disease or syndrome present, NOS	a-type
+Disease AND/OR syndrome present	a-type
+Clinical disease AND/OR syndrome	a-type
+Clinical disease AND/OR syndrome present	a-type
+Clinical disease or syndrome, NOS	a-type
+Clinical disease or syndrome present, NOS	a-type
+Allergy	a-type
+Allergies	a-type
+Substance allergy	a-type
+Problems	a-type
+Condition	a-type
+Conditions	a-type
+Not on file	b
+Allergies not on file	b
+Problems not on file	b
+Unknown	b
+Not known	b
+UNK	b
+N/A	b
+Not applicable	b
+Not available	b
+Not asked	b
+Not assessed	b
+Not reviewed	b
+Not recorded	b
+Not documented	b
+Not reported	b
+Not provided	b
+Not stated	b
+Not specified	b
+Unspecified	b
+No information	b
+No information available	b
+Information not available	b
+No data	b
+No data available	b
+Drug allergies	a-kind	409137002
+Medication allergies	a-kind	409137002
+Propensity to adverse reactions to drug	a-kind	409137002
+Propensity to adverse reactions to drug (disorder)	a-kind	409137002
+Propensity to adverse reactions to drug (finding)	a-kind	409137002
+Drug sensitivity	a-kind	409137002
+Intolerance to drug	a-kind	409137002
+Intolerance to drug (finding)	a-kind	409137002
+Drug intolerance	a-kind	409137002
+Drug intolerance (disorder)	a-kind	409137002
+Drug intolerance, NOS	a-kind	409137002
+Drug or medicament	a-kind	409137002
+Drug or medicament (substance)	a-kind	409137002
+Drug	a-kind	409137002
+Food allergies	a-kind	429625007
+Propensity to adverse reactions to food	a-kind	429625007
+Propensity to adverse reactions to food (disorder)	a-kind	429625007
+Propensity to adverse reactions to food (finding)	a-kind	429625007
+Food sensitivity	a-kind	429625007
+Intolerance to food	a-kind	429625007
+Intolerance to food (finding)	a-kind	429625007
+Food intolerance	a-kind	429625007
+Food intolerance (disorder)	a-kind	429625007
+Propensity to adverse reactions to substance	a-type
+Propensity to adverse reactions to substance (disorder)	a-type
+Propensity to adverse reactions to substance (finding)	a-type
+Propensity to adverse reaction	a-type
+Propensity to adverse reaction (finding)	a-type
+Propensity to adverse reactions	a-type
+Propensity to adverse reactions (disorder)	a-type
+Allergy (disorder)	a-type
+Allergic state	a-type
+Allergic state (disorder)	a-type
+Active	b
+Inactive	b
+Resolved	b
+Completed	b

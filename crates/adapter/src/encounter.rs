@@ -324,7 +324,7 @@ impl Rule for Diagnoses {
                 for (within, observation) in along(act, &["entryRelationship", "observation"]) {
                     let place = format!("{act_step}{within}");
                     let linked = !denied(observation)
-                        && !says_none_known(observation, ctx.index.kept::<Anchors>())
+                        && !says_none_known(observation, ctx.index.kept::<Anchors>(), ctx.codes)
                         && attribute(observation, "@moodCode").is_none_or(|mood| mood == "EVN")
                         && has_template(observation, PROBLEM);
                     let record = statements.and_then(|statements| {

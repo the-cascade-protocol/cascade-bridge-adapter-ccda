@@ -4,7 +4,7 @@
 use crate::allergy::SEVERITY_WORDS;
 use crate::category::{class_of, Class};
 use crate::coded::{codings, is_name, system_key, writes_name};
-use crate::condition::{denies_none_known, says_none_known};
+use crate::condition;
 use crate::family;
 use crate::naming::{attribute, identifier_of, Id};
 use crate::narrative::{lines as text_lines, on_one_line, Anchors};
@@ -192,10 +192,7 @@ pub(crate) fn names_nothing(
     };
     let negated = attribute(element, "@negationInd") == Some("true");
     match statement.kind.as_str() {
-        "problem" => {
-            denies_none_known(element)
-                || denied(element) && !says_none_known(element, Some(anchors)) && !named("value")
-        }
+        "problem" => condition::is_no_record(element, anchors, systems),
         "result" | "vital-sign" | "social-history" => negated && !named("code"),
         _ => false,
     }

@@ -32,6 +32,7 @@ mod header;
 mod medication;
 mod naming;
 mod narrative;
+mod none_known;
 mod note;
 mod organization;
 mod part;
@@ -271,7 +272,7 @@ fn stated<'a, 'd>(
         .filter(|statement| {
             statement.kind == "problem"
                 && !part::denied(statement.element)
-                && !condition::says_none_known(statement.element, Some(anchors))
+                && !condition::says_none_known(statement.element, Some(anchors), codes)
         })
         .flat_map(|statement| items(member(statement.element, "id")))
         .filter_map(naming::identifier_of)
@@ -779,11 +780,9 @@ impl Adapter for Ccda {
             denied.extend(why.map(|why| {
                 let (gap, holding) = match why {
                     allergy::Unrecorded::NarrowDenial(words) => {
-                        ("negated-no-known-phrase", Some(words.to_owned()))
+                        ("negated-no-known-phrase", Some(words))
                     }
-                    allergy::Unrecorded::Unwritten(held) => {
-                        ("negated-names-nothing", held.map(str::to_owned))
-                    }
+                    allergy::Unrecorded::Unwritten(held) => ("negated-names-nothing", held),
                 };
                 section::Beside {
                     gap,
@@ -1073,7 +1072,7 @@ impl Adapter for Ccda {
             said.named.insert(one.step.clone(), how_named);
             if entry::has_template(one.element, detail::PROBLEM)
                 && !part::denied(one.element)
-                && !condition::says_none_known(one.element, Some(&anchors))
+                && !condition::says_none_known(one.element, Some(&anchors), &self.codes)
             {
                 let condition = self.tables[table].kind == detail::CONDITION;
                 for id in items(member(one.element, "id"))

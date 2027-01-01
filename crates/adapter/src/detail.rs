@@ -11,7 +11,8 @@ use crate::entry::{
 use crate::naming::{self, attribute, identifier, identifier_of, Id};
 use crate::narrative::{own_text, Anchors};
 use crate::part::{
-    denied, denied_by_qualifier, held_of, is_absent, is_site, negated, says_not_present, CodedPart,
+    denied, denied_by_qualifier, held_of, is_absent, is_site, negated, report_denied_by_qualifier,
+    says_not_present, CodedPart,
 };
 use crate::result::AGE_UNITS;
 use crate::statement::FirstTime;
@@ -290,7 +291,12 @@ struct FindingSite {
 
 impl FindingSite {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        row.reports(&["qualified-code", "beside-null-flavor", "qualifier"])?;
+        row.reports(&[
+            "qualified-code",
+            "beside-null-flavor",
+            "qualifier",
+            "by-qualifier",
+        ])?;
         let predicate = row.predicate()?;
         Ok(Box::new(FindingSite {
             part: coded(row, predicate)?,
@@ -316,6 +322,7 @@ impl Rule for FindingSite {
         let problem = ctx.record.resource;
         // Then what says it is absent is carried, as the condition's `statedAbsent`.
         let carried = !negated(problem) && denied_by_qualifier(problem);
+        report_denied_by_qualifier(problem, out);
         for value_held in items(Some(value)) {
             for (step, qualifier) in each(value_held, "qualifier") {
                 if carried && is_absent(qualifier) {

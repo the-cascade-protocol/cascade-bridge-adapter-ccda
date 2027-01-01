@@ -347,6 +347,24 @@ pub(crate) fn denied_by_qualifier(statement: &Value) -> bool {
         })
 }
 
+/// A statement that a qualifier of its value alone denies is reported at the value, holding what the
+/// qualifier says: C-CDA R2.1 says of a problem's value that its qualifiers "cannot negate it", and HL7's
+/// guide to SNOMED CT in version 3 that an absent finding is written by one.
+pub(crate) fn report_denied_by_qualifier(statement: &Value, out: &mut Out) {
+    if negated(statement) || !denied_by_qualifier(statement) {
+        return;
+    }
+    let absent = each(statement, "value").find_map(|(step, value)| {
+        each(value, "qualifier")
+            .find(|(_, qualifier)| is_absent(qualifier))
+            .map(|(_, qualifier)| (step, qualifier))
+    });
+    if let Some((step, qualifier)) = absent {
+        let held = held_of(qualifier).map(term::text);
+        out.refuse(out.gap("by-qualifier"), &step, held);
+    }
+}
+
 /// Whether a statement says that what it names is not so: its `negationInd` is `true`, or its
 /// qualifiers say it is absent.
 pub(crate) fn denied(statement: &Value) -> bool {

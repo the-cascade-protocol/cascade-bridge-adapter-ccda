@@ -27,20 +27,21 @@ rows:
   - { predicate: dct:identifier, rule: identifiers, gap: ccda:identifierNoSystem }
   - { path: "entryRelationship/act[templateId/@root=2.16.840.1.113883.10.20.22.4.64]", predicate: cascade:addedNoteText, rule: comment }
   - { path: "text[]", predicate: cascade:narrativeText, rule: narrative }
+  - { rule: negated-around, gap: ccda:negationAroundNotRead }
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
-  # A denied one that names an allergen, by a participant or else its value (91936005 Allergy to penicillin),
-  # is stated absent. One that names none says none is known: by the code of each kind its words name ("no
-  # known food allergies"), a type of another kind being reported; else by the code of C-CDA on FHIR's
-  # CF-NoKnownAllergies for its type; else, where its words say "no known allergies", by 716186003, and the
-  # type is reported. Any other is no record, and is reported. One that is not denied and states a concept
-  # which says none is known, as 716186003 does, says it by that concept.
+  # One says none is known only where every code and word of its allergen, its value and its own text is a code or
+  # words of none known, a bare type, or nothing. Any other code or word names a thing: the allergy is to that,
+  # stated absent where it is denied, and what disagrees is reported. One that is denied and does not say of what is
+  # no record, and is reported. `none_known.rs` sorts the codes and words, and `allergy.rs` says which code is written.
   - { predicate: cascade:statedAbsent, rule: negated-allergy,
       with: { none-known: cascade:noneKnownCode, system: 2.16.840.1.113883.6.96 },
       gaps: { not-mapped: ccda:noKnownAllergyNotMapped, other-kind: ccda:noKnownAllergyTypeNotTheWords,
+              by-qualifier: ccda:deniedByQualifierAlone, detail: ccda:noneKnownAllergyDetailNotCarried,
               qualifier: ccda:valueQualifierNotCarried, disagrees: ccda:noneKnownCodeBesideOtherWords } }
   - { path: participant/participantRole/playingEntity, predicate: cascade:allergenName, rule: allergen-name, together: true,
       gaps: { none-known: ccda:noneKnownAllergyDetailNotCarried }, with: { name: name, translations: under-null-flavor } }
-  - { path: "value[]", predicate: cascade:allergenName, rule: allergen-in-value, with: { code: cascade:allergenCode } }
+  - { predicate: cascade:allergenName, rule: allergen-in-value,
+      with: { code: cascade:allergenCode, other: cascade:allergenCodeInOtherSystem } }
   # The code systems an allergen or a reaction is carried in: RxNorm, SNOMED CT, LOINC, ICD-10-CM,
   # ICD-9-CM, CPT, CVX (under either OID) and UNII. An NDC names a packaged product, not a substance.
   # A code in a system that has no IRI form for its codes is the allergen's code in another system.
