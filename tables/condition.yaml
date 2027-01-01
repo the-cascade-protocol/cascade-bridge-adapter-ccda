@@ -36,7 +36,8 @@ rows:
   - { rule: references-reading-nothing, gap: ccda:referenceReadsNothing }
   # A problem that says none is known has no name: the name its code gives is no condition's.
   - { predicate: cascade:conditionName, rule: problem-name, with: { code: value, translations: under-null-flavor, text: cascade:conditionName },
-      gaps: { name: ccda:noKnownProblemsNameNotCarried, disagrees: ccda:noneKnownCodeBesideOtherWords } }
+      gaps: { name: ccda:noKnownProblemsNameNotCarried, disagrees: ccda:noneKnownCodeBesideOtherWords,
+              not-named: ccda:deniedConditionNotNamed } }
   - { path: "value[]", predicate: cascade:conditionCode, rule: problem-codes,
       with: { other: cascade:conditionCodeInOtherSystem, none-known: cascade:noneKnownCode } }
   # What kind of thing the problem is, by the observation's own code: never the list it was on.

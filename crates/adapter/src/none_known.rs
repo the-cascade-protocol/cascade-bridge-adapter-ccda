@@ -199,6 +199,61 @@ pub(crate) fn denies(words: &str) -> bool {
     thing.chars().all(char::is_alphabetic) && !LIMITS.contains(&thing)
 }
 
+/// The words a denial of one condition opens with, the longer before those they begin with.
+const DENIALS: [&str; 5] = [
+    "no history of ",
+    "no evidence of ",
+    "no known ",
+    "no ",
+    "denies ",
+];
+
+/// What words deny, where they open as a denial: "diabetes", of "No Diabetes (ruled out)".
+fn denied_by(words: &str) -> Option<String> {
+    let line = on_one_line(words).to_lowercase();
+    let line = line.strip_suffix('.').unwrap_or(&line);
+    let line = line.strip_suffix("(ruled out)").unwrap_or(&line).trim_end();
+    DENIALS
+        .iter()
+        .find_map(|opening| line.strip_prefix(opening))
+        .map(str::to_owned)
+}
+
+/// Whether words are wholly a denial of what a name calls a condition ("No Diabetes (ruled out)", of
+/// "Diabetes mellitus type 2 (disorder)"): beside a denial they read as a double negative.
+///
+/// They are only where each word after the denial is one of the name, which is no denial itself. Any
+/// other word can say more than the name does ("No diabetes, but prediabetes", "No recurrence").
+pub(crate) fn denies_what(words: &str, name: &str) -> bool {
+    let name_words = plain(name);
+    let in_name = |word: &str| {
+        name_words
+            .split(|one: char| !one.is_alphanumeric())
+            .any(|one| one == word)
+    };
+    denied_by(name).is_none()
+        && denied_by(words).is_some_and(|thing| !thing.is_empty() && thing.split(' ').all(in_name))
+}
+
+/// Takes from a statement the texts and the attributes at some places in it.
+pub(crate) fn take_out(statement: &mut Value, places: &[&str]) {
+    for at in places {
+        match at.rsplit_once('/') {
+            Some((holder, name)) if name.starts_with('@') => {
+                let holder = statement.pointer_mut(holder).and_then(Value::as_object_mut);
+                if let Some(members) = holder {
+                    members.remove(name);
+                }
+            }
+            _ => {
+                if let Some(text) = statement.pointer_mut(at) {
+                    *text = json!({});
+                }
+            }
+        }
+    }
+}
+
 impl Of {
     /// What words say. "None" says it of anything; "no known problems" says it of no allergy.
     fn words(self, words: &str) -> Says {
@@ -776,6 +831,42 @@ mod tests {
             "",
         ] {
             assert!(!super::denies(words), "{words}");
+        }
+    }
+
+    #[test]
+    fn only_words_that_are_wholly_a_denial_of_a_name_deny_what_it_names() {
+        let diabetes = "Diabetes mellitus type 2 (disorder)";
+        for (words, name) in [
+            ("No Diabetes (ruled out)", diabetes),
+            ("NO  diabetes mellitus.", diabetes),
+            ("Denies diabetes", diabetes),
+            ("No known diabetes", diabetes),
+            ("No history of diabetes", diabetes),
+            ("No evidence of heart failure", "Congestive heart failure"),
+        ] {
+            assert!(super::denies_what(words, name), "{words}");
+        }
+        for (words, name) in [
+            ("No diabetes, but prediabetes", diabetes),
+            ("No diabetes - prediabetes", diabetes),
+            ("No diabetes (ruled out) prediabetes", diabetes),
+            ("No diabetes*", diabetes),
+            ("No family history of diabetes", diabetes),
+            ("No longer diabetes", diabetes),
+            ("No recurrence", "Breast cancer"),
+            ("No severe asthma", "Asthma"),
+            ("No asthma", diabetes),
+            ("No Diabetes", "No diabetes mellitus"),
+            ("Not diabetes", diabetes),
+            ("Diabetes", diabetes),
+            ("Nodular diabetes", diabetes),
+            ("No (ruled out)", diabetes),
+            ("No", diabetes),
+            ("", diabetes),
+            ("No Diabetes", ""),
+        ] {
+            assert!(!super::denies_what(words, name), "{words}");
         }
     }
 

@@ -7,7 +7,9 @@ use crate::detail::stands;
 use crate::entry::{along, each, has_template, is_concern, said, status_values, Statements};
 use crate::naming::attribute;
 use crate::narrative::{is_visible, on_one_line, own_text, referenced, Anchors};
-use crate::none_known::{self, denies, is_general, Of, Said, Says, Slot, Stated, NO_KNOWN_ALLERGY};
+use crate::none_known::{
+    self, denies, is_general, take_out, Of, Said, Says, Slot, Stated, NO_KNOWN_ALLERGY,
+};
 use crate::part::{
     denied, denied_by_qualifier, display, held_of, is_absent, negated, report_denied_by_qualifier,
 };
@@ -1004,21 +1006,8 @@ fn report_not_named(words: &[&Said], out: &mut Out) {
 /// `nullFlavor` are, so that the words of a translation can name it.
 fn without(allergy: &Value, words: &[&Said]) -> Value {
     let mut kept = allergy.clone();
-    for one in words {
-        match one.at.rsplit_once('/') {
-            Some((holder, name)) if name.starts_with('@') => {
-                let holder = kept.pointer_mut(holder).and_then(Value::as_object_mut);
-                if let Some(members) = holder {
-                    members.remove(name);
-                }
-            }
-            _ => {
-                if let Some(text) = kept.pointer_mut(&one.at) {
-                    *text = json!({});
-                }
-            }
-        }
-    }
+    let places: Vec<&str> = words.iter().map(|one| one.at.as_str()).collect();
+    take_out(&mut kept, &places);
     for (step, _) in along(allergy, &[&ENTITIES[..], &["code"]].concat()) {
         if let Some(code) = kept.pointer_mut(&step).and_then(Value::as_object_mut) {
             code.insert("@nullFlavor".to_owned(), json!("OTH"));

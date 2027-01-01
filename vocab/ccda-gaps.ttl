@@ -128,6 +128,12 @@ ccda:allergenNotNamed a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+ccda:deniedConditionNotNamed a skos:Concept ;
+  skos:prefLabel "Words the document writes for a problem stated absent are wholly a denial of it, as \"No Diabetes (ruled out)\" is, and would read as a double negative. The problem is carried as stated absent, named by other words the same value gives it."@en ;
+  skos:inScheme ccda:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 ccda:deniedByQualifierAlone a skos:Concept ;
   skos:prefLabel "An allergy or a problem is stated absent by a qualifier of its value alone, and it is carried as stated absent. HL7's guide to SNOMED CT in version 3 writes an absence so, and C-CDA R2.1 says that a qualifier cannot negate a problem's code: the two disagree."@en ;
   skos:inScheme ccda:gaps ;
