@@ -212,7 +212,7 @@ const DENIALS: [&str; 5] = [
 fn denied_by(words: &str) -> Option<String> {
     let line = on_one_line(words).to_lowercase();
     let line = line.strip_suffix('.').unwrap_or(&line);
-    let line = line.strip_suffix("(ruled out)").unwrap_or(&line).trim_end();
+    let line = line.strip_suffix("(ruled out)").unwrap_or(line).trim_end();
     DENIALS
         .iter()
         .find_map(|opening| line.strip_prefix(opening))
