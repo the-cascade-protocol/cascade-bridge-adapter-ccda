@@ -1042,7 +1042,10 @@ impl Adapter for Ccda {
         let listed: HashSet<naming::Id> = stated
             .iter()
             .filter(|one| one.kind == "problem" && !one.of_visit)
-            .filter(|one| naming::attribute(one.element, "@negationInd") != Some("true"))
+            .filter(|one| {
+                !part::denied(one.element)
+                    && !condition::says_none_known(one.element, Some(&anchors), &self.codes)
+            })
             .flat_map(|one| items(member(one.element, "id")))
             .filter_map(naming::identifier_of)
             .collect();

@@ -279,11 +279,7 @@ fn reading(problem: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
         let slot = value
             .map(Slot::Value)
             .or_else(|| stated.text_names().then_some(Slot::Text));
-        let text_denies = slot == Some(Slot::Text)
-            && none_known::text_of(problem, anchors).is_some_and(|text| none_known::denies(&text));
-        let coded = (0..items(member(problem, "value")).len())
-            .any(|place| stated.has_code(Slot::Value(place)));
-        if is_denied && (slot.is_none() || stated.denial(coded).is_some() || text_denies) {
+        if is_denied && (slot.is_none() || stated.untold(slot).is_some()) {
             Reading::NoRecord
         } else {
             Reading::Named(slot)

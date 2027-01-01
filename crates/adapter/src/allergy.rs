@@ -830,10 +830,10 @@ fn allergen_of(value: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) 
 ///
 /// Where one of them names a thing, the allergy is to that thing, denied or not: to what a
 /// participant names, in a code or a name, else in its description, else a value, else its own
-/// text. Of a denied one whose words except a thing, or deny one that no code names, or that only
+/// text. Of a denied one whose words except a thing, or deny one that nothing else names, or that only
 /// names what the record cannot write, as by a qualifier, or that denies a code of none known, what
 /// is absent cannot be told, and it is no record. Where words deny a thing, it is to what a code
-/// names.
+/// names, else to what other words do.
 fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) -> (Stated, Reading) {
     let is_denied = denied(allergy);
     let stated = Stated::of(Of::Allergy, allergy, is_denied, anchors, systems);
@@ -870,18 +870,12 @@ fn reading(allergy: &Value, anchors: Option<&Anchors>, systems: &CodeSystems) ->
                 .chain([Slot::Text])
                 .filter(|slot| writes(*slot, allergy, &stated, anchors, systems))
         };
-        let coded = slots()
+        let named = slots()
             .find(|slot| stated.has_code(*slot) && writes_code(*slot, allergy, anchors, systems))
-            .filter(|_| is_denied && stated.denial(false).is_some());
-        let slot = coded.or_else(|| slots().next());
-        let text = || none_known::text_of(allergy, anchors);
-        let denial = stated
-            .denial(coded.is_some())
-            .map(str::to_owned)
-            .or_else(|| {
-                text().filter(|words| slot == Some(Slot::Text) && none_known::denies(words))
-            });
-        match (is_denied, denial, slot) {
+            .or_else(|| slots().find(|slot| stated.names_in(*slot)))
+            .filter(|_| is_denied && stated.has_denial());
+        let slot = named.or_else(|| slots().next());
+        match (is_denied, stated.untold(slot), slot) {
             (true, Some(words), _) => Reading::NoRecord(Unrecorded::NarrowDenial(words)),
             (true, None, None) => unwritten(None),
             (_, _, slot) => Reading::Named(slot),
