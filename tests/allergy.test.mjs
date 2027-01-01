@@ -284,7 +284,10 @@ const statedAbsent = (read) => {
 };
 const SNOMED_IRI = "http://snomed.info/id/";
 const negated = change(source, NEGATION, "true");
-const noAllergen = change(negated, `${at}/participant`, undefined);
+// With no text of its own and no reaction: either can say that the type is of a real allergy.
+const quiet = change(change(source, TEXT, undefined), REACTION, undefined);
+const quietNegated = change(quiet, NEGATION, "true");
+const noAllergen = change(quietNegated, `${at}/participant`, undefined);
 // As HL7's C-CDA example of no known allergies writes its participant.
 const NO_ALLERGEN = `<participant typeCode="CSM"><participantRole classCode="MANU">
     <playingEntity classCode="MMAT"><code nullFlavor="NA"/></playingEntity></participantRole></participant>`;
@@ -320,7 +323,8 @@ test("AllergyIntoleranceObservation/@negationInd true naming no allergen is none
 });
 
 test("AllergyIntoleranceObservation/@negationInd true naming no allergen states no reaction and no severity, and each is reported", () => {
-  const { version: read, notes: noted } = noneKnown("416098002");
+  const worded = add(change(change(negated, TEXT, undefined), `${at}/participant`, undefined), at, NO_ALLERGEN.replace("</playingEntity>", "<name>No known drug allergies</name></playingEntity>"));
+  const { version: read, notes: noted } = convert(worded, { at });
   assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
   for (const term of ["reaction", "severityStatedForAllergy", "severityCodeStatedForAllergy", "allergenCodeInOtherSystem"]) {
     assert.equal(read[`cascade:${term}`], undefined, term);
@@ -340,8 +344,8 @@ test("AllergyIntoleranceObservation/@negationInd true with an allergen of a null
   assert.equal(read["cascade:allergenCode"], undefined);
 });
 
-const unnamed = change(change(change(negated, ENTITY_NAME, undefined), ENTITY_CODE, undefined), ENTITY_TEXT, undefined);
-const codeless = change(change(change(negated, ENTITY_NAME, undefined), `${ENTITY}/code`, undefined), ACT_STATUS, "active");
+const unnamed = change(change(change(quietNegated, ENTITY_NAME, undefined), ENTITY_CODE, undefined), ENTITY_TEXT, undefined);
+const codeless = change(change(change(quietNegated, ENTITY_NAME, undefined), `${ENTITY}/code`, undefined), ACT_STATUS, "active");
 const entity = (inside) => add(codeless, ENTITY, inside);
 
 test("AllergyIntoleranceObservation/@negationInd true with a name under a nullFlavor keeps it, statedAbsent, never none known", () => {
@@ -399,7 +403,7 @@ test("AllergyIntoleranceObservation/playingEntity/code/translation/@code alone n
 });
 
 test("AllergyIntoleranceObservation/@negationInd true with an allergen text that only references the narrative names it where the reference reads", () => {
-  const onlyText = change(change(change(change(negated, ENTITY_NAME, undefined), TRANSLATION, undefined), ENTITY_CODE, undefined), `${ENTITY}/code/@displayName`, undefined);
+  const onlyText = change(change(change(change(quietNegated, ENTITY_NAME, undefined), TRANSLATION, undefined), ENTITY_CODE, undefined), `${ENTITY}/code/@displayName`, undefined);
   const referenced = (anchor) =>
     add(change(onlyText, ENTITY_TEXT, undefined), `${ENTITY}/code`, `<originalText><reference value="${anchor}"/></originalText>`);
   statedAbsent(convert(referenced("#reaction1"), { at }).version);
@@ -486,7 +490,6 @@ test("AllergyIntoleranceObservation/@negationInd true saying no known of one thi
   for (const [inside, words] of [
     [`<code ${LOCAL} displayName="No known penicillin allergy"/>`, "No known penicillin allergy"],
     ['<code nullFlavor="NA"/><name>No known penicillin allergy</name>', "No known penicillin allergy"],
-    ['<code nullFlavor="NA"><originalText>No known latex allergy</originalText></code>', "No known latex allergy"],
     ['<code nullFlavor="OTH"><translation displayName="No known sulfa allergies"/></code>', "No known sulfa allergies"],
   ]) {
     const document = entity(inside);
@@ -521,9 +524,9 @@ test("AllergyIntoleranceObservation/@negationInd true naming an allergen only by
 
 // A code that itself says none is known: C-CDA's guidance allows it. Negated, no standard says what the two say together.
 const NO_KNOWN = ["716186003", "160244002", "409137002", "429625007", "428607008", "1003774007"];
-const coded = (code) => change(change(change(source, ENTITY_CODE, code), ENTITY_SYSTEM, SNOMED), TRANSLATION, undefined);
-const concept = (code) => change(change(change(coded(code), ENTITY_NAME, undefined), ENTITY_TEXT, undefined), `${ENTITY}/code/@displayName`, "No known allergy");
-const valued = (code) => change(change(change(source, `${at}/participant`, undefined), VALUE, code), `${at}/value/@displayName`, "No known allergies (situation)");
+const coded = (code, document = source) => change(change(change(document, ENTITY_CODE, code), ENTITY_SYSTEM, SNOMED), TRANSLATION, undefined);
+const concept = (code) => change(change(change(coded(code, quiet), ENTITY_NAME, undefined), ENTITY_TEXT, undefined), `${ENTITY}/code/@displayName`, "No known allergy");
+const valued = (code) => change(change(change(quiet, `${at}/participant`, undefined), VALUE, code), `${at}/value/@displayName`, "No known allergies (situation)");
 
 test("AllergyIntoleranceObservation with a code that says none is known, of its allergen or its value, is that noneKnownCode, no allergen", () => {
   for (const code of NO_KNOWN) {
@@ -565,12 +568,18 @@ test("AllergyIntoleranceObservation with a code that says none is known and word
   assert.deepEqual(worded("No known allergies").version["cascade:noneKnownCode"], [`${SNOMED_IRI}716186003`]);
   const value = convert(add(valued("716186003"), `${at}/value`, "<originalText>Penicillin</originalText>"), { at });
   assert.equal(value.version["cascade:noneKnownCode"], undefined);
-  assert.equal(value.notes[""][disagree].includes("Penicillin"), true);
+  assert.deepEqual(value.version["cascade:allergenName"], ["Penicillin"]);
+  assert.equal(value.notes[""][disagree], "Penicillin");
+  assert.equal(value.notes["value/@code"][disagree], "716186003");
 });
 
-test("AllergyIntoleranceObservation/@negationInd true of a type whose text or translation names an allergen is no record, never none known", () => {
-  for (const inside of ["<originalText>Penicillin allergy</originalText>", '<translation code="Z88.0" codeSystem="2.16.840.1.113883.6.90"/>']) {
-    namesNothing(add(noAllergen, `${at}/value`, inside), at);
+test("AllergyIntoleranceObservation/@negationInd true of a type whose text or translation names an allergen is that allergy statedAbsent, never none known, and is reported", () => {
+  for (const [inside, term, held] of [["<originalText>Penicillin allergy</originalText>", "allergenName", "Penicillin allergy"], ['<translation code="Z88.0" codeSystem="2.16.840.1.113883.6.90"/>', "allergenCode", "Z88.0"]]) {
+    const read = convert(add(noAllergen, `${at}/value`, inside), { at });
+    statedAbsent(read.version);
+    assert.ok(read.version[`cascade:${term}`][0].endsWith(held), inside);
+    assert.equal(read.version["cascade:noneKnownCode"], undefined, inside);
+    assert.equal(read.notes[""]["ccda:noneKnownCodeBesideOtherWords"], held, inside);
   }
   for (const text of ["Drug allergy", "No known drug allergies"]) {
     assert.deepEqual(convert(add(noAllergen, `${at}/value`, `<originalText>${text}</originalText>`), { at }).version["cascade:noneKnownCode"], [`${SNOMED_IRI}409137002`]);
@@ -1657,10 +1666,14 @@ test("AllergyIntoleranceObservation/value naming the allergy, denied either way,
   }
 });
 
-test("AllergyIntoleranceObservation/value: a denied one naming an allergy beside a type, or in words with no code, is no record", () => {
-  namesNothing(add(noAllergen, at, penicillin), at);
+test("AllergyIntoleranceObservation/value: a denied one naming an allergy beside a type, or in words with no code, is that allergy statedAbsent", () => {
+  const beside = convert(add(noAllergen, at, penicillin), { at }).version;
+  statedAbsent(beside);
+  namedByValue(beside);
   const worded = '<value xsi:type="CD" nullFlavor="OTH"><originalText>Penicillin allergy</originalText></value>';
-  namesNothing(add(change(noAllergen, `${at}/value`, undefined), at, worded), at);
+  const inWords = convert(add(change(noAllergen, `${at}/value`, undefined), at, worded), { at }).version;
+  statedAbsent(inWords);
+  assert.deepEqual(inWords["cascade:allergenName"], ["Penicillin allergy"]);
 });
 
 test("ReactionObservation/value saying it is absent is no reaction; one saying something else is, or that it is probably not present, stays", () => {

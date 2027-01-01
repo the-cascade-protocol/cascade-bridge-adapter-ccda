@@ -231,21 +231,26 @@ test("ProblemObservation/@negationInd true is statedAbsent, never refuted, and t
   assert.equal(version["cascade:statedAbsent"], undefined);
 });
 
+const textless = change(source, TEXT, undefined);
+// Negated, its value one of the codes of any problem, and its words that code's.
+const generic = (code, inside = "") => add(change(change(textless, VALUE, undefined), NEGATION, "true"), at,
+  `<value xsi:type="CD" code="${code}" codeSystem="${SNOMED}" displayName="Problem"><originalText>Problem</originalText>${inside}</value>`);
+
 test("ProblemObservation/@negationInd true with value 64572001 or 55607006 is noneKnownCode, and neither statedAbsent nor a condition code", () => {
   for (const code of ["64572001", "55607006"]) {
-    const { version: none, notes: lost } = convert(change(change(source, NEGATION, "true"), CODE, code), { at });
+    const { version: none, notes: lost } = convert(generic(code), { at });
     assert.deepEqual(none["cascade:noneKnownCode"], [`http://snomed.info/id/${code}`], code);
     assert.equal(none["cascade:verificationStatus"], undefined, code);
     assert.equal(none["cascade:statedAbsent"], undefined, code);
     assert.equal(none["cascade:conditionCode"], undefined, code);
     assert.equal(none["cascade:conditionCodeInOtherSystem"], undefined, code);
     assert.equal(none["cascade:conditionName"], undefined, code);
-    assert.equal(lost["value/@displayName"]["ccda:noKnownProblemsNameNotCarried"], "Essential hypertension", code);
+    assert.equal(lost["value/@displayName"]["ccda:noKnownProblemsNameNotCarried"], "Problem", code);
     assert.ok("ccda:noKnownProblemsNameNotCarried" in lost["value/originalText"], code);
   }
 });
 
-const negatedProblem = change(source, NEGATION, "true");
+const negatedProblem = change(textless, NEGATION, "true");
 const unworded = change(change(change(negatedProblem, ORIGINAL_TEXT, undefined), DISPLAY, undefined), TRANSLATION, undefined);
 const valueless = change(negatedProblem, VALUE, undefined);
 const valued = (inside) => add(valueless, at, inside);
@@ -306,24 +311,26 @@ test("ProblemObservation/@negationInd true with 64572001 only in a translation i
 });
 
 test("ProblemObservation/@negationInd true with an originalText that is only a reference: it names a condition where the reference resolves", () => {
-  const referenced = change(change(change(change(source, NEGATION, "true"), CODE, undefined), DISPLAY, undefined), TRANSLATION, undefined);
+  const referenced = change(change(change(change(textless, NEGATION, "true"), CODE, undefined), DISPLAY, undefined), TRANSLATION, undefined);
   statedAbsent(convert(referenced, { at }).version);
   namesNothing(change(referenced, `${ORIGINAL_TEXT}/reference/@value`, "#nowhere"), at);
 });
 
-test("ProblemObservation/@negationInd true with value 55607006: its translation is reported, not carried as a none-known code", () => {
-  const none = convert(change(change(source, NEGATION, "true"), CODE, "55607006"), { at });
+test("ProblemObservation/@negationInd true with value 55607006: a translation of it in a local code is reported, not carried as a none-known code", () => {
+  const none = convert(generic("55607006", '<translation code="P0" codeSystem="1.2.3.4"/>'), { at });
   assert.deepEqual(none.version["cascade:noneKnownCode"], [`${SNOMED_IRI}55607006`]);
-  assert.equal(none.notes[""]["ccda:codeNotCarried"], "2.16.840.1.113883.6.90");
+  assert.equal(none.notes[""]["ccda:codeNotCarried"], "1.2.3.4");
 });
 
-test("ProblemObservation/@negationInd true with value 55607006 and a second value: the second is reported, no condition code", () => {
-  const second = add(change(change(source, NEGATION, "true"), CODE, "55607006"), at,
+test("ProblemObservation/@negationInd true with value 55607006 and a second value that is a problem: that problem is statedAbsent, never none known, and is reported", () => {
+  const second = add(generic("55607006"), at,
     `<value xsi:type="CD" code="38341003" codeSystem="${SNOMED}"/>`);
   const none = convert(second, { at });
-  assert.deepEqual(none.version["cascade:noneKnownCode"], [`${SNOMED_IRI}55607006`]);
-  assert.equal(none.version["cascade:conditionCode"], undefined);
-  assert.equal(none.notes[""]["ccda:codeNotCarried"].includes(SNOMED), true);
+  statedAbsent(none.version);
+  assert.equal(none.version["cascade:noneKnownCode"], undefined);
+  assert.deepEqual(none.version["cascade:conditionCode"], [`${SNOMED_IRI}38341003`]);
+  assert.equal(none.notes[""]["ccda:noneKnownCodeBesideOtherWords"], "38341003");
+  assert.equal(none.notes["value/@code"]["ccda:noneKnownCodeBesideOtherWords"], "55607006");
 });
 
 test("ProblemObservation/@negationInd not true, or value 64572001 of another system, never says none known", () => {
@@ -871,7 +878,7 @@ test("ProblemObservation/value/qualifier saying 64572001 is absent is that state
 });
 
 test("ProblemObservation/value/qualifier saying absent on a value that names nothing makes no record", () => {
-  namesNothing(add(change(source, VALUE, undefined), at, `<value xsi:type="CD" nullFlavor="NI">${ABSENT}</value>`), at);
+  namesNothing(add(change(textless, VALUE, undefined), at, `<value xsi:type="CD" nullFlavor="NI">${ABSENT}</value>`), at);
 });
 
 // Shown as a problem with no qualifier is, and each qualifier reported.
@@ -938,7 +945,7 @@ test("ProblemObservation/participant saying what it names is absent is no denial
 
 // C-CDA's guidance allows 160245001 No current problems or disability.
 test("ProblemObservation/value of 160245001 is noneKnownCode, and no condition of that name; negated, it makes no record", () => {
-  const none = add(change(source, VALUE, undefined), at, `<value xsi:type="CD" code="160245001" codeSystem="${SNOMED}" displayName="No current problems or disability"/>`);
+  const none = add(change(textless, VALUE, undefined), at, `<value xsi:type="CD" code="160245001" codeSystem="${SNOMED}" displayName="No current problems or disability"/>`);
   const read = convert(none, { at }).version;
   assert.deepEqual(read["cascade:noneKnownCode"], [`${SNOMED_IRI}160245001`]);
   for (const term of ["conditionName", "conditionCode", "statedAbsent"]) assert.equal(read[`cascade:${term}`], undefined, term);
@@ -949,7 +956,7 @@ test("ProblemObservation/value of 160245001 is noneKnownCode, and no condition o
 });
 
 test("ProblemObservation/value of 160245001 whose words name a problem is that problem, never none known, and the disagreement is reported", () => {
-  const read = convert(add(change(source, VALUE, undefined), at,
+  const read = convert(add(change(textless, VALUE, undefined), at,
     `<value xsi:type="CD" code="160245001" codeSystem="${SNOMED}"><originalText>Epilepsy</originalText></value>`), { at });
   assert.equal(read.version["cascade:noneKnownCode"], undefined);
   assert.deepEqual(read.version["cascade:conditionName"], ["Epilepsy"]);
