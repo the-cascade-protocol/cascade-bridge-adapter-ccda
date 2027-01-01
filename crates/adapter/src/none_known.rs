@@ -249,10 +249,15 @@ fn is_negative(name: &str) -> bool {
     denied_by(name).is_some() || held.iter().any(|one| NEGATIVES.contains(&one.as_str()))
 }
 
-/// Whether every word of a thing is a word of a name.
+/// The words that make a name one of something else than the thing in it ("Family history of
+/// diabetes", "Leukemia in remission").
+const OTHERWISE: [&str; 5] = ["history", "remission", "risk", "suspected", "screening"];
+
+/// Whether every word of a thing is a word of a name, which is not one of something else.
 fn holds(name: &str, thing: &str) -> bool {
     let held = words_of(name);
     !thing.is_empty()
+        && !held.iter().any(|one| OTHERWISE.contains(&one.as_str()))
         && thing
             .split(' ')
             .all(|word| held.iter().any(|one| one == word))
@@ -915,6 +920,9 @@ mod tests {
             ("No diabetes", "Diabetes mellitus excluded (situation)"),
             ("No diabetes", "Diabetes mellitus absent"),
             ("No diabetes", "Diabetes mellitus not present"),
+            ("No diabetes", "Family history of diabetes"),
+            ("No leukemia", "Leukemia in remission"),
+            ("No remission", "Leukemia in remission"),
             ("Not diabetes", diabetes),
             ("Diabetes", diabetes),
             ("Nodular diabetes", diabetes),
