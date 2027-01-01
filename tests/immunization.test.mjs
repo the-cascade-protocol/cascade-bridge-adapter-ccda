@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { add, change, convert } from "./small-tests.mjs";
+import { add, change, convert, records, reported } from "./small-tests.mjs";
 
 const source = readFileSync(new URL("./immunization.xml", import.meta.url), "utf8");
 const at = "//entry/substanceAdministration";
@@ -104,6 +104,24 @@ test("ImmunizationActivity/@negationInd true in a mood of a plan is doNotPerform
     assert.deepEqual(denied.version["cascade:vaccineName"], version["cascade:vaccineName"], mood);
     assert.equal(denied.notes["@negationInd"], undefined, mood);
     assert.equal(denied.notes["statusCode/@code"]["ccda:plannedActStateNotCarried"], "completed", mood);
+  }
+});
+
+// As of a procedure, whose tests hold each way of saying it.
+test("ImmunizationActivity/@negationInd in a mood of a plan that says none is planned makes no record, and is reported", () => {
+  const planned = change(change(source, MOOD, "INT"), NEGATION, "true");
+  const bare = [CODE, TEXT, LOT].reduce((document, path) => change(document, path, undefined), planned);
+  const worded = (words, beside = "", document = bare) => add(document, MATERIAL, `<code nullFlavor="OTH"><originalText>${words}</originalText></code>${beside}`);
+  const made = (document) => records(document).filter(({ type }) => type === "cascade:Vaccination").length;
+  for (const words of ["No planned immunizations", "No vaccines planned", "None planned"]) {
+    assert.equal(made(worded(words)), 0, words);
+    assert.equal(reported(worded(words), "ccda:noneKnownNotCarried").length, 1, words);
+  }
+  const none = "No planned immunizations";
+  for (const document of [worded("Influenza vaccine"), worded("No planned influenza vaccine"), worded("No vaccines"), worded(none, "<name>Fluzone</name>"),
+    worded(none, "<lotNumberText>LOT-4471</lotNumberText>"), add(worded(none), at, "<text>Influenza vaccine</text>"), change(worded(none), MOOD, "EVN")]) {
+    assert.equal(made(document), 1);
+    assert.deepEqual(reported(document, "ccda:noneKnownNotCarried"), []);
   }
 });
 

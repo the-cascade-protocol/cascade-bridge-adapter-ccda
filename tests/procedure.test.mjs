@@ -136,6 +136,48 @@ test("ProcedureActivityProcedure/@negationInd true in a mood of a plan is doNotP
   }
 });
 
+// HL7's example "No Planned Tests": "a nullFlavor of OTH is used to represent the negation of any planned procedure".
+const PLANS = ["INT", "RQO", "PRP", "ARQ", "PRMS", "APT"];
+const unplanned = (code, { mood = "RQO", negated = "true", beside = "" } = {}) => {
+  const bare = change(change(alone, CODE, undefined), TEXT, undefined);
+  return add(change(change(bare, MOOD, mood), NEGATION, negated), at, code + beside);
+};
+const OTH = (words) => `<code nullFlavor="OTH"><originalText>${words}</originalText></code>`;
+const ANY = (inside = "", display = "Procedure") => `<code code="71388002" codeSystem="${SNOMED}" displayName="${display}">${inside}</code>`;
+const proceduresOf = (document) => records(document).filter(({ type }) => type === "cascade:MedicalProcedure").length;
+
+test("ProcedureActivityProcedure/@negationInd in a mood of a plan that says none is planned makes no record, and is reported", () => {
+  const none = [ANY(), ANY("<originalText>No planned procedures</originalText>"), ANY("", "No planned procedures"), OTH("No planned procedures"),
+    OTH("No Planned Tests."), OTH("No procedures scheduled at this time"), OTH("None planned"), OTH("None"),
+    `<code nullFlavor="OTH"><translation code="71388002" codeSystem="${SNOMED}"/></code>`,
+    `${OTH("No planned procedures")}<text>No planned procedures</text>`, '<code nullFlavor="OTH"/><text>No planned procedures</text>'];
+  for (const code of none)
+    for (const mood of PLANS) {
+      const read = unplanned(code, { mood });
+      assert.equal(proceduresOf(read), 0, `${mood} ${code}`);
+      assert.equal(reported(read, "ccda:noneKnownNotCarried").length, 1, `${mood} ${code}`);
+    }
+});
+
+test("ProcedureActivityProcedure/@negationInd in a mood of a plan that names a procedure anywhere is doNotPerform", () => {
+  const colonoscopy = `code="73761001" codeSystem="${SNOMED}"`;
+  const named = [OTH("Colonoscopy"), OTH("No planned colonoscopy"), OTH("No planned procedures except colonoscopy"), OTH("No surgery"),
+    ANY("<originalText>Colonoscopy</originalText>"), ANY("", "Colonoscopy"), ANY(`<translation ${colonoscopy}/>`),
+    ANY('<translation nullFlavor="OTH" displayName="Colonoscopy"/>'), `${ANY()}<text>Colonoscopy</text>`,
+    `<code nullFlavor="OTH"><originalText>No planned procedures</originalText><translation ${colonoscopy}/></code>`,
+    `<code code="X1" codeSystem="${OTHER_SYSTEM}"><originalText>No planned procedures</originalText></code>`,
+    `${ANY()}<methodCode code="51316009" codeSystem="${SNOMED}"/>`, `${ANY()}<targetSiteCode code="181255000" codeSystem="${SNOMED}"/>`,
+    '<code nullFlavor="UNK"/>'];
+  for (const code of named)
+    for (const mood of PLANS) {
+      const read = unplanned(code, { mood });
+      assert.deepEqual(convert(read, { at }).version["cascade:doNotPerform"], ["true^^xsd:boolean"], `${mood} ${code}`);
+      assert.deepEqual(reported(read, "ccda:noneKnownNotCarried"), [], `${mood} ${code}`);
+    }
+  // Not negated, it is as it was.
+  assert.equal(proceduresOf(unplanned(ANY(), { negated: "false" })), 1);
+});
+
 test("ProcedureActivityProcedure/@negationInd false, or true of an event, is no doNotPerform", () => {
   const intended = convert(change(change(source, MOOD, "INT"), NEGATION, "false"), { at }).version;
   assert.deepEqual(intended["cascade:planned"], ["true^^xsd:boolean"]);
