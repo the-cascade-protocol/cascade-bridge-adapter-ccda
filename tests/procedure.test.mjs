@@ -59,13 +59,16 @@ test(
 // C-CDA general guidance: "If the sender wants to state "no known", a negationInd can be used on the corresponding act
 // (substanceAdministration, Procedure, etc.)". SNOMED CT 71388002 is Procedure, any procedure.
 test("ProcedureActivityProcedure/@negationInd of an event of the general code for a procedure says none is known: no record, reported", () => {
-  const event = change(change(alone, MOOD, "EVN"), NEGATION, "true");
+  const worded = change(change(alone, MOOD, "EVN"), NEGATION, "true");
+  const event = change(worded, `${at}/text`, undefined);
   const coded = (inside) => add(change(event, CODE, undefined), at, `<code code="71388002" codeSystem="${SNOMED}" displayName="Procedure">${inside}</code>`);
   const made = (document) => records(document).filter(({ type }) => type === "cascade:MedicalProcedure");
   assert.deepEqual(made(coded("")), []);
   assert.equal(reported(coded(""), "ccda:noneKnownNotCarried").length, 1);
   assert.equal(made(coded("<originalText>Appendectomy</originalText>")).length, 1);
   assert.equal(made(change(coded(""), NEGATION, "false")).length, 1);
+  // The entry's own text names the procedure.
+  assert.equal(made(add(coded(""), at, '<text><reference value="#proc1"/></text>')).length, 1);
 });
 
 test("ProcedureActivityProcedure/text is narrativeText: the narrative the text references", () => {
