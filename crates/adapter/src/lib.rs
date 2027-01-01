@@ -232,6 +232,8 @@ struct Stated<'a, 'd> {
     /// The statement, where it is one and no patient.
     of: Option<&'a entry::Statement<'d>>,
     id: Option<naming::Id>,
+    /// Whether it is a visit's diagnosis, which its id does not name.
+    of_visit: bool,
     /// A statement's key, where its key's fields hold anything.
     key: Option<String>,
     /// Everything a statement holds, read where it has no key.
@@ -260,6 +262,7 @@ fn stated<'a, 'd>(
             element: role,
             of: None,
             id: naming::identifier(role),
+            of_visit: false,
             key: None,
             members: None,
             told_by: format!("{:?}", patient::key(role)),
@@ -305,6 +308,7 @@ fn stated<'a, 'd>(
             element: statement.element,
             of: Some(statement),
             id: entry::id_of(statement, root),
+            of_visit: entry::is_visits(statement),
             told_by: format!("{told:?} {members:?}"),
             key,
             members,
@@ -315,12 +319,13 @@ fn stated<'a, 'd>(
 
 /// Whether an id is repeated: another patient or statement of the document states it and is
 /// of another kind or is told from this one by another key, the key's details aside. A
-/// supporting observation never renames what is not one.
+/// supporting observation never renames what is not one, nor a visit's diagnosis what is not one.
 fn is_repeated(stated: &[Stated], at: usize) -> bool {
     let one = &stated[at];
     one.id.is_some()
         && stated.iter().any(|other| {
             other.id == one.id
+                && other.of_visit == one.of_visit
                 && (other.kind != SUPPORTING || one.kind == SUPPORTING)
                 && (other.kind != one.kind || other.told_by != one.told_by)
         })
@@ -1029,6 +1034,14 @@ impl Adapter for Ccda {
             .filter(|beside| beside.gap == "another-subject")
             .map(|beside| beside.at.clone())
             .collect();
+        // What names a problem by an id the problem list gives means the list's record, not a visit's.
+        let listed: HashSet<naming::Id> = stated
+            .iter()
+            .filter(|one| one.kind == "problem" && !one.of_visit)
+            .filter(|one| naming::attribute(one.element, "@negationInd") != Some("true"))
+            .flat_map(|one| items(member(one.element, "id")))
+            .filter_map(naming::identifier_of)
+            .collect();
         for (at, one) in stated.iter().enumerate() {
             let laboratory = one.of.is_some_and(|statement| statement.class.laboratory);
             let found = self.laboratory.filter(|_| laboratory);
@@ -1040,9 +1053,12 @@ impl Adapter for Ccda {
             // A statement told by nothing but where it stands is named by its place.
             let placed =
                 |statement: &&entry::Statement| !statement.told.as_ref().is_some_and(Vec::is_empty);
+            let id = one.id.as_ref().filter(|_| !one.of_visit);
+            let of_visit = one.id.as_ref().filter(|_| one.of_visit);
+            let of_visit = of_visit.and_then(entry::visits_key);
             let told = one.of.filter(placed).map(|_| naming::Told {
                 class: self.tables[table].class.as_deref().unwrap_or_default(),
-                key: one.key.as_deref(),
+                key: of_visit.as_deref().or(one.key.as_deref()),
                 members: one.members.as_deref(),
             });
             let named = naming::named(&naming::Naming {
@@ -1053,7 +1069,7 @@ impl Adapter for Ccda {
                     Some(_) => patient_scope,
                     None => one.id.as_ref(),
                 },
-                id: one.id.as_ref(),
+                id,
                 repeated,
                 told: told.as_ref(),
             });
@@ -1073,6 +1089,7 @@ impl Adapter for Ccda {
                 for id in items(member(one.element, "id"))
                     .iter()
                     .filter_map(naming::identifier_of)
+                    .filter(|id| !one.of_visit || !listed.contains(id))
                 {
                     let held = said.problems.entry(id).or_default();
                     held.push((condition, named.name.clone()));
