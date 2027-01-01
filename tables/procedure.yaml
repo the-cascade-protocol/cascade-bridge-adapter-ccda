@@ -3,7 +3,8 @@
 # moods (ARQ, PRMS, PRP, RQO) and its appointment (APT). Its time is the planned time, and no time it was done.
 # One in those moods that its entry negates is not planned: the source asks that it not be done, as FHIR's
 # ServiceRequest.doNotPerform does ("it is a request for the procedure to not occur").
-# An event its entry negates of any procedure at all says none is known, and is reported.
+# An event its entry negates of any procedure at all says none is known, and is reported; so does one in those moods
+# that none is planned, of any procedure at all or in words (HL7's example "No Planned Tests").
 kind: Procedure
 from:
   - { type: procedure, at: procedure, when: 2.16.840.1.113883.10.20.22.4.14 }

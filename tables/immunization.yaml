@@ -1,6 +1,6 @@
 # A vaccination: an Immunization Activity, directly in an entry. One in a mood of a plan or a request is planned,
 # not given, as a procedure is; C-CDA binds INT or EVN here, and no other of those moods says it was given. One its
-# entry negates is not planned: the source asks that it not be given.
+# entry negates is not planned: the source asks that it not be given, or says that none is planned, which is reported.
 kind: Immunization
 from: { type: immunization, at: substanceAdministration, when: 2.16.840.1.113883.10.20.22.4.52 }
 # What tells one with no id from another, beside what `all.yaml` gives every kind.

@@ -141,7 +141,7 @@ ccda:negatedEntryNamesNothing a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 ccda:noneKnownNotCarried a skos:Concept ;
-  skos:prefLabel "A medication or a procedure its entry negates names no drug or procedure but any one at all (SNOMED CT 410942007, 71388002), which says none is known, and it makes no record: the vocabulary's term for none known is of allergies and problems alone."@en ;
+  skos:prefLabel "A medication or a procedure its entry negates names no drug or procedure but any one at all (SNOMED CT 410942007, 71388002), which says none is known, or a vaccination or a procedure in a mood of a plan that its entry negates says so or says in words that none is planned, and it makes no record: the vocabulary's term for none known is of allergies and problems alone, and it has none for none planned."@en ;
   skos:inScheme ccda:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

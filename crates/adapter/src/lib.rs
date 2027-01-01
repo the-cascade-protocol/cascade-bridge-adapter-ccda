@@ -797,7 +797,7 @@ impl Adapter for Ccda {
             }));
             record
         });
-        // Nor is an event that says no medication, or no procedure, is known.
+        // Nor is one that says no medication or procedure is known, or that no vaccination or procedure is planned.
         statements.retain(|statement| {
             let none_known = medication::says_none_known(statement, &anchors);
             denied.extend(none_known.then(|| section::Beside {
