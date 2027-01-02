@@ -28,3 +28,18 @@ ccda:procedureStatusNullified a skos:Concept ;
   skos:inScheme ccda:procedureStatuses ;
   skos:notation "nullified" ;
   skos:exactMatch [ skos:notation "entered-in-error" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:procedureStatusHeld a skos:Concept ;
+  skos:inScheme ccda:procedureStatuses ;
+  skos:notation "held" ;
+  skos:broadMatch [ skos:notation "preparation" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:procedureStatusNew a skos:Concept ;
+  skos:inScheme ccda:procedureStatuses ;
+  skos:notation "new" ;
+  skos:broadMatch [ skos:notation "preparation" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:procedureStatusSuspended a skos:Concept ;
+  skos:inScheme ccda:procedureStatuses ;
+  skos:notation "suspended" ;
+  skos:exactMatch [ skos:notation "on-hold" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .

@@ -13,3 +13,33 @@ ccda:immunizationStatusNullified a skos:Concept ;
   skos:inScheme ccda:immunizationStatuses ;
   skos:notation "nullified" ;
   skos:exactMatch [ skos:notation "entered-in-error" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:immunizationStatusCancelled a skos:Concept ;
+  skos:inScheme ccda:immunizationStatuses ;
+  skos:notation "cancelled" ;
+  skos:broadMatch [ skos:notation "not-done" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:immunizationStatusHeld a skos:Concept ;
+  skos:inScheme ccda:immunizationStatuses ;
+  skos:notation "held" ;
+  skos:broadMatch [ skos:notation "not-done" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:immunizationStatusNew a skos:Concept ;
+  skos:inScheme ccda:immunizationStatuses ;
+  skos:notation "new" ;
+  skos:broadMatch [ skos:notation "not-done" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:immunizationStatusActive a skos:Concept ;
+  skos:inScheme ccda:immunizationStatuses ;
+  skos:notation "active" ;
+  skos:exactMatch [ skos:notation "in-progress" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:immunizationStatusSuspended a skos:Concept ;
+  skos:inScheme ccda:immunizationStatuses ;
+  skos:notation "suspended" ;
+  skos:exactMatch [ skos:notation "on-hold" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+
+ccda:immunizationStatusAborted a skos:Concept ;
+  skos:inScheme ccda:immunizationStatuses ;
+  skos:notation "aborted" ;
+  skos:exactMatch [ skos:notation "stopped" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
