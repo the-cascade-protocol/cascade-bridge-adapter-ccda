@@ -64,6 +64,19 @@ test("ImmunizationActivity/statusCode/@code is workflowStatus, through the conce
   assert.deepEqual(carried(STATUS, "nullified", "cascade:workflowStatus"), ["entered-in-error"]);
 });
 
+test("ImmunizationActivity/statusCode/@code of an act that never began, cancelled, held or new, is not-done", () => {
+  for (const code of ["cancelled", "held", "new"]) {
+    const made = converted(STATUS, code);
+    assert.deepEqual(made.version["cascade:workflowStatus"], ["not-done"], code);
+    assert.equal(made.notes["statusCode/@code"], undefined, code);
+  }
+});
+
+test("ImmunizationActivity/statusCode/@code of active, suspended and aborted says neither that it was given nor that it was not", () => {
+  const states = ["active", "suspended", "aborted"].map((code) => carried(STATUS, code, "cascade:workflowStatus"));
+  assert.deepEqual(states, [["in-progress"], ["on-hold"], ["stopped"]]);
+});
+
 test("ImmunizationActivity/statusCode/@code that the concept map does not hold is reported, not carried", () => {
   assert.equal(carried(STATUS, "bogus", "cascade:workflowStatus"), undefined);
   assert.equal(converted(STATUS, "bogus").notes["statusCode/@code"]["ccda:immunizationStatusNotMapped"], "bogus");

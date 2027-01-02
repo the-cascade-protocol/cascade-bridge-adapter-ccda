@@ -89,6 +89,11 @@ test("ProcedureActivityProcedure/statusCode/@code of aborted and cancelled is st
   assert.deepEqual(states, ["stopped", "not-done"]);
 });
 
+test("ProcedureActivityProcedure/statusCode/@code of held and new is preparation, and of suspended on-hold", () => {
+  const states = ["held", "new", "suspended"].map((code) => carried(STATUS, code, "cascade:workflowStatus"));
+  assert.deepEqual(states, [["preparation"], ["preparation"], ["on-hold"]]);
+});
+
 test("ProcedureActivityProcedure/statusCode/@code that the concept map does not hold is reported, not carried", () => {
   assert.equal(carried(STATUS, "bogus", "cascade:workflowStatus"), undefined);
   assert.equal(converted(STATUS, "bogus").notes["statusCode/@code"]["ccda:procedureStatusNotMapped"], "bogus");
