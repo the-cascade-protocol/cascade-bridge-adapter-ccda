@@ -13,6 +13,7 @@ use std::sync::LazyLock;
 
 pub(crate) const SNOMED_CT: &str = "2.16.840.1.113883.6.96";
 pub(crate) const LOINC: &str = "2.16.840.1.113883.6.1";
+pub(crate) const OBSERVATION_INTERPRETATION: &str = "2.16.840.1.113883.5.83";
 /// The code systems whose codes say why a value is absent: HL7's NullFlavor, and FHIR's
 /// data-absent-reason.
 const SAYING_WHY_ABSENT: [&str; 2] = ["2.16.840.1.113883.5.1008", "2.16.840.1.113883.4.642.4.1048"];

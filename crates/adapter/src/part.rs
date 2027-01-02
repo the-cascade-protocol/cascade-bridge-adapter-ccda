@@ -1,8 +1,8 @@
 //! A coded element of an observation that says how or where it was made: its words and its codes.
 
 use crate::coded::{
-    code_key, codings, is_name, is_stated_code, key_in, read, system_read, words_of, Read,
-    SNOMED_CT,
+    code_key, codings, is_name, is_stated_code, key_in, read, system_key, system_read, words_of,
+    Read, OBSERVATION_INTERPRETATION, SNOMED_CT,
 };
 use crate::detail::PROBLEM;
 use crate::entry::{each, has_template, said};
@@ -15,10 +15,13 @@ use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
 use serde_json::Value;
 use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::LazyLock;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "coded-part" => CodedPart::make,
+        "flag-words" => FlagWords::make,
         _ => return None,
     })
 }
@@ -174,6 +177,83 @@ impl Rule for CodedPart {
             (true, _) => self.codes.apply(&Value::Array(whole), at, ctx, out),
             (false, Some(one)) => self.codes.apply(one, at, ctx, out),
             (false, None) => {}
+        }
+    }
+}
+
+/// HL7's ObservationInterpretation: each code and its name.
+static FLAGS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+    include_str!("observation-interpretations.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .filter_map(|line| line.split_once('\t'))
+        .collect()
+});
+
+/// The flag of HL7's a coding states, as its code and its name.
+fn flag(coding: &Value) -> Option<(&'static str, &'static str)> {
+    attribute(coding, "@codeSystem")
+        .filter(|system| system_key(system) == OBSERVATION_INTERPRETATION)?;
+    FLAGS
+        .get_key_value(attribute(coding, "@code")?.trim_matches(SPACE))
+        .map(|(code, name)| (*code, *name))
+}
+
+/// **flag-words.** The words a source gives for each of a result's flags, its `interpretationCode`s,
+/// written as the row's predicate and never read as a code.
+///
+/// A flag's words are its `originalText`, referenced or written: CDA's "text or phrase used as the
+/// basis for the coding". Else they are the `displayName` of a code that is none of HL7's
+/// ObservationInterpretation: "a name or title for the code, under which the sending system shows
+/// the code value to its users". Else they are a translation's, read the same way. The `displayName`
+/// of a code of HL7's is not read as words, for C-CDA on FHIR says that it "represents one of the
+/// display strings defined for that code by the code system". Words that only repeat a flag of the
+/// statement, its code or HL7's name for it, in any letter case, are left out.
+struct FlagWords {
+    predicate: String,
+}
+
+impl FlagWords {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FlagWords {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FlagWords {
+    reads!(
+        "originalText",
+        "@displayName",
+        "translation/originalText",
+        "translation/@displayName"
+    );
+
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let stated = listed(list, at);
+        let flags: Vec<_> = stated
+            .iter()
+            .flat_map(|(_, element)| codings(element))
+            .filter_map(flag)
+            .collect();
+        let repeats = |words: &str| {
+            flags.iter().any(|(code, name)| {
+                words.eq_ignore_ascii_case(code) || words.eq_ignore_ascii_case(name)
+            })
+        };
+        for (_, element) in &stated {
+            let words = std::iter::once(*element)
+                .chain(items(member(element, "translation")))
+                .flat_map(|coding| {
+                    let own = display(coding).filter(|_| flag(coding).is_none());
+                    [written(coding, ctx), own]
+                })
+                .flatten()
+                .map(|words| on_one_line(&words))
+                .find(|words| !repeats(words));
+            if let Some(words) = words {
+                out.write(&self.predicate, term::text(words));
+            }
         }
     }
 }
