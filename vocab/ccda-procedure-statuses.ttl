@@ -17,7 +17,7 @@ ccda:procedureStatusActive a skos:Concept ;
 ccda:procedureStatusCancelled a skos:Concept ;
   skos:inScheme ccda:procedureStatuses ;
   skos:notation "cancelled" ;
-  skos:exactMatch [ skos:notation "not-done" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+  skos:broadMatch [ skos:notation "not-done" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
 
 ccda:procedureStatusCompleted a skos:Concept ;
   skos:inScheme ccda:procedureStatuses ;
@@ -32,12 +32,12 @@ ccda:procedureStatusNullified a skos:Concept ;
 ccda:procedureStatusHeld a skos:Concept ;
   skos:inScheme ccda:procedureStatuses ;
   skos:notation "held" ;
-  skos:broadMatch [ skos:notation "preparation" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+  skos:broadMatch [ skos:notation "not-done" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
 
 ccda:procedureStatusNew a skos:Concept ;
   skos:inScheme ccda:procedureStatuses ;
   skos:notation "new" ;
-  skos:broadMatch [ skos:notation "preparation" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
+  skos:broadMatch [ skos:notation "not-done" ; skos:inScheme <http://hl7.org/fhir/event-status> ] .
 
 ccda:procedureStatusSuspended a skos:Concept ;
   skos:inScheme ccda:procedureStatuses ;
