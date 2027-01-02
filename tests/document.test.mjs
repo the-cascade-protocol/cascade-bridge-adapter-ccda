@@ -173,6 +173,27 @@ test("ClinicalDocument/effectiveTime is no longer reported as the document's tim
   }
 });
 
+// When the header's author wrote the document, which holds for each entry with no author of its own.
+const AUTHOR_TIME = `${DOCUMENT}/author/time/@value`;
+const authoredOn = (document) => factsOf(document, "pav:authoredOn");
+const secondAuthor = (time) =>
+  source.replace("</author>", `</author><author><time value="${time}"/><assignedAuthor><id nullFlavor="NI"/></assignedAuthor></author>`);
+
+test("ClinicalDocument/author/time is when the document's author wrote it, typed by the precision it is written to, beside dct:created", () => {
+  assert.deepEqual(authoredOn(change(source, AUTHOR_TIME, "20250630")), ["2025-06-30^^xsd:date"]);
+  assert.deepEqual(authoredOn(change(source, AUTHOR_TIME, "20250630100000-0500")), ["2025-06-30T10:00:00-05:00^^xsd:dateTime"]);
+  assert.deepEqual(factsOf(source, "dct:created"), ["2025-07-02T09:00:00Z^^xsd:dateTime"]);
+});
+
+test("ClinicalDocument/author/time of several authors is the latest, and one that is no time is none", () => {
+  const first = (time) => change(source, AUTHOR_TIME, time);
+  assert.ok(authoredOn(source).length === 1);
+  assert.deepEqual(authoredOn(secondAuthor("20990101")), ["2099-01-01^^xsd:date"]);
+  assert.deepEqual(authoredOn(secondAuthor("1990")), authoredOn(source));
+  assert.equal(authoredOn(first("soon")), undefined);
+  assert.equal(authoredOn(first(undefined)), undefined);
+});
+
 test("documentationOf/serviceEvent/effectiveTime low and high are the document's service period", () => {
   assert.deepEqual(factsOf(source, START), ["2024-01-01^^xsd:date"]);
   assert.deepEqual(factsOf(source, END), ["2024-06-30^^xsd:date"]);
