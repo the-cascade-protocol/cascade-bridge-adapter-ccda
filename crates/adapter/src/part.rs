@@ -1,13 +1,13 @@
 //! A coded element of an observation that says how or where it was made: its words and its codes.
 
 use crate::coded::{
-    code_key, codings, is_name, is_stated_code, key_in, read, system_read, words_of, Read,
-    SNOMED_CT,
+    code_key, codings, is_name, is_stated_code, key_in, read, system_key, system_read, words_of,
+    Read, OBSERVATION_INTERPRETATION, SNOMED_CT,
 };
 use crate::detail::PROBLEM;
 use crate::entry::{each, has_template, said};
 use crate::naming::attribute;
-use crate::narrative::{on_one_line, referenced};
+use crate::narrative::{is_visible, on_one_line, referenced};
 use crate::statement::{listed, Codes};
 use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::rules::{items, member};
@@ -15,10 +15,13 @@ use cascade_convert::term::{self, Term};
 use cascade_convert::{Ctx, Make, Out, Params, Rule};
 use serde_json::Value;
 use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::LazyLock;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "coded-part" => CodedPart::make,
+        "flag-words" => FlagWords::make,
         _ => return None,
     })
 }
@@ -89,8 +92,8 @@ impl CodedPart {
     }
 }
 
-/// The `originalText` of a coding that names something.
-pub(crate) fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
+/// The `originalText` of a coding, referenced or written.
+fn original_text(coding: &Value, ctx: &Ctx) -> Option<String> {
     let originals = items(member(coding, "originalText"));
     originals
         .iter()
@@ -100,7 +103,11 @@ pub(crate) fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
                 .iter()
                 .find_map(|original| said(original).next().map(str::to_owned))
         })
-        .filter(|words| is_name(words))
+}
+
+/// The `originalText` of a coding that names something.
+pub(crate) fn written(coding: &Value, ctx: &Ctx) -> Option<String> {
+    original_text(coding, ctx).filter(|words| is_name(words))
 }
 
 pub(crate) fn display(coding: &Value) -> Option<String> {
@@ -174,6 +181,81 @@ impl Rule for CodedPart {
             (true, _) => self.codes.apply(&Value::Array(whole), at, ctx, out),
             (false, Some(one)) => self.codes.apply(one, at, ctx, out),
             (false, None) => {}
+        }
+    }
+}
+
+/// HL7's ObservationInterpretation: each code and its name.
+static FLAGS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+    include_str!("observation-interpretations.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .filter_map(|line| line.split_once('\t'))
+        .collect()
+});
+
+/// The flag of HL7's a coding states, as its code and its name.
+fn flag(coding: &Value) -> Option<(&'static str, &'static str)> {
+    attribute(coding, "@codeSystem")
+        .filter(|system| system_key(system) == OBSERVATION_INTERPRETATION)?;
+    FLAGS
+        .get_key_value(attribute(coding, "@code")?.trim_matches(SPACE))
+        .map(|(code, name)| (*code, *name))
+}
+
+/// **flag-words.** The words a source gives for each of a result's flags, its `interpretationCode`s,
+/// written as the row's predicate and never read as a code.
+///
+/// A flag's words are its `originalText`, referenced or written: CDA's "text or phrase used as the
+/// basis for the coding"; and its `displayName`: "a name or title for the code, under which the
+/// sending system shows the code value to its users"; and each translation's. All are written, so
+/// that none is lost in silence, each once. Left out are words that only repeat a flag of the
+/// statement: its code, or HL7's name for it, in any letter case and white space. C-CDA on FHIR says
+/// that a `displayName` "represents one of the display strings defined for that code by the code
+/// system"; one that is not is the source's own words. A word such as "Trace" or "Not present",
+/// which names nothing elsewhere, says something of a result, and is written.
+struct FlagWords {
+    predicate: String,
+}
+
+impl FlagWords {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FlagWords {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for FlagWords {
+    reads!(
+        "originalText",
+        "@displayName",
+        "translation/originalText",
+        "translation/@displayName"
+    );
+
+    fn apply<'t>(&'t self, list: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let codings: Vec<&Value> = listed(list, at)
+            .into_iter()
+            .flat_map(|(_, element)| {
+                std::iter::once(element).chain(items(member(element, "translation")))
+            })
+            .collect();
+        let mut known: Vec<String> = codings
+            .iter()
+            .filter_map(|coding| flag(coding))
+            .flat_map(|(code, name)| [code.to_owned(), name.to_owned()])
+            .collect();
+        for coding in codings {
+            let label = attribute(coding, "@displayName").map(str::to_owned);
+            for words in [original_text(coding, ctx), label].into_iter().flatten() {
+                let words = on_one_line(&words);
+                if !is_visible(&words) || known.iter().any(|one| one.eq_ignore_ascii_case(&words)) {
+                    continue;
+                }
+                out.write(&self.predicate, term::text(words.clone()));
+                known.push(words);
+            }
         }
     }
 }

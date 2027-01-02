@@ -94,6 +94,13 @@ test("VitalSignObservation/interpretationCode, statusCode and effectiveTime are 
   assert.deepEqual(systolic.version["cascade:resultClinicallyRelevantTime"], ["2025-07-01T08:30:00Z^^xsd:dateTime"]);
 });
 
+test("VitalSignObservation/interpretationCode/originalText is the words of the one sign, and not of its panel", () => {
+  const flag = '<interpretationCode nullFlavor="OTH"><originalText>Critical high</originalText></interpretationCode>';
+  const worded = add(change(source, `${SYSTOLIC_AT}/interpretationCode`, undefined), SYSTOLIC_AT, flag);
+  assert.deepEqual(convert(worded, { at: SYSTOLIC }).version["cascade:resultInterpretationText"], ["Critical high"]);
+  assert.equal(convert(worded, { at: PANEL }).version["cascade:resultInterpretationText"], undefined);
+});
+
 test("VitalSignObservation/referenceRange is a node of the observation, as a result's is", () => {
   const range = `<referenceRange><observationRange><value xsi:type="IVL_PQ"><low value="90" unit="mm[Hg]"/><high value="120" unit="mm[Hg]"/></value></observationRange></referenceRange>`;
   const ranged = convert(add(source, SYSTOLIC_AT, range), { at: SYSTOLIC });

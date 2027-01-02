@@ -25,6 +25,7 @@ rows:
       with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
   - { path: "interpretationCode[]", predicate: cascade:resultInterpretationCode, rule: codes-in, gap: ccda:codeNotCarried,
       with: { system: 2.16.840.1.113883.5.83 } }
+  - { path: "interpretationCode[]", predicate: cascade:resultInterpretationText, rule: flag-words }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:resultStatusNotMapped,
       with: { map: result-statuses } }
   # CDA: negationInd "is a positive assertion that the Observation as a whole is negated". The value is what is absent.
