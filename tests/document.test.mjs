@@ -175,7 +175,7 @@ test("ClinicalDocument/effectiveTime is no longer reported as the document's tim
 
 // When the header's author wrote the document, which holds for each entry with no author of its own.
 const AUTHOR_TIME = `${DOCUMENT}/author/time/@value`;
-const authoredOn = (document) => factsOf(document, "pav:authoredOn");
+const authoredOn = (document) => factsOf(document, "http://purl.org/pav/authoredOn");
 const secondAuthor = (time) =>
   source.replace("</author>", `</author><author><time value="${time}"/><assignedAuthor><id nullFlavor="NI"/></assignedAuthor></author>`);
 
