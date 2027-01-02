@@ -107,6 +107,21 @@ test("PlannedEncounter is a planned visit at its plannedTime, with no status and
   assert.equal(made.version["cascade:encounterPeriodStart"], undefined);
 });
 
+test("EncounterActivity/statusCode/@code of held is a visit its source states as planned, with no period, and never the header's", () => {
+  const held = change(source, `${at}/statusCode/@code`, "held");
+  const made = converted(held);
+  assert.deepEqual(made.version["cascade:workflowStatus"], ["planned"]);
+  assert.deepEqual(made.version["cascade:planned"], ["true^^xsd:boolean"]);
+  assert.deepEqual(made.version["cascade:plannedTime"], ["2024-02-14T09:00:00-05:00^^xsd:dateTime"]);
+  assert.equal(made.version["cascade:encounterPeriodStart"], undefined);
+  assert.equal(made.version["cascade:encounterPeriodEnd"], undefined);
+  assert.deepEqual(reported(held, "ccda:plannedEndNotCarried"), ["20240214100000-0500"]);
+  const header = convert(held, { at: HEADER });
+  assert.notEqual(header.record.id, made.record.id);
+  assert.equal(header.version["cascade:planned"], undefined);
+  assert.deepEqual(header.version["cascade:encounterPeriodStart"], ["2024-02-14T09:00:00-05:00^^xsd:dateTime"]);
+});
+
 test("EncounterActivity/entryRelationship/act[Encounter Diagnosis] observation is a condition the visit links", () => {
   const diagnosis = convert(source, { at: "//act/entryRelationship/observation" });
   assert.deepEqual(diagnosis.record["rdf:type"], ["cascade:ProblemOrDiagnosis"]);

@@ -4,7 +4,8 @@
 # with no zone by some offset, or as far as both are written; else, and always beside a planned activity, it is a record of its
 # own. A Planned Encounter, and an
 # Encounter Activity in a mood of a plan or a request, is a planned visit: its time is the planned
-# time, and it has no status.
+# time, and it has no status. One whose statusCode is held is planned too, by C-CDA on FHIR's map of statuses ("Held
+# encounters have been planned, but intent to execute has been suspended."), and states that status.
 kind: HealthcareEncounter
 from:
   - { type: encounter, at: encounter, when: 2.16.840.1.113883.10.20.22.4.49 }
@@ -41,17 +42,18 @@ rows:
       gap: ccda:commentNotCarried }
   # C-CDA on FHIR (CF-encounters): the class from an ActCode code, in the code or a translation.
   - { path: "code[]", rule: visit-code }
-  - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT } }
+  - { predicate: cascade:planned, rule: planned, with: { moods: INT RQO PRP ARQ PRMS APT, or-status: held } }
   - { predicate: cascade:workflowStatus, rule: workflow-status, gap: ccda:encounterStatusNotMapped,
       with: { map: encounter-statuses, planned-in: INT RQO PRP ARQ PRMS APT },
       gaps: { planned: ccda:plannedActStateNotCarried } }
   - { path: "effectiveTime[]", predicate: cascade:plannedTime, rule: first-time,
-      with: { of: value low, moods: INT RQO PRP ARQ PRMS APT } }
-  - { rule: planned-end, gap: ccda:plannedEndNotCarried, with: { moods: INT RQO PRP ARQ PRMS APT } }
+      with: { of: value low, moods: INT RQO PRP ARQ PRMS APT, or-status: held } }
+  - { rule: planned-end, gap: ccda:plannedEndNotCarried,
+      with: { moods: INT RQO PRP ARQ PRMS APT, or-status: held } }
   - { path: "effectiveTime[]", predicate: cascade:encounterPeriodStart, rule: first-time,
-      with: { of: value low, not-moods: INT RQO PRP ARQ PRMS APT } }
+      with: { of: value low, not-moods: INT RQO PRP ARQ PRMS APT, or-status: held } }
   - { path: "effectiveTime[]", predicate: cascade:encounterPeriodEnd, rule: first-time,
-      with: { of: high, not-moods: INT RQO PRP ARQ PRMS APT } }
+      with: { of: high, not-moods: INT RQO PRP ARQ PRMS APT, or-status: held } }
   - { path: "sdtc:dischargeDispositionCode[]", predicate: cascade:encounterDischargeDispositionText, rule: coded-part,
       with: { code: cascade:encounterDischargeDispositionCode, other: cascade:encounterDischargeDispositionCodeInOtherSystem } }
   # CF-encounters: an Indication is why the visit was.

@@ -10,7 +10,7 @@ use crate::naming::{as_identifier, attribute, identifier_of, identifiers, naming
 use crate::narrative::on_one_line;
 use crate::organization::name_of;
 use crate::part::{display, written};
-use crate::statement::{listed, CONCERN_ACTS};
+use crate::statement::{has_status, listed, CONCERN_ACTS};
 use crate::time::{is_earlier, read_time, write_node_padded_time};
 use crate::{NULL_FLAVORS, SPACE};
 use cascade_convert::organization::{duplicates, named_by_identifier};
@@ -1041,9 +1041,10 @@ pub(crate) fn read(
 
 // ---------------------------------------------------------------- rules
 
-/// Whether a statement is in a mood of a plan or a request.
+/// Whether a statement is in a mood of a plan or a request, or is a visit its source holds, which C-CDA on FHIR reads as
+/// planned.
 pub(crate) fn is_planned(statement: &Value) -> bool {
-    in_moods(PLANNED_MOODS, statement)
+    in_moods(PLANNED_MOODS, statement) || (is_encounter(statement) && has_status(statement, "held"))
 }
 
 /// Whether a mood is one of those listed, apart by spaces.

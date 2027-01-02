@@ -795,6 +795,9 @@ impl Rule for FirstPassage {
 ///
 /// Where the row says `unless-negated`, a statement whose `negationInd` is `true` has no such time.
 ///
+/// Where the row names an `or-status` beside its `moods` or `not-moods`, a statement with that status is read as one in
+/// those moods.
+///
 /// Where the row names a place as `differing-from`, a value there that is the written value of
 /// that place, in the same `effectiveTime`, is no time of this row: a high that repeats the low,
 /// read as a time (`201402140900` and `20140214090000` are one moment), is no end. A second
@@ -806,6 +809,7 @@ pub(crate) struct FirstTime {
     differing_from: Option<String>,
     moods: Option<String>,
     not_moods: Option<String>,
+    or_status: Option<String>,
     unless_negated: bool,
     node: Option<String>,
     moment: bool,
@@ -826,6 +830,7 @@ impl FirstTime {
         let differing_from = row.optional("differing-from");
         let moods = row.optional("moods");
         let not_moods = row.optional("not-moods");
+        let or_status = row.optional("or-status");
         let unless_negated = row.optional("unless-negated").is_some();
         let node = row.optional_iri("node");
         let moment = row.optional("moment").is_some();
@@ -838,6 +843,7 @@ impl FirstTime {
         }
         rule.moods = moods;
         rule.not_moods = not_moods;
+        rule.or_status = or_status;
         rule.unless_negated = unless_negated;
         rule.node = node;
         rule.moment = moment;
@@ -884,6 +890,7 @@ impl FirstTime {
             differing_from,
             moods: None,
             not_moods: None,
+            or_status: None,
             unless_negated: false,
             node: None,
             moment: false,
@@ -919,8 +926,11 @@ impl Rule for FirstTime {
             return;
         }
         if self.moods.is_some() || self.not_moods.is_some() {
-            let mood = attribute(ctx.record.resource, "@moodCode");
-            let among = |listed: &Option<String>| listed.as_deref().map(|one| in_moods(one, mood));
+            let among = |listed: &Option<String>| {
+                listed
+                    .as_deref()
+                    .map(|one| planned_by(one, self.or_status.as_deref(), ctx.record.resource))
+            };
             if among(&self.moods) == Some(false) || among(&self.not_moods) == Some(true) {
                 return;
             }
@@ -1120,6 +1130,20 @@ fn in_moods(listed: &str, mood: Option<&str>) -> bool {
     mood.is_some_and(|mood| listed.split_whitespace().any(|one| one == mood))
 }
 
+/// Whether a statement is in one of the moods a row lists, or has the `or-status` the row names: a
+/// status by which an act in the mood of an event is planned.
+fn planned_by(moods: &str, or_status: Option<&str>, statement: &Value) -> bool {
+    in_moods(moods, attribute(statement, "@moodCode"))
+        || or_status.is_some_and(|status| has_status(statement, status))
+}
+
+/// Whether a statement's `statusCode` is this code.
+pub(crate) fn has_status(statement: &Value, status: &str) -> bool {
+    along(statement, &["statusCode"])
+        .into_iter()
+        .any(|(_, one)| attribute(one, "@code").is_some_and(|code| code_key(code) == status))
+}
+
 impl WorkflowStatus {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         let negated = row.optional("negated");
@@ -1208,9 +1232,12 @@ const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
 ///
 /// **stated-absent.** The same, in any mood, where the statement's `negationInd` is `true`: the
 /// source says what the statement names is absent.
+///
+/// Where the row names an `or-status` beside its moods, a statement with that status is read as one in them.
 struct TrueInMood {
     predicate: String,
     moods: Option<String>,
+    or_status: Option<String>,
     negated: bool,
 }
 
@@ -1218,6 +1245,7 @@ impl TrueInMood {
     fn made(row: &mut Params, negated: bool) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(TrueInMood {
             moods: Some(row.text("moods")?),
+            or_status: row.optional("or-status"),
             predicate: row.predicate()?,
             negated,
         }))
@@ -1235,6 +1263,7 @@ impl TrueInMood {
         Ok(Box::new(TrueInMood {
             predicate: row.predicate()?,
             moods: None,
+            or_status: None,
             negated: true,
         }))
     }
@@ -1249,12 +1278,11 @@ impl Rule for TrueInMood {
     }
 
     fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let mood = attribute(statement, "@moodCode");
         if negated(statement) == self.negated
             && self
                 .moods
                 .as_deref()
-                .is_none_or(|moods| in_moods(moods, mood))
+                .is_none_or(|moods| planned_by(moods, self.or_status.as_deref(), statement))
         {
             write_true(&self.predicate, out);
         }
@@ -1271,8 +1299,11 @@ pub(crate) fn write_true<'t>(predicate: &'t str, out: &mut Out<'_, 't>) {
 ///
 /// **time-not-to-be-done.** Each value, low and high that an `effectiveTime` of one whose
 /// `negationInd` is `true` states is reported so instead: it is no time the act is planned for.
+///
+/// Where the row names an `or-status` beside its moods, a statement with that status is read as one in them.
 struct PlannedTimes {
     moods: String,
+    or_status: Option<String>,
     gap: String,
     negated: bool,
 }
@@ -1281,6 +1312,7 @@ impl PlannedTimes {
     fn made(row: &mut Params, negated: bool) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(PlannedTimes {
             moods: row.text("moods")?,
+            or_status: row.optional("or-status"),
             gap: row.gap()?,
             negated,
         }))
@@ -1301,7 +1333,7 @@ impl Rule for PlannedTimes {
     }
 
     fn apply<'t>(&'t self, statement: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if !in_moods(&self.moods, attribute(statement, "@moodCode"))
+        if !planned_by(&self.moods, self.or_status.as_deref(), statement)
             || negated(statement) != self.negated
         {
             return;
