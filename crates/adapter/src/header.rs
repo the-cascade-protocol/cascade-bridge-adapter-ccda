@@ -20,6 +20,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 }
 
 const CREATED: &str = "http://purl.org/dc/terms/created";
+const AUTHORED: &str = "http://purl.org/pav/authoredOn";
 const SERVICE_PERIOD_START: &str = cascade!("documentServicePeriodStart");
 const SERVICE_PERIOD_END: &str = cascade!("documentServicePeriodEnd");
 
@@ -65,6 +66,12 @@ pub(crate) const READ_IN_PART: [(&str, &[&str]); 6] = [
 /// it, holding it; a second time for what the document holds once is reported at it; a `high`
 /// or a `low` with no value, or a nullFlavor, writes nothing.
 ///
+/// The header's `author/time` is when its author wrote the document, which holds for each entry
+/// with no author of its own: "CDA R2 requires that Author and Author timestamp be asserted in
+/// the document header. From there, authorship propagates to contained sections and contained
+/// entries, unless explicitly overridden" (C-CDA R2.1, Author Participation). Of several authors'
+/// it is the latest.
+///
 /// A time written short of the second is padded to it, and a node of the document names the
 /// property and holds the time as written.
 struct DocumentTimes;
@@ -89,6 +96,11 @@ impl Rule for DocumentTimes {
         }
         let header = ctx.record.envelope;
         carry(CREATED, along(header, &["effectiveTime"]), false, out);
+        let latest = along(header, &["author", "time"])
+            .into_iter()
+            .filter(|(_, time)| attribute(time, "@value").and_then(read_time).is_some())
+            .max_by_key(|(_, time)| attribute(time, "@value").map(digits_of));
+        carry(AUTHORED, latest.into_iter().collect(), false, out);
         // The period's start and end are of one event, the first: another's times are reported.
         for (at, (step, event)) in along(header, &["documentationOf", "serviceEvent"])
             .into_iter()
@@ -104,6 +116,11 @@ impl Rule for DocumentTimes {
             carry(SERVICE_PERIOD_END, bound("high"), at > 0, out);
         }
     }
+}
+
+/// A time's digits as its source wrote them, without the zone it may state, by which two are put in order.
+fn digits_of(written: &str) -> &str {
+    written.split(['+', '-']).next().unwrap_or(written).trim()
 }
 
 /// Writes the first of some times of the header that is a time on the document, as `predicate`.
