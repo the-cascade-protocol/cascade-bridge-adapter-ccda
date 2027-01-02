@@ -704,6 +704,71 @@ test("a result interpretationCode with a nullFlavor and no code is carried as no
   assert.equal(convert(flagless, { at }).version["cascade:resultInterpretationCode"], undefined);
 });
 
+// CDA's datatypes-base: an originalText is "the text or phrase used as the basis for the coding", a displayName "a name or
+// title for the code, under which the sending system shows the code value to its users".
+const flagged = (...flags) => {
+  const fragment = (flag) => add(change(source, FLAG, undefined), at, flag);
+  const [first, ...more] = flags;
+  return convert(more.reduce((made, flag) => add(made, at, flag), fragment(first)), { at });
+};
+const wordsOf = (...flags) => flagged(...flags).version["cascade:resultInterpretationText"];
+const HL7_FLAG = 'codeSystem="2.16.840.1.113883.5.83"';
+const LOCAL_FLAG = 'codeSystem="1.2.840.114350.1.13.5.7"';
+
+test("ResultObservation/interpretationCode/originalText is the resultInterpretationText, and is no code", () => {
+  const potassium = flagged('<interpretationCode nullFlavor="OTH"><originalText>Critical high</originalText></interpretationCode>');
+  assert.deepEqual(potassium.version["cascade:resultInterpretationText"], ["Critical high"]);
+  assert.equal(potassium.version["cascade:resultInterpretationCode"], undefined);
+  // Words under a nullFlavor that says nothing is known are still the source's.
+  assert.deepEqual(wordsOf('<interpretationCode nullFlavor="UNK"><originalText>\n  Extreme   High\n</originalText></interpretationCode>'), ["Extreme High"]);
+});
+
+test("ResultObservation/interpretationCode/originalText/reference is the passage of the narrative it names", () => {
+  assert.deepEqual(wordsOf('<interpretationCode nullFlavor="OTH"><originalText><reference value="#comment1"/></originalText></interpretationCode>'), ["Hemolyzed sample"]);
+  assert.equal(wordsOf('<interpretationCode nullFlavor="OTH"><originalText><reference value="#nowhere"/></originalText></interpretationCode>'), undefined);
+});
+
+test("ResultObservation/interpretationCode/@displayName of a code that is no flag of HL7's is the resultInterpretationText", () => {
+  const local = `<interpretationCode code="CH" ${LOCAL_FLAG} displayName="Critical high"/>`;
+  assert.deepEqual(wordsOf(local), ["Critical high"]);
+  assert.equal(flagged(local).version["cascade:resultInterpretationCode"], undefined);
+  assert.equal(notCarried(add(change(source, FLAG, undefined), at, local))["result/interpretationCode/@displayName"], undefined);
+  // HL7's system has no code CH, so nothing but the words says what it means.
+  assert.deepEqual(wordsOf(`<interpretationCode code="CH" ${HL7_FLAG} displayName="Critical high"/>`), ["Critical high"]);
+});
+
+test("ResultObservation/interpretationCode/@displayName of a flag of HL7's is not written, for it is that code's name", () => {
+  assert.equal(wordsOf(`<interpretationCode code="HH" ${HL7_FLAG} displayName="high alert"/>`), undefined);
+});
+
+test("ResultObservation/interpretationCode/translation/@displayName of a local code is the words, where the code has none of its own", () => {
+  const beside = (code, words) => `<interpretationCode code="${code}" ${HL7_FLAG}><translation code="P" ${LOCAL_FLAG} displayName="${words}"/></interpretationCode>`;
+  assert.deepEqual(wordsOf(beside("H", "Panic value")), ["Panic value"]);
+  assert.equal(wordsOf(beside("HH", "Critical High")), undefined);
+});
+
+test("ResultObservation/interpretationCode/originalText that only repeats a flag, by its code or HL7's name for it, is not written", () => {
+  const beside = (code, words) => wordsOf(`<interpretationCode code="${code}" ${HL7_FLAG}><originalText>${words}</originalText></interpretationCode>`);
+  assert.equal(beside("N", "Normal"), undefined);
+  assert.equal(beside("H", " high "), undefined);
+  assert.equal(beside("HH", "HH"), undefined);
+  assert.deepEqual(beside("H", "Critical high"), ["Critical high"]);
+  assert.deepEqual(beside("N", "Normal for age"), ["Normal for age"]);
+});
+
+test("ResultObservation/interpretationCode of several: each one's words are written, less those that repeat another's flag", () => {
+  const text = (words) => `<interpretationCode nullFlavor="OTH"><originalText>${words}</originalText></interpretationCode>`;
+  assert.deepEqual(wordsOf(text("Critical high"), text("Repeat in a week")), ["Critical high", "Repeat in a week"]);
+  assert.deepEqual(wordsOf(`<interpretationCode code="H" ${HL7_FLAG}/>`, text("High"), text("Repeat in a week")), ["Repeat in a week"]);
+});
+
+test("ResultObservation/interpretationCode with no words has no resultInterpretationText", () => {
+  assert.equal(version["cascade:resultInterpretationText"], undefined);
+  for (const empty of ['<interpretationCode nullFlavor="NA"/>', "<interpretationCode/>", '<interpretationCode nullFlavor="UNK"><originalText> </originalText></interpretationCode>']) {
+    assert.equal(wordsOf(empty), undefined, empty);
+  }
+});
+
 test("a result flag in another system, with no translation, is reported, not carried", () => {
   const alone = change(change(source, FLAG_TRANSLATION, undefined), FLAG_SYSTEM, "2.16.840.1.113883.12.78");
   assert.equal(convert(alone, { at }).version["cascade:resultInterpretationCode"], undefined);
