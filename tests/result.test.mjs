@@ -737,13 +737,35 @@ test("ResultObservation/interpretationCode/@displayName of a code that is no fla
   assert.deepEqual(wordsOf(`<interpretationCode code="CH" ${HL7_FLAG} displayName="Critical high"/>`), ["Critical high"]);
 });
 
-test("ResultObservation/interpretationCode/@displayName of a flag of HL7's is not written, for it is that code's name", () => {
-  assert.equal(wordsOf(`<interpretationCode code="HH" ${HL7_FLAG} displayName="high alert"/>`), undefined);
+// C-CDA on FHIR: a displayName "represents one of the display strings defined for that code by the code system".
+test("ResultObservation/interpretationCode/@displayName that is no name of its HL7 code is the resultInterpretationText, beside the code", () => {
+  const labelled = (code, label) => flagged(`<interpretationCode code="${code}" ${HL7_FLAG} displayName="${label}"/>`).version;
+  const potassium = labelled("N", "Critical high");
+  assert.deepEqual(potassium["cascade:resultInterpretationText"], ["Critical high"]);
+  assert.deepEqual(potassium["cascade:resultInterpretationCode"], [`${FLAGS}/N`]);
+  assert.deepEqual(labelled("HH", "high alert")["cascade:resultInterpretationText"], ["high alert"]);
+  for (const [code, name] of [["N", "Normal"], ["HH", " critical  HIGH "], ["H", "h"]]) {
+    assert.equal(labelled(code, name)["cascade:resultInterpretationText"], undefined, name);
+  }
 });
 
-test("ResultObservation/interpretationCode/translation/@displayName of a local code is the words, where the code has none of its own", () => {
+test("ResultObservation/interpretationCode with an originalText and a displayName that differ has both as its words, each once", () => {
+  const both = (words, label) => wordsOf(`<interpretationCode code="N" ${HL7_FLAG} displayName="${label}"><originalText>${words}</originalText></interpretationCode>`);
+  assert.deepEqual(both("See note", "Critical high"), ["Critical high", "See note"]);
+  assert.deepEqual(both("Critical high", "CRITICAL HIGH"), ["Critical high"]);
+});
+
+test("ResultObservation/interpretationCode whose words are also the name of a nullFlavor, as Trace, has them as its words", () => {
+  for (const words of ["Trace", "Not present"]) {
+    assert.deepEqual(wordsOf(`<interpretationCode nullFlavor="OTH"><originalText>${words}</originalText></interpretationCode>`), [words]);
+    assert.deepEqual(wordsOf(`<interpretationCode code="X" ${LOCAL_FLAG} displayName="${words}"/>`), [words]);
+  }
+});
+
+test("ResultObservation/interpretationCode/translation/@displayName is words of the flag too, less those that repeat its code", () => {
   const beside = (code, words) => `<interpretationCode code="${code}" ${HL7_FLAG}><translation code="P" ${LOCAL_FLAG} displayName="${words}"/></interpretationCode>`;
   assert.deepEqual(wordsOf(beside("H", "Panic value")), ["Panic value"]);
+  assert.deepEqual(wordsOf(beside("H", "Panic value").replace("><translation", "><originalText>See note</originalText><translation")), ["Panic value", "See note"]);
   assert.equal(wordsOf(beside("HH", "Critical High")), undefined);
 });
 
